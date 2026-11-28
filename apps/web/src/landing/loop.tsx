@@ -37,8 +37,8 @@ export function Loop() {
         }
       >
         <p>
-          Num1 keeps going until your checks pass and the app does what you asked. Then it opens the
-          pull request.
+          Num1 keeps going until your checks pass and the app does what you asked. Then the work is
+          ready for a pull request.
         </p>
       </SectionHead>
       <Reveal>

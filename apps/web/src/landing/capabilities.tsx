@@ -80,7 +80,7 @@ const CAPABILITIES: readonly {
     text: "Work on several projects at once. Each has its own machine, so they don't step on each other.",
     proof: (
       <>
-        <span className="bl">▸</span> 3 running · 2 ready
+        <span className="bl">▸</span> 2 running · 1 ready
       </>
     ),
   },

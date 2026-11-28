@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LiveLanding } from "../../landing/live-landing.tsx";
 
 const description =
-  "Describe an app and get verified code. Num1 builds it on its own cloud computer, runs your checks, tests it like a user, and hands back a pull request.";
+  "Describe an app and get verified code. Num1 builds it on its own cloud computer, runs your checks, can test it like a user, and hands back verified code, ready for a pull request.";
 
 // Only the front page carries the new name for now; the app, the docs and the dashboard keep
 // theirs until they are redrawn.
