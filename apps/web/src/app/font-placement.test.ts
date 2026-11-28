@@ -128,6 +128,16 @@ describe("font placement", () => {
     );
     const inGroup = (page: string) => page.startsWith(`${group}/`);
 
+    it("applies every face its layout loads", () => {
+      // A face loaded but never applied is downloaded for nothing, and the text it was for falls
+      // back without an error: its CSS variable has to be on the layout's wrapper.
+      const layout = readFileSync(join(group, "layout.tsx"), "utf8");
+      const loaded = [...layout.matchAll(/const (\w+) = \w+\(\{/g)].map(([, name]) => name);
+      expect(loaded.length).toBeGreaterThan(0);
+      for (const face of loaded)
+        expect(layout, `${face} is not applied`).toContain(`\${${face}.variable}`);
+    });
+
     it("knows which classes draw them", () => {
       // If this list ever comes back empty, the tests after it pass on everything.
       expect(classes).toEqual(expect.arrayContaining(expected));

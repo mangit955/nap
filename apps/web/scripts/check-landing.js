@@ -6,6 +6,8 @@
  * - nothing runs off the side of the page, and every heading fits its column;
  * - every heading on the page is set in the dot-matrix face (Doto), and the text in Geist Mono;
  * - the masthead's wordmark is square-celled (the grid did not collapse);
+ * - no text in the three showcase windows runs past its window's edge (the page clips overflow,
+ *   so the page-wide overflow check cannot see it);
  * - every in-page link leads to something on the page;
  * - every focus ring can be seen against the ground it is drawn on (3:1);
  * - every link and control gets its own clicks rather than a sibling laid over it.
@@ -22,10 +24,12 @@
     checks.push(name);
   };
   const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
-  const centre = (element) => {
-    const box = element.getBoundingClientRect();
-    return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-  };
+  // A link that wraps is two boxes; the centre of the box around both can be the paragraph
+  // between them. Each line's own box is tested, and a control must own every one.
+  const centres = (element) =>
+    [...element.getClientRects()]
+      .filter((box) => box.width > 0 && box.height > 0)
+      .map((box) => document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
   const owns = (element, hit) => hit !== null && (hit === element || element.contains(hit));
   await document.fonts.ready;
 
@@ -44,12 +48,30 @@
     check(getComputedStyle(text).fontFamily.includes("Geist Mono"), "text set in Geist Mono");
   }
 
+  // Below 860px the bar's links live only in the menu, so the menu must be there to open.
+  if (innerWidth < 860) {
+    const menu = page.querySelector(".n1-menu summary");
+    check(menu !== null && menu.getBoundingClientRect().width > 0, "the menu is offered");
+  }
+
   const cell = document.querySelector(".n1-wm i");
   const cellBox = cell.getBoundingClientRect();
   check(
     cellBox.width > 4 && Math.abs(cellBox.width - cellBox.height) < 0.5,
     "the wordmark's cells are square",
   );
+
+  for (const frame of page.querySelectorAll(".n1-status, .n1-sess, .n1-pw")) {
+    const edge = Math.min(frame.getBoundingClientRect().right, innerWidth) + 0.5;
+    for (const text of frame.querySelectorAll("*")) {
+      if (text.children.length > 0 || text.textContent.trim() === "") continue;
+      // The terminal and the cursor's tag overhang the desk on purpose, as in the mockup.
+      if (text.closest(".n1-term, .n1-cursor")) continue;
+      const box = text.getBoundingClientRect();
+      if (box.width === 0) continue;
+      check(box.right <= edge, `"${text.textContent.trim().slice(0, 24)}" fits its window`);
+    }
+  }
 
   for (const anchor of page.querySelectorAll('a[href^="#"]')) {
     const target = anchor.getAttribute("href").slice(1);
@@ -116,12 +138,13 @@
     control.scrollIntoView({ block: "center", behavior: "instant" });
     await settle();
     const name = (control.textContent || control.getAttribute("aria-label") || "").trim();
-    const hit = centre(control);
-    const over =
-      hit === null
-        ? "nothing"
-        : `<${hit.tagName.toLowerCase()} class="${hit.getAttribute("class")}">`;
-    check(owns(control, hit), `"${name.slice(0, 40)}" gets its own clicks (got ${over})`);
+    for (const hit of centres(control)) {
+      const over =
+        hit === null
+          ? "nothing"
+          : `<${hit.tagName.toLowerCase()} class="${hit.getAttribute("class")}">`;
+      check(owns(control, hit), `"${name.slice(0, 40)}" gets its own clicks (got ${over})`);
+    }
   }
 
   scrollTo({ top: 0, behavior: "instant" });

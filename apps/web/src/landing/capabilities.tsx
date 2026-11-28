@@ -6,8 +6,10 @@ import { SectionHead } from "./section-head.tsx";
 /**
  * What it does, as six capabilities with a line of proof each. Every one is a feature the product
  * has: a sandbox per task, the project's checks as the bar, "Test the app" with **Fix it**
- * (`docs/computer-use.md`), draft pull requests, `/num1` follow-ups on review, and several tasks
- * at once on machines of their own.
+ * (`docs/computer-use.md`), draft pull requests, follow-ups from review, and several tasks at
+ * once on machines of their own. The Review chip names no command: the mockup's `/num1` is not
+ * one the webhook answers to (`apps/api/src/github/webhook.ts` reads `/nap`), and a visitor who
+ * copied it would get nothing.
  */
 const CAPABILITIES: readonly {
   icon: PixelIcon;
@@ -67,7 +69,7 @@ const CAPABILITIES: readonly {
     text: "Comment on the pull request the way you always do. Approved follow-ups go to the same branch.",
     proof: (
       <>
-        <span className="bl">/num1</span> link the email to billing
+        <span className="bl">↻</span> follow-up pushed to the same PR
       </>
     ),
   },

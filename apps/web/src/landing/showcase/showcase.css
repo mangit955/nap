@@ -723,6 +723,17 @@
     .n1-pw {
       box-shadow: 6px 6px 0 var(--n1-blue);
     }
+    /* Below the mockup's narrowest render (390px) the ledger's own sidebar would push its three
+       stats past the window's edge at 360px, and the stage's tabs push REC past it at 320px. */
+    .n1-pw-app {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .n1-pw-app-side {
+      display: none;
+    }
+    .n1-comp-h span {
+      padding: 4px 7px;
+    }
   }
 
   /* Motion, compositor-only, and none of it under reduced motion (see `num1.css`). */
