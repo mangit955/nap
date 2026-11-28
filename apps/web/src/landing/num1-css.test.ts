@@ -69,13 +69,21 @@ describe("the front page's motion", () => {
   });
 
   it("transitions only opacity and transform", () => {
-    for (const rule of ALL.filter((each) => /\btransition:/.test(each.body))) {
-      const value = rule.body.match(/\btransition:([^;]*)/)?.[1] ?? "";
-      // Commas inside `cubic-bezier(…)` do not separate transitions.
-      for (const part of value.split(/,(?![^(]*\))/)) {
-        expect(["opacity", "transform"], `${rule.path}: ${rule.selector}`).toContain(
-          part.trim().split(/\s+/)[0],
-        );
+    // The shorthand names the property first in each comma-separated part; the longhand lists
+    // only properties. Commas inside `cubic-bezier(…)` do not separate transitions.
+    const named = (rule: (typeof ALL)[number]) => [
+      ...[...rule.body.matchAll(/(?:^|[;\s])transition\s*:([^;]*)/g)].flatMap(([, value = ""]) =>
+        value.split(/,(?![^(]*\))/).map((part) => part.trim().split(/\s+/)[0]),
+      ),
+      ...[...rule.body.matchAll(/transition-property\s*:([^;]*)/g)].flatMap(([, value = ""]) =>
+        value.split(",").map((part) => part.trim()),
+      ),
+    ];
+    const transitioned = ALL.filter((rule) => named(rule).length > 0);
+    expect(transitioned.length).toBeGreaterThan(2);
+    for (const rule of transitioned) {
+      for (const property of named(rule)) {
+        expect(["opacity", "transform"], `${rule.path}: ${rule.selector}`).toContain(property);
       }
     }
   });
