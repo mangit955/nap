@@ -4,7 +4,8 @@
  * layout, applies no stylesheet and does no hit-testing:
  *
  * - nothing runs off the side of the page, and every heading fits its column;
- * - every heading on the page is set in the dot-matrix face (Doto), and the text in Geist Mono;
+ * - every heading on the page is set in the dot-matrix face (Doto), and the text in Geist Mono,
+ *   and both faces actually loaded;
  * - the masthead's wordmark is square-celled (the grid did not collapse);
  * - no text in the three showcase windows runs past its window's edge (the page clips overflow,
  *   so the page-wide overflow check cannot see it);
@@ -38,6 +39,16 @@
   check(document.querySelectorAll("h1").length === 1, "one main heading");
   check(document.documentElement.scrollWidth <= innerWidth, "no horizontal page overflow");
 
+  // The computed family names the face whether or not it arrived, so ask the font set. Next adds
+  // a metric-matched fallback per face, named `… Fallback`, which "loads" from a local font, so it
+  // is not counted.
+  for (const face of ["Doto", "Geist Mono"]) {
+    const loaded = [...document.fonts].some((font) => {
+      const family = font.family.replaceAll('"', "");
+      return family.includes(face) && !family.includes("Fallback") && font.status === "loaded";
+    });
+    check(loaded, `${face} loaded`);
+  }
   for (const heading of document.querySelectorAll("main :is(h1, h2)")) {
     const box = heading.getBoundingClientRect();
     const name = heading.textContent;

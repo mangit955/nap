@@ -112,3 +112,26 @@ describe("the front page's focus ring", () => {
     expect(band?.body).toMatch(/outline-color:\s*var\(--n1-blue-hi\)/);
   });
 });
+
+describe("the front page's small text", () => {
+  const token = (name: string) =>
+    SHEETS[0]?.css.match(new RegExp(`--n1-${name}:\\s*(#[0-9a-f]{6})`))?.[1] ?? "";
+  const luminance = (hex: string) => {
+    const [r = 0, g = 0, b = 0] = [1, 3, 5].map((at) => {
+      const c = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a: string, b: string) => {
+    const [high = 0, low = 0] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (high + 0.05) / (low + 0.05);
+  };
+
+  // The labels, dates and captions are 10–12px, so the bar is WCAG's 4.5:1 for normal text, on
+  // every ground they are drawn on: the paper, its grid lines, the stage and the cards.
+  it.each(["paper", "grid-line", "paper-2", "card"])("reads at 4.5:1 or more on %s", (ground) => {
+    expect(token("ink-3")).toMatch(/^#/);
+    expect(contrast(token("ink-3"), token(ground))).toBeGreaterThanOrEqual(4.5);
+  });
+});

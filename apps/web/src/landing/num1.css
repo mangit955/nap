@@ -28,9 +28,9 @@ html:has(.num1) body {
     --n1-card: #fdfcf9;
     --n1-ink: #121110;
     --n1-ink-2: #514d46;
-    /* Darker than the mockup's #8b867c (3.2:1 on the paper) to give the small labels drawn in it
-       more contrast: 3.9:1. */
-    --n1-ink-3: #7d786e;
+    /* Darker than the mockup's #8b867c (3.2:1 on the paper): small labels are set in it, and small
+       text needs 4.5:1 on every ground it sits on, grid lines included (`num1-css.test.ts`). */
+    --n1-ink-3: #67625a;
     --n1-rule: #dcd8cc;
     --n1-grid-line: #e2ded3;
     --n1-blue: #2f45ff;

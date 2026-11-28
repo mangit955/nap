@@ -55,7 +55,7 @@ const CAPABILITIES: readonly {
     icon: "repo",
     label: "Repo",
     title: "Hand it your repo",
-    text: "Connect GitHub and give it a task. The verified result lands as a draft pull request against main.",
+    text: "Connect GitHub and give it a task. The verified result lands as a draft pull request against the branch you chose.",
     proof: (
       <>
         <span className="bl">◆</span> PR #214 · draft · verified
