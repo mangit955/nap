@@ -33,7 +33,8 @@ export function Hero() {
           <div>
             <p className="n1-sub">
               Num1 builds the frontend and the backend on its own cloud computer, runs your checks,
-              clicks through the app like a user, and hands back a pull request.
+              can click through the app like a user, and hands back verified code, ready for a pull
+              request.
             </p>
             <div className="n1-cta">
               <a href="/sign-up" className="n1-btn n1-btn-dark">
@@ -46,7 +47,7 @@ export function Hero() {
             <ul className="n1-meta">
               <li>Your checks decide</li>
               <li>Tests like a user</li>
-              <li>Ends in a draft PR</li>
+              <li>Ready for a draft PR</li>
             </ul>
           </div>
         </div>

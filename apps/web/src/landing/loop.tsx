@@ -10,9 +10,13 @@ const STEPS: readonly { icon: PixelIcon; title: string; text: string }[] = [
   { icon: "plan", title: "Plan", text: "Reads the repo and writes the steps down first." },
   { icon: "build", title: "Build", text: "Edits frontend and backend on its machine." },
   { icon: "check", title: "Check", text: "Runs your typecheck, tests and build." },
-  { icon: "look", title: "Look", text: "Opens the app in its browser and clicks through." },
+  {
+    icon: "look",
+    title: "Look",
+    text: "Opens the app in its browser and clicks through, when you ask.",
+  },
   { icon: "fix", title: "Fix", text: "Reads the failure and fixes the cause." },
-  { icon: "ship", title: "Ship", text: "Commits verified work and opens a draft PR." },
+  { icon: "ship", title: "Ship", text: "Commits verified work, ready for a draft PR." },
 ];
 
 const NOW: PixelIcon = "look";

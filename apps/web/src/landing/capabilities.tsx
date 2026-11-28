@@ -22,10 +22,10 @@ const CAPABILITIES: readonly {
     icon: "machine",
     label: "Sandbox",
     title: "It has its own computer",
-    text: "Every task runs on an isolated cloud machine with files, a terminal and a browser, so it keeps going after you close the tab.",
+    text: "Each project runs on an isolated cloud machine with files, a terminal and a browser, so it keeps going after you close the tab.",
     proof: (
       <>
-        <span className="bl">■</span> fresh machine per task
+        <span className="bl">■</span> own machine per project
       </>
     ),
   },
@@ -33,7 +33,7 @@ const CAPABILITIES: readonly {
     icon: "check",
     label: "Verify",
     title: "It checks its own work",
-    text: "Your project's typecheck, tests and build decide when a change is done. A failure goes back into the loop.",
+    text: "Your project's typecheck, tests and build decide when a change is done. A failure goes back into the loop for a fix.",
     proof: (
       <>
         <span className="ok">✓</span> typecheck · test · build
@@ -44,7 +44,7 @@ const CAPABILITIES: readonly {
     icon: "look",
     label: "Test",
     title: "It tests the app like a user",
-    text: "It writes down what should happen, clicks through the running app, and marks each step. Fix it sends failures back.",
+    text: "Ask it to test the app: it writes down what should happen, clicks through the running app, and marks each step. Fix it sends failures back.",
     proof: (
       <>
         <span className="ok">✓</span> 3 passed <span className="bad">✗</span> 1 failed
@@ -55,7 +55,7 @@ const CAPABILITIES: readonly {
     icon: "repo",
     label: "Repo",
     title: "Hand it your repo",
-    text: "Connect GitHub and give it a task. The verified result lands as a draft pull request against the branch you chose.",
+    text: "Connect GitHub and give it a task. Publish the verified result as a draft pull request against the branch you chose.",
     proof: (
       <>
         <span className="bl">◆</span> PR #214 · draft · verified
@@ -66,10 +66,10 @@ const CAPABILITIES: readonly {
     icon: "talk",
     label: "Review",
     title: "Review it like a teammate's",
-    text: "Ask for a change with a command in a pull request comment. Approved follow-ups go to the same branch.",
+    text: "Ask for a change with a command in a pull request comment, then approve it. The follow-up works on the same branch.",
     proof: (
       <>
-        <span className="bl">↻</span> follow-up pushed to the same PR
+        <span className="bl">↻</span> follow-up on the same branch
       </>
     ),
   },
@@ -77,7 +77,7 @@ const CAPABILITIES: readonly {
     icon: "many",
     label: "Parallel",
     title: "Hand it the backlog",
-    text: "Start several tasks at once. Each has its own machine, so they don't step on each other.",
+    text: "Work on several projects at once. Each has its own machine, so they don't step on each other.",
     proof: (
       <>
         <span className="bl">▸</span> 3 running · 2 ready
