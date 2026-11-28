@@ -218,7 +218,7 @@ export function ModelPicker({
             initialFocus={search}
             // On a phone the effort column goes under the list, as T3's does, rather than off the
             // screen to its side.
-            className="composer-surface quiet-popover nap-float flex max-h-[min(360px,var(--available-height))] overflow-hidden rounded-[12px] text-ink outline-none max-sm:max-h-[var(--available-height)] max-sm:max-w-[calc(100vw-16px)] max-sm:flex-col"
+            className="composer-surface glass-popover quiet-popover nap-float relative flex max-h-[min(360px,var(--available-height))] overflow-hidden rounded-[12px] text-ink outline-none max-sm:max-h-[var(--available-height)] max-sm:max-w-[calc(100vw-16px)] max-sm:flex-col"
             data-model-picker
           >
             <div className="flex min-h-0 max-sm:max-h-[240px]">
