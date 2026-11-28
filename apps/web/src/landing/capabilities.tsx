@@ -66,7 +66,7 @@ const CAPABILITIES: readonly {
     icon: "talk",
     label: "Review",
     title: "Review it like a teammate's",
-    text: "Comment on the pull request the way you always do. Approved follow-ups go to the same branch.",
+    text: "Ask for a change with a command in a pull request comment. Approved follow-ups go to the same branch.",
     proof: (
       <>
         <span className="bl">↻</span> follow-up pushed to the same PR

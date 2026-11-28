@@ -36,8 +36,10 @@ html:has(.num1) body {
     --n1-blue: #2f45ff;
     --n1-blue-hi: #6f80ff;
     --n1-blue-soft: #e6e9ff;
-    --n1-green: #16884a;
-    --n1-red: #cc3f2a;
+    /* The mockup's #16884a and #cc3f2a were 4.0:1 and 4.3:1 on the paper; both are drawn at 10–12px
+       (checks, "DONE", amounts), so they are darkened to clear 4.5:1 (`num1-css.test.ts`). */
+    --n1-green: #0f6e3b;
+    --n1-red: #b8361f;
     --n1-on-ink: #f4f1ea;
     --n1-dot: var(--font-doto), var(--font-geist-mono), monospace;
     --n1-mono: var(--font-geist-mono), ui-monospace, monospace;

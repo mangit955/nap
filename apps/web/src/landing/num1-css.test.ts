@@ -130,8 +130,24 @@ describe("the front page's small text", () => {
 
   // The labels, dates and captions are 10–12px, so the bar is WCAG's 4.5:1 for normal text, on
   // every ground they are drawn on: the paper, its grid lines, the stage and the cards.
-  it.each(["paper", "grid-line", "paper-2", "card"])("reads at 4.5:1 or more on %s", (ground) => {
-    expect(token("ink-3")).toMatch(/^#/);
-    expect(contrast(token("ink-3"), token(ground))).toBeGreaterThanOrEqual(4.5);
+  it.each(["paper", "grid-line", "paper-2", "card"])(
+    "grey reads at 4.5:1 or more on %s",
+    (ground) => {
+      expect(token("ink-3")).toMatch(/^#/);
+      expect(contrast(token("ink-3"), token(ground))).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+
+  // Green and red mark checks, "DONE" and amounts, all small, on the paper, the stage and cards.
+  it.each([
+    ["green", "paper"],
+    ["green", "paper-2"],
+    ["green", "card"],
+    ["red", "paper"],
+    ["red", "paper-2"],
+    ["red", "card"],
+  ])("%s reads at 4.5:1 or more on %s", (ink, ground) => {
+    expect(token(ink)).toMatch(/^#/);
+    expect(contrast(token(ink), token(ground))).toBeGreaterThanOrEqual(4.5);
   });
 });
