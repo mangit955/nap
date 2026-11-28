@@ -72,7 +72,7 @@ describe("the pile in the closing band", () => {
   });
 });
 
-describe("the placeholder mark", () => {
+describe("the mark", () => {
   it("draws light on an ink tile in the bar, and in the text colour elsewhere", () => {
     const tile = render(<Num1Mark tile />).container;
     expect(tile.querySelector(".n1-mark-tile path")).toHaveAttribute("fill", "#fff");
