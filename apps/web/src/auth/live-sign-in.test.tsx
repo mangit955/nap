@@ -410,8 +410,12 @@ describe("coming Back from the provider's page", () => {
    */
   it("gives the buttons back when the page is restored from the back/forward cache", async () => {
     ways.socialProviders = ["github"];
-    // Leaving for the provider never resolves, as far as the page can tell.
-    signInSocial.mockReturnValue(new Promise(() => {}));
+    // What the client answers once it has sent the browser to the provider: a success, after
+    // which the page holds the button down for the navigation.
+    signInSocial.mockResolvedValue({
+      data: { url: "https://provider.example/authorize", redirect: true },
+      error: null,
+    });
     await renderReady(<LiveSignIn />);
 
     fireEvent.click(await screen.findByRole("button", { name: "Continue with GitHub" }));

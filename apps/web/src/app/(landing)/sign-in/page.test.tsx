@@ -13,8 +13,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * than its content, so it is found by role and matched on what it says.
  */
 
+const replace = vi.fn();
+const useSession = vi.fn();
+
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace, refresh: vi.fn() }),
 }));
 
 vi.mock("../../../auth/client.ts", () => ({
@@ -22,7 +25,7 @@ vi.mock("../../../auth/client.ts", () => ({
   AFTER_DEMO_SIGN_IN: "/dashboard",
   returnTo: (path: string) => path,
   authClient: {
-    useSession: () => ({ data: null, isPending: false }),
+    useSession: () => useSession(),
     getSession: vi.fn(),
     signIn: { email: vi.fn(), social: vi.fn(), anonymous: vi.fn() },
     signUp: { email: vi.fn() },
@@ -47,7 +50,19 @@ function notice() {
   return screen.getByRole("status");
 }
 
+/** Every code with its own copy, and one without. */
+const CODES = [
+  "account_not_linked",
+  "state_mismatch",
+  "state_not_found",
+  "state_invalid",
+  "access_denied",
+  "something_new",
+];
+
 beforeEach(() => {
+  vi.clearAllMocks();
+  useSession.mockReturnValue({ data: null, isPending: false });
   window.history.replaceState(null, "", "/sign-in");
 });
 
@@ -69,11 +84,13 @@ describe("/sign-in after a refused social sign-in", () => {
     },
   );
 
-  it("says a cancelled sign-in was cancelled, not that it failed", async () => {
-    // What the provider sends back when the person presses Cancel on its consent screen.
+  it("says a denied sign-in was declined, without claiming the person cancelled it", async () => {
+    // The provider sends this when the person presses Cancel on its consent screen, and also
+    // when it denies the request itself.
     await renderWith({ error: "access_denied" });
 
-    expect(notice()).toHaveTextContent(/cancelled/i);
+    expect(notice()).toHaveTextContent(/declined/i);
+    expect(notice().textContent).not.toMatch(/you cancel/i);
   });
 
   it("gives an unknown code the generic notice without echoing it", async () => {
@@ -83,25 +100,45 @@ describe("/sign-in after a refused social sign-in", () => {
     expect(notice().textContent).not.toMatch(/unable_to_get_user_info|provider said no/);
   });
 
-  it("does not name a provider it cannot know", async () => {
+  it.each(CODES)("does not name a provider it cannot know, for %s", async (code) => {
     // The redirect carries no provider, and either one could have sent it.
-    await renderWith({ error: "something_new" });
+    await renderWith({ error: code });
 
     expect(notice().textContent).not.toMatch(/google|github/i);
   });
 
-  it.each(["account_not_linked", "state_mismatch", "access_denied", "something_new"])(
-    "does not blame the password for %s",
-    async (code) => {
-      // The password was never asked for. Telling somebody it was wrong sends them off to reset
-      // one that was fine.
-      await renderWith({ error: code });
+  it("keeps a guest on the page long enough to read it", async () => {
+    // Only a guest who came to upgrade can press Google or GitHub, and the error redirect drops
+    // `upgrade=1`. Without this the guest's session sent them on to the dashboard at once.
+    useSession.mockReturnValue({
+      data: { user: { id: "g1", isAnonymous: true } },
+      isPending: false,
+    });
+    await renderWith({ error: "account_not_linked" });
 
-      expect(notice().textContent).not.toMatch(
-        /(wrong|incorrect|invalid) password|password.*(wrong|incorrect|didn't match)/i,
-      );
-    },
-  );
+    expect(notice()).toHaveTextContent(/an account with this email already exists/i);
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("still sends on somebody signed in for real", async () => {
+    useSession.mockReturnValue({
+      data: { user: { id: "u1", isAnonymous: false } },
+      isPending: false,
+    });
+    render(await Page({ searchParams: Promise.resolve({ error: "state_mismatch" }) }));
+
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/dashboard"));
+  });
+
+  it.each(CODES)("does not blame the password for %s", async (code) => {
+    // The password was never asked for. Telling somebody it was wrong sends them off to reset
+    // one that was fine.
+    await renderWith({ error: code });
+
+    expect(notice().textContent).not.toMatch(
+      /(wrong|incorrect|invalid) password|password.*(wrong|incorrect|didn't match)/i,
+    );
+  });
 
   it("shows no notice when there is no code", async () => {
     await renderWith({});

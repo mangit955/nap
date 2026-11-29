@@ -212,13 +212,14 @@ const SIGN_IN_COPY = new Map<string, SignInFailureCopy>([
   ["state_mismatch", STATE_LOST],
   ["state_not_found", STATE_LOST],
   ["state_invalid", STATE_LOST],
-  // Sent by the provider itself, when the person pressed Cancel on its consent screen. Nothing
-  // failed, so nothing is said to have.
+  // Passed through from the provider. Usually the person pressed Cancel on its consent screen,
+  // but the provider can also deny the request itself, so this neither says they cancelled nor
+  // blames them for it.
   [
     "access_denied",
     {
-      title: "Sign-in was cancelled.",
-      action: "Choose a way to sign in whenever you're ready.",
+      title: "The sign-in was declined before it finished.",
+      action: "If you didn't mean to stop, try again.",
     },
   ],
 ]);

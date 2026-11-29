@@ -21,6 +21,7 @@ export default async function Page({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const params = await searchParams;
+  const refused = signInErrorNotice(params[SIGN_IN_ERROR_PARAM]);
 
   // The front page offers signing up and signing in as separate things, so the page has to open
   // on the one that was asked for — a Sign up button landing on a sign-in form is a small lie,
@@ -29,11 +30,13 @@ export default async function Page({
     <LiveSignIn
       // The refusal first: it is about the click that just happened, and the API's error redirect
       // never carries `expired` anyway.
-      notice={
-        signInErrorNotice(params[SIGN_IN_ERROR_PARAM]) ?? expiredNotice(params[EXPIRED_PARAM])
-      }
+      notice={refused ?? expiredNotice(params[EXPIRED_PARAM])}
       initialMode={params.mode === "sign-up" ? "sign-up" : "sign-in"}
-      upgrade={params.upgrade === "1"}
+      // A refusal keeps a guest here as `upgrade=1` does. A guest can only have pressed Google or
+      // GitHub on the upgrade page, since this one otherwise sends them back to their trial, and
+      // the error redirect drops the parameter. Without this the guest's session moved them on
+      // to the dashboard before the notice could be read.
+      upgrade={params.upgrade === "1" || refused !== undefined}
     />
   );
 }
