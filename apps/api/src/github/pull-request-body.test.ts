@@ -275,9 +275,12 @@ describe("redactSecrets", () => {
     const smallText = input(2 * PULL_REQUEST_BODY_LIMIT);
     const largeText = input(8 * PULL_REQUEST_BODY_LIMIT);
     const small = Math.min(cpu(smallText), cpu(smallText), cpu(smallText));
-    let large = cpu(largeText);
-    for (let retry = 0; retry < 2 && large / small >= SUPERLINEAR && large < 1_000_000; retry++)
-      large = Math.min(large, cpu(largeText));
+    let latest = cpu(largeText);
+    let large = latest;
+    for (let retry = 0; retry < 2 && large / small >= SUPERLINEAR && latest < 1_000_000; retry++) {
+      latest = cpu(largeText);
+      large = Math.min(large, latest);
+    }
     return large / small;
   }
   /** Halfway between linear and quadratic, on the ratio's own scale: the square root of 4 × 16. */
