@@ -116,8 +116,8 @@ export function createR2Client(config: R2Config, transport: R2Transport = {}): R
       secretAccessKey: config.secretAccessKey,
     },
     // R2 never answers `100 Continue`. Asked for one, as the SDK does for any body of 2 MiB or
-    // more, the handler holds the body back for as long as the request's ceiling, and the idle
-    // limit ends the attempt first: no large snapshot would ever be stored.
+    // more, the handler holds the body back for as long as the request's ceiling, so the attempt
+    // times out before any of the body is sent: no large snapshot would ever be stored.
     expectContinueHeader: false,
     requestHandler: {
       connectionTimeout: timeouts.connectMs,
@@ -137,11 +137,12 @@ export function createR2Client(config: R2Config, transport: R2Transport = {}): R
       });
     },
     async get(key) {
-      // Every limit in the handler ends when the response's headers arrive, the idle one
-      // included (above six seconds it is armed three seconds late, and the headers cancel it
-      // first). A body that stops coming is ended here, on the same ceiling an upload of that
-      // size would get. The read is raced rather than only aborted, because on Bun 1.3.13 the
-      // abort does not reach a response already streaming, and the read would still wait.
+      // The handler's limits end when the response's headers arrive. The idle one survives only
+      // where it was armed before them, and it is armed three seconds late above six seconds
+      // and never fires on Bun 1.3.13. A body that stops coming is ended here, on the same
+      // ceiling an upload of that size would get. The read is raced rather than only aborted,
+      // because on Bun 1.3.13 the abort does not reach a response already streaming, and the
+      // read would still wait.
       const abort = new AbortController();
       const response = await client.send(
         new GetObjectCommand({ Bucket: config.bucket, Key: key }),
