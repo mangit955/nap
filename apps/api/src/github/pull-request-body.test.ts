@@ -235,40 +235,55 @@ describe("redactSecrets", () => {
   });
 
   /**
-   * How much longer redacting the inputs takes at four times their size: about 4 when linear, 16
-   * when quadratic. A ratio, not a time, because a fixed bound here failed full local runs at 1.6 s
-   * while one run alone took 0.8 s. Counted in this process's CPU time rather than wall time: on a
-   * machine with more work than cores, a longer run is descheduled more often than a short one, so
-   * wall time inflates the ratio itself. Each input counts its fastest of three tries at each size,
-   * taken in turn, so a pause for garbage collection lands on one try and is dropped.
+   * How much longer redacting an input takes at four times its size, from two to eight times the
+   * longest description: about 4 when linear, 16 when quadratic. Each input is judged on its own,
+   * so one that turns quadratic cannot hide behind the cost of the rest.
+   *
+   * A ratio, not a time, because a fixed bound here failed full local runs at 1.6 s while one run
+   * alone took 0.8 s. Counted in this thread's CPU time rather than wall time: on a machine with
+   * more work than cores, a longer run is descheduled more often than a short one, so wall time
+   * inflates the ratio itself. An input over the bound is measured again, up to three tries, and
+   * keeps its fastest time at each size, so a pause for garbage collection does not count against
+   * it; one that really is quadratic is over the bound on every try.
    */
-  function growth(inputs: ((size: number) => string)[]): number {
-    /** The CPU microseconds this process spends redacting `text`. */
+  function growth(input: (size: number) => string): number {
+    /**
+     * The CPU microseconds this thread spends redacting `text` once. The call is repeated until
+     * 5 ms have been spent, since a small input can take tens of microseconds, too close to the
+     * clock's resolution for a ratio between two of them to mean anything.
+     */
     const cpu = (text: string) => {
-      const started = process.cpuUsage();
-      redactSecrets(text);
-      const spent = process.cpuUsage(started);
-      return spent.user + spent.system;
+      const started = process.threadCpuUsage();
+      let calls = 0;
+      let spent = 0;
+      do {
+        redactSecrets(text);
+        calls += 1;
+        const used = process.threadCpuUsage(started);
+        spent = used.user + used.system;
+      } while (spent < 5_000);
+      return spent / calls;
     };
-    let small = 0;
-    let large = 0;
-    for (const input of inputs) {
-      const smallText = input(PULL_REQUEST_BODY_LIMIT / 2);
-      const largeText = input(2 * PULL_REQUEST_BODY_LIMIT);
-      let smallest = Infinity;
-      let largest = Infinity;
-      for (let attempt = 0; attempt < 3; attempt++) {
-        smallest = Math.min(smallest, cpu(smallText));
-        largest = Math.min(largest, cpu(largeText));
-      }
-      small += smallest;
-      large += largest;
+    const smallText = input(2 * PULL_REQUEST_BODY_LIMIT);
+    const largeText = input(8 * PULL_REQUEST_BODY_LIMIT);
+    let small = cpu(smallText);
+    let large = cpu(largeText);
+    for (let retry = 0; retry < 2 && large / small >= SUPERLINEAR; retry++) {
+      small = Math.min(small, cpu(smallText));
+      large = Math.min(large, cpu(largeText));
     }
     return large / small;
   }
   /** Halfway between linear and quadratic, on the ratio's own scale: the square root of 4 × 16. */
   const SUPERLINEAR = 8;
   const repeated = (unit: string) => (size: number) => unit.repeat(Math.ceil(size / unit.length));
+  /** Every input whose cost grew faster than linear, with how much, so a failure names it. */
+  const superlinear = (inputs: Record<string, (size: number) => string>) =>
+    Object.fromEntries(
+      Object.entries(inputs)
+        .map(([name, input]) => [name, growth(input)] as const)
+        .filter(([, ratio]) => ratio >= SUPERLINEAR),
+    );
 
   it("takes linear time on output built to make a pattern backtrack", () => {
     // Quadratic before: 64 KiB of `a.` took about five seconds, all of it on the event loop.
@@ -291,21 +306,23 @@ describe("redactSecrets", () => {
       "PASSWORD=${",
       "token=${a",
     ];
-    expect(growth(units.map(repeated))).toBeLessThan(SUPERLINEAR);
+    expect(superlinear(Object.fromEntries(units.map((unit) => [unit, repeated(unit)])))).toEqual(
+      {},
+    );
   });
 
   it("takes linear time when the last character decides every value before it", () => {
     // Each was quadratic or worse before: one long value or line judged again from every name in
     // it. Blanks after `token: a` took 11 s on one description; the others took seconds at 8x.
     expect(
-      growth([
-        (size) => `token: a${" ".repeat(size)}x`,
-        (size) => `password: hunter2${"\t".repeat(size)}#x`,
-        repeated("token: a # "),
-        (size) => `${repeated("token=")(size)}x(`,
-        (size) => `${repeated("token:")(size)}(`,
-      ]),
-    ).toBeLessThan(SUPERLINEAR);
+      superlinear({
+        "blanks after a value": (size) => `token: a${" ".repeat(size)}x`,
+        "tabs before a comment": (size) => `password: hunter2${"\t".repeat(size)}#x`,
+        "values with comments": repeated("token: a # "),
+        "names before a call": (size) => `${repeated("token=")(size)}x(`,
+        "colons before a call": (size) => `${repeated("token:")(size)}(`,
+      }),
+    ).toEqual({});
   });
 
   it("still finds a credential passed into a call", () => {
