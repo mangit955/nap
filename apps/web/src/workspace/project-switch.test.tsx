@@ -682,6 +682,46 @@ describe("entering from the dashboard", () => {
     expect(screen.getByRole("button", { name: toggle })).toBeVisible();
   });
 
+  it("starts closed whatever an earlier start left open, and keeps this start's opening to itself", async () => {
+    // An earlier start opened the panel, or a build from before the panel started closed saved
+    // it open under the starting view's scope.
+    localStorage.setItem(
+      "nap.right-panel.v1:starting",
+      JSON.stringify({ version: 1, tabs: [{ kind: "preview" }], active: "preview", open: true }),
+    );
+    const start = beginStart({ push: vi.fn() }, { ownerId: "owner", prompt: { text: "Pomodoro" } });
+    const view = render(entry());
+    expect(await conversation().findByText("Pomodoro")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Show right panel" })).toBeVisible();
+
+    handOffStartedPrompt({
+      projectId: PROJECT_A,
+      sessionId: SESSION_ID,
+      requestId: ALPHA_REQUEST,
+      text: "Pomodoro",
+    });
+    act(() => start.started(PROJECT_A));
+    await waitFor(() => expect(window.location.pathname).toBe(`/p/${PROJECT_A}`));
+    followAddress(view);
+    expect(await screen.findByText("Alpha board")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Show right panel" })).toBeVisible();
+    view.unmount();
+
+    // Opened during one start, it opens that project, and the next start still begins closed.
+    localStorage.clear();
+    const next = beginStart({ push: vi.fn() }, { ownerId: "owner", prompt: { text: "Opened" } });
+    const second = render(entry());
+    expect(await conversation().findByText("Opened")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Show right panel" }));
+    act(() => next.failed("No room."));
+    await waitFor(() => expect(routerReplace).toHaveBeenCalledWith("/dashboard"));
+    second.unmount();
+    beginStart({ push: vi.fn() }, { ownerId: "owner", prompt: { text: "Third" } });
+    render(entry());
+    expect(await conversation().findByText("Third")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Show right panel" })).toBeVisible();
+  });
+
   it("keeps the conversation's lane clear of the details card from the start, as the project does", async () => {
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1400);
     vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(900);
@@ -714,7 +754,6 @@ describe("entering from the dashboard", () => {
     act(() => start.failed("No room."));
     await waitFor(() => expect(routerReplace).toHaveBeenCalledWith("/dashboard"));
     view.unmount();
-    localStorage.removeItem("nap.right-panel.v1:starting");
 
     openProject({ push: vi.fn() }, PROJECT_A);
     render(entry());
@@ -757,7 +796,7 @@ describe("entering from the dashboard", () => {
       removeEventListener: vi.fn(),
       dispatchEvent: () => true,
     }));
-    // Somebody once opened the panel while a project was starting; that layout is kept.
+    // Saved open under the starting view's scope by an earlier build.
     localStorage.setItem(
       "nap.right-panel.v1:starting",
       JSON.stringify({ version: 1, tabs: [{ kind: "preview" }], active: "preview", open: true }),
@@ -769,10 +808,11 @@ describe("entering from the dashboard", () => {
     await waitFor(() => expect(screen.getByRole("region", { name: "Conversation" })).toBeVisible());
     expect(screen.queryByRole("dialog", { name: "Right panel" })).toBeNull();
 
-    // Asked for, it opens; the asking is this start's alone.
+    // Asked for, it opens; the asking is this start's alone, and nothing is saved for the next.
+    localStorage.removeItem("nap.right-panel.v1:starting");
     fireEvent.click(screen.getByRole("button", { name: "Show right panel" }));
     expect(await screen.findByRole("dialog", { name: "Right panel" })).toBeVisible();
-    expect(localStorage.getItem("nap.right-panel.v1:starting")).toContain('"open":true');
+    expect(localStorage.getItem("nap.right-panel.v1:starting")).toBeNull();
   });
 
   it("leaves an address the person has already moved to alone when the project arrives", async () => {

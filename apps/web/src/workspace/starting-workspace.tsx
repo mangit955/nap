@@ -24,22 +24,12 @@ const NOTHING_YET = <div className="t3-panel-empty">Your project is starting.</d
  */
 export function StartingWorkspace({ prompt }: { prompt: StartingPrompt | null }) {
   const narrow = useNarrowPanel();
-  // Its own scope: the project's layout is keyed by an id that does not exist yet.
-  const panels = usePanelLayout("starting");
+  // Its own scope, because the project's layout is keyed by an id that does not exist yet. Never
+  // saved: every start would share it, so one start's open panel would open all the later ones.
+  // Each start begins closed, and what this one opens goes to its project through the hand-over.
+  const controller = usePanelLayout("starting", { remembered: false });
   const [maximized, setMaximized] = useState(false);
-  // Never over the prompt on a narrow screen, where the panel covers the conversation: the prompt
-  // is the one thing this page has to show, and the layout saved here is shared by every start.
-  // There it opens only when asked, and the asking is not saved for the next start.
-  const [narrowOpen, setNarrowOpen] = useState(false);
-  const panelOpen = narrow ? narrowOpen : panels.layout.open;
-  const controller = narrow
-    ? {
-        ...panels,
-        layout: { ...panels.layout, open: narrowOpen },
-        toggle: () => setNarrowOpen((open) => !open),
-        hide: () => setNarrowOpen(false),
-      }
-    : panels;
+  const panelOpen = controller.layout.open;
   const chatHidden = panelOpen && (maximized || narrow);
   // What is on screen as this view gives way is what the project's workspace opens with.
   const shown = useRef(controller.layout);

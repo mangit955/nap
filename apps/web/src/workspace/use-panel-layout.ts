@@ -47,13 +47,16 @@ function read(key: string): PanelLayout | undefined {
  * the starting view when `takesHandOver`, or this hook's own layout when only its scope changed
  * (a project's session arriving). Restored in a layout effect, so no frame paints a layout that
  * is replaced at once.
+ *
+ * `remembered: false` keeps the layout for this mount only, neither read nor written: the starting
+ * view's scope is shared by every start, so a panel saved open there opened every later one.
  */
-export function usePanelLayout(scope: string, { takesHandOver = false } = {}) {
+export function usePanelLayout(scope: string, { takesHandOver = false, remembered = true } = {}) {
   const key = `nap.right-panel.v1:${scope}`;
   const [saved, setSaved] = useState({ key, ready: false, layout: DEFAULT_PANEL_LAYOUT });
   const layout = saved.layout;
   useLayoutEffect(() => {
-    const own = read(key);
+    const own = remembered ? read(key) : undefined;
     const given = takesHandOver ? handedOver : undefined;
     if (given) handedOver = undefined;
     setSaved((current) => ({
@@ -61,15 +64,15 @@ export function usePanelLayout(scope: string, { takesHandOver = false } = {}) {
       ready: true,
       layout: own ?? (current.ready ? current.layout : (given ?? DEFAULT_PANEL_LAYOUT)),
     }));
-  }, [key, takesHandOver]);
+  }, [key, takesHandOver, remembered]);
   useEffect(() => {
-    if (!saved.ready || saved.key !== key) return;
+    if (!remembered || !saved.ready || saved.key !== key) return;
     try {
       localStorage.setItem(key, JSON.stringify(saved.layout));
     } catch {
       /* Storage is optional. */
     }
-  }, [key, saved]);
+  }, [key, saved, remembered]);
   const update = useCallback(
     (change: (current: PanelLayout) => PanelLayout) => {
       setSaved((current) => ({
