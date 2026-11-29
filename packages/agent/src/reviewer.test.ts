@@ -189,7 +189,13 @@ describe("judge", () => {
   it("keeps an unreadable report as a note that blocks nothing", () => {
     const verdict = judge("Looks broken to me.", ran);
     expect(verdict).toMatchObject({ status: "completed", blocking: [] });
-    expect(verdict.notes[0]?.summary).toBe("Looks broken to me.");
+    expect(verdict.notes).toEqual([
+      {
+        summary: "The report as the reviewer wrote it:",
+        command: null,
+        observed: "Looks broken to me.",
+      },
+    ]);
     expect(verdict.failure).toMatch(/could not be read/);
   });
 

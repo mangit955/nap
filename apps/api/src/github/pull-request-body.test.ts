@@ -26,7 +26,25 @@ const review = (outcome: VerifiedCheck["outcome"], output: string | null): Verif
   output,
 });
 const passedTests: VerifiedCheck = { name: "test", outcome: "passed", output: null };
-const body = (events: NapEvent[]) => pullRequestBody({ jobId: JOB, verifiedSha: SHA, events });
+/** Secrets shaped like no token and named like nothing secret: pattern redaction sees neither. */
+const OPAQUE = fake("q8Zr2v", "Lx0WmT", "4nYc7HbK");
+const OPAQUE_TOO = fake("P3fJ9s", "Qa1VdE", "6uGk");
+const body = (events: NapEvent[], visibility: "public" | "private" = "private") =>
+  pullRequestBody({ jobId: JOB, verifiedSha: SHA, events, visibility });
+
+/** A passed review carrying its findings as structure, as one written since they were. */
+function structured(findings: NonNullable<VerifiedCheck["findings"]>): VerifiedCheck {
+  const output = findings
+    .map((finding) =>
+      [
+        `- ${finding.summary}`,
+        ...(finding.command === null ? [] : [`  \`${finding.command}\` printed:`]),
+        ...(finding.observed === null ? [] : [`    ${finding.observed}`]),
+      ].join("\n"),
+    )
+    .join("\n\n");
+  return { name: "review", outcome: "passed", output, findings };
+}
 
 describe("pullRequestBody", () => {
   it("is today's fixed text when the job has no review, or a review with no notes", () => {
@@ -104,6 +122,80 @@ describe("pullRequestBody", () => {
       const cut = [...notes].length - [...shown].length;
       expect(text).toContain(`${cut} characters of the notes are not shown`);
     }
+  });
+
+  it("on a public repository, shows what the reviewer said, and neither what it ran nor what that printed", () => {
+    // Shaped like no token and named like no secret: pattern redaction cannot see either.
+    const printed = OPAQUE;
+    const inCommand = OPAQUE_TOO;
+    const check = structured([
+      {
+        summary: "The fixture's credential is committed.",
+        command: `SEED=${inCommand} curl -s localhost:3000/health`,
+        observed: `deploy ${printed}`,
+      },
+      { summary: "The README still names the old flag.", command: null, observed: null },
+    ]);
+    const text = body([completed([passedTests, check])], "public");
+    expect(text).not.toContain(printed);
+    expect(text).not.toContain(inCommand);
+    expect(text).not.toContain("curl");
+    expect(shownNotes(text)).toBe(
+      "- The fixture's credential is committed.\n\n- The README still names the old flag.",
+    );
+  });
+
+  it("on a public repository, does not show a report that could not be read", () => {
+    // Most often broken JSON, holding every command the reviewer ran and what it printed.
+    const raw = `{"problems":[{"summary":"s","command":"cat .env","observed":"DEPLOY ${OPAQUE}\n`;
+    const check = structured([
+      {
+        summary: "The review did not finish cleanly:",
+        command: null,
+        // A provider's error can echo what a tool printed.
+        observed: `400: tool result rejected: DEPLOY ${OPAQUE_TOO}`,
+      },
+      { summary: "The report as the reviewer wrote it:", command: null, observed: raw },
+    ]);
+    const text = body([completed([check])], "public");
+    expect(text).not.toContain(OPAQUE);
+    expect(text).not.toContain("cat .env");
+    expect(text).not.toContain(OPAQUE_TOO);
+    expect(shownNotes(text)).toBe(
+      "- The review did not finish cleanly:\n\n- The report as the reviewer wrote it:",
+    );
+    expect(body([completed([check])], "private")).toContain(OPAQUE);
+  });
+
+  it("on a public repository, still redacts a secret the reviewer's own summary quotes", () => {
+    const shaped = fake("ghp_", "0123456789abcdefghij", "ABCDEFGHIJ012345");
+    const check = structured([
+      { summary: `The token ${shaped} is committed.`, command: "git log -p", observed: "x" },
+    ]);
+    expect(body([completed([check])], "public")).not.toContain(shaped);
+  });
+
+  it("on a private repository, shows what the reviewer ran and what it printed, still redacted", () => {
+    const printed = OPAQUE;
+    const shaped = fake("ghp_", "0123456789abcdefghij", "ABCDEFGHIJ012345");
+    const check = structured([
+      {
+        summary: "Still in history.",
+        command: `git push https://${shaped}@github.com/a/b`,
+        observed: `${printed} ${shaped}`,
+      },
+    ]);
+    const text = body([completed([check])], "private");
+    expect(text).toContain(printed);
+    expect(text).toContain("printed:");
+    expect(text).toContain("git push https://<redacted>@github.com/a/b");
+    expect(text).not.toContain(shaped);
+  });
+
+  it("on a public repository, shows no notes from a review recorded before findings had structure", () => {
+    // Its notes are one string, and what a command printed cannot be told apart from the rest.
+    const old = review("passed", `- Still in history:\n  \`git log -p\` printed:\n    ${OPAQUE}`);
+    expect(body([completed([old])], "public")).toBe(TODAY);
   });
 
   it("shows nothing for a review that failed, even in the last verification", () => {

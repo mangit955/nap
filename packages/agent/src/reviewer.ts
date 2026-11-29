@@ -237,10 +237,12 @@ export function judge(
         text.trim() === ""
           ? []
           : [
+              // Quoted as `observed`, not as a summary: an unreadable report is most often broken
+              // JSON, which still holds every command the reviewer ran and what it printed.
               {
-                summary: text.trim().slice(0, UNREADABLE_REPORT_CHARS),
+                summary: "The report as the reviewer wrote it:",
                 command: null,
-                observed: null,
+                observed: text.trim().slice(0, UNREADABLE_REPORT_CHARS),
               },
             ],
       failure: "The reviewer's report could not be read, so nothing it said can block.",

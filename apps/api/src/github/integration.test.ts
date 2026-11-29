@@ -54,6 +54,8 @@ class GitHubTransport {
   permission = { permission: "write", user: { id: 7, login: "owner" } };
   repositoryId = repository.id;
   fullName = repository.fullName;
+  /** The visibility GitHub reports for the repository now, whatever the saved binding says. */
+  isPrivate = true;
   pullRequests: Pull[] = [];
   /** Repositories selected after the fixture's own, in the order GitHub lists them. */
   selection: string[] = [];
@@ -114,7 +116,7 @@ class GitHubTransport {
         id: this.repositoryId,
         full_name: this.fullName,
         default_branch: "main",
-        private: true,
+        private: this.isPrivate,
         archived: false,
         disabled: false,
       });
@@ -542,6 +544,37 @@ describe("verified PR publication", () => {
     expect(await publish(f)).toMatchObject({ ok: true });
     expect(createdBody(f)).toContain("- Git is not installed, so the push was not tried.");
     expect(createdBody(f)).toContain(`Verified commit: ${SHA}`);
+  });
+
+  it("leaves what the reviewer ran and printed off the pull request of a repository public when it opens", async () => {
+    // Put together at run time, so secret scanners do not read the fixture as a leak.
+    const secret = ["q8Zr2v", "Lx0WmT", "4nYc7HbK"].join("");
+    const review = {
+      name: "review",
+      outcome: "passed",
+      output: `- The fixture's credential is committed.\n  \`cat .env\` printed:\n    DEPLOY ${secret}`,
+      findings: [
+        {
+          summary: "The fixture's credential is committed.",
+          command: "cat .env",
+          observed: `DEPLOY ${secret}`,
+        },
+      ],
+    } satisfies VerifiedCheck;
+    for (const isPrivate of [false, true]) {
+      const f = await fixture();
+      // Changed while the branch is pushed: the body follows what GitHub says when the pull request
+      // is opened, not what it said when publishing began.
+      f.transport.isPrivate = !isPrivate;
+      f.broker.afterPush = () => {
+        f.transport.isPrivate = isPrivate;
+      };
+      await verified(f, [{ name: "test", outcome: "passed", output: null }, review]);
+      expect(await publish(f)).toMatchObject({ ok: true });
+      expect(createdBody(f)).toContain("- The fixture's credential is committed.");
+      if (isPrivate) expect(createdBody(f)).toContain(secret);
+      else expect(createdBody(f)).not.toContain(secret);
+    }
   });
 
   it("keeps a successful push when PR creation fails, then adopts an existing PR on retry", async () => {

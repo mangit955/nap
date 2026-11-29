@@ -161,19 +161,34 @@ export function reviewCheck(result: ReviewResult): {
   check: VerifiedCheck;
   failure: CheckFailure | null;
 } {
-  const notes = [
-    ...(result.failure === null ? [] : [`The review did not finish cleanly: ${result.failure}`]),
-    ...result.notes.map(renderFinding),
-  ];
-  if (result.blocking.length === 0)
+  if (result.blocking.length === 0) {
+    const notes: ReviewFinding[] = [
+      ...(result.failure === null
+        ? []
+        : [
+            // Quoted, not summarised: it can be a provider's or the sandbox's own error message,
+            // which may echo a tool result back, and a public pull request shows no quotes.
+            {
+              summary: "The review did not finish cleanly:",
+              command: null,
+              observed: result.failure,
+            },
+          ]),
+      ...result.notes,
+    ];
     return {
-      check: {
-        name: REVIEW_CHECK_NAME,
-        outcome: "passed",
-        output: notes.length === 0 ? null : notes.join("\n\n"),
-      },
+      check:
+        notes.length === 0
+          ? { name: REVIEW_CHECK_NAME, outcome: "passed", output: null }
+          : {
+              name: REVIEW_CHECK_NAME,
+              outcome: "passed",
+              output: notes.map(renderFinding).join("\n\n"),
+              findings: notes,
+            },
       failure: null,
     };
+  }
 
   const output = result.blocking.map(renderFinding).join("\n\n");
   const count = result.blocking.length;
@@ -189,10 +204,10 @@ export function reviewCheck(result: ReviewResult): {
 
 /** One finding as a person, or the agent, reads it: what is wrong, and the evidence. */
 export function renderFinding(finding: ReviewFinding): string {
-  if (finding.command === null) return `- ${finding.summary}`;
+  if (finding.command === null && finding.observed === null) return `- ${finding.summary}`;
   return [
     `- ${finding.summary}`,
-    `  \`${finding.command}\` printed:`,
+    ...(finding.command === null ? [] : [`  \`${finding.command}\` printed:`]),
     ...(finding.observed ?? "").split("\n").map((line) => `    ${line}`),
   ].join("\n");
 }

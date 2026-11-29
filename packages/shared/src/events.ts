@@ -124,6 +124,15 @@ export type JobOutcome = z.infer<typeof JobOutcomeSchema>;
 export const PromptSourceSchema = z.enum(["user", "verification", "test"]);
 export type PromptSource = z.infer<typeof PromptSourceSchema>;
 
+/** One thing a review found: what is wrong, and the command that shows it with what it printed. */
+export const ReviewFindingSchema = z.strictObject({
+  summary: z.string(),
+  /** The command the reviewer says shows it, exactly as it ran it. `null` for a note. */
+  command: z.string().nullable(),
+  /** What that command printed that shows it, quoted. `null` for a note. */
+  observed: z.string().nullable(),
+});
+
 /**
  * One check as verification found it.
  *
@@ -138,6 +147,12 @@ export const VerifiedCheckSchema = z.strictObject({
   name: z.string().min(1),
   outcome: CheckOutcomeSchema,
   output: z.string().nullable(),
+  /**
+   * A `review`'s findings, the same ones `output` renders, kept apart so a reader can leave out
+   * what a command printed: the draft pull request on a public repository does. Absent on every
+   * other check, and on a review recorded before findings were kept, whose notes are only `output`.
+   */
+  findings: z.array(ReviewFindingSchema).optional(),
 });
 export type VerifiedCheck = z.infer<typeof VerifiedCheckSchema>;
 

@@ -116,12 +116,15 @@ export function Verification() {
         before believing it. A command that only shows a file or prints its own words proves
         nothing. Anything else it says is a note. When the review that passed the published commit
         left notes, the draft pull request&rsquo;s description shows them in a code block, with
-        common credential shapes redacted on a best effort. A review that fails blocks nothing. A
-        job is reviewed at most twice, and only while two repairs are left: one for the review, and
-        one should that repair break a check. If both of those leave a check red, the job ends out
-        of repairs without a pull request. The review runs on the turn&rsquo;s model and account, so
-        whoever pays for the turn pays for its review, and once it returns, the tokens it spent are
-        recorded in the session&rsquo;s log beside the turn&rsquo;s.
+        common credential shapes redacted on a best effort. On a public repository it shows only
+        each finding&rsquo;s summary, in the reviewer&rsquo;s own words, and leaves out the commands
+        it recorded, what they printed and any error it met, since a secret in those need not look
+        like one. A review that fails blocks nothing. A job is reviewed at most twice, and only
+        while two repairs are left: one for the review, and one should that repair break a check. If
+        both of those leave a check red, the job ends out of repairs without a pull request. The
+        review runs on the turn&rsquo;s model and account, so whoever pays for the turn pays for its
+        review, and once it returns, the tokens it spent are recorded in the session&rsquo;s log
+        beside the turn&rsquo;s.
       </P>
 
       <Sub>What a long job costs, and the ceiling that actually fires</Sub>

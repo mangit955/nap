@@ -6,6 +6,8 @@
  * it proved it by running something; see docs/adr/0036.
  */
 
+import type { z } from "zod";
+import type { ReviewFindingSchema } from "../events.ts";
 import type { Effort } from "../model-lines.ts";
 import type { ModelCredentials, TokenUsage } from "./llm-provider.ts";
 import type { SandboxManager } from "./sandbox-manager.ts";
@@ -31,13 +33,7 @@ export const REVIEW_REPAIRS_LEFT = 2;
 /** Model calls one review may make: enough to read the change, run its tests and report. */
 export const REVIEW_MAX_STEPS = 10;
 
-export type ReviewFinding = {
-  summary: string;
-  /** The command the reviewer says shows it, exactly as it ran it. `null` for a note. */
-  command: string | null;
-  /** What that command printed that shows it, quoted. `null` for a note. */
-  observed: string | null;
-};
+export type ReviewFinding = z.infer<typeof ReviewFindingSchema>;
 
 export type ReviewResult = {
   /** `failed` when the review itself did not finish: out of steps, a model error, cancelled. */

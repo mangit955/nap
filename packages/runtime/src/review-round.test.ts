@@ -1,6 +1,6 @@
 import { InMemorySandboxManager } from "@nap/sandbox/testing/in-memory-sandbox-manager";
 import { FAKE_COMMIT_SHA, scriptGit } from "@nap/sandbox/testing/script-git";
-import type { NapEvent } from "@nap/shared/events";
+import { type NapEvent, VerifiedCheckSchema } from "@nap/shared/events";
 import { MAX_REVIEW_ROUNDS, type ReviewResult } from "@nap/shared/ports/reviewer";
 import { describe, expect, it } from "vitest";
 import {
@@ -40,8 +40,23 @@ describe("reviewCheck", () => {
     );
     expect(failure).toBeNull();
     expect(check.outcome).toBe("passed");
-    expect(check.output).toContain("did not finish cleanly: Ran out of steps");
+    expect(check.output).toContain("did not finish cleanly:\n    Ran out of steps");
     expect(check.output).toContain("- unproved");
+  });
+
+  it("keeps the findings its output renders as structure, in a shape the event log accepts", () => {
+    const note = { summary: "unproved", command: "ls", observed: "x" };
+    const passed = reviewCheck(result_({ failure: "Out of steps.", notes: [note] })).check;
+    expect(passed.findings).toEqual([
+      {
+        summary: "The review did not finish cleanly:",
+        command: null,
+        observed: "Out of steps.",
+      },
+      note,
+    ]);
+    expect(passed.output).toBe(passed.findings?.map(renderFinding).join("\n\n"));
+    expect(VerifiedCheckSchema.parse(passed)).toEqual(passed);
   });
 
   it("fails with what it proved, as the failure a repair is prompted from", () => {
@@ -61,6 +76,10 @@ describe("renderFinding", () => {
       "- parse returns 2\n  `pytest -q` printed:\n    expected 3\n    got 2",
     );
     expect(renderFinding({ summary: "a note", command: null, observed: null })).toBe("- a note");
+    // An unreadable report is quoted the same way, with no command to name.
+    expect(renderFinding({ summary: "Its report:", command: null, observed: "a\nb" })).toBe(
+      "- Its report:\n    a\n    b",
+    );
   });
 });
 
