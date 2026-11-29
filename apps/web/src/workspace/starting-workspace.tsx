@@ -24,9 +24,9 @@ const NOTHING_YET = <div className="t3-panel-empty">Your project is starting.</d
  */
 export function StartingWorkspace({ prompt }: { prompt: StartingPrompt | null }) {
   const narrow = useNarrowPanel();
-  // Its own scope, because the project's layout is keyed by an id that does not exist yet. Never
-  // saved: every start would share it, so one start's open panel would open all the later ones.
-  // Each start begins closed, and what this one opens goes to its project through the hand-over.
+  // Never saved: there is no project to save it under yet, and a layout kept for every start
+  // would let one start's open panel open all the later ones. Each start begins closed, and what
+  // this one opens goes to its project through the hand-over.
   const controller = usePanelLayout("starting", { remembered: false });
   const [maximized, setMaximized] = useState(false);
   const panelOpen = controller.layout.open;

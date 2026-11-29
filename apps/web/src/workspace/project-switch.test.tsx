@@ -707,7 +707,7 @@ describe("entering from the dashboard", () => {
     expect(screen.getByRole("button", { name: "Show right panel" })).toBeVisible();
     view.unmount();
 
-    // Opened during one start, it opens that project, and the next start still begins closed.
+    // Opened during one start, the next start still begins closed.
     localStorage.clear();
     const next = beginStart({ push: vi.fn() }, { ownerId: "owner", prompt: { text: "Opened" } });
     const second = render(entry());
