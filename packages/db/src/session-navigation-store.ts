@@ -87,7 +87,7 @@ export class PostgresSessionNavigationStore implements SessionNavigationStore, S
         'sessionIds', coalesce(s.ids, '[]'::jsonb),
         'navigation', p.navigation, 'revision', p.navigation_revision,
         'activity', case when r.state = 'leased' then 'working' when r.state = 'queued' then 'queued'
-          when r.state in ('failed','orphaned') or coalesce(f.pending,0) > 0 then 'attention'
+          when r.state in ('failed','orphaned') then 'attention'
           when e.type = 'turn.failed' or (e.type = 'job.completed' and e.payload->>'outcome' in ('exhausted','abandoned')) then 'attention'
           when e.type in ('turn.completed','job.completed') then 'completed' else 'ready' end,
         'activityAt', greatest(r.created_at, r.started_at, r.finished_at, e.created_at, f.latest),

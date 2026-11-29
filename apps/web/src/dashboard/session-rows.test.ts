@@ -147,6 +147,16 @@ describe("rowStatus", () => {
     expect(rowStatus(feedback, NOW)).toBeNull();
   });
 
+  // A job that succeeded with review feedback waiting: the list says `completed` and counts the
+  // feedback beside it, so the row is an unread finish, never Failed.
+  it("is done, not failed, when a finished job has pull request feedback waiting", () => {
+    const reviewed = session(
+      { activity: "completed", activityAt: at(1), turnFinishedAt: at(5), pendingFeedback: 2 },
+      { readAt: at(10) },
+    );
+    expect(rowStatus(reviewed, NOW)?.kind).toBe("done");
+  });
+
   it("is done when somebody marked the session unread", () => {
     expect(rowStatus(session({}, { unread: true }), NOW)?.kind).toBe("done");
   });
@@ -288,6 +298,12 @@ describe("finishedInBackground", () => {
     const broken = working();
     const failed = { ...finish(broken), activity: "attention" as const };
     expect(finishedInBackground(settle([broken]), [failed], new Set(), NOW)).toEqual([]);
+  });
+
+  it("names a finished job with pull request feedback waiting", () => {
+    const running = working();
+    const reviewed = { ...finish(running), pendingFeedback: 1 };
+    expect(finishedInBackground(settle([running]), [reviewed], new Set(), NOW)).toEqual([reviewed]);
   });
 
   it("names a second finished turn on a session that had finished before", () => {

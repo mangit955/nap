@@ -3,7 +3,15 @@ import { eq, sql } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
-import { projects, turnRequests, users } from "./schema.ts";
+import {
+  githubInstallations,
+  projectRepositories,
+  projects,
+  repositoryFeedback,
+  repositoryJobs,
+  turnRequests,
+  users,
+} from "./schema.ts";
 import { createProjectSession } from "./session-bootstrap.ts";
 import { PostgresSessionNavigationStore } from "./session-navigation-store.ts";
 
@@ -343,6 +351,79 @@ describe("search", () => {
       `);
     });
     expect(JSON.stringify(plan)).toContain("events_message_text_trgm");
+  });
+});
+
+describe("the card's activity beside pull request feedback", () => {
+  /** A session whose job published a pull request, ended `outcome`, and has one comment waiting. */
+  async function reviewed(outcome: "verified" | "exhausted") {
+    const created = await createProjectSession(db, { userId: owner });
+    const installationId = 7_000_000_000 + Math.floor(Math.random() * 1_000_000_000);
+    await db.insert(githubInstallations).values({
+      installationId,
+      userId: owner,
+      githubUserId: installationId,
+      githubLogin: "owner",
+      accountLogin: "repo-owner",
+      accountType: "Organization",
+      status: "active",
+    });
+    await db.insert(projectRepositories).values({
+      projectId: created.projectId,
+      sessionId: created.sessionId,
+      installationId,
+      repository: { fullName: "repo-owner/app" },
+      baseBranch: "main",
+      environment: {},
+      autoPublish: true,
+    });
+    const jobId = randomUUID();
+    await db.insert(repositoryJobs).values({
+      jobId,
+      projectId: created.projectId,
+      sessionId: created.sessionId,
+      baseBranch: "main",
+      headBranch: "nap/change",
+      baseSha: "a".repeat(40),
+      pullRequestNumber: 7,
+      pullRequestUrl: "https://github.com/repo-owner/app/pull/7",
+      pullRequestState: "open",
+      publishState: "published",
+      checkState: "passed",
+      reviewState: "unknown",
+    });
+    await db.insert(turnRequests).values({
+      id: randomUUID(),
+      sessionId: created.sessionId,
+      userId: owner,
+      kind: "turn",
+      message: "Work",
+      model: "free",
+      state: "done",
+      createdAt: at(10),
+      startedAt: at(10),
+      finishedAt: at(5),
+    });
+    await event(created.sessionId, "job.completed", { jobId, outcome }, at(5));
+    await db.insert(repositoryFeedback).values({
+      id: randomUUID(),
+      projectId: created.projectId,
+      jobId,
+      kind: "comment",
+      summary: "Rename the helper",
+      createdAt: at(2),
+    });
+    return summary(created.projectId);
+  }
+
+  it("is completed with the count when the job succeeded, and attention when it failed", async () => {
+    const succeeded = await reviewed("verified");
+    expect(succeeded.activity).toBe("completed");
+    expect(succeeded.pendingFeedback).toBe(1);
+
+    const failed = await reviewed("exhausted");
+    expect(failed.activity).toBe("attention");
+    expect(failed.pendingFeedback).toBe(1);
   });
 });
 

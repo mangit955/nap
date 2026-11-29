@@ -169,6 +169,25 @@ it("snoozes with a preset, settles, and edits a title inline without following i
   }
 });
 
+it("draws a finished session with feedback waiting as unread with its count, not Failed", () => {
+  const finished = new Date().toISOString();
+  const reviewed = {
+    ...row("Reviewed"),
+    activity: "completed" as const,
+    activityAt: finished,
+    turnFinishedAt: finished,
+    pendingFeedback: 2,
+  };
+  const failed = { ...row("Broken"), activity: "attention" as const, pendingFeedback: 1 };
+  render(<SessionList sessions={[reviewed, failed]} query="" repository="" />);
+  expect(screen.getAllByRole("status").map((element) => element.textContent)).toEqual(
+    expect.arrayContaining(["Unread", "Failed"]),
+  );
+  expect(screen.getAllByRole("status")).toHaveLength(2);
+  expect(screen.getByText("2 feedback")).toBeInTheDocument();
+  expect(screen.getByText("1 feedback")).toBeInTheDocument();
+});
+
 it("shows working and failed states, and the unread dot only until completion has been read", () => {
   const work = {
     ...row("Building"),
