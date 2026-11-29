@@ -83,7 +83,12 @@ async function sessionSurvived(): Promise<boolean> {
   });
   try {
     const answer = await Promise.race([authClient.getSession(), stalled]);
-    return answer === "stalled" || answer.data != null;
+    if (answer === "stalled") return true;
+    // An HTTP error (a 503, say) comes back as a result with `error` set, not as a rejection,
+    // and is a blip like any other. Only a clean answer of no session is the dropped cookie:
+    // `/api/auth/get-session` answers a request without one with a 200 whose body is `null`.
+    if (answer.error) return true;
+    return answer.data != null;
   } catch {
     return true;
   } finally {
@@ -140,6 +145,18 @@ export function LiveSignIn({
   useEffect(() => {
     if (session != null && !staying && !submitting) router.replace(AFTER_DEMO_SIGN_IN);
   }, [session, staying, submitting, router]);
+
+  // A social sign-in leaves for the provider with the button held down, and Back can restore
+  // this page from the back/forward cache with that state intact. Nothing else would ever clear
+  // it: the request that would have answered went with the page. Releasing it also lets the
+  // effect above move on somebody who signed in from another tab meanwhile.
+  useEffect(() => {
+    const restored = (event: PageTransitionEvent) => {
+      if (event.persisted) setSubmitting(false);
+    };
+    window.addEventListener("pageshow", restored);
+    return () => window.removeEventListener("pageshow", restored);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
