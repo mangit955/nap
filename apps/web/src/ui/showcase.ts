@@ -28,11 +28,6 @@ export type Showcase = {
   /** A failed command opens with its output showing, since nobody can click it open. */
   openFailedSteps: boolean;
   /**
-   * Repository owners' avatars from github.com. The demos' owners are made up, so a real account
-   * of that name would put a stranger's picture on the page. A letter mark is drawn instead.
-   */
-  remoteAvatars: boolean;
-  /**
    * The sidebar scrolling its selected row into view. `scrollIntoView` moves every scrolling
    * ancestor, and on the landing page that is the page itself, pulled down under a reader.
    */
@@ -46,7 +41,6 @@ export const SHOWCASE: Showcase = {
   copyButtons: false,
   vendorLogos: false,
   openFailedSteps: true,
-  remoteAvatars: false,
   revealSelection: false,
   pullRequestView: "Summary",
 };

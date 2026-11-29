@@ -139,7 +139,7 @@ export function SessionContextMenu({
       style={{ left: position.x, top: position.y }}
       onKeyDown={onKeyDown}
       onContextMenu={(event) => event.preventDefault()}
-      className="composer-surface nap-float fixed z-50 w-60 rounded-[10px] p-1 [--float-origin:top_left]"
+      className="composer-surface nap-float fixed z-50 w-60 rounded-[8px] p-1 [--float-origin:top_left]"
     >
       {items.map((item) =>
         item.children ? (
@@ -219,7 +219,7 @@ function Submenu({
       role="menu"
       aria-label={label}
       style={offset}
-      className={`composer-surface nap-float absolute z-50 w-56 rounded-[10px] p-1 ${offset ? "" : "top-[-4px] left-full"}`}
+      className={`composer-surface nap-float absolute z-50 w-56 rounded-[8px] p-1 ${offset ? "" : "top-[-4px] left-full"}`}
     >
       {items.map((item) => (
         <WithSeparator key={item.id} separator={item.separatorBefore}>

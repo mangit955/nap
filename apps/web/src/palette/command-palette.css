@@ -1,8 +1,9 @@
 /*
  * The command palette (`command-palette.tsx`), as T3 Code draws its own, measured from its
- * shipped bundle: the dialog glass at a 16px radius over the softened room (`.dialog-glass` in
- * `globals.css` draws both), rows 32px tall with a 6px radius in an 8px gutter, and a highlight
+ * shipped bundle: the dialog glass over the softened room (`.dialog-glass` in `globals.css` draws
+ * both), rows 32px tall in an 8px gutter, and a highlight
  * that is the ink at 9% — grey, never the accent, which here only marks status. The highlight jumps from row to row rather than sliding, as T3's does.
+ * T3's corners (16px on the dialog, 6px on a row) are taken one notch sharper with the rest of the app.
  * Adapted from T3 Code (MIT — see apps/web/THIRD_PARTY_NOTICES.md).
  *
  * In and out alike: scale from 0.98 with the fade, 200ms ease-in-out. The dialog stays mounted
@@ -19,7 +20,7 @@
   padding: 0;
   overflow: hidden;
   border-width: 1px;
-  border-radius: 16px;
+  border-radius: 12px;
   opacity: 1;
   scale: 1;
   transition:
@@ -79,7 +80,7 @@
   height: 48px;
   padding: 0 14px;
   border-bottom: 1px solid rgb(255 255 255 / 8%);
-  border-radius: 15px 15px 0 0;
+  border-radius: 12px 12px 0 0;
 }
 /*
  * The field's focus ring, drawn on its row: a ring hugging the bare input would sit inside the
@@ -120,7 +121,7 @@
   gap: 8px;
   height: 32px;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: 5px;
   font-size: 14px;
   color: var(--color-ink);
   cursor: default;

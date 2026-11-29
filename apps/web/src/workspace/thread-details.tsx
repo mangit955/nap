@@ -1155,7 +1155,7 @@ function ScriptsDialog({
       tabIndex={-1}
       closedby="any"
       onClose={onClose}
-      className="nap-dialog m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto dialog-glass rounded-[18px] border p-0 text-ink outline-none"
+      className="nap-dialog m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto dialog-glass rounded-[14px] border p-0 text-ink outline-none"
     >
       {open && (
         <>

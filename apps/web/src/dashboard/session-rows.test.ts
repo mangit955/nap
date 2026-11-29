@@ -18,6 +18,7 @@ import {
   shelveSessions,
   snoozePresets,
   snoozeWakeLabel,
+  sourceMonogram,
   workingDuration,
 } from "./session-rows.ts";
 
@@ -432,5 +433,17 @@ describe("snoozeWakeLabel", () => {
     expect(snoozeWakeLabel(at(-90), NOW)).toBe("2h");
     expect(snoozeWakeLabel(at(-60 * 30), NOW)).toBe("2d");
     expect(snoozeWakeLabel(at(5), NOW)).toBe("now");
+  });
+});
+
+describe("sourceMonogram", () => {
+  it("takes the first word's first letter, then a digit from that word, else the last word's first letter, else the last letter", () => {
+    expect(sourceMonogram("tab-split")).toBe("TS");
+    expect(sourceMonogram("nap2-web")).toBe("N2");
+    expect(sourceMonogram("s30")).toBe("S3");
+    expect(sourceMonogram("my_cool.site")).toBe("MS");
+    expect(sourceMonogram("storefront")).toBe("ST");
+    expect(sourceMonogram("x")).toBe("X");
+    expect(sourceMonogram("--")).toBe("-");
   });
 });

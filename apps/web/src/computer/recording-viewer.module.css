@@ -1,3 +1,4 @@
+/* The room behind a dialog is dimmed and softened, as `dialog-glass::backdrop` does it. */
 .overlay {
   position: fixed;
   inset: 0;
@@ -5,68 +6,37 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background: #0009;
+  background: color-mix(in srgb, var(--color-surface) 64%, transparent);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
 }
 .dialog {
   position: relative;
+  display: flex;
+  flex-direction: column;
   width: min(1120px, 100%);
   max-height: calc(100dvh - 48px);
   overflow: auto;
-  border: 1px solid var(--color-edge);
-  border-radius: 24px;
-  background: color-mix(in srgb, var(--color-panel) 80%, transparent);
+  border: 1px solid transparent;
+  border-radius: 18px;
+  background: var(--glass-tint);
   color: var(--color-ink);
   font-size: 13px;
-  box-shadow:
-    inset 0 1px 0 #ffffff0f,
-    var(--shadow-raised);
-  backdrop-filter: blur(16px) saturate(1.08);
-}
-.header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  padding: 24px 28px 18px;
-  border-bottom: 1px solid var(--color-edge);
-}
-.header > div {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.close svg {
-  width: 16px;
-  height: 16px;
-}
-.header h2 {
-  margin: 4px 0 0;
-  font-size: 18px;
-  font-weight: 550;
-}
-.eyebrow {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: 11px;
+  box-shadow: var(--glass-rim), var(--shadow-raised);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
 }
 .dialog button,
 .dialog select,
 .dialog a {
   color: inherit;
   font: inherit;
-  border-radius: 8px;
-}
-.dialog button,
-.dialog select {
-  border: 1px solid var(--color-edge);
-  background: var(--color-hover);
-  padding: 7px 10px;
 }
 .dialog button {
+  border: 0;
+  background: transparent;
+  padding: 0;
   cursor: pointer;
-}
-.dialog button:hover:not(:disabled),
-.dialog a:hover {
-  background: var(--color-row-hover);
 }
 .dialog button:disabled,
 .dialog select:disabled {
@@ -75,55 +45,99 @@
 }
 .dialog :focus-visible {
   outline: 2px solid var(--color-accent);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
-.dialog .close {
-  display: grid;
-  place-items: center;
-  padding: 8px;
-  border: 0;
-  background: transparent;
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 18px 20px 16px 24px;
+  border-bottom: 1px solid var(--color-edge);
+}
+.heading {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.eyebrow {
+  margin: 0 0 4px;
+  color: var(--color-muted);
+  font-size: 11px;
+}
+/* A test's goal is the user's whole prompt; two lines say which test this is. */
+.header h2 {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 550;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .counts {
   display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  padding: 16px 28px;
-  border-bottom: 1px solid var(--color-edge);
+  gap: 12px;
+  padding-top: 20px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.dialog [data-status="passed"] {
-  color: var(--color-success);
+.headerActions {
+  display: flex;
+  gap: 2px;
+  padding-top: 14px;
 }
-.dialog [data-status="failed"] {
-  color: var(--color-danger);
-}
-.dialog [data-status="untested"] {
+.iconButton {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
   color: var(--color-muted);
 }
+.iconButton svg {
+  width: 15px;
+  height: 15px;
+}
+.dialog .iconButton:hover:not(:disabled) {
+  background: var(--color-hover);
+  color: var(--color-ink);
+}
+.dialog .iconButton[aria-pressed="true"] {
+  color: var(--color-accent-ink);
+}
+
 .body {
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr);
+  min-height: 0;
 }
 .rail {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 14px;
+  gap: 2px;
+  padding: 12px;
   border-right: 1px solid var(--color-edge);
 }
 .dialog .rail button {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 9px;
-  padding: 14px;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  color: var(--color-ink-2);
   text-align: left;
-  background: transparent;
-  border-color: transparent;
+}
+.dialog .rail button:hover:not(:disabled) {
+  background: var(--color-row-hover);
 }
 .dialog .rail button[aria-current] {
   background: var(--color-row-active);
-  border-color: var(--color-line-strong);
+  color: var(--color-ink);
 }
 .chapterLabel {
   display: flex;
@@ -135,100 +149,197 @@
 }
 .chapterLabel time,
 .timestamp {
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
+/* A chapter's verdict: success stays quiet, a failure is the only one in colour. */
 .status {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
   font-size: 11px;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  padding: 1px 7px;
+  color: var(--color-muted);
 }
+.status[data-status="failed"] {
+  color: var(--color-danger);
+}
+.statusMark {
+  width: 12px;
+  height: 12px;
+}
+
 .stage {
-  position: relative;
   min-width: 0;
-  padding: 18px;
+  padding: 16px 20px 20px;
+}
+/* The recording sits in a black well; the frame inside it is the video's own 4:3. */
+.screen {
+  display: flex;
+  justify-content: center;
+  height: min(46dvh, 420px);
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+.frame {
+  position: relative;
+  height: 100%;
+  max-width: 100%;
+  aspect-ratio: 4 / 3;
 }
 .video {
   display: block;
   width: 100%;
-  max-height: 46dvh;
-  aspect-ratio: 4 / 3;
+  height: 100%;
   object-fit: contain;
-  background: var(--color-surface);
-  border-radius: 16px;
 }
 .controls {
-  position: relative;
-  margin-top: 12px;
-  padding: 12px;
-  border: 1px solid var(--color-edge);
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--color-panel) 80%, transparent);
-  box-shadow: inset 0 1px 0 #ffffff0f;
-  backdrop-filter: blur(16px) saturate(1.08);
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  padding: 6px 8px 4px;
+  border-radius: 10px;
 }
-.transport,
-.options {
+.scrubber {
+  position: relative;
+  height: 16px;
+  margin: 0 6px;
+}
+.scrubber input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 16px;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+.scrubber input:disabled {
+  cursor: default;
+}
+.scrubber input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--color-accent) var(--progress, 0%),
+    color-mix(in srgb, var(--color-ink) 18%, transparent) var(--progress, 0%)
+  );
+}
+.scrubber input::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--color-ink) 18%, transparent);
+}
+.scrubber input::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-accent);
+}
+.scrubber input::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 50%;
+  appearance: none;
+  background: var(--color-ink);
+  box-shadow: var(--shadow-card);
+}
+.scrubber input::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-ink);
+  box-shadow: var(--shadow-card);
+}
+/* Where each test starts, on the track. Drawn over it and under the thumb's reach. */
+.tick {
+  position: absolute;
+  top: 4px;
+  width: 2px;
+  height: 8px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--color-ink-2);
+  pointer-events: none;
+}
+.transport {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
+  gap: 2px;
+}
+.transport .iconButton {
+  color: var(--color-ink-2);
+}
+.transport .iconButton svg {
+  width: 14px;
+  height: 14px;
 }
 .timestamp {
-  margin-left: auto;
-  color: var(--color-muted);
-  font-size: 11px;
-}
-.controls input {
-  display: block;
-  width: 100%;
-  margin: 14px 0;
-  accent-color: var(--color-accent);
-}
-.options {
-  font-size: 11px;
-}
-.options label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--color-muted);
-}
-.options a {
-  margin-left: auto;
-  padding: 7px;
+  margin-right: auto;
+  margin-left: 8px;
   color: var(--color-ink-2);
-  text-decoration: none;
+  font-size: 11px;
 }
-.options button[aria-pressed="true"] {
-  border-color: var(--color-accent);
-  color: var(--color-accent-ink);
+.speed {
+  /* As wide as the chosen speed, not the widest option: "1×" rather than room for "1.5×". */
+  field-sizing: content;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  appearance: none;
+  background: var(--color-hover);
+  color: var(--color-ink-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-align: center;
+  cursor: pointer;
 }
+
 .detail {
+  margin-top: 16px;
   overflow-wrap: anywhere;
-  margin-top: 18px;
 }
 .detail h3 {
-  margin: 0 0 12px;
+  margin: 0 0 10px;
   font-size: 13px;
   font-weight: 550;
 }
+.detail h3 span {
+  color: var(--color-muted);
+  font-weight: 400;
+}
 .detail p,
 .loading {
+  margin: 0 0 6px;
   color: var(--color-muted);
 }
+.loading,
+.error {
+  margin-top: 10px;
+}
 .detail ul {
-  display: grid;
-  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .detail li {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
+  padding: 4px 0;
+  color: var(--color-ink-2);
+  line-height: 20px;
+}
+.mark {
+  flex-shrink: 0;
+  width: 13px;
+  height: 13px;
+  margin-top: 3px;
 }
 .error {
   color: var(--color-danger);
@@ -238,16 +349,19 @@
   color: var(--color-muted);
   text-align: center;
 }
-@supports not (backdrop-filter: blur(16px)) {
-  .dialog,
-  .controls {
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .dialog {
     background: var(--color-panel);
   }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .dialog,
-  .controls {
+  .overlay {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .dialog {
     background: var(--color-panel);
+    -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
 }
@@ -257,13 +371,16 @@
   }
   .dialog {
     max-height: calc(100dvh - 20px);
-    border-radius: 16px;
+    border-radius: 12px;
   }
   .header {
-    padding: 18px;
+    flex-wrap: wrap;
+    padding: 14px 14px 12px 18px;
   }
   .counts {
-    padding: 14px 18px;
+    order: 3;
+    flex-basis: 100%;
+    padding-top: 0;
   }
   .body {
     grid-template-columns: minmax(0, 1fr);
@@ -274,13 +391,18 @@
     border-right: 0;
     border-bottom: 1px solid var(--color-edge);
   }
-  .rail button {
+  .dialog .rail button {
     flex: 0 0 180px;
   }
   .stage {
     padding: 12px;
   }
-  .video {
+  .screen {
+    height: auto;
+  }
+  .frame {
+    width: 100%;
+    height: auto;
     max-height: 36dvh;
   }
 }

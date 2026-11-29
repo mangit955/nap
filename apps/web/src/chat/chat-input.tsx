@@ -417,7 +417,7 @@ export function ChatInput({
         <div className="relative">
           <ul
             aria-label={token?.kind === "file" ? "Files" : "Commands"}
-            className="composer-surface nap-float absolute inset-x-0 bottom-1 z-10 overflow-hidden rounded-[10px] p-1"
+            className="composer-surface nap-float absolute inset-x-0 bottom-1 z-10 overflow-hidden rounded-[8px] p-1"
             style={{ transformOrigin: "bottom center" }}
           >
             {rows.map((row, position) => (
@@ -430,7 +430,7 @@ export function ChatInput({
                   onMouseEnter={() => setActive(position)}
                   onClick={() => pick(row)}
                   aria-current={position === index}
-                  className={`flex h-8 w-full items-center gap-2.5 rounded-[6px] px-2 text-left ${
+                  className={`flex h-8 w-full items-center gap-2.5 rounded-[5px] px-2 text-left ${
                     position === index ? "bg-hover" : ""
                   }`}
                 >

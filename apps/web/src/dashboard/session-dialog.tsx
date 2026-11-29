@@ -43,7 +43,7 @@ export function SessionDialog({
       aria-label={title}
       closedby="any"
       onClose={onClose}
-      className="nap-dialog dialog-glass m-auto w-[calc(100%_-_32px)] max-w-sm rounded-[18px] border p-6 text-ink"
+      className="nap-dialog dialog-glass m-auto w-[calc(100%_-_32px)] max-w-sm rounded-[14px] border p-6 text-ink"
     >
       <form
         onSubmit={(event) => {

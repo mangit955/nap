@@ -398,7 +398,7 @@ export function AccountMenu({
           aria-label="Settings"
           className="absolute left-0 bottom-full z-50 w-64 pb-2"
         >
-          <div className="composer-surface nap-float flex flex-col gap-0.5 rounded-[10px] p-1.5">
+          <div className="composer-surface nap-float flex flex-col gap-0.5 rounded-[8px] p-1.5">
             <div className="flex items-center gap-2 border-b border-edge px-3 py-3">
               {avatarUrl && (
                 // biome-ignore lint/performance/noImgElement: account avatar uses the identity provider URL.

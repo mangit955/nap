@@ -1,14 +1,14 @@
 /* Dimensions and neutral dark palette follow T3 Code's right panel. */
 .t3-workspace {
-  --color-surface: #0a0a0a;
-  --color-panel: #111111;
-  --color-edge: #191919;
-  --color-field: #1e1e1e;
+  --color-surface: #000000;
+  --color-panel: #0c0c0c;
+  --color-edge: #1c1c1c;
+  --color-field: #121212;
   --color-ink: #f5f5f5;
   --color-muted: #818181;
-  --color-hover: #ffffff0a;
-  --color-row-hover: #ffffff0a;
-  --color-row-active: #ffffff0a;
+  --color-hover: #ffffff0b;
+  --color-row-hover: #e5e5e50d;
+  --color-row-active: #e5e5e514;
   --code-background: #0a0a0a;
   --code-foreground: #f5f5f5;
   --diff-addition: #10b981;
@@ -80,7 +80,7 @@
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
+  border-radius: 5px;
   color: #818181;
 }
 .t3-icon-button > svg {
@@ -142,7 +142,7 @@
   flex-shrink: 0;
   max-width: 144px;
   height: 24px;
-  border-radius: 6px;
+  border-radius: 5px;
   color: #818181;
 }
 .t3-tab-wrap[data-active="true"],
@@ -158,7 +158,7 @@
   gap: 2px;
   padding: 0 8px 0 6px;
   font-size: 12px;
-  border-radius: 6px;
+  border-radius: 5px;
 }
 .t3-tab-symbol {
   width: 16px;
@@ -210,7 +210,7 @@
   padding: 4px;
   background: #111111;
   border: 1px solid #242424;
-  border-radius: 12px;
+  border-radius: 10px;
   box-shadow: 0 12px 40px #0009;
   z-index: 50;
 }
@@ -221,7 +221,7 @@
   align-items: center;
   gap: 10px;
   padding: 0 10px;
-  border-radius: 8px;
+  border-radius: 6px;
   text-align: left;
   font-size: 14px;
   color: #d4d4d4;
@@ -256,7 +256,7 @@
   overflow: hidden;
 }
 .t3-panel-body > [aria-labelledby="preview-heading"] {
-  border-radius: 8px 0 0 0;
+  border-radius: 6px 0 0 0;
   overflow: hidden;
 }
 .t3-browser-toolbar {
@@ -319,7 +319,7 @@
   gap: 6px;
   padding: 6px 10px;
   border: 1px solid #242424;
-  border-radius: 6px;
+  border-radius: 5px;
   font-size: 12px;
 }
 .t3-panel-empty button svg {
@@ -328,7 +328,7 @@
 }
 /*
  * The thread details card. T3 Code's values throughout: a 280px card 12px in from the canvas's top
- * right, 24px radius, in the menus' glass; sections padded 8/8/10 and ruled at 65% of the edge
+ * right, T3's 24px radius taken one notch sharper with the rest of the app, in the menus' glass; sections padded 8/8/10 and ruled at 65% of the edge
  * colour; 32px rows at 13px medium, 80% ink, an 8% white fill on hover; split and select rows ruled
  * by a 16px hairline before a 32px chevron.
  * Adapted from T3 Code (MIT — see apps/web/THIRD_PARTY_NOTICES.md).
@@ -356,13 +356,11 @@
 .t3-thread-details-card {
   min-height: 0;
   overflow-y: auto;
-  border-radius: 24px;
-  box-shadow: inset 0 1px rgb(255 255 255 / 4%);
+  border-radius: 18px;
+  box-shadow: var(--surface-rim);
 }
 .t3-thread-details[data-presentation="popover"] .t3-thread-details-card {
-  box-shadow:
-    inset 0 1px rgb(255 255 255 / 4%),
-    0 24px 72px -20px rgb(0 0 0 / 90%);
+  box-shadow: var(--surface-rim), var(--shadow-raised);
 }
 /*
  * The conversation keeps its lane clear of an inline card: the lane is centred until its right edge
@@ -408,7 +406,7 @@
   min-width: 0;
   height: 32px;
   padding: 0 10px;
-  border-radius: 8px;
+  border-radius: 6px;
   color: color-mix(in srgb, var(--color-ink) 80%, transparent);
   font-size: 13px;
   font-weight: 500;
@@ -483,7 +481,7 @@
   align-items: center;
   gap: 10px;
   padding: 0 10px;
-  border-radius: 8px 0 0 8px;
+  border-radius: 6px 0 0 6px;
 }
 .t3-td-select-icon {
   position: relative;
@@ -494,7 +492,7 @@
   align-items: center;
   justify-content: center;
   margin-right: -1px;
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 6px 6px 0;
 }
 .t3-td-select-icon::before,
 .t3-td-split-rule {
@@ -522,20 +520,20 @@
   display: flex;
   width: 100%;
   align-items: center;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 .t3-td-split[data-busy] {
   background: rgb(255 255 255 / 5.5%);
 }
 .t3-td-split-primary {
   flex: 1 1 auto;
-  border-radius: 8px 0 0 8px;
+  border-radius: 6px 0 0 6px;
 }
 .t3-td-split-secondary {
   width: 32px;
   justify-content: center;
   padding: 0;
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 6px 6px 0;
 }
 .t3-td-split-rule {
   flex: 0 0 auto;
@@ -587,7 +585,7 @@
   position: fixed;
   z-index: 60;
   padding: 4px;
-  border-radius: 10px;
+  border-radius: 8px;
   --float-origin: top;
 }
 .t3-td-menu button {
@@ -597,7 +595,7 @@
   width: 100%;
   min-height: 32px;
   padding: 4px 8px;
-  border-radius: 6px;
+  border-radius: 5px;
   color: var(--color-ink-2);
   font-size: 13px;
   text-align: left;
@@ -650,7 +648,7 @@
   padding: 0 16px 16px;
 }
 .t3-pr-panel .rounded-xl {
-  border-radius: 8px;
+  border-radius: 6px;
 }
 .t3-pr-panel .text-sm {
   font-size: 13px;
@@ -711,7 +709,7 @@
   color: #818181;
   background: #ffffff04;
   border: 1px solid #191919;
-  border-radius: 6px;
+  border-radius: 5px;
 }
 .t3-file-search input {
   min-width: 0;
@@ -885,7 +883,7 @@
   gap: 5px;
   height: 24px;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: 5px;
   font-size: 12px;
   color: #818181;
 }
@@ -924,7 +922,7 @@
 .t3-pr-description {
   padding: 14px;
   border: 1px solid #242424;
-  border-radius: 8px;
+  border-radius: 6px;
   background: #ffffff02;
 }
 .t3-pr-inspection .chat-markdown {
@@ -966,7 +964,7 @@
   gap: 6px;
   padding: 12px;
   border: 1px solid #242424;
-  border-radius: 8px;
+  border-radius: 6px;
   margin-bottom: 8px;
 }
 .t3-pr-reviews > button > code {
@@ -1063,7 +1061,7 @@
 }
 .t3-panel-launcher button {
   border: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   height: 32px;
   padding: 0 10px;
   gap: 10px;

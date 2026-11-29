@@ -133,15 +133,15 @@ function PlainToast({ toast }: { toast: Toast.Root.ToastObject }) {
  * is hidden.
  */
 const ROOT =
-  "pointer-events-none relative rounded-[10px] bg-panel px-3 py-2.5 shadow-raised outline-none focus-visible:ring-1 focus-visible:ring-accent transition-[opacity,translate] duration-200 ease-out data-[starting-style]:translate-y-2 data-[starting-style]:opacity-0 data-[ending-style]:translate-y-2 data-[ending-style]:opacity-0 data-[limited]:hidden motion-reduce:transition-none";
+  "pointer-events-none relative rounded-[8px] bg-panel px-3 py-2.5 shadow-raised outline-none focus-visible:ring-1 focus-visible:ring-accent transition-[opacity,translate] duration-200 ease-out data-[starting-style]:translate-y-2 data-[starting-style]:opacity-0 data-[ending-style]:translate-y-2 data-[ending-style]:opacity-0 data-[limited]:hidden motion-reduce:transition-none";
 
 /**
- * T3 Code's toast for a session that finished out of sight, value for value: the menus' glass
- * (`.composer-surface`, T3's `dropdown-glass`), an 8px corner and `shadow-xl` at 25% black. It
+ * T3 Code's toast for a session that finished out of sight: the menus' glass (`.composer-surface`),
+ * T3's 8px corner taken one notch sharper with the rest of the app, and `shadow-xl` at 25% black. It
  * rises from below the screen's edge — its own height plus the 1rem inset — over 500ms on
  * T3's `cubic-bezier(.22,1,.36,1)`, and leaves the same way, fading as it goes. Reduced motion
  * shows and hides it without the slide or the fade. It takes the pointer, since it has buttons.
  * Adapted from T3 Code (MIT — see apps/web/THIRD_PARTY_NOTICES.md).
  */
 const FINISHED =
-  "composer-surface pointer-events-auto relative rounded-[8px] shadow-xl shadow-black/25 outline-none focus-visible:ring-1 focus-visible:ring-accent transition-[opacity,translate] duration-500 ease-[cubic-bezier(.22,1,.36,1)] data-[starting-style]:translate-y-[calc(100%+1rem)] data-[ending-style]:translate-y-[calc(100%+1rem)] data-[ending-style]:opacity-0 data-[limited]:hidden motion-reduce:transition-none";
+  "composer-surface pointer-events-auto relative rounded-[6px] shadow-xl shadow-black/25 outline-none focus-visible:ring-1 focus-visible:ring-accent transition-[opacity,translate] duration-500 ease-[cubic-bezier(.22,1,.36,1)] data-[starting-style]:translate-y-[calc(100%+1rem)] data-[ending-style]:translate-y-[calc(100%+1rem)] data-[ending-style]:opacity-0 data-[limited]:hidden motion-reduce:transition-none";

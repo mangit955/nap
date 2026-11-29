@@ -46,7 +46,7 @@ const WHERE: Record<"openrouter" | "anthropic", { name: string; url: string }> =
  * border's colour, which forced colours repaints away, was the only sign of focus left.
  */
 const FIELD =
-  "w-full rounded-[10px] border border-[var(--s-border-1)] bg-[var(--s-surface-1)] px-3.5 py-2.5 " +
+  "w-full rounded-[8px] border border-[var(--s-border-1)] bg-[var(--s-surface-1)] px-3.5 py-2.5 " +
   "font-mono text-[16px] text-[var(--s-text-primary)] outline-none placeholder:text-[var(--s-text-subtle)] " +
   "focus-visible:border-[var(--s-text-subtle)] focus-visible:outline-solid focus-visible:outline-2 " +
   "focus-visible:outline-[var(--s-text-primary)] focus-visible:outline-offset-1";
@@ -71,7 +71,7 @@ export function ApiKeyForm({
           className={
             compact
               ? "flex items-center justify-between gap-3 rounded-lg border border-edge bg-field px-2.5 py-2"
-              : "flex items-center justify-between gap-4 rounded-[10px] border border-[var(--s-border-1)] bg-[var(--s-surface-2)] px-3.5 py-3"
+              : "flex items-center justify-between gap-4 rounded-[8px] border border-[var(--s-border-1)] bg-[var(--s-surface-2)] px-3.5 py-3"
           }
         >
           <div className="min-w-0">

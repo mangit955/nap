@@ -153,14 +153,19 @@ describe("the showcase", () => {
     expect(trigger.querySelectorAll("svg")).toHaveLength(1);
   });
 
-  it("marks a repository owner with a letter rather than fetching their avatar", () => {
+  it("marks a repository with letters rather than fetching its owner's avatar, in or out of a demo", () => {
+    // The demos' owners are made up: a real account of that name would put a stranger's picture on
+    // the landing page. No mark fetches one anywhere now, so the demo needs no switch of its own.
     const source = { key: "acme/storefront", label: "storefront", owner: "acme" };
-    const { container, unmount } = render(<SourceMark source={source} />);
-    expect(container.querySelector("img")?.getAttribute("src")).toContain("github.com/acme.png");
-    unmount();
-    const showcased = render(inShowcase(<SourceMark source={source} />));
-    expect(showcased.container.querySelector("img")).toBeNull();
-    expect(showcased.container).toHaveTextContent("s");
+    for (const mark of [
+      <SourceMark key="app" source={source} />,
+      inShowcase(<SourceMark source={source} />),
+    ]) {
+      const { container, unmount } = render(mark);
+      expect(container.querySelector("img")).toBeNull();
+      expect(container).toHaveTextContent("ST");
+      unmount();
+    }
   });
 
   it("leaves the page where it is rather than scrolling the selected row into view", () => {
