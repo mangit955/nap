@@ -55,13 +55,14 @@ export function r2Endpoint(accountId: string): string {
  * dead server quickly and let a slow but moving upload finish:
  *
  * - `connectMs` bounds reaching the server at all.
- * - `idleMs` is the socket going quiet: no byte sent or received for that long. A large upload
- *   that is still moving never trips it, however long it takes. This is the one that catches the
- *   server that read the request and went silent.
+ * - `idleMs` is the socket going quiet before the response's headers: no byte sent or received
+ *   for that long. A large upload that is still moving never trips it, however long it takes.
+ *   This is the one that catches the server that read the request and went silent.
  * - The whole request, up to the response's headers, gets `requestBaseMs` plus the time the body
  *   takes at `minBytesPerSecond`. That is the ceiling for an upload that trickles: bytes keep
  *   moving, so it is never idle, but at that rate it is broken. Scaling it by the body keeps a
- *   thumbnail's ceiling short and never cuts off a large bundle on a healthy link.
+ *   thumbnail's ceiling short and never cuts off a large bundle on a healthy link. A download's
+ *   body, which arrives after the headers, gets the same ceiling for its size from `get`.
  *
  * The SDK retries a timeout like any transient failure (three attempts by default), so the time a
  * caller can wait is about three times one of these, which is still bounded.
@@ -108,6 +109,10 @@ export function createR2Client(config: R2Config, transport: R2Transport = {}): R
       accessKeyId: config.accessKeyId,
       secretAccessKey: config.secretAccessKey,
     },
+    // R2 never answers `100 Continue`. Asked for one, as the SDK does for any body of 2 MiB or
+    // more, the handler holds the body back for as long as the request's ceiling, and the idle
+    // limit ends the attempt first: no large snapshot would ever be stored.
+    expectContinueHeader: false,
     requestHandler: {
       connectionTimeout: timeouts.connectMs,
       socketTimeout: timeouts.idleMs,
@@ -126,13 +131,27 @@ export function createR2Client(config: R2Config, transport: R2Transport = {}): R
       });
     },
     async get(key) {
-      // The ceiling ends at the response's headers, so a large download is bounded by the idle
-      // limit alone while its body streams in.
-      const response = await client.send(new GetObjectCommand({ Bucket: config.bucket, Key: key }));
+      // Every limit in the handler ends when the response's headers arrive, the idle one
+      // included (above six seconds it is armed three seconds late, and the headers cancel it
+      // first). A body that stops coming is ended here, on the same ceiling an upload of that
+      // size would get, by aborting the request underneath it.
+      const abort = new AbortController();
+      const response = await client.send(
+        new GetObjectCommand({ Bucket: config.bucket, Key: key }),
+        { abortSignal: abort.signal },
+      );
       if (response.Body === undefined) {
         throw new Error(`R2 returned no body for ${key}`);
       }
-      return await response.Body.transformToByteArray();
+      const timer = setTimeout(
+        () => abort.abort(),
+        requestTimeoutFor(response.ContentLength ?? 0, timeouts),
+      );
+      try {
+        return await response.Body.transformToByteArray();
+      } finally {
+        clearTimeout(timer);
+      }
     },
     async delete(key) {
       await client.send(new DeleteObjectCommand({ Bucket: config.bucket, Key: key }));

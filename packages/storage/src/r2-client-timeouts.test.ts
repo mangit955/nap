@@ -148,6 +148,65 @@ describe("an R2 server that is slow but moving", () => {
   }, 30_000);
 });
 
+describe("an R2 server that never sends 100 Continue", () => {
+  it("still receives a large body, because the client never asks for one", async () => {
+    // R2 does not send `100 Continue`. The SDK adds `Expect: 100-continue` to any body of 2 MiB
+    // or more and holds the body back until that answer comes, for as long as the request's own
+    // ceiling, so the idle limit ended every attempt first and no large snapshot was stored.
+    // Node's server answers 100 itself unless `checkContinue` is listened for; this one never does.
+    const body = new Uint8Array(3 * 1024 * 1024).fill(9);
+    let received = -1;
+    const store200 = (req: IncomingMessage, res: ServerResponse) => {
+      let bytes = 0;
+      req.on("data", (chunk: Buffer) => {
+        bytes += chunk.length;
+      });
+      req.on("end", () => {
+        received = bytes;
+        res.setHeader("ETag", '"etag"');
+        res.end();
+      });
+    };
+    const endpoint = await serve(store200);
+    // Asked for a 100, it stays silent, and stores whatever body arrives anyway.
+    server?.on("checkContinue", store200);
+
+    const result = await store(endpoint, {
+      connectMs: 1_000,
+      idleMs: 500,
+      requestBaseMs: 60_000,
+      minBytesPerSecond: 1024,
+    }).put(KEY, body);
+
+    expect(result).toEqual({ ok: true, value: undefined });
+    expect(received).toBe(body.byteLength);
+  }, 15_000);
+});
+
+describe("an R2 download that stalls partway", () => {
+  it("fails the get as unavailable instead of waiting on the body for good", async () => {
+    // The handler's limits end when the response's headers arrive, so a body that stops coming
+    // is the client's own ceiling to end. The idle limit is production-sized on purpose: above
+    // six seconds the handler arms it late, and the headers cancel it before it is armed.
+    const endpoint = await serve((req, res) => {
+      req.resume();
+      res.writeHead(200, { "Content-Length": String(1024 * 1024), ETag: '"etag"' });
+      res.write(Buffer.alloc(10));
+    });
+    const startedAt = Date.now();
+
+    const result = await store(endpoint, {
+      connectMs: 1_000,
+      idleMs: 60_000,
+      requestBaseMs: 300,
+      minBytesPerSecond: Number.MAX_SAFE_INTEGER,
+    }).get(KEY);
+
+    expect(Date.now() - startedAt).toBeLessThan(5_000);
+    expect(result).toMatchObject({ ok: false, error: { code: "unavailable" } });
+  }, 15_000);
+});
+
 describe("the whole-request ceiling", () => {
   it("grows with the body so a large bundle on a healthy link is never cut off", () => {
     expect(requestTimeoutFor(0)).toBe(R2_TIMEOUTS.requestBaseMs);
