@@ -53,6 +53,20 @@ import { passWheelTo } from "./wheel-passthrough.ts";
 /** The conversation's lane (`max-w-[46rem]`), whose margin to the left is the minimap's gutter. */
 const LANE_REM = 46;
 
+/**
+ * The room left of the conversation's lane. Measured from a lane itself (`data-chat-lane`), since
+ * what sits beside the lane — the thread details drawn inline — moves it off the centre; the
+ * arithmetic is only for a box with no lane drawn yet.
+ */
+function gutterOf(box: HTMLElement): number {
+  const lane = box.querySelector("[data-chat-lane]");
+  if (lane !== null)
+    return Math.max(0, lane.getBoundingClientRect().left - box.getBoundingClientRect().left);
+  const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const width = box.clientWidth;
+  return Math.max(0, (width - Math.min(width, LANE_REM * rem)) / 2);
+}
+
 /** Calls `done` once no mouse button is held, and returns how to stop waiting. */
 function onRelease(done: () => void): () => void {
   const check = (event: globalThis.MouseEvent) => {
@@ -119,9 +133,13 @@ export function TurnMinimap({
   const measurePrompts = useCallback(
     (box: HTMLElement): (PromptBox | undefined)[] => {
       const origin = box.getBoundingClientRect().top - box.scrollTop;
+      // One pass over the bubbles, not a query per entry: this runs on every scroll frame.
+      const bubbles = new Map<string, Element>();
+      for (const bubble of box.querySelectorAll<HTMLElement>("[data-turn-prompt]"))
+        bubbles.set(bubble.dataset.turnPrompt ?? "", bubble);
       return entries.map((entry) => {
-        const bubble = box.querySelector(`[data-turn-prompt="${entry.id}"]`);
-        if (bubble === null) return undefined;
+        const bubble = bubbles.get(entry.id);
+        if (bubble === undefined) return undefined;
         const rect = bubble.getBoundingClientRect();
         return { top: rect.top - origin, bottom: rect.bottom - origin };
       });
@@ -132,6 +150,8 @@ export function TurnMinimap({
   const measure = useCallback(() => {
     const box = scroller.current;
     if (box === null || !shown) return;
+    const next = gutterOf(box);
+    setGutter((was) => (was === next ? was : next));
     const viewTop = box.scrollTop;
     const viewBottom = viewTop + box.clientHeight;
     const found = measurePrompts(box).flatMap((prompt, index) =>
@@ -184,21 +204,18 @@ export function TurnMinimap({
     };
   }, [scroller, shown, schedule]);
 
-  // The gutter is the room left of the lane, which is centred in the scroller.
-  useLayoutEffect(() => {
+  // Prompts move without a scroll or a new event: a fold opening above one, the pane resizing,
+  // the thread details opening beside the lane. The box and what it holds are watched for that,
+  // and observed afresh after each change of content, since its children come and go.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `signal` is a trigger, as above.
+  useEffect(() => {
     const box = scroller.current;
     if (box === null || !shown) return;
-    const read = () => {
-      const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-      const width = box.clientWidth;
-      const next = Math.max(0, (width - Math.min(width, LANE_REM * rem)) / 2);
-      setGutter((was) => (was === next ? was : next));
-    };
-    read();
-    const observer = new ResizeObserver(read);
+    const observer = new ResizeObserver(schedule);
     observer.observe(box);
+    for (const child of box.children) observer.observe(child);
     return () => observer.disconnect();
-  }, [scroller, shown]);
+  }, [scroller, shown, schedule, signal]);
 
   useEffect(() => {
     const waiting = releases.current;
@@ -285,6 +302,9 @@ export function TurnMinimap({
     buckets[tickOf(index, count, ticksDrawn)]?.push(entry);
   const card = focus === null ? undefined : entries[focus];
   const cardUser = card === undefined ? null : previewText(card.userText);
+  // The control is named for the message it would go to: the one previewed, else the one read.
+  const target = entries[focus ?? reading ?? 0];
+  const targetUser = target === undefined ? null : previewText(target.userText);
 
   return (
     <div
@@ -329,7 +349,7 @@ export function TurnMinimap({
           />
           <button
             type="button"
-            aria-label={`Jump to message: ${cardUser ?? "User message"}`}
+            aria-label={`Jump to message: ${targetUser ?? "User message"}`}
             className="absolute inset-y-0 left-0 w-full cursor-pointer bg-transparent before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:ring-inset"
             // Never takes focus or the reader's selection from the conversation on a click.
             onMouseDown={(event) => event.preventDefault()}
@@ -340,6 +360,12 @@ export function TurnMinimap({
             onFocus={() => setHovered((was) => was ?? reading ?? 0)}
             onBlur={() => setHovered(null)}
             onClick={(event) => {
+              // A click with no pointer behind it — a screen reader's or a switch's — has no
+              // height on the rail to read: it means the message the control is named for.
+              if (event.detail === 0) {
+                select(target);
+                return;
+              }
               const index = pointed(event);
               if (index !== null) select(entries[index]);
               event.currentTarget.blur();
@@ -439,6 +465,9 @@ function Chevron({
           type="button"
           aria-label={label}
           disabled={disabled}
+          // Below the width that takes a click, not reachable by Tab either; the rail's own
+          // arrow keys do the same job.
+          tabIndex={interactive ? undefined : -1}
           onClick={onClick}
           className="grid size-5 place-items-center rounded text-ink/90 hover:bg-hover disabled:opacity-40 disabled:hover:bg-transparent"
         >

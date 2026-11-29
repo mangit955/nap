@@ -48,9 +48,13 @@
  * **Jumping.** The turn minimap sends the box to a turn on purpose, which is the reader scrolling
  * and lets go of the anchor the same way. It is said explicitly rather than left to be noticed,
  * because a smooth scroll moves the box only from the next frame: a pass in between would find
- * the box where it was, put it back at the anchor or the end, and cancel the scroll. So a jump
- * holds every rule off until the box has left where the jump started; from there the box is the
- * reader's, as after any scroll, and following resumes if the jump lands at the end.
+ * the box where it was, put it back at the anchor or the end, and cancel the scroll. Nor is the
+ * first step enough: a pass mid-flight, still within reach of the old bottom, would read as a
+ * reader at the end and send the box back there. So a jump holds every rule off until the box
+ * arrives where it was sent. From there the box is the reader's, as after any scroll, and
+ * following resumes if it landed at the end. A jump that never arrives — the reader's wheel or
+ * key cancels the smooth scroll, or the target moved — is let go by the caller (`settled`) when
+ * the reader acts or after a deadline, so the hold cannot outlive the scroll it protects.
  *
  * Messages from anywhere else do not anchor: another tab's prompt appearing is not something this
  * reader asked to look at, and following already brings it into view for a reader at the end.
@@ -82,7 +86,7 @@ export type ScrollMemory = {
   prompts: number;
   sending: boolean;
   steering: boolean;
-  /** A jump the box has not started moving on yet: where it started from. See the header. */
+  /** Where a jump in flight is going, until the box arrives there. See the header. */
   jump: number | undefined;
   /** Where the anchored prompt was, in scroll coordinates, at the last pass. */
   anchorTop: number | undefined;
@@ -138,7 +142,7 @@ export function planScroll(memory: ScrollMemory, now: ScrollReading): ScrollPlan
   let room = memory.room;
   let toBottom = false;
   let jump =
-    memory.jump !== undefined && Math.abs(now.scrollTop - memory.jump) <= MOVED
+    memory.jump !== undefined && Math.abs(now.scrollTop - memory.jump) > MOVED
       ? memory.jump
       : undefined;
 
@@ -219,14 +223,19 @@ export function leftAt(memory: ScrollMemory, top: number, height: number): Scrol
 
 /**
  * What a jump from the turn minimap leaves behind: nothing anchored, and no rule moving the box
- * until it has left `from`. A jump to where the box already is needs no hold. See the header.
+ * until it arrives at `to`. A jump to where the box already is needs no hold. See the header.
  */
 export function jumped(memory: ScrollMemory, from: number, to: number): ScrollMemory {
   return {
     ...memory,
     hold: { mode: "follow" },
-    jump: Math.abs(to - from) > MOVED ? from : undefined,
+    jump: Math.abs(to - from) > MOVED ? to : undefined,
   };
+}
+
+/** A jump given up on before it arrived: the reader took over, or it ran out of time. */
+export function settled(memory: ScrollMemory): ScrollMemory {
+  return memory.jump === undefined ? memory : { ...memory, jump: undefined };
 }
 
 /** Whether the reader scrolled since the last pass, rather than the page moving. See the header. */

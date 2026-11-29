@@ -16,8 +16,24 @@
  * origin they are measured from.
  */
 
-import { type RefObject, useCallback, useLayoutEffect, useRef } from "react";
-import { FRESH, jumped, leftAt, planScroll, type ScrollMemory } from "./transcript-scroll.ts";
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import {
+  FRESH,
+  jumped,
+  leftAt,
+  planScroll,
+  type ScrollMemory,
+  settled,
+} from "./transcript-scroll.ts";
+
+/**
+ * How long a jump may hold the box before it is let go regardless: longer than a browser's smooth
+ * scroll takes over a long conversation, short enough that a lost one is not noticed.
+ */
+const JUMP_DEADLINE_MS = 2000;
+
+/** What a reader does to the box that cancels a smooth scroll in flight. */
+const READER_INPUT = ["wheel", "pointerdown", "touchstart", "keydown"] as const;
 
 /** What a prompt bubble carries so the box can find it. */
 const TURN_PROMPT = "[data-turn-prompt]";
@@ -101,11 +117,30 @@ export function useTranscriptScroll<T extends HTMLElement>({
     memory.current = leftAt(plan.memory, box.scrollTop, box.scrollHeight);
   }, [signal, sending, steering, working]);
 
+  // Lets go of a jump that will not arrive: see "Jumping" in `transcript-scroll.ts`.
+  const letGo = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => letGo.current?.(), []);
+
   const jump = useCallback((top: number, smooth: boolean) => {
     const box = scroller.current;
     if (box === null) return;
+    letGo.current?.();
     const to = Math.max(0, Math.min(box.scrollHeight - box.clientHeight, top));
     memory.current = jumped(memory.current, box.scrollTop, to);
+    const done = new AbortController();
+    const release = () => {
+      memory.current = settled(memory.current);
+      cleanUp();
+    };
+    const timer = setTimeout(release, JUMP_DEADLINE_MS);
+    const cleanUp = () => {
+      clearTimeout(timer);
+      done.abort();
+      letGo.current = undefined;
+    };
+    for (const type of READER_INPUT)
+      box.addEventListener(type, release, { passive: true, signal: done.signal });
+    letGo.current = cleanUp;
     box.scrollTo({ top: to, behavior: smooth ? "smooth" : "instant" });
   }, []);
 

@@ -150,6 +150,12 @@ describe("the hover card", () => {
     expect(previewText("   ")).toBeNull();
   });
 
+  it("flattens a link that straddles the 1500-character cut, and drops quote markers", () => {
+    const link = `${"a ".repeat(745)}[details](https://example.com/a-long-address)`;
+    expect(previewText(link)).toMatch(/a details$/);
+    expect(previewText("> quoted\n> > nested")).toBe("quoted nested");
+  });
+
   it("reads at most 1500 characters of a message", () => {
     expect(previewText("a".repeat(5000))).toHaveLength(1500);
   });

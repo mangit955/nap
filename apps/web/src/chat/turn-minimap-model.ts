@@ -13,8 +13,8 @@
  * optimistic copy, a steer — cannot shift every tick onto the wrong turn.
  */
 
+import { plainText } from "./plain-text.ts";
 import type { TranscriptItem } from "./transcript.ts";
-import { plainText } from "./work-log.ts";
 
 /** The `data-turn-prompt` value of the optimistic bubble, which has no transcript key yet. */
 export const PENDING_PROMPT = "pending";
@@ -37,7 +37,9 @@ const PREVIEW_CHARS = 1500;
 /** Markdown flattened to its words, whitespace collapsed, or null when nothing is left. */
 export function previewText(markdown: string | null): string | null {
   if (markdown === null) return null;
-  const text = plainText(markdown.slice(0, PREVIEW_CHARS));
+  // Flattened before it is cut, so a link or emphasis that straddles the cut is still flattened;
+  // the source is bounded first so a huge message costs no more than a long one.
+  const text = plainText(markdown.slice(0, PREVIEW_CHARS * 4)).slice(0, PREVIEW_CHARS);
   return text.length > 0 ? text : null;
 }
 

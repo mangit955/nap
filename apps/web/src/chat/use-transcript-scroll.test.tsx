@@ -1,4 +1,4 @@
-import { act, render } from "@testing-library/react";
+import { act, fireEvent, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { useTranscriptScroll } from "./use-transcript-scroll.ts";
 
@@ -150,5 +150,37 @@ describe("a jump from the turn minimap", () => {
     grow(pane, 1400);
     show(3);
     expect(pane.scrollTop).toBe(100);
+  });
+
+  it("lets go when the reader's wheel cancels the smooth scroll before it moves", () => {
+    const { pane, show } = mount();
+    pane.scrollTo = vi.fn() as typeof pane.scrollTo;
+    act(() => jumpTo?.(100, true));
+
+    fireEvent.wheel(pane, { deltaY: 40 });
+    grow(pane, 1200);
+    show(2);
+
+    expect(pane.scrollTop).toBe(800);
+  });
+
+  it("lets go after a deadline when the jump never arrives", () => {
+    vi.useFakeTimers();
+    try {
+      const { pane, show } = mount();
+      pane.scrollTo = vi.fn() as typeof pane.scrollTo;
+      act(() => jumpTo?.(100, true));
+      grow(pane, 1100);
+      show(2);
+      expect(pane.scrollTop).toBe(600);
+
+      vi.advanceTimersByTime(2000);
+      pane.scrollTop = 700;
+      grow(pane, 1200);
+      show(3);
+      expect(pane.scrollTop).toBe(800);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

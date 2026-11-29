@@ -30,18 +30,32 @@ function conversation(turns: number, extra: (turn: number) => TranscriptItem[] =
 }
 
 let railHeightPx = 0;
+/** How far down every prompt after the first has moved, as a fold opening above them would. */
+let shift = 0;
 
-function layOut(items: readonly TranscriptItem[], width = 1200) {
+function layOut(items: readonly TranscriptItem[], width = 1200, laneLeft?: number) {
   const box = document.createElement("section");
   document.body.append(box);
+  if (laneLeft !== undefined) {
+    const lane = document.createElement("div");
+    lane.dataset.chatLane = "";
+    lane.getBoundingClientRect = () => DOMRect.fromRect({ x: laneLeft, width: 736, height: 10 });
+    box.append(lane);
+  }
   let index = 0;
   for (const item of items) {
     if (item.kind !== "message" || item.from !== "user") continue;
     const bubble = document.createElement("div");
     bubble.dataset.turnPrompt = String(item.key);
     const top = index * PROMPT_GAP;
+    const moves = index > 0;
     bubble.getBoundingClientRect = () =>
-      DOMRect.fromRect({ x: 0, y: top - box.scrollTop, width: 100, height: PROMPT_HEIGHT });
+      DOMRect.fromRect({
+        x: 0,
+        y: top + (moves ? shift : 0) - box.scrollTop,
+        width: 100,
+        height: PROMPT_HEIGHT,
+      });
     box.append(bubble);
     index += 1;
   }
@@ -60,9 +74,13 @@ function layOut(items: readonly TranscriptItem[], width = 1200) {
 
 function show(
   items: readonly TranscriptItem[],
-  { width = 1200, pending = undefined as string | undefined } = {},
+  {
+    width = 1200,
+    pending = undefined as string | undefined,
+    laneLeft = undefined as number | undefined,
+  } = {},
 ) {
-  const box = layOut(items, width);
+  const box = layOut(items, width, laneLeft);
   const scroller = createRef<HTMLElement>() as RefObject<HTMLElement | null>;
   scroller.current = box;
   const onJump = vi.fn();
@@ -84,8 +102,24 @@ const ticks = () => Array.from(document.querySelectorAll<HTMLElement>("[data-tur
 /** A pointer over the rail at the `index`-th of `count` turns. */
 const at = (index: number, count: number) => RAIL.top + (index / (count - 1)) * RAIL.height;
 
+/** Every `ResizeObserver` the minimap starts, so a test can report a change of size to it. */
+let resized: ((entries: ResizeObserverEntry[]) => void)[] = [];
+
 beforeEach(() => {
   railHeightPx = 0;
+  shift = 0;
+  resized = [];
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(callback: (entries: ResizeObserverEntry[]) => void) {
+        resized.push(callback);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   const original = Element.prototype.getBoundingClientRect;
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     if (this instanceof HTMLElement && this.dataset.testid === "turn-minimap-rail")
@@ -96,6 +130,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
   document.body.innerHTML = "";
 });
@@ -178,7 +213,7 @@ describe("the turn minimap", () => {
 
   it("jumps to a clicked turn, leaving room above its prompt", () => {
     const { onJump } = show(conversation(4));
-    fireEvent.click(strip(), { clientY: at(2, 4) });
+    fireEvent.click(strip(), { detail: 1, clientY: at(2, 4) });
     expect(onJump).toHaveBeenCalledWith(2 * PROMPT_GAP - 24, true);
   });
 
@@ -187,7 +222,7 @@ describe("the turn minimap", () => {
       (query) => ({ matches: query === "(prefers-reduced-motion: reduce)" }) as MediaQueryList,
     );
     const { onJump } = show(conversation(4));
-    fireEvent.click(strip(), { clientY: at(3, 4) });
+    fireEvent.click(strip(), { detail: 1, clientY: at(3, 4) });
     expect(onJump).toHaveBeenCalledWith(3 * PROMPT_GAP - 24, false);
   });
 
@@ -294,5 +329,87 @@ describe("the turn minimap", () => {
   it("never takes focus from the conversation on a press", () => {
     show(conversation(3));
     expect(fireEvent.mouseDown(strip())).toBe(false);
+  });
+
+  it("measures again when a fold opening moves the prompts, with no scroll", async () => {
+    show(conversation(5));
+    expect(ticks().map((tick) => tick.dataset.inView)).toEqual([
+      "true",
+      "true",
+      "false",
+      "false",
+      "false",
+    ]);
+
+    // A fold under the first prompt opens and pushes every later one a view further down.
+    shift = 700;
+    act(() => {
+      for (const callback of resized) callback([]);
+    });
+    await act(() => new Promise((done) => requestAnimationFrame(() => done(undefined))));
+
+    expect(ticks().map((tick) => tick.dataset.inView)).toEqual([
+      "true",
+      "false",
+      "false",
+      "false",
+      "false",
+    ]);
+  });
+
+  it("measures the gutter from the lane, which need not be centred in the pane", () => {
+    // A wide pane whose lane sits 40px in, as with the thread details drawn beside it.
+    show(conversation(3), { width: 1200, laneLeft: 40 });
+    expect(screen.getByTestId("turn-minimap")).toHaveAttribute("data-persistent-gutter", "false");
+    expect(rail().style.left).toBe("0px");
+    expect(rail().style.width).toBe("8px");
+  });
+
+  it("jumps to the turn it is named for when clicked with no pointer, as a screen reader does", async () => {
+    const { box, onJump } = show(conversation(4));
+    await scrollTo(box, 990);
+    expect(strip()).toHaveAccessibleName("Jump to message: Prompt 2");
+
+    fireEvent.click(strip(), { detail: 0, clientY: 0 });
+
+    expect(onJump).toHaveBeenCalledWith(2 * PROMPT_GAP - 24, true);
+  });
+
+  it("keeps the chevrons out of the tab order when the strip is too narrow to click them", () => {
+    const narrow = show(conversation(3), { width: 780 });
+    expect(screen.getByRole("button", { name: "Next turn" })).toHaveAttribute("tabindex", "-1");
+    narrow.unmount();
+
+    show(conversation(3), { width: 900 });
+    expect(screen.getByRole("button", { name: "Next turn" })).not.toHaveAttribute("tabindex");
+  });
+
+  it("eases a mouse wheel's notch over the conversation, and stops where a press finds it", () => {
+    const frames = new Map<number, FrameRequestCallback>();
+    let id = 0;
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+      frames.set(++id, callback);
+      return id;
+    });
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation((frame) => frames.delete(frame));
+    const runFrame = (time: number) => {
+      const pending = [...frames.values()];
+      frames.clear();
+      for (const callback of pending) callback(time);
+    };
+    vi.spyOn(performance, "now").mockReturnValue(0);
+    const { box } = show(conversation(3));
+
+    // Three lines of a mouse wheel: 48px, glided over 150ms rather than jumped.
+    fireEvent.wheel(strip(), { deltaY: 3, deltaMode: 1 });
+    expect(box.scrollBy).not.toHaveBeenCalled();
+    runFrame(75);
+    const halfway = box.scrollTop;
+    expect(halfway).toBeGreaterThan(24);
+    expect(halfway).toBeLessThan(48);
+
+    fireEvent.pointerDown(window);
+    runFrame(150);
+    expect(box.scrollTop).toBe(halfway);
   });
 });

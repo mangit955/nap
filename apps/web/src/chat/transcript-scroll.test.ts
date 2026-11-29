@@ -7,6 +7,7 @@ import {
   planScroll,
   type ScrollMemory,
   type ScrollReading,
+  settled,
 } from "./transcript-scroll.ts";
 
 /**
@@ -353,6 +354,29 @@ describe("a jump from the turn minimap", () => {
     box.scrollTo(1400);
     box.pass({ contentEnd: 2300 });
     expect(box.scrollTop).toBe(2300 - VIEW);
+  });
+
+  it("is not sent back to the end by a pass mid-flight, still near the old bottom", () => {
+    const box = opened();
+    box.jump(100 - ANCHOR_MARGIN);
+
+    // The smooth scroll's first frames move the box only a little.
+    box.scrollTo(1390);
+    box.pass({ contentEnd: 2100 });
+    expect(box.scrollTop).toBe(1390);
+    box.scrollTo(700);
+    box.pass({ contentEnd: 2200 });
+    expect(box.scrollTop).toBe(700);
+  });
+
+  it("follows again once a jump the reader cancelled is settled", () => {
+    // A wheel during the smooth scroll stops it where it is, which may be where it started.
+    const box = opened().jump(100 - ANCHOR_MARGIN);
+    box.pass();
+    box.memory = settled(box.memory);
+
+    box.pass({ contentEnd: 2200 });
+    expect(box.scrollTop).toBe(2200 - VIEW);
   });
 
   it("gives way to a message sent before the jump has moved the box", () => {

@@ -239,6 +239,7 @@ export function ChatTranscript({
         // peers in a list.
         role="log"
         aria-label="Transcript"
+        data-chat-lane=""
         className="mx-auto flex max-w-[46rem] flex-col px-5 py-6"
       >
         {segments.flatMap(({ id, fold, content }) => {

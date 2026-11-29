@@ -482,8 +482,22 @@ describe("the turn minimap", () => {
 
     const strip = screen.getByRole("button", { name: /^Jump to message/ });
     strip.getBoundingClientRect = () => DOMRect.fromRect({ y: 0, height: 100 });
-    fireEvent.click(strip, { clientY: 50 });
+    fireEvent.click(strip, { detail: 1, clientY: 50 });
 
     expect(scrollTo).toHaveBeenCalledWith({ top: 700 - 24, behavior: "smooth" });
+  });
+
+  it("measures its gutter from the transcript's lane", () => {
+    const events = [prompt(1, "First"), prompt(2, "Second")];
+    const { timeline, rerender } = show({ events });
+    Object.defineProperty(timeline, "clientWidth", { configurable: true, value: 1200 });
+    // A pane wide enough to draw the rail always, whose lane has been pushed to 40px in.
+    const lane = screen.getByRole("log", { name: "Transcript" });
+    lane.getBoundingClientRect = () => DOMRect.fromRect({ x: 40, width: 736, height: 100 });
+
+    // Measured again on the next change of content.
+    rerender(<ChatPane events={[...events, { ...message, seq: 3 }]} />);
+
+    expect(screen.getByTestId("turn-minimap")).toHaveAttribute("data-persistent-gutter", "false");
   });
 });

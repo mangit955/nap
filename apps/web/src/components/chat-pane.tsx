@@ -400,7 +400,7 @@ function earliest(...readings: (number | string | undefined)[]): string | undefi
  */
 function PendingMessage({ text }: { text: string }) {
   return (
-    <div className="mx-auto flex max-w-[46rem] justify-end px-5 pb-4">
+    <div className="mx-auto flex max-w-[46rem] justify-end px-5 pb-4" data-chat-lane="">
       <div className="chat-user-message whitespace-pre-wrap" data-turn-prompt={PENDING_PROMPT}>
         <span className="sr-only">You: </span>
         {text}
