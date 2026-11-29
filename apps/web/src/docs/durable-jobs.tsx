@@ -67,9 +67,8 @@ export function DurableJobs() {
       <P>
         Either way, a job whose worker had already passed its checks and saved the commit as a
         checkpoint is closed as verified, without running the checks again. In a GitHub project it
-        then goes on to publishing as any verified job does: marked ready to publish, and published
-        straight away when auto-publish is on. What it publishes is that checkpoint, never a commit
-        made after it.
+        then goes through the same publishing step as any verified job, auto-publish included, and
+        what that step can publish is that checkpoint, never a commit made after it.
       </P>
 
       <P>
