@@ -239,10 +239,10 @@ describe("redactSecrets", () => {
    * longest description: about 4 when linear, 16 when quadratic. Each input is judged on its own,
    * so one that turns quadratic cannot hide behind the cost of the rest.
    *
-   * A ratio, not a time, because a fixed bound here failed full local runs at 1.6 s while one run
-   * alone took 0.8 s. Counted in this thread's CPU time rather than wall time: on a machine with
-   * more work than cores, a longer run is descheduled more often than a short one, so wall time
-   * inflates the ratio itself.
+   * A ratio, not a time, because a fixed 1 s bound here failed busy local runs at 1.6 s, eight
+   * times what the same check takes alone. Counted in this thread's CPU time rather than wall
+   * time: on a machine with more work than cores, a longer run is descheduled more often than a
+   * short one, so wall time inflates the ratio itself.
    *
    * A pause for garbage collection inflates whichever side it lands on. On the small side it would
    * shrink the ratio and could pass a quadratic input, so that side always counts its fastest of
