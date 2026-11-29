@@ -53,8 +53,9 @@
  * reader at the end and send the box back there. So a jump holds every rule off until the box
  * arrives where it was sent. From there the box is the reader's, as after any scroll, and
  * following resumes if it landed at the end. A jump that never arrives — something cancelled the
- * smooth scroll, or the target moved — is let go by the caller (`settled`) once the box has sat
- * still, so the hold cannot outlive the scroll it protects.
+ * smooth scroll, or the target moved — is let go by the caller (`settled`) when the scroll says
+ * it has ended (`scrollTo`'s promise, or the box sitting still where there is none; see
+ * `use-transcript-scroll.ts`), so the hold cannot outlive the scroll it protects.
  *
  * Messages from anywhere else do not anchor: another tab's prompt appearing is not something this
  * reader asked to look at, and following already brings it into view for a reader at the end.
