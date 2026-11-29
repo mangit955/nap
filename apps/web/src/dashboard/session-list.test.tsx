@@ -180,12 +180,12 @@ it("draws a finished session with feedback waiting as unread with its count, not
   };
   const failed = { ...row("Broken"), activity: "attention" as const, pendingFeedback: 1 };
   render(<SessionList sessions={[reviewed, failed]} query="" repository="" />);
-  expect(screen.getAllByRole("status").map((element) => element.textContent)).toEqual(
-    expect.arrayContaining(["Unread", "Failed"]),
-  );
-  expect(screen.getAllByRole("status")).toHaveLength(2);
-  expect(screen.getByText("2 feedback")).toBeInTheDocument();
-  expect(screen.getByText("1 feedback")).toBeInTheDocument();
+  const finishedRow = within(screen.getByRole("link", { name: /Reviewed/ }));
+  expect(finishedRow.getByRole("status")).toHaveTextContent("Unread");
+  expect(finishedRow.getByText("2 feedback")).toBeInTheDocument();
+  const failedRow = within(screen.getByRole("link", { name: /Broken/ }));
+  expect(failedRow.getByRole("status")).toHaveTextContent("Failed");
+  expect(failedRow.getByText("1 feedback")).toBeInTheDocument();
 });
 
 it("shows working and failed states, and the unread dot only until completion has been read", () => {

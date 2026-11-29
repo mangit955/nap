@@ -413,18 +413,39 @@ describe("the card's activity beside pull request feedback", () => {
       summary: "Rename the helper",
       createdAt: at(2),
     });
-    return summary(created.projectId);
+    return { created, row: await summary(created.projectId) };
   }
 
   it("is completed with the count when the job succeeded, and attention when it failed", async () => {
-    const succeeded = await reviewed("verified");
+    const succeeded = (await reviewed("verified")).row;
     expect(succeeded.activity).toBe("completed");
     expect(succeeded.pendingFeedback).toBe(1);
 
-    const failed = await reviewed("exhausted");
+    const failed = (await reviewed("exhausted")).row;
     expect(failed.activity).toBe("attention");
     expect(failed.pendingFeedback).toBe(1);
   });
+
+  // Updating the pull request and reopening a put-away project are requests that run no agent:
+  // the failure before them still stands, so the row must not drop Failed for either.
+  it.each(["publish", "resume"] as const)(
+    "stays attention after a later %s request",
+    async (kind) => {
+      const { created } = await reviewed("exhausted");
+      await db.insert(turnRequests).values({
+        id: randomUUID(),
+        sessionId: created.sessionId,
+        userId: owner,
+        kind,
+        model: "free",
+        state: "done",
+        createdAt: at(1),
+        startedAt: at(1),
+        finishedAt: at(0.5),
+      });
+      expect((await summary(created.projectId)).activity).toBe("attention");
+    },
+  );
 });
 
 describe("auto-settle settings", () => {

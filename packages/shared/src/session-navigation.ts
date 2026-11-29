@@ -60,7 +60,10 @@ export const SessionSummarySchema = ProjectSummarySchema.extend({
       state: z.enum(["open", "closed", "merged"]),
     })
     .nullable(),
-  /** Pull request feedback recorded and not yet answered by a request; independent of `activity`. */
+  /**
+   * Pull request feedback recorded and not yet answered by a request. Independent of `activity`;
+   * its newest arrival still moves `activityAt`.
+   */
   pendingFeedback: z.number().int().nonnegative(),
 });
 export type SessionSummary = z.infer<typeof SessionSummarySchema>;

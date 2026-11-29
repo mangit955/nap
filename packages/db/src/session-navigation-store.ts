@@ -110,10 +110,18 @@ export class PostgresSessionNavigationStore implements SessionNavigationStore, S
         select tr.* from turn_requests tr join sessions ss on ss.id = tr.session_id where ss.project_id = p.id
         order by case tr.state when 'leased' then 0 when 'queued' then 1 else 2 end, tr.created_at desc, tr.id desc limit 1
       ) r on true
+      -- How the newest run ended, counted from the newest request that runs the agent. Publishing
+      -- a pull request or reopening a put-away project runs none, so a failure before either
+      -- still stands; were they counted, the row would drop Failed for an unanswered failure.
+      left join lateral (
+        select tr.created_at from turn_requests tr join sessions ss on ss.id = tr.session_id
+        where ss.project_id = p.id and tr.kind in ('turn','test')
+        order by tr.created_at desc, tr.id desc limit 1
+      ) w on true
       left join lateral (
         select ev.type, ev.payload, ev.created_at from events ev join sessions ss on ss.id = ev.session_id
         where ss.project_id = p.id and ev.type in ('turn.completed','turn.failed','job.completed')
-          and (r.id is null or ev.created_at >= r.created_at)
+          and (w.created_at is null or ev.created_at >= w.created_at)
         order by ev.created_at desc, ev.seq desc limit 1
       ) e on true
       left join lateral (
