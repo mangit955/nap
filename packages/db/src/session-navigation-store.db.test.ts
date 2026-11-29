@@ -3,7 +3,15 @@ import { eq, sql } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
-import { projects, turnRequests, users } from "./schema.ts";
+import {
+  githubInstallations,
+  projectRepositories,
+  projects,
+  repositoryFeedback,
+  repositoryJobs,
+  turnRequests,
+  users,
+} from "./schema.ts";
 import { createProjectSession } from "./session-bootstrap.ts";
 import { PostgresSessionNavigationStore } from "./session-navigation-store.ts";
 
@@ -343,6 +351,194 @@ describe("search", () => {
       `);
     });
     expect(JSON.stringify(plan)).toContain("events_message_text_trgm");
+  });
+});
+
+describe("the card's activity beside pull request feedback", () => {
+  /** A session whose job published a pull request, ended `outcome`, and has one comment waiting. */
+  async function reviewed(outcome: "verified" | "exhausted") {
+    const created = await createProjectSession(db, { userId: owner });
+    const installationId = 7_000_000_000 + Math.floor(Math.random() * 1_000_000_000);
+    await db.insert(githubInstallations).values({
+      installationId,
+      userId: owner,
+      githubUserId: installationId,
+      githubLogin: "owner",
+      accountLogin: "repo-owner",
+      accountType: "Organization",
+      status: "active",
+    });
+    await db.insert(projectRepositories).values({
+      projectId: created.projectId,
+      sessionId: created.sessionId,
+      installationId,
+      repository: { fullName: "repo-owner/app" },
+      baseBranch: "main",
+      environment: {},
+      autoPublish: true,
+    });
+    const jobId = randomUUID();
+    await db.insert(repositoryJobs).values({
+      jobId,
+      projectId: created.projectId,
+      sessionId: created.sessionId,
+      baseBranch: "main",
+      headBranch: "nap/change",
+      baseSha: "a".repeat(40),
+      pullRequestNumber: 7,
+      pullRequestUrl: "https://github.com/repo-owner/app/pull/7",
+      pullRequestState: "open",
+      publishState: "published",
+      checkState: "passed",
+      reviewState: "unknown",
+    });
+    await db.insert(turnRequests).values({
+      id: randomUUID(),
+      sessionId: created.sessionId,
+      userId: owner,
+      kind: "turn",
+      message: "Work",
+      model: "free",
+      state: "done",
+      createdAt: at(10),
+      startedAt: at(10),
+      finishedAt: at(5),
+    });
+    await event(created.sessionId, "job.completed", { jobId, outcome }, at(5));
+    await db.insert(repositoryFeedback).values({
+      id: randomUUID(),
+      projectId: created.projectId,
+      jobId,
+      kind: "comment",
+      summary: "Rename the helper",
+      createdAt: at(2),
+    });
+    return { created, row: await summary(created.projectId) };
+  }
+
+  it("is completed with the count when the job succeeded, and attention when it failed", async () => {
+    const succeeded = (await reviewed("verified")).row;
+    expect(succeeded.activity).toBe("completed");
+    expect(succeeded.pendingFeedback).toBe(1);
+
+    const failed = (await reviewed("exhausted")).row;
+    expect(failed.activity).toBe("attention");
+    expect(failed.pendingFeedback).toBe(1);
+  });
+
+  // Updating the pull request and reopening a put-away project start no work of their own (a
+  // reopen that continues a job records its own ending, which is newer and wins): the failure
+  // before them still stands, so the row must not drop Failed for either.
+  it.each(["publish", "resume"] as const)(
+    "stays attention after a later %s request",
+    async (kind) => {
+      const { created } = await reviewed("exhausted");
+      await db.insert(turnRequests).values({
+        id: randomUUID(),
+        sessionId: created.sessionId,
+        userId: owner,
+        kind,
+        model: "free",
+        state: "done",
+        createdAt: at(1),
+        startedAt: at(1),
+        finishedAt: at(0.5),
+      });
+      expect((await summary(created.projectId)).activity).toBe("attention");
+    },
+  );
+
+  // A turn can fail before it writes anything — its model key gone by the time a worker claims
+  // it — so the failure lives only on the request. A later request that runs no agent leaves it.
+  it.each(["publish", "resume"] as const)(
+    "keeps a failure recorded only on the request after a later %s request",
+    async (kind) => {
+      const created = await createProjectSession(db, { userId: owner });
+      const request = (state: "failed" | "done", k: "turn" | typeof kind, minutesAgo: number) =>
+        db.insert(turnRequests).values({
+          id: randomUUID(),
+          sessionId: created.sessionId,
+          userId: owner,
+          kind: k,
+          message: k === "turn" ? "Work" : null,
+          model: "free",
+          state,
+          createdAt: at(minutesAgo),
+          startedAt: at(minutesAgo),
+          finishedAt: at(minutesAgo - 0.5),
+        });
+      await request("failed", "turn", 10);
+      expect((await summary(created.projectId)).activity).toBe("attention");
+      await request("done", kind, 2);
+      expect((await summary(created.projectId)).activity).toBe("attention");
+    },
+  );
+
+  // A turn queued while the job before it still ran: that job ends after the turn was queued but
+  // before it was claimed, so it is not the turn's outcome, and the turn's failure stands.
+  it.each(["publish", "resume"] as const)(
+    "keeps a queued-behind turn's failure over the job it waited on, after a later %s",
+    async (kind) => {
+      const created = await createProjectSession(db, { userId: owner });
+      const request = (
+        k: "turn" | typeof kind,
+        state: "failed" | "done",
+        queued: number,
+        claimed: number,
+        finished: number,
+      ) =>
+        db.insert(turnRequests).values({
+          id: randomUUID(),
+          sessionId: created.sessionId,
+          userId: owner,
+          kind: k,
+          message: k === "turn" ? "Work" : null,
+          model: "free",
+          state,
+          createdAt: at(queued),
+          startedAt: at(claimed),
+          finishedAt: at(finished),
+        });
+      await request("turn", "done", 20, 20, 5);
+      await request("turn", "failed", 10, 4, 3.5);
+      await event(
+        created.sessionId,
+        "job.completed",
+        { jobId: randomUUID(), outcome: "verified" },
+        at(6),
+      );
+      expect((await summary(created.projectId)).activity).toBe("attention");
+      await request(kind, "done", 2, 2, 1);
+      expect((await summary(created.projectId)).activity).toBe("attention");
+    },
+  );
+
+  // Reopening a project can finish the job an orphaned turn left: that finish is the outcome.
+  it("is completed when a reopen finishes the job an orphaned turn left", async () => {
+    const created = await createProjectSession(db, { userId: owner });
+    for (const [kind, state, minutesAgo] of [
+      ["turn", "orphaned", 10],
+      ["resume", "done", 3],
+    ] as const)
+      await db.insert(turnRequests).values({
+        id: randomUUID(),
+        sessionId: created.sessionId,
+        userId: owner,
+        kind,
+        message: kind === "turn" ? "Work" : null,
+        model: "free",
+        state,
+        createdAt: at(minutesAgo),
+        startedAt: at(minutesAgo),
+        finishedAt: at(minutesAgo - 0.5),
+      });
+    await event(
+      created.sessionId,
+      "job.completed",
+      { jobId: randomUUID(), outcome: "verified" },
+      at(2),
+    );
+    expect((await summary(created.projectId)).activity).toBe("completed");
   });
 });
 

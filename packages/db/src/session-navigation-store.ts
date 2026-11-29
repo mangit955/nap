@@ -87,9 +87,10 @@ export class PostgresSessionNavigationStore implements SessionNavigationStore, S
         'sessionIds', coalesce(s.ids, '[]'::jsonb),
         'navigation', p.navigation, 'revision', p.navigation_revision,
         'activity', case when r.state = 'leased' then 'working' when r.state = 'queued' then 'queued'
-          when r.state in ('failed','orphaned') or coalesce(f.pending,0) > 0 then 'attention'
+          when r.state in ('failed','orphaned') then 'attention'
           when e.type = 'turn.failed' or (e.type = 'job.completed' and e.payload->>'outcome' in ('exhausted','abandoned')) then 'attention'
-          when e.type in ('turn.completed','job.completed') then 'completed' else 'ready' end,
+          when e.type in ('turn.completed','job.completed') then 'completed'
+          when w.state in ('failed','orphaned') then 'attention' else 'ready' end,
         'activityAt', greatest(r.created_at, r.started_at, r.finished_at, e.created_at, f.latest),
         'requestedAt', greatest(r.created_at, r.started_at),
         'runStartedAt', case when r.state = 'leased' then r.started_at end,
@@ -110,10 +111,22 @@ export class PostgresSessionNavigationStore implements SessionNavigationStore, S
         select tr.* from turn_requests tr join sessions ss on ss.id = tr.session_id where ss.project_id = p.id
         order by case tr.state when 'leased' then 0 when 'queued' then 1 else 2 end, tr.created_at desc, tr.id desc limit 1
       ) r on true
+      -- How the newest run ended is read from the newest request that runs the agent: the last
+      -- turn or job end since it, or, when nothing ended, the request's own state, since a turn
+      -- can fail before writing anything. A later publish or reopen starts no work of its own, so
+      -- the outcome before it stands. A reopen can still finish a job an orphaned turn left, and
+      -- that finish is after the turn, so it is the outcome. "Since" is from the claim, not the
+      -- queueing: a turn queued behind a running job sees that job end before it is claimed (one
+      -- lease per session), and that ending is the job's, not the turn's.
+      left join lateral (
+        select coalesce(tr.started_at, tr.created_at) as since, tr.state from turn_requests tr join sessions ss on ss.id = tr.session_id
+        where ss.project_id = p.id and tr.kind in ('turn','test')
+        order by tr.created_at desc, tr.id desc limit 1
+      ) w on true
       left join lateral (
         select ev.type, ev.payload, ev.created_at from events ev join sessions ss on ss.id = ev.session_id
         where ss.project_id = p.id and ev.type in ('turn.completed','turn.failed','job.completed')
-          and (r.id is null or ev.created_at >= r.created_at)
+          and (w.since is null or ev.created_at >= w.since)
         order by ev.created_at desc, ev.seq desc limit 1
       ) e on true
       left join lateral (
