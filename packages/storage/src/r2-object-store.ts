@@ -57,7 +57,9 @@ export function r2Endpoint(accountId: string): string {
  * - `connectMs` bounds opening the TCP connection. A TLS handshake that stalls after it is left to
  *   the ceiling below.
  * - `idleMs` is the socket going quiet before the response's headers: no byte sent or received
- *   for that long. A large upload that is still moving never trips it, however long it takes.
+ *   for that long, as this process's own socket sees it. An upload still being read never trips
+ *   it while writes keep going out; the quiet stretch it can trip on is the end, while the
+ *   kernel's send buffer drains to the server, which is why the limit is long.
  *   This is the one that catches the server that read the request and went silent.
  * - The whole request, up to the response's headers, gets `requestBaseMs` plus the time the body
  *   takes at `minBytesPerSecond`. That is the ceiling for an upload that trickles: bytes keep
