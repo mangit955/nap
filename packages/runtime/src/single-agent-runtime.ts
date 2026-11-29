@@ -44,7 +44,7 @@ import type { ProposedPlan } from "@nap/shared/agent-plan";
 import { appTestTarget, failedAppTestGoal } from "@nap/shared/app-testing";
 import type { JobOutcome, NapEvent, NapEventOf, PromptSource } from "@nap/shared/events";
 import type { DiffStat } from "@nap/shared/git-protocol";
-import { foldJobs, MAX_REPAIR_ATTEMPTS, openJob } from "@nap/shared/job-state";
+import { foldJobs, MAX_REPAIR_ATTEMPTS, unclosedJob } from "@nap/shared/job-state";
 import { addLogContext, getLogger, withLogContext } from "@nap/shared/logging";
 import { modelSupportsImages } from "@nap/shared/model-capabilities";
 import type { Effort } from "@nap/shared/model-lines";
@@ -588,7 +588,7 @@ export class SingleAgentRuntime implements Runtime {
     // Asked before HEAD is read, because reading it is a round trip into the sandbox and most
     // opens have nothing open to continue. `continuationFor` answers `none` for these anyway —
     // this only decides whether the evidence is worth fetching.
-    if (openJob(state) === undefined) return;
+    if (unclosedJob(state) === undefined) return;
 
     const continuation = continuationFor(state, {
       workspaceHeadSha: await this.#workspaceHead(sandboxId),
@@ -698,7 +698,9 @@ export class SingleAgentRuntime implements Runtime {
     /** What the person is told about it, right after it closes. */
     notice?: string,
   ): Promise<void> {
-    scope.emit("job.completed", closing);
+    // Rebuilt rather than passed on: a continuation is a `closing` with a `kind` beside it, and
+    // payloads are strict, so a row carrying that key fails to parse on every later read.
+    scope.emit("job.completed", { jobId: closing.jobId, outcome: closing.outcome });
     if (notice !== undefined) scope.emit("system.notice", { level: "info", text: notice });
     await scope.sink.drain();
     await this.#finishRepositoryJob({
@@ -718,7 +720,9 @@ export class SingleAgentRuntime implements Runtime {
    * message's lease nothing else can be writing to the session, so an open job here is one whose
    * worker died. The log's own answer is kept where it has one; otherwise the message supersedes
    * the job rather than spending checks and repair turns on an objective the person has moved on
-   * from, and the notice says what became of it (`closingForNewJob`).
+   * from, and the notice says what became of it (`closingForNewJob`). A job verified and
+   * checkpointed whose worker died before `job.completed` is closed here too (`unclosedJob`): its
+   * repository job is still waiting to be settled, and after this message nothing would settle it.
    */
   async #closeInterrupted(
     scope: TurnScope,
@@ -727,7 +731,7 @@ export class SingleAgentRuntime implements Runtime {
     request: { turnId: string; signal?: AbortSignal | undefined },
   ): Promise<void> {
     const state = foldJobs(history);
-    const job = openJob(state);
+    const job = unclosedJob(state);
     // Asked before HEAD is read, for the reason `#continue` asks first: most turns have nothing open.
     if (job === undefined) return;
 

@@ -33,7 +33,7 @@
  */
 
 import type { JobOutcome } from "@nap/shared/events";
-import { openJob, type SessionJobs } from "@nap/shared/job-state";
+import { isJobOpen, type SessionJobs, unclosedJob } from "@nap/shared/job-state";
 import type { FailedAttempt } from "@nap/shared/ports/context-engine";
 import type { CheckFailure } from "./verify-turn.ts";
 
@@ -49,7 +49,10 @@ export const RECORDED_DETAIL = "recorded before this project was last put away";
 export type JobContinuation =
   /** Nothing is open, or what is open has already reached the answer it existed to get. */
   | { kind: "none" }
-  /** Open, but with nothing left to do — close it and say so. */
+  /**
+   * Nothing left to do but write the close: open with nothing left to check, or verified and
+   * checkpointed by a worker that died before writing `job.completed` (`unclosedJob`).
+   */
   | { kind: "close"; jobId: string; outcome: JobOutcome }
   /**
    * There is a commit nothing has checked. Run the checks against it and carry on from the
@@ -90,8 +93,19 @@ export type WorkspaceEvidence = {
 };
 
 export function continuationFor(state: SessionJobs, evidence: WorkspaceEvidence): JobContinuation {
-  const job = openJob(state);
+  const job = unclosedJob(state);
   if (job === undefined) return { kind: "none" };
+
+  // Verified and checkpointed, and the worker died before `job.completed`. Nothing is left to
+  // check, only the close to write, and it is written as verified only while the workspace still
+  // holds the commit that was checked: settling a repository job as verified publishes whatever
+  // HEAD is. A workspace sitting anywhere else was restored from before that commit was saved,
+  // so the work the checks passed is not in the project any more.
+  if (!isJobOpen(job)) {
+    const commitSha = evidence.workspaceHeadSha ?? state.headSha;
+    const outcome = commitSha === job.checkpointSha ? "verified" : "abandoned";
+    return { kind: "close", jobId: job.jobId, outcome };
+  }
 
   const { jobId, objective, attemptsUsed } = job;
 

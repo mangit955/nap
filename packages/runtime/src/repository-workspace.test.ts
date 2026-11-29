@@ -1,6 +1,7 @@
 import { completedTurn, ScriptedAgent } from "@nap/agent/testing/scripted-agent";
 import { NoopMemoryProvider } from "@nap/context/noop-memory-provider";
 import { StubContextEngine } from "@nap/context/testing/stub-context-engine";
+import { expectEventSequence } from "@nap/db/testing/event-assertions";
 import { InMemoryEventBus } from "@nap/db/testing/in-memory-event-bus";
 import { InMemoryEventStore } from "@nap/db/testing/in-memory-event-store";
 import { InMemorySessionStore } from "@nap/db/testing/in-memory-session-store";
@@ -9,9 +10,10 @@ import { FakeSandboxDesktop } from "@nap/sandbox/testing/fake-sandbox-desktop";
 import { InMemorySandboxManager } from "@nap/sandbox/testing/in-memory-sandbox-manager";
 import { FAKE_COMMIT_SHA, scriptGit } from "@nap/sandbox/testing/script-git";
 import { foldJobs } from "@nap/shared/job-state";
+import type { PendingEvent, StoredEvent } from "@nap/shared/ports/event-store";
 import type { RepositorySource, RepositoryWorkspace } from "@nap/shared/ports/repository-workspace";
 import { InMemoryObjectStore } from "@nap/storage/testing/in-memory-object-store";
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { acquireSandbox } from "./acquire-sandbox.ts";
 import { openProject } from "./restore.ts";
 import { SingleAgentRuntime } from "./single-agent-runtime.ts";
@@ -481,4 +483,149 @@ it("settles the repository job of an interrupted job a message supersedes, befor
   expect(settled[0]).toEqual({ jobId: interrupted, outcome: "superseded", newJobOpen: false });
   // And the message's own job is settled as usual, after it.
   expect(settled.map((entry) => entry.outcome)).toEqual(["superseded", "verified"]);
+});
+
+describe("a job whose worker died after its checkpoint and before job.completed", () => {
+  // The job loop writes the green round, then `job.checkpointed`, then `job.completed`, and only
+  // then settles the repository job. A worker dying between the checkpoint and the close leaves a
+  // job the fold already calls verified, with no `job.completed` and a repository job that still
+  // says working. These seed exactly that log and then come back on a new worker.
+  async function seedDiedAfterCheckpoint(f: Awaited<ReturnType<typeof fixture>>) {
+    const interrupted = crypto.randomUUID();
+    const deadTurn = crypto.randomUUID();
+    const base = { sessionId, turnId: deadTurn, createdAt: "2026-11-21T00:00:00Z" };
+    const written = [
+      { type: "job.started", payload: { jobId: interrupted, objective: "Fix this repo" } },
+      { type: "turn.started", payload: { source: "user" } },
+      {
+        type: "turn.completed",
+        payload: {
+          commitSha: FAKE_COMMIT_SHA,
+          usage: { inputTokens: 0, outputTokens: 0 },
+          durationMs: 1,
+        },
+      },
+      { type: "verification.started", payload: { jobId: interrupted } },
+      {
+        type: "verification.completed",
+        payload: {
+          jobId: interrupted,
+          checks: [{ name: "typecheck", outcome: "passed", output: null }],
+        },
+      },
+      { type: "job.checkpointed", payload: { jobId: interrupted, commitSha: FAKE_COMMIT_SHA } },
+      // What the janitor writes for the dead worker's turn.
+      {
+        type: "turn.failed",
+        payload: { reason: "internal", message: "This turn was interrupted." },
+      },
+    ] as const;
+    for (const event of written) await f.events.append({ ...base, ...event } as PendingEvent);
+    return interrupted;
+  }
+
+  /**
+   * Each `finishJob` call, with whether the interrupted job was closed in the log by then and how
+   * many jobs the log had opened.
+   */
+  function recordSettles(f: Awaited<ReturnType<typeof fixture>>, interrupted: string) {
+    const settled: { jobId: string; outcome: string; closedFirst: boolean; jobs: number }[] = [];
+    f.finishJob.mockImplementation(async (request) => {
+      const history = await f.events.readFrom(sessionId, 0);
+      const closedFirst = history.some(
+        (event) => event.type === "job.completed" && event.payload.jobId === interrupted,
+      );
+      const jobs = foldJobs(history).jobs.length;
+      settled.push({ jobId: request.jobId, outcome: request.outcome, closedFirst, jobs });
+      return { ok: true, value: undefined };
+    });
+    return settled;
+  }
+
+  /** The job's own events, which say what was decided and in what order. */
+  const jobEvents = (history: readonly StoredEvent[]) =>
+    history.filter(
+      (event) => event.type.startsWith("job.") || event.type.startsWith("verification."),
+    );
+
+  const checksRun = (f: Awaited<ReturnType<typeof fixture>>) =>
+    f.sandbox.commands(f.session.sandboxId ?? "").filter((c) => c.includes("bun run typecheck"));
+
+  it("Resume closes it verified and settles its repository job once, without checking again", async () => {
+    const f = await fixture();
+    const interrupted = await seedDiedAfterCheckpoint(f);
+    const settled = recordSettles(f, interrupted);
+
+    expect(await f.runtime.resumeSession(sessionId, { turnId: crypto.randomUUID() })).toMatchObject(
+      {
+        ok: true,
+      },
+    );
+
+    expect(settled).toEqual([
+      { jobId: interrupted, outcome: "verified", closedFirst: true, jobs: 1 },
+    ]);
+    const history = await f.events.readFrom(sessionId, 0);
+    // The dead worker's round and checkpoint, then only the close: no second round.
+    expectEventSequence(jobEvents(history), [
+      "job.started",
+      "verification.started",
+      "verification.completed",
+      "job.checkpointed",
+      "job.completed",
+    ]);
+    expect(history.findLast((event) => event.type === "job.completed")?.payload).toStrictEqual({
+      jobId: interrupted,
+      outcome: "verified",
+    });
+    expect(checksRun(f)).toEqual([]);
+    expect(f.agent.calls).toBe(0);
+    expect(f.prepareJob).not.toHaveBeenCalled();
+
+    // A second Resume finds the job closed and does not settle, or publish, it again.
+    await f.runtime.resumeSession(sessionId, { turnId: crypto.randomUUID() });
+    expect(settled).toHaveLength(1);
+  });
+
+  it("a message closes it verified and settles its repository job before its own job opens", async () => {
+    const f = await fixture();
+    const interrupted = await seedDiedAfterCheckpoint(f);
+    const settled = recordSettles(f, interrupted);
+
+    expect(await f.run()).toMatchObject({ ok: true });
+
+    expect(settled[0]).toEqual({
+      jobId: interrupted,
+      outcome: "verified",
+      closedFirst: true,
+      jobs: 1,
+    });
+    // Once for the interrupted job, once for the message's own: never the interrupted one twice.
+    expect(settled.map((entry) => entry.jobId).filter((id) => id === interrupted)).toHaveLength(1);
+    expect(settled.map((entry) => entry.outcome)).toEqual(["verified", "verified"]);
+    const history = await f.events.readFrom(sessionId, 0);
+    // The interrupted job closes, with no round of its own, before the message's job opens.
+    expectEventSequence(jobEvents(history.filter((event) => event.turnId === f.turnId)), [
+      "job.completed",
+      "job.started",
+      "verification.started",
+      "verification.completed",
+      "job.checkpointed",
+      "job.completed",
+    ]);
+    expect(
+      history.find((event) => event.type === "job.completed" && event.turnId === f.turnId)?.payload,
+    ).toStrictEqual({ jobId: interrupted, outcome: "verified" });
+    expect(
+      history.some(
+        (event) =>
+          event.type === "system.notice" &&
+          event.turnId === f.turnId &&
+          event.payload.level === "info",
+      ),
+    ).toBe(false);
+    // The message's job checks its own commit once; the interrupted job's round is not re-run.
+    expect(checksRun(f)).toHaveLength(1);
+    expect(f.agent.calls).toBe(1);
+  });
 });

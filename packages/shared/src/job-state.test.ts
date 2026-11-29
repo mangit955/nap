@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { JobOutcome, NapEvent, VerifiedCheck } from "./events.ts";
-import { foldJobs, isJobFailed, isJobOpen, MAX_REPAIR_ATTEMPTS, openJob } from "./job-state.ts";
+import {
+  foldJobs,
+  isJobFailed,
+  isJobOpen,
+  MAX_REPAIR_ATTEMPTS,
+  openJob,
+  unclosedJob,
+} from "./job-state.ts";
 import type { StoredEvent } from "./ports/event-store.ts";
 
 const SESSION = "0b7f8f1e-3c2a-4d5b-9e6f-1a2b3c4d5e6f";
@@ -109,6 +116,19 @@ describe("foldJobs", () => {
     expect(state.jobs[0]?.phase).toBe("verified");
     expect(isJobOpen(state.jobs[0]!)).toBe(false);
     expect(openJob(state)).toBeUndefined();
+  });
+
+  it("records whether the closing event is in the log, apart from the phase it derives", () => {
+    const green = [started(JOB_A), verifying(JOB_A), verified(JOB_A, PASSED)] as const;
+    expect(foldJobs(log(...green)).jobs[0]).toMatchObject({
+      phase: "verified",
+      completedInLog: false,
+    });
+    expect(foldJobs(log(...green, closed(JOB_A, "verified"))).jobs[0]).toMatchObject({
+      phase: "verified",
+      completedInLog: true,
+    });
+    expect(foldJobs(log(started(JOB_A))).jobs[0]?.completedInLog).toBe(false);
   });
 
   it("counts a verification that found nothing to run as passing", () => {
@@ -416,5 +436,51 @@ describe("foldJobs on a partial log", () => {
     // cost the answer to "is this project in a valid state".
     const state = foldJobs(log(committed("abc123"), checkpoint(JOB_A, "abc123")));
     expect(state.atCheckpoint).toBe(true);
+  });
+});
+
+describe("unclosedJob", () => {
+  const green = [started(JOB_A), verifying(JOB_A), verified(JOB_A, PASSED)] as const;
+
+  it("is the open job when one is open", () => {
+    const state = foldJobs(log(started(JOB_A)));
+    expect(unclosedJob(state)).toBe(openJob(state));
+    expect(unclosedJob(state)?.jobId).toBe(JOB_A);
+  });
+
+  it("is a job verified and checkpointed whose job.completed was never written", () => {
+    const state = foldJobs(log(...green, checkpoint(JOB_A, "abc123")));
+    expect(openJob(state)).toBeUndefined();
+    expect(unclosedJob(state)?.jobId).toBe(JOB_A);
+  });
+
+  it("is nothing once the job.completed is written", () => {
+    const state = foldJobs(log(...green, checkpoint(JOB_A, "abc123"), closed(JOB_A, "verified")));
+    expect(unclosedJob(state)).toBeUndefined();
+  });
+
+  it("is nothing for a green round the job never checkpointed", () => {
+    expect(unclosedJob(foldJobs(log(...green)))).toBeUndefined();
+  });
+
+  it("is nothing for a job whose repairs ran out without a job.completed", () => {
+    const state = foldJobs(
+      log(
+        started(JOB_A),
+        ...failedRound(JOB_A),
+        ...failedRound(JOB_A),
+        ...failedRound(JOB_A),
+        ...failedRound(JOB_A),
+      ),
+    );
+    expect(state.jobs[0]?.phase).toBe("exhausted");
+    expect(unclosedJob(state)).toBeUndefined();
+  });
+
+  it("is nothing when a newer job was opened over it", () => {
+    const state = foldJobs(
+      log(...green, checkpoint(JOB_A, "abc123"), started(JOB_B), closed(JOB_B, "unverified")),
+    );
+    expect(unclosedJob(state)).toBeUndefined();
   });
 });
