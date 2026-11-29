@@ -183,4 +183,40 @@ describe("a jump from the turn minimap", () => {
       vi.useRealTimers();
     }
   });
+
+  it("holds through a click inside the conversation, which does not stop a smooth scroll", () => {
+    const { pane, show } = mount();
+    pane.scrollTo = vi.fn() as typeof pane.scrollTo;
+    const fold = document.createElement("button");
+    pane.append(fold);
+    act(() => jumpTo?.(100, true));
+
+    fireEvent.pointerDown(fold);
+    fireEvent.keyDown(fold, { key: "Tab" });
+    pane.scrollTop = 590; // The scroll's first frames, still near the old bottom.
+    grow(pane, 1200);
+    show(2);
+    expect(pane.scrollTop).toBe(590);
+
+    // A scrolling key does stop it: the reader pages back to the end and is followed again.
+    fireEvent.keyDown(pane, { key: "PageDown" });
+    pane.scrollTop = 800;
+    grow(pane, 1300);
+    show(3);
+    expect(pane.scrollTop).toBe(900);
+  });
+
+  it("lets go of a jump still in flight when the next one goes nowhere", () => {
+    const { pane, show } = mount();
+    const scrollTo = vi.fn();
+    pane.scrollTo = scrollTo as typeof pane.scrollTo;
+    act(() => jumpTo?.(100, true));
+    // Stopped part-way by the second jump's own scroll, to where the box already is.
+    pane.scrollTop = 595;
+    act(() => jumpTo?.(596, true));
+
+    grow(pane, 1200);
+    show(2);
+    expect(pane.scrollTop).toBe(800);
+  });
 });

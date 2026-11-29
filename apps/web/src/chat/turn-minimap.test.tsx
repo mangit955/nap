@@ -102,8 +102,16 @@ const ticks = () => Array.from(document.querySelectorAll<HTMLElement>("[data-tur
 /** A pointer over the rail at the `index`-th of `count` turns. */
 const at = (index: number, count: number) => RAIL.top + (index / (count - 1)) * RAIL.height;
 
-/** Every `ResizeObserver` the minimap starts, so a test can report a change of size to it. */
-let resized: ((entries: ResizeObserverEntry[]) => void)[] = [];
+/**
+ * Every `ResizeObserver` the minimap starts, with what it watches, so a test can report a change
+ * of size to the observers of one element — as a browser does — and to no others.
+ */
+let resized: { callback: (entries: ResizeObserverEntry[]) => void; watched: Set<Element> }[] = [];
+
+/** An element changed size: wakes the observers watching it, live ones only. */
+function resize(element: Element) {
+  for (const { callback, watched } of resized) if (watched.has(element)) callback([]);
+}
 
 beforeEach(() => {
   railHeightPx = 0;
@@ -112,12 +120,19 @@ beforeEach(() => {
   vi.stubGlobal(
     "ResizeObserver",
     class {
+      private readonly watched = new Set<Element>();
       constructor(callback: (entries: ResizeObserverEntry[]) => void) {
-        resized.push(callback);
+        resized.push({ callback, watched: this.watched });
       }
-      observe() {}
-      unobserve() {}
-      disconnect() {}
+      observe(element: Element) {
+        this.watched.add(element);
+      }
+      unobserve(element: Element) {
+        this.watched.delete(element);
+      }
+      disconnect() {
+        this.watched.clear();
+      }
     },
   );
   const original = Element.prototype.getBoundingClientRect;
@@ -332,7 +347,7 @@ describe("the turn minimap", () => {
   });
 
   it("measures again when a fold opening moves the prompts, with no scroll", async () => {
-    show(conversation(5));
+    const { box } = show(conversation(5));
     expect(ticks().map((tick) => tick.dataset.inView)).toEqual([
       "true",
       "true",
@@ -341,11 +356,12 @@ describe("the turn minimap", () => {
       "false",
     ]);
 
-    // A fold under the first prompt opens and pushes every later one a view further down.
+    // A fold under the first prompt opens and pushes every later one a view further down. What
+    // changes size is the content inside the box, not the box.
     shift = 700;
-    act(() => {
-      for (const callback of resized) callback([]);
-    });
+    const content = box.firstElementChild;
+    if (content === null) throw new Error("Missing content");
+    act(() => resize(content));
     await act(() => new Promise((done) => requestAnimationFrame(() => done(undefined))));
 
     expect(ticks().map((tick) => tick.dataset.inView)).toEqual([
