@@ -131,8 +131,13 @@ describe("a diff that waits until it has drawn", () => {
     expect(box?.querySelector(".t3-diff-notice")).toHaveTextContent("Loading diff…");
     expect(box).toHaveAttribute("data-drawn", "false");
     expect(drawn).not.toHaveBeenCalled();
-    await waitFor(() => expect(isDrawn(box ?? document.body)).toBe(true));
+    // The first draw waits on two asynchronous module loads, the patch view and the highlighter's
+    // grammars. Alone it takes a few hundred milliseconds; in a run of the whole `web` project it
+    // took 1.4 s, and in a pre-commit run beside other work 1.45 s, past `waitFor`'s 1 s default.
+    // Bounded inside the 5 s test timeout, so a diff that never draws still fails here.
+    await waitFor(() => expect(isDrawn(box ?? document.body)).toBe(true), { timeout: 4_000 });
     await waitFor(() => expect(box).toHaveAttribute("data-drawn", "true"));
-    expect(drawn).toHaveBeenCalledTimes(1);
+    // Called from an effect of the render that set `data-drawn`, which React may run a task later.
+    await waitFor(() => expect(drawn).toHaveBeenCalledTimes(1));
   });
 });
