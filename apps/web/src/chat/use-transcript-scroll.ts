@@ -27,11 +27,17 @@ import {
 } from "./transcript-scroll.ts";
 
 /**
- * How long the box must sit still before a jump is over. A smooth scroll moves the box every
- * frame, so a pause this long means it has ended — arrived, or cancelled by a wheel, a key or a
- * focus change — or never started. Which inputs cancel a smooth scroll differs by browser and by
- * what has focus (a click beside the lane does not; Space on a focused button does not; focusing
- * an offscreen control does), so the box's own motion is what is watched, never the inputs.
+ * When a jump is over is asked of the scroll itself, never guessed from the reader's inputs: which
+ * inputs cancel a smooth scroll differs by browser and by what has focus (a click beside the lane
+ * does not; Space on a focused button does not; focusing an offscreen control does), and every
+ * wrong guess handed the box to following mid-flight.
+ *
+ * Where `scrollTo` returns a promise (CSSOM View; current Chrome), it settles when the scroll
+ * ends for any reason — arrived, interrupted, or cancelled where it stood — and that is the whole
+ * answer: it survives a busy main thread or a hidden tab pausing the frames. Elsewhere the box's
+ * own motion stands in for it: a smooth scroll moves the box every frame, so this long with no
+ * `scroll` event means it has ended or never started. That fallback cannot tell a stalled frame
+ * from an ended scroll; see `docs/gotchas/web.md`.
  */
 const STILL_MS = 150;
 
@@ -134,20 +140,27 @@ export function useTranscriptScroll<T extends HTMLElement>({
     const cleanUp = () => {
       clearTimeout(still);
       done.abort();
-      letGo.current = undefined;
+      if (letGo.current === cleanUp) letGo.current = undefined;
     };
     const release = () => {
+      // A later jump has taken over: this one's ending is not its to report.
+      if (done.signal.aborted) return;
       memory.current = settled(memory.current);
       cleanUp();
     };
+    letGo.current = cleanUp;
+    // Typed `void` by the DOM library, which predates the promise.
+    const ended: unknown = box.scrollTo({ top: to, behavior: smooth ? "smooth" : "instant" });
+    if (ended instanceof Promise) {
+      ended.then(release, release);
+      return;
+    }
     const moved = () => {
       clearTimeout(still);
       still = setTimeout(release, STILL_MS);
     };
     moved();
     box.addEventListener("scroll", moved, { passive: true, signal: done.signal });
-    letGo.current = cleanUp;
-    box.scrollTo({ top: to, behavior: smooth ? "smooth" : "instant" });
   }, []);
 
   return { scroller, room, jump };

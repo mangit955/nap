@@ -224,4 +224,58 @@ describe("a jump from the turn minimap", () => {
     show(2);
     expect(pane.scrollTop).toBe(800);
   });
+
+  describe("where scrollTo says when the scroll has ended", () => {
+    /** A box whose `scrollTo` returns a promise, as current Chrome's does, settled by the test. */
+    function promising(pane: HTMLElement) {
+      const endings: (() => void)[] = [];
+      pane.scrollTo = vi.fn(
+        () => new Promise<void>((done) => endings.push(done)),
+      ) as unknown as typeof pane.scrollTo;
+      return (index: number) => endings[index]?.();
+    }
+
+    it("holds through any pause in the frames, until the scroll ends", async () => {
+      vi.useFakeTimers();
+      try {
+        const { pane, show } = mount();
+        const end = promising(pane);
+        act(() => jumpTo?.(100, true));
+
+        // A busy main thread or a hidden tab: no frame for over a second, the box still near
+        // the old bottom, and streamed lines landing.
+        vi.advanceTimersByTime(1500);
+        pane.scrollTop = 590;
+        grow(pane, 1100);
+        show(2);
+        expect(pane.scrollTop).toBe(590);
+
+        // It ends where it was stopped, and the reader is followed from there as usual.
+        await act(async () => end(0));
+        grow(pane, 1200);
+        show(3);
+        expect(pane.scrollTop).toBe(590);
+        // The reader scrolls back to the end, and is followed again.
+        pane.scrollTop = 800;
+        grow(pane, 1300);
+        show(4);
+        expect(pane.scrollTop).toBe(900);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("does not let an earlier jump's ending release the one after it", async () => {
+      const { pane, show } = mount();
+      const end = promising(pane);
+      act(() => jumpTo?.(100, true));
+      act(() => jumpTo?.(300, true));
+
+      // The second jump interrupts the first, whose promise settles now.
+      await act(async () => end(0));
+      grow(pane, 1200);
+      show(2);
+      expect(pane.scrollTop).toBe(600);
+    });
+  });
 });
