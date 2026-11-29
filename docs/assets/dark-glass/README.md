@@ -1,9 +1,13 @@
 # Dark glass
 
-The dashboard and workspace after the dark-glass pass: one black canvas, darker raised surfaces,
+The dashboard and workspace after the dark-glass pass: a black canvas, darker raised surfaces,
 one glass recipe on every glass surface, corners one notch sharper, a transcript-style test results
 card, a redesigned recording player, two-letter source marks, and a model picker that closes with
 one fade.
+
+The workspace's transcript and right panel stay `#0a0a0a`, as in the approved mockup: they are
+hard-coded in `right-panel.css` rather than drawn from `--color-surface`, so there is a one-step
+change under the black header. Taking them to black is a separate decision.
 
 ## Before
 
@@ -31,6 +35,11 @@ mounted the real `AppTestResult`, `RecordingViewer` and `SourceMark` inside the 
 scope, with a 48-second WebM made from a recording frame as the video. The thumbnail on each card
 is that video's own first frame, drawn by the browser. The fixture's sessions all come from
 Scratch, which keeps the Nap mark, so repository marks are shown on that route too.
+
+The [settings page's API-key dialog](settings-key-dialog-after.png) opens with no `.dashboard-frame`
+above it. Its computed style there: background `--color-panel` at 72%, backdrop filter
+`blur(40px) saturate(2) brightness(0.55)`, and the lit rim, because the glass tokens are declared
+at the root as well as in each palette scope.
 
 ## The picker's close
 

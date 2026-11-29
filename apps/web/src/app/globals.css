@@ -1596,7 +1596,17 @@ body {
   --radius-2xl: 12px;
   --radius-3xl: 18px;
   --radius-chip: 6px;
-
+}
+/*
+ * Glass is declared at the root as well as in each palette scope, because a glass surface can
+ * open outside the dashboard: the settings page's API-key dialog has no `.dashboard-frame` above
+ * it, and without the root declaration its fill, blur and edge all resolve to nothing. Each scope
+ * declares it again so the tint is taken from that scope's own panel colour.
+ */
+:root,
+.dashboard-frame,
+.dashboard-preview,
+.t3-workspace {
   /*
    * Dark glass, one recipe for every glass surface. Apple's structure, from macOS's CoreMaterial
    * recipes: a heavy blur (their materials use 22.5 to 45) and a strong saturation boost (2.0 in
@@ -2832,46 +2842,6 @@ details[open] > .nap-float {
   background: var(--color-accent);
   border-color: var(--color-accent);
   color: var(--color-white);
-}
-.app-test-counts,
-.app-test-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.app-test-counts {
-  margin-block: 12px;
-}
-.app-test-counts span,
-.app-test-status {
-  border: 1px solid currentColor;
-  border-radius: 99px;
-  padding: 3px 8px;
-  font-size: 11px;
-  white-space: nowrap;
-}
-.app-test-passed {
-  color: var(--color-success);
-}
-.app-test-failed {
-  color: var(--color-danger);
-}
-.app-test-untested {
-  color: var(--color-warning);
-}
-.app-test-assertions {
-  display: grid;
-  gap: 10px;
-  padding: 0;
-  margin: 16px 0;
-  list-style: none;
-}
-.app-test-assertion {
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: 13px;
 }
 @supports not (backdrop-filter: blur(1px)) {
   .app-test-card {

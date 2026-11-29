@@ -80,7 +80,10 @@ it("opens only a completed available recording by turn identity", () => {
   );
   // The thumbnail is the recording's own first frame, labelled with the recording's length.
   const thumbnail = screen.getByRole("button", { name: "Watch recording, 0:01" });
-  expect(thumbnail.querySelector("video")).toHaveAttribute("src", `/recordings/${test.turnId}`);
+  expect(thumbnail.querySelector("video")).toHaveAttribute(
+    "src",
+    `/recordings/${test.turnId}#t=0.001`,
+  );
   expect(thumbnail).toHaveTextContent("0:01");
   fireEvent.click(thumbnail);
   expect(watch).toHaveBeenCalledWith(test.turnId);

@@ -102,6 +102,10 @@
   width: 15px;
   height: 15px;
 }
+/* Above `.dialog button`, which would otherwise draw the header's icons in full ink. */
+.dialog .iconButton {
+  color: var(--color-muted);
+}
 .dialog .iconButton:hover:not(:disabled) {
   background: var(--color-hover);
   color: var(--color-ink);
@@ -207,6 +211,16 @@
   height: 16px;
   margin: 0 6px;
 }
+/*
+ * A range input's thumb never leaves the track: at a fraction `--at` of the way, its centre sits
+ * half a thumb in from the start plus that fraction of the track less one thumb. The fill and the
+ * chapter ticks are placed by the same sum, so a tick lines up with the thumb seeked to it. Each
+ * declares the sum itself, since the `--at` it reads is set on that element.
+ */
+.scrubber input,
+.tick {
+  --thumb-centre: calc(6px + var(--at, 0) * (100% - 12px));
+}
 .scrubber input {
   position: absolute;
   inset: 0;
@@ -225,8 +239,8 @@
   border-radius: 2px;
   background: linear-gradient(
     to right,
-    var(--color-accent) var(--progress, 0%),
-    color-mix(in srgb, var(--color-ink) 18%, transparent) var(--progress, 0%)
+    var(--color-accent) var(--thumb-centre),
+    color-mix(in srgb, var(--color-ink) 18%, transparent) var(--thumb-centre)
   );
 }
 .scrubber input::-moz-range-track {
@@ -256,9 +270,10 @@
   background: var(--color-ink);
   box-shadow: var(--shadow-card);
 }
-/* Where each test starts, on the track. Drawn over it and under the thumb's reach. */
+/* Where each test starts, drawn over the track. */
 .tick {
   position: absolute;
+  left: var(--thumb-centre);
   top: 4px;
   width: 2px;
   height: 8px;
@@ -272,7 +287,7 @@
   align-items: center;
   gap: 2px;
 }
-.transport .iconButton {
+.dialog .transport .iconButton {
   color: var(--color-ink-2);
 }
 .transport .iconButton svg {

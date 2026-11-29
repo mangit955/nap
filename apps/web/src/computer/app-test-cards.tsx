@@ -176,10 +176,12 @@ export function AppTestResult({
           className="group relative mt-1.5 aspect-[4/3] w-[132px] shrink-0 self-start overflow-hidden rounded-md bg-surface shadow-hairline enabled:cursor-pointer disabled:cursor-default focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           {recording && recordings && (
-            // The recording's own first frame, drawn by the browser from the video's metadata.
+            // The recording's own first frame, drawn by the browser from the video's metadata. The
+            // media fragment asks for that frame explicitly, the usual way to get one drawn by Safari on
+            // iOS, which does not preload. Not yet checked on a device.
             <video
               aria-hidden="true"
-              src={recordings.videoUrl(test.turnId)}
+              src={`${recordings.videoUrl(test.turnId)}#t=0.001`}
               crossOrigin="use-credentials"
               muted
               playsInline

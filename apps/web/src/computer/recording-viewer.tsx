@@ -382,7 +382,7 @@ function RecordingPlayer({ recording }: { recording: RecordingView }) {
     }
   }
 
-  const progress = duration > 0 ? (time / duration) * 100 : 0;
+  const progress = duration > 0 ? time / duration : 0;
   return (
     <section aria-label="Recording playback" className={styles.body}>
       <nav aria-label="Recording chapters" className={styles.rail}>
@@ -431,7 +431,7 @@ function RecordingPlayer({ recording }: { recording: RecordingView }) {
                   step={0.01}
                   value={time}
                   disabled={!ready}
-                  style={{ "--progress": `${progress}%` } as CSSProperties}
+                  style={{ "--at": progress } as CSSProperties}
                   onChange={(event) => {
                     if (!video.current) return;
                     const value = Number(event.target.value);
@@ -451,7 +451,7 @@ function RecordingPlayer({ recording }: { recording: RecordingView }) {
                         key={chapter.id}
                         aria-hidden="true"
                         className={styles.tick}
-                        style={{ left: `${(chapter.timeMs / 1000 / duration) * 100}%` }}
+                        style={{ "--at": chapter.timeMs / 1000 / duration } as CSSProperties}
                       />
                     ))}
               </div>

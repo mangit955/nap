@@ -43,7 +43,20 @@ describe("dark glass", () => {
     expect(strays).toEqual([]);
   });
 
-  it("names no colour by hex in a component; hex lives in the token blocks", () => {
+  it("declares the glass recipe at the root, so a dialog outside the dashboard still has glass", () => {
+    // The settings page's API-key dialog opens with no `.dashboard-frame` above it. Declared only
+    // in the dashboard's scopes, its fill, blur and edge all resolved to nothing there.
+    const css = readFileSync(join(webSource, "app/globals.css"), "utf8");
+    const roots = [...css.matchAll(/([^{}]+)\{[^}]*--glass-tint:/g)].map((match) =>
+      (match[1] ?? "")
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .split(",")
+        .map((selector) => selector.trim()),
+    );
+    expect(roots.some((selectors) => selectors.includes(":root"))).toBe(true);
+  });
+
+  it("names no colour by hex in a component (a .tsx or a CSS module)", () => {
     // What remains is not the palette. Logos are drawn in their owners' colours: Nap's mark, a
     // model vendor's mark, Google's on its sign-in button. A merged pull request's purple is the
     // one hue the sidebar shows, and a token for it would add a hue to a palette that has none.
