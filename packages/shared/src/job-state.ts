@@ -76,6 +76,14 @@ export type JobState = {
    * file changed, and the larger number claims more work than happened.
    */
   filesChanged: number;
+  /**
+   * Whether the log holds this job's `job.completed`.
+   *
+   * False for every open job, and also for one the fold could only *derive* closed (`phaseOf`):
+   * the answer is in the log but the worker died before writing the closing event, so whatever
+   * the runtime does after closing a job, settling its repository job among it, never ran.
+   */
+  completedInLog: boolean;
 };
 
 export type SessionJobs = {
@@ -122,6 +130,24 @@ export function isJobFailed(job: Pick<JobState, "phase">): boolean {
 export function openJob(state: SessionJobs): JobState | undefined {
   const newest = state.jobs.at(-1);
   return newest !== undefined && isJobOpen(newest) ? newest : undefined;
+}
+
+/**
+ * The newest job, if the log has not closed it yet: an open one, or one its own checks verified
+ * and checkpointed whose `job.completed` a dying worker never wrote.
+ *
+ * Apart from `openJob` because the second kind is not open. Its answer is in the log, and
+ * everything that reads a job's phase is right to call it verified, but it still needs its
+ * closing event written and its repository job settled, and only Resume or the next message is
+ * there to do that. A green round with no `job.checkpointed` is left out: closing it as verified
+ * would claim a checkpoint the log never recorded.
+ */
+export function unclosedJob(state: SessionJobs): JobState | undefined {
+  const open = openJob(state);
+  if (open !== undefined) return open;
+  const newest = state.jobs.at(-1);
+  if (newest === undefined || newest.completedInLog) return undefined;
+  return newest.phase === "verified" && newest.checkpointSha !== null ? newest : undefined;
 }
 
 /** What the fold accumulates per job, before a phase is decided from it. */
@@ -268,6 +294,7 @@ function toJobState(tally: Tally): JobState {
     checkpointSha: tally.checkpointSha,
     startedAt: tally.startedAt,
     filesChanged: tally.paths.size,
+    completedInLog: tally.outcome !== undefined,
   };
 }
 

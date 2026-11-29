@@ -33,7 +33,7 @@
  */
 
 import type { JobOutcome } from "@nap/shared/events";
-import { openJob, type SessionJobs } from "@nap/shared/job-state";
+import { isJobOpen, type SessionJobs, unclosedJob } from "@nap/shared/job-state";
 import type { FailedAttempt } from "@nap/shared/ports/context-engine";
 import type { CheckFailure } from "./verify-turn.ts";
 
@@ -49,7 +49,10 @@ export const RECORDED_DETAIL = "recorded before this project was last put away";
 export type JobContinuation =
   /** Nothing is open, or what is open has already reached the answer it existed to get. */
   | { kind: "none" }
-  /** Open, but with nothing left to do — close it and say so. */
+  /**
+   * Nothing left to do but write the close: open with nothing left to check, or verified and
+   * checkpointed by a worker that died before writing `job.completed` (`unclosedJob`).
+   */
   | { kind: "close"; jobId: string; outcome: JobOutcome }
   /**
    * There is a commit nothing has checked. Run the checks against it and carry on from the
@@ -90,8 +93,15 @@ export type WorkspaceEvidence = {
 };
 
 export function continuationFor(state: SessionJobs, evidence: WorkspaceEvidence): JobContinuation {
-  const job = openJob(state);
+  const job = unclosedJob(state);
   if (job === undefined) return { kind: "none" };
+
+  // Verified and checkpointed, and the worker died before `job.completed`. Nothing is left to
+  // check, only the close to write, and it says verified whatever the workspace HEAD is now: the
+  // checks did pass on the checkpoint, which is a fact about the log. What may be published is
+  // guarded where the publishing happens, which refuses any workspace not sitting on the job's
+  // checkpoint, whether a restore put it behind or somebody committed past it.
+  if (!isJobOpen(job)) return { kind: "close", jobId: job.jobId, outcome: "verified" };
 
   const { jobId, objective, attemptsUsed } = job;
 
@@ -150,7 +160,7 @@ export function continuationFor(state: SessionJobs, evidence: WorkspaceEvidence)
 /**
  * What a job still open when a message opens a new one is closed as, or `null` if none is open.
  *
- * The job has to close here or never: `openJob` reads only the newest job, so once the message's
+ * The job has to close here or never: `unclosedJob` reads only the newest job, so once the message's
  * `job.started` is written, nothing would continue or close the older one. The answers that cost
  * nothing are kept as they are, since the log already holds them. A job that would cost work to
  * finish (checks against an unchecked commit, or a repair) is `superseded` instead: the message is

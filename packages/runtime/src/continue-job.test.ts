@@ -97,9 +97,9 @@ describe("a session with nothing open", () => {
     expect(decision).toEqual({ kind: "none" });
   });
 
-  it("continues nothing when a green round closed the job without a job.completed", () => {
-    // The fold already reads this as `verified` — the answer the job existed to get is in the
-    // log, so a crash that swallowed the closing event cost nothing.
+  it("continues nothing when a green round with no checkpoint closed the job", () => {
+    // The fold already reads this as `verified`. With no `job.checkpointed` behind it, writing a
+    // verified close would claim a checkpoint the log never recorded, so it is left as it is.
     const decision = decide(
       started(JOB_A),
       committed(SHA),
@@ -113,6 +113,59 @@ describe("a session with nothing open", () => {
     // Only the newest job can be continued: a later one has already been opened over it.
     const decision = decide(started(JOB_A), started(JOB_B), closed(JOB_B, "verified"));
     expect(decision).toEqual({ kind: "none" });
+  });
+});
+
+/**
+ * Green, checkpointed, and no `job.completed`: the worker died between the last two events the
+ * job loop writes. The fold already calls it verified, but nothing has closed it, and its
+ * repository job is still waiting on the publish that came after.
+ */
+describe("a job checkpointed by a worker that died before closing it", () => {
+  const diedAfterCheckpoint = [
+    started(JOB_A),
+    committed(SHA),
+    verifying(JOB_A),
+    verified(JOB_A, PASSED),
+    checkpoint(JOB_A, SHA),
+  ] as const;
+
+  it("closes it as verified while the workspace holds the checkpoint, without checking again", () => {
+    expect(decideAt(SHA, ...diedAfterCheckpoint)).toEqual({
+      kind: "close",
+      jobId: JOB_A,
+      outcome: "verified",
+    });
+  });
+
+  it("closes it as verified on the log alone when the workspace cannot be asked", () => {
+    expect(decide(...diedAfterCheckpoint)).toEqual({
+      kind: "close",
+      jobId: JOB_A,
+      outcome: "verified",
+    });
+  });
+
+  it("closes it as verified when the workspace has moved off the checkpoint", () => {
+    // Restored from a snapshot taken before the checkpoint, or committed past it by hand. The
+    // checks still passed on the checkpoint; publishing refuses a workspace that is not on it.
+    expect(decideAt(LATER_SHA, ...diedAfterCheckpoint)).toEqual({
+      kind: "close",
+      jobId: JOB_A,
+      outcome: "verified",
+    });
+  });
+
+  it("continues nothing once its job.completed is in the log", () => {
+    expect(decideAt(SHA, ...diedAfterCheckpoint, closed(JOB_A, "verified"))).toEqual({
+      kind: "none",
+    });
+  });
+
+  it("continues nothing when a newer job was opened over it", () => {
+    expect(
+      decideAt(SHA, ...diedAfterCheckpoint, started(JOB_B), closed(JOB_B, "unverified")),
+    ).toEqual({ kind: "none" });
   });
 });
 
@@ -357,6 +410,19 @@ describe("a new job opening over an open one", () => {
 
   it("closes a job that committed nothing as unverified, which is what continuing would say", () => {
     expect(closeAt(null, started(JOB_A))).toEqual({ jobId: JOB_A, outcome: "unverified" });
+  });
+
+  it("closes a job checkpointed by a worker that died before closing it as verified", () => {
+    expect(
+      closeAt(
+        SHA,
+        started(JOB_A),
+        committed(SHA),
+        verifying(JOB_A),
+        verified(JOB_A, PASSED),
+        checkpoint(JOB_A, SHA),
+      ),
+    ).toEqual({ jobId: JOB_A, outcome: "verified" });
   });
 
   it("closes a job whose commit is already a checkpoint as verified", () => {

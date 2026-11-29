@@ -44,7 +44,7 @@ import type { ProposedPlan } from "@nap/shared/agent-plan";
 import { appTestTarget, failedAppTestGoal } from "@nap/shared/app-testing";
 import type { JobOutcome, NapEvent, NapEventOf, PromptSource } from "@nap/shared/events";
 import type { DiffStat } from "@nap/shared/git-protocol";
-import { foldJobs, MAX_REPAIR_ATTEMPTS, openJob } from "@nap/shared/job-state";
+import { foldJobs, MAX_REPAIR_ATTEMPTS, unclosedJob } from "@nap/shared/job-state";
 import { addLogContext, getLogger, withLogContext } from "@nap/shared/logging";
 import { modelSupportsImages } from "@nap/shared/model-capabilities";
 import type { Effort } from "@nap/shared/model-lines";
@@ -588,13 +588,19 @@ export class SingleAgentRuntime implements Runtime {
     // Asked before HEAD is read, because reading it is a round trip into the sandbox and most
     // opens have nothing open to continue. `continuationFor` answers `none` for these anyway —
     // this only decides whether the evidence is worth fetching.
-    if (openJob(state) === undefined) return;
+    if (unclosedJob(state) === undefined) return;
 
     const continuation = continuationFor(state, {
       workspaceHeadSha: await this.#workspaceHead(sandboxId),
     });
 
     if (continuation.kind === "none") return;
+    // Checked after the HEAD read, as a message checks it, because that read can be slow and does
+    // not itself listen for the abort: a resume that lost its lease meanwhile must not write a
+    // close or settle the repository job behind whoever holds the session now.
+    // Read through a local so the narrowing stays here: the catch below asks again, later.
+    const { signal } = options;
+    if (signal?.aborted === true) return;
 
     if (continuation.kind === "close") {
       await this.#closeLeftOpen(scope, sandboxId, continuation, options);
@@ -698,7 +704,9 @@ export class SingleAgentRuntime implements Runtime {
     /** What the person is told about it, right after it closes. */
     notice?: string,
   ): Promise<void> {
-    scope.emit("job.completed", closing);
+    // Rebuilt rather than passed on: a continuation is a `closing` with a `kind` beside it, and
+    // payloads are strict, so a row carrying that key fails to parse on every later read.
+    scope.emit("job.completed", { jobId: closing.jobId, outcome: closing.outcome });
     if (notice !== undefined) scope.emit("system.notice", { level: "info", text: notice });
     await scope.sink.drain();
     await this.#finishRepositoryJob({
@@ -713,12 +721,14 @@ export class SingleAgentRuntime implements Runtime {
   /**
    * A message is about to open a job: close whatever job a dead worker left open first.
    *
-   * Only `resumeSession` continues an open job, and `openJob` reads only the newest, so a job still
+   * Only `resumeSession` continues an open job, and `unclosedJob` reads only the newest, so a job still
    * open when the message's `job.started` is written would never be continued or closed. Under the
    * message's lease nothing else can be writing to the session, so an open job here is one whose
    * worker died. The log's own answer is kept where it has one; otherwise the message supersedes
    * the job rather than spending checks and repair turns on an objective the person has moved on
-   * from, and the notice says what became of it (`closingForNewJob`).
+   * from, and the notice says what became of it (`closingForNewJob`). A job verified and
+   * checkpointed whose worker died before `job.completed` is closed here too (`unclosedJob`): its
+   * repository job is still waiting to be settled, and after this message nothing would settle it.
    */
   async #closeInterrupted(
     scope: TurnScope,
@@ -727,7 +737,7 @@ export class SingleAgentRuntime implements Runtime {
     request: { turnId: string; signal?: AbortSignal | undefined },
   ): Promise<void> {
     const state = foldJobs(history);
-    const job = openJob(state);
+    const job = unclosedJob(state);
     // Asked before HEAD is read, for the reason `#continue` asks first: most turns have nothing open.
     if (job === undefined) return;
 
@@ -1136,6 +1146,10 @@ export class SingleAgentRuntime implements Runtime {
       }
 
       await this.#closeInterrupted(scope, sandboxId.value.id, history, request);
+      // Settling the job it closed can mean publishing a pull request, which takes long enough for
+      // the message to be stopped or its lease to go. Either way the job it was about to open is
+      // no longer its to open.
+      request.signal?.throwIfAborted();
 
       // A job opens on a prompt, and this turn belongs to it. Opened after the sandbox is in
       // hand because a job that could never run is a job nothing will ever close — and the
