@@ -45,22 +45,89 @@ export function r2Endpoint(accountId: string): string {
   return `https://${accountId}.r2.cloudflarestorage.com`;
 }
 
-export function createR2Client(config: R2Config): R2Client {
+/**
+ * How long a request to R2 may go without an answer before it fails as `unavailable`.
+ *
+ * The SDK's default is no limit at all: a server that accepts an upload and never answers kept a
+ * put pending for good, holding the turn that took the snapshot (and the session's next message
+ * behind it) or a thumbnail's place in its lane (ADR-0022). Three limits, because a snapshot
+ * bundle is the whole repository's history and can be large, and one number cannot both catch a
+ * dead server quickly and let a slow but moving upload finish:
+ *
+ * - `connectMs` bounds reaching the server at all.
+ * - `idleMs` is the socket going quiet: no byte sent or received for that long. A large upload
+ *   that is still moving never trips it, however long it takes. This is the one that catches the
+ *   server that read the request and went silent.
+ * - The whole request, up to the response's headers, gets `requestBaseMs` plus the time the body
+ *   takes at `minBytesPerSecond`. That is the ceiling for an upload that trickles: bytes keep
+ *   moving, so it is never idle, but at that rate it is broken. Scaling it by the body keeps a
+ *   thumbnail's ceiling short and never cuts off a large bundle on a healthy link.
+ *
+ * The SDK retries a timeout like any transient failure (three attempts by default), so the time a
+ * caller can wait is about three times one of these, which is still bounded.
+ */
+export type R2Timeouts = {
+  connectMs: number;
+  idleMs: number;
+  requestBaseMs: number;
+  minBytesPerSecond: number;
+};
+
+export const R2_TIMEOUTS: R2Timeouts = {
+  // A TCP and TLS handshake to Cloudflare's edge takes milliseconds; ten seconds is an outage.
+  connectMs: 10_000,
+  // Long beside any pause a healthy upload has: the end of a put, where the kernel's send
+  // buffer drains and R2 stores the object before answering, is the longest quiet stretch.
+  idleMs: 60_000,
+  requestBaseMs: 60_000,
+  // 2 Mbit/s: a 100 MB bundle may take almost eight minutes, a 50 KB thumbnail one minute.
+  minBytesPerSecond: 256 * 1024,
+};
+
+/** The whole-request ceiling for a body of `bytes`; see `R2Timeouts`. */
+export function requestTimeoutFor(bytes: number, timeouts: R2Timeouts = R2_TIMEOUTS): number {
+  return timeouts.requestBaseMs + Math.ceil((bytes / timeouts.minBytesPerSecond) * 1000);
+}
+
+/**
+ * `endpoint` replaces R2's own, so a test can point the real SDK at a local server that
+ * misbehaves on purpose; `timeouts` lets that test fail in milliseconds rather than minutes.
+ */
+export type R2Transport = {
+  endpoint?: string;
+  timeouts?: R2Timeouts;
+};
+
+export function createR2Client(config: R2Config, transport: R2Transport = {}): R2Client {
+  const timeouts = transport.timeouts ?? R2_TIMEOUTS;
   const client = new S3Client({
     // R2 has no regions, but SigV4 signs one in, and `auto` is what Cloudflare documents.
     region: "auto",
-    endpoint: r2Endpoint(config.accountId),
+    endpoint: transport.endpoint ?? r2Endpoint(config.accountId),
     credentials: {
       accessKeyId: config.accessKeyId,
       secretAccessKey: config.secretAccessKey,
+    },
+    requestHandler: {
+      connectionTimeout: timeouts.connectMs,
+      socketTimeout: timeouts.idleMs,
+      // The default, given here so each request's own ceiling below has something to fall
+      // back to; a request without one would otherwise have only the idle limit.
+      requestTimeout: requestTimeoutFor(0, timeouts),
+      // Without this a breached `requestTimeout` is only logged, and the request goes on.
+      throwOnRequestTimeout: true,
     },
   });
 
   return {
     async put(key, bytes) {
-      await client.send(new PutObjectCommand({ Bucket: config.bucket, Key: key, Body: bytes }));
+      await client.send(new PutObjectCommand({ Bucket: config.bucket, Key: key, Body: bytes }), {
+        requestTimeout: requestTimeoutFor(bytes.byteLength, timeouts),
+      });
     },
     async get(key) {
+      // The ceiling ends at the response's headers, so a large download is bounded by the idle
+      // limit alone while its body streams in.
       const response = await client.send(new GetObjectCommand({ Bucket: config.bucket, Key: key }));
       if (response.Body === undefined) {
         throw new Error(`R2 returned no body for ${key}`);
