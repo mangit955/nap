@@ -398,6 +398,18 @@ describe("apply_patch", () => {
     });
   });
 
+  it("adds a BOM a hunk writes into a file that had none", async () => {
+    await manager.writeFileBytes(sandboxId, APP, encode("header\nold\n"));
+
+    const result = await patch(`*** Update File: ${APP}`, "@@", "-header", "+\uFEFFheader");
+
+    expect(result.ok).toBe(true);
+    expect(await manager.readFileBytes(sandboxId, APP)).toEqual({
+      ok: true,
+      value: encode("\uFEFFheader\nold\n"),
+    });
+  });
+
   it("changes nothing at all when any one section cannot be applied", async () => {
     const result = await patch(
       "*** Add File: src/Hello.tsx",

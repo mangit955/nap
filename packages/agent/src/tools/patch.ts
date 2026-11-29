@@ -256,11 +256,12 @@ export async function applyPatch(
       );
     // A BOM is the file's, not its first line's. The indentation pass's `trim()` strips U+FEFF,
     // so a hunk may match line one with or without it, and its own text, copied into the output,
-    // would drop the BOM or add a second. The result starts with one exactly when the file did.
+    // would drop the BOM or add a second. A file that had one keeps exactly one.
     const bom = existing.startsWith(BOM) ? BOM : "";
     const applied = applyHunks(existing.slice(bom.length), section.hunks);
     if (!applied.ok) return refuse(`${path}: ${applied.error}`);
-    const after = `${bom}${applied.value.startsWith(BOM) ? applied.value.slice(BOM.length) : applied.value}`;
+    const after =
+      bom !== "" && applied.value.startsWith(BOM) ? applied.value : `${bom}${applied.value}`;
     const known = ctx.ledger === undefined || ctx.ledger.knows(path);
     if (section.moveTo === null) planned.push({ path, before: existing, after, known });
     else {
