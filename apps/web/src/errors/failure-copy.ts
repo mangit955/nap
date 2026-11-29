@@ -174,3 +174,65 @@ export function requestFailureCopy(
     action: "Your message is still in the box — send it again.",
   };
 }
+
+/** What the sign-in page says about a refused social sign-in: what happened, then what to do. */
+export type SignInFailureCopy = Pick<FailureCopy, "title" | "action">;
+
+/**
+ * The same sentence for every code that means the round trip lost its own `state` — the cookie
+ * set when the person pressed the button did not come back on the provider's callback. A
+ * different browser, a blocked cookie, or a sign-in left open too long all look like this.
+ */
+const STATE_LOST: SignInFailureCopy = {
+  title: "We couldn't finish signing you in from this browser.",
+  action: "Try again from this page. If it keeps happening, allow cookies for this site.",
+};
+
+/**
+ * A `Map` rather than an object literal so that a code which happens to be `constructor` or
+ * `toString` finds nothing. Keyed on the `error` code better-auth puts on its redirect to `/sign-in`. These are the
+ * codes in better-auth's installed source that a person can cause or fix themselves; every
+ * other one, from a provider that would not answer to a database that would not write, gets
+ * the generic sentence below.
+ *
+ * **No entry names a provider.** The redirect carries the code and nothing about which button
+ * was pressed, and a page offering both Google and GitHub cannot tell them apart from here.
+ */
+const SIGN_IN_COPY = new Map<string, SignInFailureCopy>([
+  // An account with the same email exists and was not linked: better-auth refuses to attach a
+  // provider to an account whose own email is unverified (`requireLocalEmailVerified`), which is
+  // every email-and-password account here. Its password is the way in.
+  [
+    "account_not_linked",
+    {
+      title: "An account with this email already exists, so we didn't sign you in that way.",
+      action: "Sign in with that account's email and password instead.",
+    },
+  ],
+  ["state_mismatch", STATE_LOST],
+  ["state_not_found", STATE_LOST],
+  ["state_invalid", STATE_LOST],
+  // Sent by the provider itself, when the person pressed Cancel on its consent screen. Nothing
+  // failed, so nothing is said to have.
+  [
+    "access_denied",
+    {
+      title: "Sign-in was cancelled.",
+      action: "Choose a way to sign in whenever you're ready.",
+    },
+  ],
+]);
+
+/**
+ * Deliberately does not repeat the code. `unable_to_get_user_info` is a word in a log, not a
+ * sentence, and the redirect's `error_description` is the provider's text, which this page has
+ * no reason to trust or to show.
+ */
+const SIGN_IN_UNKNOWN: SignInFailureCopy = {
+  title: "That sign-in didn't finish.",
+  action: "Try again, or sign in with your email and password.",
+};
+
+export function signInFailureCopy(code: string): SignInFailureCopy {
+  return SIGN_IN_COPY.get(code) ?? SIGN_IN_UNKNOWN;
+}

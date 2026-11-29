@@ -372,6 +372,95 @@ describe("when the browser accepts the sign-in and drops the cookie", () => {
 
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard"));
   });
+
+  it("treats a server error from the check as a working sign-in, not a blocked cookie", async () => {
+    // The client answers an HTTP error with a result rather than a rejection. Read as "no
+    // session", a 503 told somebody whose cookie was fine that their browser had blocked it.
+    signInEmail.mockResolvedValue({ data: {} });
+    getSession.mockResolvedValue({
+      data: null,
+      error: { status: 503, statusText: "Service Unavailable" },
+    });
+    await renderReady(<LiveSignIn />);
+
+    submit();
+
+    await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/welcome"));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("still calls a clean answer of no session a blocked cookie", async () => {
+    // What `/api/auth/get-session` answers without a session cookie: a 200 whose body is null.
+    signInEmail.mockResolvedValue({ data: {} });
+    getSession.mockResolvedValue({ data: null, error: null });
+    await renderReady(<LiveSignIn />);
+
+    submit();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/blocked the sign-in cookie/i);
+    expect(push).not.toHaveBeenCalled();
+  });
+});
+
+describe("coming Back from the provider's page", () => {
+  /*
+   * A social sign-in leaves the page with the button held down. Back can restore the page from
+   * the back/forward cache with that state intact, and nothing else clears it — the request
+   * that would have answered was never this page's to see.
+   */
+  it("gives the buttons back when the page is restored from the back/forward cache", async () => {
+    ways.socialProviders = ["github"];
+    // Leaving for the provider never resolves, as far as the page can tell.
+    signInSocial.mockReturnValue(new Promise(() => {}));
+    await renderReady(<LiveSignIn />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Continue with GitHub" }));
+    expect(await screen.findByRole("button", { name: "One moment…" })).toBeDisabled();
+
+    act(() => {
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    });
+
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Continue with GitHub" })).toBeEnabled();
+  });
+
+  it("sends somebody on who signed in elsewhere meanwhile", async () => {
+    // The "already signed in" redirect stands aside while a submission is under way, so a page
+    // restored still holding the button down could not move them on either.
+    ways.socialProviders = ["github"];
+    signInSocial.mockReturnValue(new Promise(() => {}));
+    const view = await renderReady(<LiveSignIn />);
+    fireEvent.click(await screen.findByRole("button", { name: "Continue with GitHub" }));
+
+    useSession.mockReturnValue({
+      data: { user: { id: "u1", isAnonymous: false } },
+      isPending: false,
+    });
+    view.rerender(<LiveSignIn />);
+    expect(replace).not.toHaveBeenCalled();
+
+    act(() => {
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    });
+
+    expect(replace).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("leaves an ordinary page load alone", async () => {
+    // `pageshow` also fires on a first load, with `persisted` false. A submission under way then
+    // is a real one.
+    ways.socialProviders = ["github"];
+    signInSocial.mockReturnValue(new Promise(() => {}));
+    await renderReady(<LiveSignIn />);
+    fireEvent.click(await screen.findByRole("button", { name: "Continue with GitHub" }));
+
+    act(() => {
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: false }));
+    });
+
+    expect(screen.getByRole("button", { name: "One moment…" })).toBeDisabled();
+  });
 });
 
 describe("the social buttons", () => {
