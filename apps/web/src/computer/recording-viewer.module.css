@@ -109,7 +109,8 @@
   background: var(--color-hover);
   color: var(--color-ink);
 }
-.dialog .iconButton[aria-pressed="true"] {
+/* Pressed stays in the accent under the pointer too, so Loop shows it is on the moment it is clicked. */
+.dialog .iconButton[aria-pressed="true"]:not(:disabled) {
   color: var(--color-accent-ink);
 }
 
