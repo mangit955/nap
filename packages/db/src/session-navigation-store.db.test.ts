@@ -426,8 +426,9 @@ describe("the card's activity beside pull request feedback", () => {
     expect(failed.pendingFeedback).toBe(1);
   });
 
-  // Updating the pull request and reopening a put-away project are requests that run no agent:
-  // the failure before them still stands, so the row must not drop Failed for either.
+  // Updating the pull request and reopening a put-away project start no work of their own (a
+  // reopen that continues a job records its own ending, which is newer and wins): the failure
+  // before them still stands, so the row must not drop Failed for either.
   it.each(["publish", "resume"] as const)(
     "stays attention after a later %s request",
     async (kind) => {

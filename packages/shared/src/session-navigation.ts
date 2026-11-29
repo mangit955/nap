@@ -19,8 +19,10 @@ export const SessionSummarySchema = ProjectSummarySchema.extend({
   navigation: NavigationSchema,
   revision: z.number().int().nonnegative(),
   /**
-   * What the newest request is doing, or how it ended. `attention` is a run that failed — the
-   * request, its turn, or its job — and nothing else: pull request feedback waiting on a job that
+   * What the newest request is doing, or how the newest run ended: queued and working come from
+   * the newest request of any kind, an ending from the newest turn or test request and whatever
+   * ended since it. `attention` is a run that failed — the request, its turn, or its job — and
+   * nothing else: pull request feedback waiting on a job that
    * succeeded is `pendingFeedback`, beside it, so a finished session still reads as finished.
    */
   activity: z.enum(["ready", "queued", "working", "completed", "attention"]),

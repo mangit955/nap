@@ -113,7 +113,7 @@ export class PostgresSessionNavigationStore implements SessionNavigationStore, S
       ) r on true
       -- How the newest run ended is read from the newest request that runs the agent: the last
       -- turn or job end since it, or, when nothing ended, the request's own state, since a turn
-      -- can fail before writing anything. A later publish or reopen runs no agent of its own, so
+      -- can fail before writing anything. A later publish or reopen starts no work of its own, so
       -- the outcome before it stands. A reopen can still finish a job an orphaned turn left, and
       -- that finish is after the turn, so it is the outcome.
       left join lateral (
