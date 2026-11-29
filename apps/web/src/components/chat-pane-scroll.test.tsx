@@ -456,3 +456,34 @@ describe("a message sent from this tab", () => {
     expect(top()).toBe(3100 - 600);
   });
 });
+
+describe("the turn minimap", () => {
+  const prompt = (seq: number, text: string): StoredEvent => ({
+    ...message,
+    type: "user.message",
+    seq,
+    payload: { text },
+  });
+
+  it("finds each logged prompt by its key and jumps the conversation there", () => {
+    const events = [
+      prompt(1, "First"),
+      { ...message, seq: 2 },
+      prompt(3, "Second"),
+      prompt(4, "Third"),
+    ];
+    const { timeline } = show({ events });
+    const bubble = screen.getByText("Second").closest("[data-turn-prompt]");
+    if (!(bubble instanceof HTMLElement)) throw new Error("Missing prompt bubble");
+    bubble.getBoundingClientRect = () =>
+      DOMRect.fromRect({ y: 700 - timeline.scrollTop, height: 40 });
+    const scrollTo = vi.fn();
+    timeline.scrollTo = scrollTo as typeof timeline.scrollTo;
+
+    const strip = screen.getByRole("button", { name: /^Jump to message/ });
+    strip.getBoundingClientRect = () => DOMRect.fromRect({ y: 0, height: 100 });
+    fireEvent.click(strip, { clientY: 50 });
+
+    expect(scrollTo).toHaveBeenCalledWith({ top: 700 - 24, behavior: "smooth" });
+  });
+});

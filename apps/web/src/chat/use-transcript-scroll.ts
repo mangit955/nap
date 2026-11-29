@@ -16,8 +16,8 @@
  * origin they are measured from.
  */
 
-import { type RefObject, useLayoutEffect, useRef } from "react";
-import { FRESH, leftAt, planScroll, type ScrollMemory } from "./transcript-scroll.ts";
+import { type RefObject, useCallback, useLayoutEffect, useRef } from "react";
+import { FRESH, jumped, leftAt, planScroll, type ScrollMemory } from "./transcript-scroll.ts";
 
 /** What a prompt bubble carries so the box can find it. */
 const TURN_PROMPT = "[data-turn-prompt]";
@@ -27,6 +27,11 @@ export type TranscriptScroll<T extends HTMLElement> = {
   scroller: RefObject<T | null>;
   /** An empty element after everything in the box, whose height is the end space. */
   room: RefObject<HTMLDivElement | null>;
+  /**
+   * Sends the box to an offset on the reader's behalf — the turn minimap's click — letting go of
+   * the anchor and of following first. See "Jumping" in `transcript-scroll.ts`.
+   */
+  jump: (top: number, smooth: boolean) => void;
 };
 
 export function useTranscriptScroll<T extends HTMLElement>({
@@ -96,5 +101,13 @@ export function useTranscriptScroll<T extends HTMLElement>({
     memory.current = leftAt(plan.memory, box.scrollTop, box.scrollHeight);
   }, [signal, sending, steering, working]);
 
-  return { scroller, room };
+  const jump = useCallback((top: number, smooth: boolean) => {
+    const box = scroller.current;
+    if (box === null) return;
+    const to = Math.max(0, Math.min(box.scrollHeight - box.clientHeight, top));
+    memory.current = jumped(memory.current, box.scrollTop, to);
+    box.scrollTo({ top: to, behavior: smooth ? "smooth" : "instant" });
+  }, []);
+
+  return { scroller, room, jump };
 }

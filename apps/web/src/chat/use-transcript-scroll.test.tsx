@@ -1,5 +1,5 @@
-import { render } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, render } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { useTranscriptScroll } from "./use-transcript-scroll.ts";
 
 /**
@@ -34,14 +34,18 @@ function grow(node: HTMLElement, scrollHeight: number) {
   Object.defineProperty(node, "scrollHeight", { value: scrollHeight, configurable: true });
 }
 
+/** Set by the pane on each render, so a test can jump the way the turn minimap does. */
+let jumpTo: ((top: number, smooth: boolean) => void) | undefined;
+
 function Pane({ count }: { count: number }) {
-  const { scroller } = useTranscriptScroll<HTMLDivElement>({
+  const { scroller, jump } = useTranscriptScroll<HTMLDivElement>({
     signal: count,
     sending: false,
     steering: false,
     working: false,
   });
 
+  jumpTo = jump;
   return (
     <div ref={scroller} data-testid="pane">
       {count}
@@ -124,5 +128,27 @@ describe("following the transcript", () => {
     // A short transcript would otherwise be given a negative offset, which browsers clamp but
     // jsdom faithfully stores.
     expect(pane.scrollTop).toBe(0);
+  });
+});
+
+describe("a jump from the turn minimap", () => {
+  it("is not undone by content arriving before the smooth scroll has started", () => {
+    const { pane, show } = mount();
+    // A smooth scroll records the request and moves the box only from the next frame.
+    const scrollTo = vi.fn();
+    pane.scrollTo = scrollTo as typeof pane.scrollTo;
+
+    act(() => jumpTo?.(100, true));
+    expect(scrollTo).toHaveBeenCalledWith({ top: 100, behavior: "smooth" });
+
+    grow(pane, 1200);
+    show(2);
+    // Without the jump, a reader at the bottom is followed to the new end, 800.
+    expect(pane.scrollTop).toBe(600);
+
+    pane.scrollTop = 100;
+    grow(pane, 1400);
+    show(3);
+    expect(pane.scrollTop).toBe(100);
   });
 });
