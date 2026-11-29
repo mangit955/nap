@@ -450,6 +450,14 @@ const CASES = [
           { name: "lint", outcome: "failed", output: "1 error" },
           // Short-circuiting: everything after the first failure was never asked.
           { name: "build", outcome: "absent", output: null },
+          // A review written since findings are kept apart, and one written before.
+          {
+            name: "review",
+            outcome: "passed",
+            output: "- a note",
+            findings: [{ summary: "a note", command: "ls", observed: "x" }],
+          },
+          { name: "review", outcome: "passed", output: "- a note" },
         ],
       },
     },

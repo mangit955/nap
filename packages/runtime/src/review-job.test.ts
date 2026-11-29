@@ -134,6 +134,7 @@ describe("the review in an imported repository's job", () => {
       name: "review",
       outcome: "passed",
       output: "- naming could be clearer",
+      findings: [{ summary: "naming could be clearer", command: null, observed: null }],
     });
     expect(foldJobs(events).jobs.at(-1)?.phase).toBe("verified");
     expect(f.finishJob).toHaveBeenCalledExactlyOnceWith(

@@ -483,6 +483,23 @@ Until every reader is on the release, a session whose job was reviewed by a new 
 opened from an old API instance. Once a `review.completed` row exists, do not roll a reader back past
 this change; roll forward instead.
 
+## Review findings rollout
+
+A passed `review` check in `verification.completed` now carries an optional `findings`
+array beside its `output`, so the draft pull request of a public repository can show what the
+reviewer said without what its commands printed. Only the worker writes it. Old rows parse in the
+new readers, but `VerifiedCheckSchema` is strict, so an old API, reaper or worker rejects a row that
+has it: an old API fails to replay that session, an old reaper's janitor retries it on its next
+tick, and an old worker fails the turn that reads it. Browser tabs need nothing: an old tab drops
+the frame it cannot parse, so a job card can miss its checks until the tab is reloaded. There is no
+database migration and no new env key.
+
+So readers go first, with the same steps as the [review usage rollout](#review-usage-rollout):
+merge with `[skip ci]`, deploy that commit from Render to `nap-api`, then `nap-reaper`, then
+`nap-worker`, merge nothing else meanwhile, and run the **CI** workflow on `main` to publish the
+web, whose `/docs` changed, at the same SHA. Once a row with `findings` exists, do not roll a reader
+back past this change; roll forward instead.
+
 ## Viewer keep-warm rollout
 
 Migration `0023` adds a nullable `projects.viewed_at`. It is one `ALTER` on one table with no

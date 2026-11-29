@@ -135,7 +135,10 @@ watching in the preview; a review there is cost without the pull request it prot
   (`apps/api/src/github/pull-request-body.ts`): read from the log at publish time, so a retried
   publish writes the same description and spends no model call. Only the review in the job's last
   `verification.completed` is shown, because that is the one that saw the published commit. A job
-  that reuses an existing pull request leaves its description as it was.
+  that reuses an existing pull request leaves its description as it was. On a public repository
+  only each finding's summary is shown, read from the check's `findings`: pattern redaction missed
+  a new form of secret in each of three review rounds, and output nobody sees cannot leak. A review
+  recorded before `findings` existed shows no notes there.
 - Measured on the locked Terminal-Bench test set in
   [napbench-terminal-bench-reviewer.md](../napbench-terminal-bench-reviewer.md): false claims of done
   fell from 15 in 50 trials to 5 in 75, and the pass rate did not measurably move.

@@ -7,11 +7,16 @@
  *
  * They are model output posted to GitHub, where the repository's collaborators, or everyone, will
  * read them. So they are shown verbatim inside a code fence, where nothing renders as markdown or
- * HTML and an `@name` notifies nobody; secrets a reviewer's command printed are redacted on a best
- * effort; and the whole description is kept inside GitHub's limit.
+ * HTML and an `@name` notifies nobody, and the whole description is kept inside GitHub's limit.
+ *
+ * What a reviewer's command printed, and the command itself, can hold a secret that no pattern
+ * recognises: a `cat .env` or `git log -p` in a repository whose history holds a key. On a public
+ * repository, where anyone can read the description, neither is shown, only what the reviewer said.
+ * On a private one both are, for the collaborators who can already read the code. Whatever is shown
+ * is still redacted by pattern, on a best effort.
  */
 
-import type { NapEvent } from "@nap/shared/events";
+import type { NapEvent, VerifiedCheck } from "@nap/shared/events";
 import { REVIEW_CHECK_NAME } from "@nap/shared/ports/reviewer";
 
 /** The longest pull request description GitHub accepts, in characters. */
@@ -22,12 +27,20 @@ export type PullRequestBodyOptions = {
   verifiedSha: string;
   /** The session's log, which holds the job's checks. */
   events: readonly NapEvent[];
+  /** The repository's visibility as GitHub reported it just before the pull request is opened. */
+  visibility: "public" | "private";
 };
 
-export function pullRequestBody({ jobId, verifiedSha, events }: PullRequestBodyOptions): string {
+export function pullRequestBody({
+  jobId,
+  verifiedSha,
+  events,
+  visibility,
+}: PullRequestBodyOptions): string {
   const head = `Changes prepared and checked in Nap.\n\nJob: ${jobId}\nVerified commit: ${verifiedSha}`;
   const tail = "Review this draft before merging.";
-  const notes = reviewNotes(events, jobId);
+  const review = passedReview(events, jobId);
+  const notes = review === null ? null : shownNotes(review, visibility);
   if (notes === null) return `${head}\n\n${tail}`;
 
   const render = (shown: string, cut: number) =>
@@ -35,6 +48,11 @@ export function pullRequestBody({ jobId, verifiedSha, events }: PullRequestBodyO
       head,
       "### Reviewer's notes",
       "A second model reviewed this change after its checks passed. These notes did not block publishing: only a problem it proves by running a command sends the work back.",
+      ...(visibility === "public"
+        ? [
+            "This repository is public, so the commands the reviewer ran and what they printed are not shown here. The session in Nap shows them.",
+          ]
+        : []),
       fenced(shown),
       ...(cut === 0
         ? []
@@ -57,20 +75,34 @@ export function pullRequestBody({ jobId, verifiedSha, events }: PullRequestBodyO
 }
 
 /**
- * What the review of the published commit noted, or `null` when it noted nothing.
+ * The review that passed the published commit, or `null` when there was none.
  *
  * Read from the job's last `verification.completed`, the one that verified the commit being
  * published. When the job ran out of review rounds that event has no review, and an earlier
  * round's findings are about a commit a repair has since changed, so nothing is shown.
  */
-function reviewNotes(events: readonly NapEvent[], jobId: string): string | null {
+function passedReview(events: readonly NapEvent[], jobId: string): VerifiedCheck | null {
   const last = events.findLast(
     (event) => event.type === "verification.completed" && event.payload.jobId === jobId,
   );
   if (last?.type !== "verification.completed") return null;
   const review = last.payload.checks.find((check) => check.name === REVIEW_CHECK_NAME);
-  if (review?.outcome !== "passed" || review.output === null) return null;
-  return review.output.trim() === "" ? null : review.output;
+  return review?.outcome === "passed" ? review : null;
+}
+
+/**
+ * The review's notes as this repository may show them, or `null` when there is nothing to show.
+ *
+ * On a public repository, only each finding's summary. A review recorded before findings were
+ * kept apart has only its rendered `output`, where a command's output cannot be told from the rest,
+ * so on a public repository it shows nothing.
+ */
+function shownNotes(review: VerifiedCheck, visibility: "public" | "private"): string | null {
+  const notes =
+    visibility === "private"
+      ? review.output
+      : (review.findings?.map((finding) => `- ${finding.summary}`).join("\n\n") ?? null);
+  return notes === null || notes.trim() === "" ? null : notes;
 }
 
 /** A code fence one backtick longer than any run inside, so no line of the text can close it. */
@@ -131,7 +163,8 @@ const SK_KEY = new RegExp(`${START}sk-[A-Za-z0-9_-]{16,}`, "gm");
  *
  * Best effort, not a guarantee: a reviewer may run `cat .env` or `git log -p` in a repository whose
  * history holds a key, and the recorded Terminal-Bench reviews did quote planted credentials. A
- * secret with no recognisable shape and no telling name beside it gets through.
+ * secret with no recognisable shape and no telling name beside it gets through, which is why a
+ * public repository's description shows no command output at all.
  */
 export function redactSecrets(text: string): string {
   // A key cut off before its END line, by the reviewer or by its own output limit, goes to the end.

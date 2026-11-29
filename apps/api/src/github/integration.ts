@@ -479,7 +479,12 @@ export class GitHubIntegration implements RepositoryWorkspace {
         head: job.headBranch,
         base: job.baseBranch,
         title: `Nap changes ${job.jobId.slice(0, 8)}`,
-        body: pullRequestBody({ jobId: job.jobId, verifiedSha: state.checkpointSha, events }),
+        body: pullRequestBody({
+          jobId: job.jobId,
+          verifiedSha: state.checkpointSha,
+          events,
+          visibility: current.value.repository.private ? "private" : "public",
+        }),
         signal,
       });
       if (created.ok) pr = created.value;
