@@ -428,4 +428,16 @@ describe("the turn minimap", () => {
     runFrame(150);
     expect(box.scrollTop).toBe(halfway);
   });
+
+  it("still jumps on Enter once the pointer has left a focused rail, to the turn it is named for", async () => {
+    const { box, onJump } = show(conversation(4));
+    await scrollTo(box, 990);
+    fireEvent.focus(strip());
+    fireEvent.mouseLeave(strip());
+    expect(strip()).toHaveAccessibleName("Jump to message: Prompt 2");
+
+    fireEvent.keyDown(strip(), { key: "Enter" });
+
+    expect(onJump).toHaveBeenCalledWith(2 * PROMPT_GAP - 24, true);
+  });
 });

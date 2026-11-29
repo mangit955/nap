@@ -282,7 +282,9 @@ export function TurnMinimap({
     else if (event.key === "End") move(count - 1);
     else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      if (focus !== null) select(entries[focus]);
+      // The turn the control is named for, as a pointerless click does: with the pointer gone
+      // from the rail the preview is cleared, but the rail still has focus and a name.
+      select(target);
     }
   };
 

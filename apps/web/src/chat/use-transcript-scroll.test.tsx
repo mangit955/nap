@@ -152,58 +152,63 @@ describe("a jump from the turn minimap", () => {
     expect(pane.scrollTop).toBe(100);
   });
 
-  it("lets go when the reader's wheel cancels the smooth scroll before it moves", () => {
-    const { pane, show } = mount();
-    pane.scrollTo = vi.fn() as typeof pane.scrollTo;
-    act(() => jumpTo?.(100, true));
-
-    fireEvent.wheel(pane, { deltaY: 40 });
-    grow(pane, 1200);
-    show(2);
-
-    expect(pane.scrollTop).toBe(800);
-  });
-
-  it("lets go after a deadline when the jump never arrives", () => {
+  it("holds for as long as the box keeps moving, whatever the reader presses", () => {
     vi.useFakeTimers();
     try {
       const { pane, show } = mount();
       pane.scrollTo = vi.fn() as typeof pane.scrollTo;
       act(() => jumpTo?.(100, true));
-      grow(pane, 1100);
-      show(2);
-      expect(pane.scrollTop).toBe(600);
 
-      vi.advanceTimersByTime(2000);
-      pane.scrollTop = 700;
-      grow(pane, 1200);
-      show(3);
-      expect(pane.scrollTop).toBe(800);
+      // A smooth scroll's slow first frames, all still within reach of the old bottom (600), with
+      // a streamed line landing after each. Clicks and keys in the conversation in between —
+      // which may or may not cancel it — are not what is watched; the motion is.
+      for (const [step, top] of [595, 590, 580, 560].entries()) {
+        vi.advanceTimersByTime(100);
+        pane.scrollTop = top;
+        fireEvent.scroll(pane);
+        show(2 + step);
+        expect(pane.scrollTop).toBe(top);
+      }
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("holds through a click inside the conversation, which does not stop a smooth scroll", () => {
-    const { pane, show } = mount();
-    pane.scrollTo = vi.fn() as typeof pane.scrollTo;
-    const fold = document.createElement("button");
-    pane.append(fold);
-    act(() => jumpTo?.(100, true));
+  it("lets go once the box has been still, as after a wheel cancels the scroll", () => {
+    vi.useFakeTimers();
+    try {
+      const { pane, show } = mount();
+      pane.scrollTo = vi.fn() as typeof pane.scrollTo;
+      act(() => jumpTo?.(100, true));
+      // The scroll took one step and was stopped near the old bottom.
+      pane.scrollTop = 590;
+      fireEvent.scroll(pane);
+      show(2);
+      expect(pane.scrollTop).toBe(590);
 
-    fireEvent.pointerDown(fold);
-    fireEvent.keyDown(fold, { key: "Tab" });
-    pane.scrollTop = 590; // The scroll's first frames, still near the old bottom.
-    grow(pane, 1200);
-    show(2);
-    expect(pane.scrollTop).toBe(590);
+      vi.advanceTimersByTime(150);
+      grow(pane, 1100);
+      show(3);
+      expect(pane.scrollTop).toBe(700);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
-    // A scrolling key does stop it: the reader pages back to the end and is followed again.
-    fireEvent.keyDown(pane, { key: "PageDown" });
-    pane.scrollTop = 800;
-    grow(pane, 1300);
-    show(3);
-    expect(pane.scrollTop).toBe(900);
+  it("lets go when the smooth scroll never starts", () => {
+    vi.useFakeTimers();
+    try {
+      const { pane, show } = mount();
+      pane.scrollTo = vi.fn() as typeof pane.scrollTo;
+      act(() => jumpTo?.(100, true));
+
+      vi.advanceTimersByTime(150);
+      grow(pane, 1200);
+      show(2);
+      expect(pane.scrollTop).toBe(800);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("lets go of a jump still in flight when the next one goes nowhere", () => {

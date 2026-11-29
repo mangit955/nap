@@ -27,28 +27,13 @@ import {
 } from "./transcript-scroll.ts";
 
 /**
- * How long a jump may hold the box before it is let go regardless: longer than a browser's smooth
- * scroll takes over a long conversation, short enough that a lost one is not noticed.
+ * How long the box must sit still before a jump is over. A smooth scroll moves the box every
+ * frame, so a pause this long means it has ended — arrived, or cancelled by a wheel, a key or a
+ * focus change — or never started. Which inputs cancel a smooth scroll differs by browser and by
+ * what has focus (a click beside the lane does not; Space on a focused button does not; focusing
+ * an offscreen control does), so the box's own motion is what is watched, never the inputs.
  */
-const JUMP_DEADLINE_MS = 2000;
-
-/**
- * Keys that scroll the box, and so cancel a smooth scroll in flight. Any other key — Tab between
- * fold buttons, a copy — leaves the scroll running, so it must leave the hold too.
- */
-const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "]);
-
-/**
- * Whether the reader just took the box over from a smooth scroll. A wheel or a touch always
- * does. A press does only on the box itself, which is its scrollbar: a click on a fold button
- * or on text inside it leaves the scroll running, and letting go then handed the box to
- * following mid-flight.
- */
-function takesOver(event: Event, box: HTMLElement): boolean {
-  if (event.type === "keydown") return event instanceof KeyboardEvent && SCROLL_KEYS.has(event.key);
-  if (event.type === "pointerdown") return event.target === box;
-  return true;
-}
+const STILL_MS = 150;
 
 /** What a prompt bubble carries so the box can find it. */
 const TURN_PROMPT = "[data-turn-prompt]";
@@ -145,19 +130,22 @@ export function useTranscriptScroll<T extends HTMLElement>({
     // where the box already is, and that jump's target must not be held afterwards.
     memory.current = jumped(settled(memory.current), box.scrollTop, to);
     const done = new AbortController();
-    const release = (event?: Event) => {
-      if (event !== undefined && !takesOver(event, box)) return;
-      memory.current = settled(memory.current);
-      cleanUp();
-    };
-    const timer = setTimeout(() => release(), JUMP_DEADLINE_MS);
+    let still: ReturnType<typeof setTimeout> | undefined;
     const cleanUp = () => {
-      clearTimeout(timer);
+      clearTimeout(still);
       done.abort();
       letGo.current = undefined;
     };
-    for (const type of ["wheel", "touchstart", "pointerdown", "keydown"])
-      box.addEventListener(type, release, { passive: true, signal: done.signal });
+    const release = () => {
+      memory.current = settled(memory.current);
+      cleanUp();
+    };
+    const moved = () => {
+      clearTimeout(still);
+      still = setTimeout(release, STILL_MS);
+    };
+    moved();
+    box.addEventListener("scroll", moved, { passive: true, signal: done.signal });
     letGo.current = cleanUp;
     box.scrollTo({ top: to, behavior: smooth ? "smooth" : "instant" });
   }, []);
