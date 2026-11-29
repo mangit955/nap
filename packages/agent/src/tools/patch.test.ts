@@ -357,7 +357,11 @@ describe("apply_patch", () => {
   });
 
   it("keeps a UTF-8 BOM and every byte no hunk touched", async () => {
-    await manager.writeFileBytes(sandboxId, APP, encode("﻿const name = 'café';\n�\u0000 keep\n"));
+    await manager.writeFileBytes(
+      sandboxId,
+      APP,
+      encode("\uFEFFconst name = 'café';\n\uFFFD keep\n"),
+    );
 
     const result = await patch(
       `*** Update File: ${APP}`,
@@ -369,13 +373,29 @@ describe("apply_patch", () => {
     expect(result.ok).toBe(true);
     expect(await manager.readFileBytes(sandboxId, APP)).toEqual({
       ok: true,
-      value: encode("﻿const name = '你好';\n�\u0000 keep\n"),
+      value: encode("\uFEFFconst name = '你好';\n\uFFFD keep\n"),
     });
     expect(
       events.flatMap((event) =>
         event.type === "file.changed" ? [[event.payload.path, event.payload.changeType]] : [],
       ),
     ).toEqual([[APP, "modified"]]);
+  });
+
+  it.each([
+    ["quotes the BOM as context", [" \uFEFFheader", "-old", "+new"], "header\nnew\n"],
+    ["replaces the first line", ["-header", "+top"], "top\nold\n"],
+    ["replaces the first line, BOM and all", ["-\uFEFFheader", "+\uFEFFtop"], "top\nold\n"],
+  ])("leaves exactly one BOM when a hunk %s", async (_, body, rest) => {
+    await manager.writeFileBytes(sandboxId, APP, encode("\uFEFFheader\nold\n"));
+
+    const result = await patch(`*** Update File: ${APP}`, "@@", ...body);
+
+    expect(result.ok).toBe(true);
+    expect(await manager.readFileBytes(sandboxId, APP)).toEqual({
+      ok: true,
+      value: encode(`\uFEFF${rest}`),
+    });
   });
 
   it("changes nothing at all when any one section cannot be applied", async () => {

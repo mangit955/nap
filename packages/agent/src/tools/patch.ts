@@ -251,13 +251,16 @@ export async function applyPatch(
     // would rewrite bytes no hunk touched. Refused here, while nothing has been written yet.
     const existing = exactText(bytes);
     if (existing === null)
-      return refuse(`${path} is not valid UTF-8 text, so it cannot be patched.`);
-    // A BOM belongs to no line a model quotes. Left on the first line, a hunk that replaces that
-    // line (matched past it by the indentation pass) would drop it.
+      return refuse(
+        `${path} is not valid UTF-8 text, so it cannot be patched. Move or change it in the terminal, with a command that keeps its bytes.`,
+      );
+    // A BOM is the file's, not its first line's. The indentation pass's `trim()` strips U+FEFF,
+    // so a hunk may match line one with or without it, and its own text, copied into the output,
+    // would drop the BOM or add a second. The result starts with one exactly when the file did.
     const bom = existing.startsWith(BOM) ? BOM : "";
     const applied = applyHunks(existing.slice(bom.length), section.hunks);
     if (!applied.ok) return refuse(`${path}: ${applied.error}`);
-    const after = `${bom}${applied.value}`;
+    const after = `${bom}${applied.value.startsWith(BOM) ? applied.value.slice(BOM.length) : applied.value}`;
     const known = ctx.ledger === undefined || ctx.ledger.knows(path);
     if (section.moveTo === null) planned.push({ path, before: existing, after, known });
     else {
