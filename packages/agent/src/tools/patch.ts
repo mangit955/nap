@@ -19,7 +19,7 @@ import type { Result } from "@nap/shared/result";
 import { shellQuote } from "@nap/shared/shell";
 import { failed, type ToolContext, type ToolOutcome } from "./context.ts";
 import { PROJECT_ROOT, type ToolArgs } from "./definitions.ts";
-import { emitChange } from "./files.ts";
+import { emitChange, exactText } from "./files.ts";
 
 export type Hunk = {
   /** The `@@` line's text, which names a line to find before looking for the context. */
@@ -42,6 +42,7 @@ const DELETE = "*** Delete File: ";
 const UPDATE = "*** Update File: ";
 const MOVE = "*** Move to: ";
 const END_OF_FILE = "*** End of File";
+const BOM = "\uFEFF";
 
 export function parsePatch(text: string): Result<PatchSection[], string> {
   const lines = text.replace(/\r\n/g, "\n").split("\n");
@@ -230,26 +231,35 @@ export async function applyPatch(
     // the first. Models write one section per file; refusing the other shape keeps that true.
     if (planned.some((change) => change.path === path))
       return refuse(`${path} appears in more than one section. Put all its changes in one.`);
-    const read = await ctx.sandbox.readFile(ctx.sandboxId, path);
+    const read = await ctx.sandbox.readFileBytes(ctx.sandboxId, path);
     if (!read.ok && read.error.code !== "file_not_found") return failed(read.error);
-    const existing = read.ok ? read.value : null;
+    const bytes = read.ok ? read.value : null;
 
     if (section.kind === "add") {
-      if (existing !== null)
-        return refuse(`${path} already exists. Update it instead of adding it.`);
+      if (bytes !== null) return refuse(`${path} already exists. Update it instead of adding it.`);
       planned.push({ path, before: null, after: section.contents, known: true });
       continue;
     }
-    if (existing === null) return refuse(`${path} does not exist.`);
+    if (bytes === null) return refuse(`${path} does not exist.`);
     if (section.kind === "delete") {
-      planned.push({ path, before: existing, after: null, known: false });
+      // Deleting rewrites no bytes, so a file that is not UTF-8 may go; its text is only the diff.
+      const before = exactText(bytes) ?? new TextDecoder().decode(bytes);
+      planned.push({ path, before, after: null, known: false });
       continue;
     }
-    const applied = applyHunks(existing, section.hunks);
+    // Hunks are placed in decoded text and the whole text is written back, so a lossy decode
+    // would rewrite bytes no hunk touched. Refused here, while nothing has been written yet.
+    const existing = exactText(bytes);
+    if (existing === null)
+      return refuse(`${path} is not valid UTF-8 text, so it cannot be patched.`);
+    // A BOM belongs to no line a model quotes. Left on the first line, a hunk that replaces that
+    // line (matched past it by the indentation pass) would drop it.
+    const bom = existing.startsWith(BOM) ? BOM : "";
+    const applied = applyHunks(existing.slice(bom.length), section.hunks);
     if (!applied.ok) return refuse(`${path}: ${applied.error}`);
+    const after = `${bom}${applied.value}`;
     const known = ctx.ledger === undefined || ctx.ledger.knows(path);
-    if (section.moveTo === null)
-      planned.push({ path, before: existing, after: applied.value, known });
+    if (section.moveTo === null) planned.push({ path, before: existing, after, known });
     else {
       const target = resolve(section.moveTo);
       if (planned.some((change) => change.path === target))
@@ -257,7 +267,7 @@ export async function applyPatch(
       const occupied = await ctx.sandbox.readFile(ctx.sandboxId, target);
       if (occupied.ok) return refuse(`${target} already exists, so ${path} cannot move there.`);
       if (occupied.error.code !== "file_not_found") return failed(occupied.error);
-      planned.push({ path: target, before: null, after: applied.value, known });
+      planned.push({ path: target, before: null, after, known });
       planned.push({ path, before: existing, after: null, known: false });
     }
   }

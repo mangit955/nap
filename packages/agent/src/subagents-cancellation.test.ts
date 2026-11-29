@@ -159,11 +159,11 @@ describe("mutating helper cancellation", () => {
       pending = false;
     };
     sandbox.readFile = async (id, path) => {
-      if (path === FIRST && heldAt === "pre-read" && tool !== "edit_file") await holdRead();
+      if (path === FIRST && heldAt === "pre-read" && tool === "write_file") await holdRead();
       return read(id, path);
     };
     sandbox.readFileBytes = async (id, path) => {
-      if (path === FIRST && heldAt === "pre-read" && tool === "edit_file") await holdRead();
+      if (path === FIRST && heldAt === "pre-read" && tool !== "write_file") await holdRead();
       return readBytes(id, path);
     };
     sandbox.writeFile = async (id, path, contents) => {

@@ -79,13 +79,9 @@ export async function editFile(
 ): Promise<ToolOutcome> {
   const read = await ctx.sandbox.readFileBytes(ctx.sandboxId, args.path);
   if (!read.ok) return failed(read.error);
-  // Lossy decoding would rewrite unmatched bytes too. Keep a UTF8 BOM as part of the text.
-  let before: string;
-  try {
-    before = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(read.value);
-  } catch {
+  const before = exactText(read.value);
+  if (before === null)
     return { ok: false, output: `Cannot edit ${args.path}: the file is not valid UTF-8 text.` };
-  }
   // An unread file may still be edited once, at text that is there exactly once — see the
   // ledger. Every occurrence is another matter: how many there are now is what it cannot know.
   const known = ctx.ledger === undefined || ctx.ledger.knows(args.path);
@@ -144,6 +140,21 @@ export async function listFiles(
       .map((node) => (node.type === "directory" ? `${node.path}/` : node.path))
       .join("\n"),
   };
+}
+
+/**
+ * A file's bytes as text that encodes back to exactly those bytes, or null when there is none.
+ *
+ * Every tool that writes back a file it read must decode through this. The sandbox's `readFile`
+ * replaces an invalid sequence with U+FFFD and drops a leading BOM, so text read that way and
+ * written back changes bytes nobody asked to change. Keeping the BOM keeps it in the write.
+ */
+export function exactText(bytes: Uint8Array): string | null {
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    return null;
+  }
 }
 
 export function emitChange(
