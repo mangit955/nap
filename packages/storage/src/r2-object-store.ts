@@ -64,8 +64,11 @@ export function r2Endpoint(accountId: string): string {
  *   thumbnail's ceiling short and never cuts off a large bundle on a healthy link. A download's
  *   body, which arrives after the headers, gets the same ceiling for its size from `get`.
  *
- * The SDK retries a timeout like any transient failure (three attempts by default), so the time a
- * caller can wait is about three times one of these, which is still bounded.
+ * Those are the handler's limits, and all of them end at the response's headers. Whatever
+ * follows (a download's body, or an error's body, which the SDK reads before its retries see the
+ * error) is bounded by each operation's own deadline instead: `R2_ATTEMPTS` ceilings plus one
+ * base for the backoff between them, for the request, and the ceiling for its size again for a
+ * download's body. That deadline is what a caller can wait at most, whatever the runtime does.
  *
  * **On Bun 1.3.13, which production pins, the idle limit never fires**: that version ignores the
  * socket timeout the handler sets, over HTTP and HTTPS alike (Bun 1.4.2 and Node honour it). A
@@ -96,6 +99,40 @@ export function requestTimeoutFor(bytes: number, timeouts: R2Timeouts = R2_TIMEO
   return timeouts.requestBaseMs + Math.ceil((bytes / timeouts.minBytesPerSecond) * 1000);
 }
 
+/** The SDK's own default, set explicitly because each operation's deadline counts on it. */
+const R2_ATTEMPTS = 3;
+
+/** How long one operation, retries included, may take for a body of `bytes`; see `R2Timeouts`. */
+function operationTimeoutFor(bytes: number, timeouts: R2Timeouts): number {
+  return R2_ATTEMPTS * requestTimeoutFor(bytes, timeouts) + timeouts.requestBaseMs;
+}
+
+/**
+ * `work`, unless `ms` pass first: then the request under it is aborted and this rejects.
+ *
+ * Raced rather than only aborted, because on Bun 1.3.13 an abort does not reach a response that
+ * is already streaming, and `work` would go on waiting.
+ */
+async function withinDeadline<T>(
+  work: Promise<T>,
+  ms: number,
+  abort: AbortController,
+  what: string,
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      abort.abort();
+      reject(new Error(`R2 did not finish ${what} within ${ms} ms`));
+    }, ms);
+  });
+  try {
+    return await Promise.race([work, expired]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * `endpoint` replaces R2's own, so a test can point the real SDK at a local server that
  * misbehaves on purpose; `timeouts` lets that test fail in milliseconds rather than minutes.
@@ -115,6 +152,7 @@ export function createR2Client(config: R2Config, transport: R2Transport = {}): R
       accessKeyId: config.accessKeyId,
       secretAccessKey: config.secretAccessKey,
     },
+    maxAttempts: R2_ATTEMPTS,
     // R2 never answers `100 Continue`. Asked for one, as the SDK does for any body of 2 MiB or
     // more, the handler holds the body back for as long as the request's ceiling, so the attempt
     // times out before any of the body is sent: no large snapshot would ever be stored.
@@ -132,41 +170,49 @@ export function createR2Client(config: R2Config, transport: R2Transport = {}): R
 
   return {
     async put(key, bytes) {
-      await client.send(new PutObjectCommand({ Bucket: config.bucket, Key: key, Body: bytes }), {
-        requestTimeout: requestTimeoutFor(bytes.byteLength, timeouts),
-      });
+      const abort = new AbortController();
+      await withinDeadline(
+        client.send(new PutObjectCommand({ Bucket: config.bucket, Key: key, Body: bytes }), {
+          abortSignal: abort.signal,
+          requestTimeout: requestTimeoutFor(bytes.byteLength, timeouts),
+        }),
+        operationTimeoutFor(bytes.byteLength, timeouts),
+        abort,
+        `putting ${key}`,
+      );
     },
     async get(key) {
-      // The handler's limits end when the response's headers arrive. The idle one survives only
-      // where it was armed before them, and it is armed three seconds late above six seconds
-      // and never fires on Bun 1.3.13. A body that stops coming is ended here, on the same
-      // ceiling an upload of that size would get. The read is raced rather than only aborted,
-      // because on Bun 1.3.13 the abort does not reach a response already streaming, and the
-      // read would still wait.
       const abort = new AbortController();
-      const response = await client.send(
-        new GetObjectCommand({ Bucket: config.bucket, Key: key }),
-        { abortSignal: abort.signal },
+      const response = await withinDeadline(
+        client.send(new GetObjectCommand({ Bucket: config.bucket, Key: key }), {
+          abortSignal: abort.signal,
+        }),
+        operationTimeoutFor(0, timeouts),
+        abort,
+        `answering for ${key}`,
       );
       if (response.Body === undefined) {
         throw new Error(`R2 returned no body for ${key}`);
       }
-      const ms = requestTimeoutFor(response.ContentLength ?? 0, timeouts);
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const deadline = new Promise<never>((_, reject) => {
-        timer = setTimeout(() => {
-          abort.abort();
-          reject(new Error(`R2 stopped sending ${key}: not all of it arrived within ${ms} ms`));
-        }, ms);
-      });
-      try {
-        return await Promise.race([response.Body.transformToByteArray(), deadline]);
-      } finally {
-        clearTimeout(timer);
-      }
+      // The body arrives after the headers, so it gets a deadline of its own, the ceiling an
+      // upload of the same size would get. Without a length, the base alone.
+      return await withinDeadline(
+        response.Body.transformToByteArray(),
+        requestTimeoutFor(response.ContentLength ?? 0, timeouts),
+        abort,
+        `sending ${key}`,
+      );
     },
     async delete(key) {
-      await client.send(new DeleteObjectCommand({ Bucket: config.bucket, Key: key }));
+      const abort = new AbortController();
+      await withinDeadline(
+        client.send(new DeleteObjectCommand({ Bucket: config.bucket, Key: key }), {
+          abortSignal: abort.signal,
+        }),
+        operationTimeoutFor(0, timeouts),
+        abort,
+        `deleting ${key}`,
+      );
     },
   };
 }

@@ -207,6 +207,42 @@ describe("an R2 download that stalls partway", () => {
   }, 15_000);
 });
 
+describe("an R2 error response that stalls partway", () => {
+  // The headers end the handler's limits, and the SDK reads an error's body inside the request
+  // before its retries can see it, so only the operation's own deadline ends this.
+  const stalledError = (req: IncomingMessage, res: ServerResponse) => {
+    req.resume();
+    res.writeHead(503, { "Content-Type": "application/xml", "Content-Length": "4096" });
+    res.write("<Error>");
+  };
+  const timeouts = {
+    connectMs: 1_000,
+    idleMs: 60_000,
+    requestBaseMs: 300,
+    minBytesPerSecond: Number.MAX_SAFE_INTEGER,
+  };
+
+  it("fails the put as unavailable", async () => {
+    const endpoint = await serve(stalledError);
+    const startedAt = Date.now();
+
+    const result = await store(endpoint, timeouts).put(KEY, new Uint8Array(1000));
+
+    expect(Date.now() - startedAt).toBeLessThan(5_000);
+    expect(result).toMatchObject({ ok: false, error: { code: "unavailable" } });
+  }, 15_000);
+
+  it("fails the get as unavailable", async () => {
+    const endpoint = await serve(stalledError);
+    const startedAt = Date.now();
+
+    const result = await store(endpoint, timeouts).get(KEY);
+
+    expect(Date.now() - startedAt).toBeLessThan(5_000);
+    expect(result).toMatchObject({ ok: false, error: { code: "unavailable" } });
+  }, 15_000);
+});
+
 describe("the whole-request ceiling", () => {
   it("grows with the body so a large bundle on a healthy link is never cut off", () => {
     expect(requestTimeoutFor(0)).toBe(R2_TIMEOUTS.requestBaseMs);
