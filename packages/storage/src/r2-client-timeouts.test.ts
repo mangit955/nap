@@ -97,22 +97,33 @@ describe("an R2 server that never answers", () => {
     expect(seen[0]).toMatch(/^PUT \/nap-test\/projects\/p1\//);
   }, 15_000);
 
-  it("fails an upload that trickles in under the whole-request ceiling", async () => {
-    // Bytes keep moving, so the socket is never idle; the ceiling is what ends it.
-    const endpoint = await serve((req, res) => readSlowly(req, 16 * 1024, 50, () => res.end()));
-    const startedAt = Date.now();
+  it("ends an attempt that trickles at its ceiling, so the retry can succeed", async () => {
+    // Bytes keep moving, so the socket is never idle; the ceiling is what ends the attempt.
+    // Without `throwOnRequestTimeout` the ceiling only logs, the first attempt runs on to the
+    // call's own deadline, and the second attempt, which would have been answered, never runs.
+    let attempts = 0;
+    const endpoint = await serve((req, res) => {
+      attempts += 1;
+      if (attempts === 1) {
+        readSlowly(req, 16 * 1024, 50, () => res.end());
+        return;
+      }
+      req.resume();
+      req.on("end", () => {
+        res.setHeader("ETag", '"etag"');
+        res.end();
+      });
+    });
 
     const result = await store(endpoint, {
       connectMs: 1_000,
       idleMs: 5_000,
-      requestBaseMs: 300,
+      requestBaseMs: 1_000,
       minBytesPerSecond: Number.MAX_SAFE_INTEGER,
-    }).put(KEY, new Uint8Array(16 * 1024 * 1024));
+    }).put(KEY, new Uint8Array(4 * 1024 * 1024));
 
-    expect(Date.now() - startedAt).toBeLessThan(5_000);
-    expect(result).toMatchObject({ ok: false, error: { code: "unavailable" } });
-    if (result.ok) return;
-    expect(result.error.message).toContain("requestTimeout");
+    expect(result).toEqual({ ok: true, value: undefined });
+    expect(attempts).toBe(2);
   }, 15_000);
 });
 

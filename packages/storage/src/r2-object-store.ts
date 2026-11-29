@@ -54,7 +54,8 @@ export function r2Endpoint(accountId: string): string {
  * bundle is the whole repository's history and can be large, and one number cannot both catch a
  * dead server quickly and let a slow but moving upload finish:
  *
- * - `connectMs` bounds reaching the server at all.
+ * - `connectMs` bounds opening the TCP connection. A TLS handshake that stalls after it is left to
+ *   the ceiling below.
  * - `idleMs` is the socket going quiet before the response's headers: no byte sent or received
  *   for that long. A large upload that is still moving never trips it, however long it takes.
  *   This is the one that catches the server that read the request and went silent.
@@ -64,11 +65,12 @@ export function r2Endpoint(accountId: string): string {
  *   thumbnail's ceiling short and never cuts off a large bundle on a healthy link. A download's
  *   body, which arrives after the headers, gets the same ceiling for its size from `get`.
  *
- * Those are the handler's limits, and all of them end at the response's headers. Whatever
- * follows (a download's body, or an error's body, which the SDK reads before its retries see the
- * error) is bounded by each operation's own deadline instead: `R2_ATTEMPTS` ceilings plus one
- * base for the backoff between them, for the request, and the ceiling for its size again for a
- * download's body. That deadline is what a caller can wait at most, whatever the runtime does.
+ * Those are the handler's limits, and they end at the response's headers, except an idle limit
+ * already armed by then (never on Bun 1.3.13). Whatever follows (a download's body, or an
+ * error's body, which the SDK reads before its retries see the error) is bounded by each
+ * operation's own deadline instead: `R2_ATTEMPTS` ceilings plus one base for the backoff between
+ * them, for the request, and the ceiling for its size again for a download's body. That deadline
+ * is what a caller can wait at most, whatever the runtime does.
  *
  * **On Bun 1.3.13, which production pins, the idle limit never fires**: that version ignores the
  * socket timeout the handler sets, over HTTP and HTTPS alike (Bun 1.4.2 and Node honour it). A
