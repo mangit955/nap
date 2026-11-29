@@ -8,6 +8,7 @@ import { FileLedger } from "./ledger.ts";
 import { applyHunks, type Hunk, parsePatch } from "./patch.ts";
 
 const APP = `${PROJECT_ROOT}/src/App.tsx`;
+const encode = (text: string) => new TextEncoder().encode(text);
 
 function hunk(partial: Partial<Hunk>): Hunk {
   return { anchor: null, before: [], after: [], atEnd: false, ...partial };
@@ -291,6 +292,158 @@ describe("apply_patch", () => {
     expect(result.ok).toBe(true);
     expect((await manager.readFile(sandboxId, `${PROJECT_ROOT}/src/Main.tsx`)).ok).toBe(true);
     expect(manager.commands(sandboxId)).toEqual([`rm -f -- '${APP}'`]);
+  });
+
+  describe("a file that is not UTF-8", () => {
+    // 0xFF never appears in UTF-8. A lossy decode turns it into U+FFFD, whose encoding is three
+    // other bytes, so writing the decoded text back would change a byte no hunk mentioned.
+    const latin1 = Uint8Array.from([...encode("caf"), 0xff, ...encode("\nold-marker\n")]);
+    const LATIN1 = `${PROJECT_ROOT}/src/latin1.txt`;
+
+    beforeEach(async () => {
+      await manager.writeFileBytes(sandboxId, LATIN1, latin1);
+    });
+
+    it.each([
+      ["updated in place", []],
+      ["moved", ["*** Move to: src/moved.txt"]],
+    ])("is refused, byte for byte unchanged, when %s", async (_, move) => {
+      const result = await patch(
+        `*** Update File: ${LATIN1}`,
+        ...move,
+        "@@",
+        "-old-marker",
+        "+new-marker",
+      );
+
+      expect(result.ok).toBe(false);
+      expect(result.output).toMatch(/not valid UTF-8.*Nothing was changed/s);
+      expect(await manager.readFileBytes(sandboxId, LATIN1)).toEqual({ ok: true, value: latin1 });
+      expect((await manager.readFile(sandboxId, `${PROJECT_ROOT}/src/moved.txt`)).ok).toBe(false);
+      expect(manager.commands(sandboxId)).toEqual([]);
+      expect(events.filter((event) => event.type === "file.changed")).toEqual([]);
+    });
+
+    it("stops every other section of the patch, before or after it", async () => {
+      const app = await manager.readFileBytes(sandboxId, APP);
+      const result = await patch(
+        "*** Add File: src/Hello.tsx",
+        "+hi",
+        `*** Update File: ${APP}`,
+        "@@",
+        "-  return null;",
+        "+  return 1;",
+        `*** Update File: ${LATIN1}`,
+        "@@",
+        "-old-marker",
+        "+new-marker",
+        "*** Delete File: src/old.ts",
+      );
+
+      expect(result.ok).toBe(false);
+      expect(await manager.readFileBytes(sandboxId, LATIN1)).toEqual({ ok: true, value: latin1 });
+      expect(await manager.readFileBytes(sandboxId, APP)).toEqual(app);
+      expect((await manager.readFile(sandboxId, `${PROJECT_ROOT}/src/Hello.tsx`)).ok).toBe(false);
+      expect(manager.commands(sandboxId)).toEqual([]);
+      expect(events.filter((event) => event.type === "file.changed")).toEqual([]);
+    });
+
+    it("may still be deleted, since deleting rewrites no bytes", async () => {
+      const result = await patch(`*** Delete File: ${LATIN1}`);
+
+      expect(result).toEqual({ ok: true, output: `Deleted ${LATIN1}` });
+      expect(manager.commands(sandboxId)).toEqual([`rm -f -- '${LATIN1}'`]);
+    });
+  });
+
+  it("keeps a UTF-8 BOM and every byte no hunk touched", async () => {
+    await manager.writeFileBytes(
+      sandboxId,
+      APP,
+      encode("\uFEFFconst name = 'café';\n\uFFFD keep\n"),
+    );
+
+    const result = await patch(
+      `*** Update File: ${APP}`,
+      "@@",
+      "-const name = 'café';",
+      "+const name = '你好';",
+    );
+
+    expect(result.ok).toBe(true);
+    expect(await manager.readFileBytes(sandboxId, APP)).toEqual({
+      ok: true,
+      value: encode("\uFEFFconst name = '你好';\n\uFFFD keep\n"),
+    });
+    expect(
+      events.flatMap((event) =>
+        event.type === "file.changed" ? [[event.payload.path, event.payload.changeType]] : [],
+      ),
+    ).toEqual([[APP, "modified"]]);
+  });
+
+  it.each([
+    ["replaces the first line", ["-header", "+top"], "top\nold\n"],
+    ["quotes the first line as context", [" header", "-old", "+new"], "header\nnew\n"],
+    ["empties the file", ["-header", "-old"], ""],
+  ])("leaves exactly one BOM when a hunk %s", async (_, body, rest) => {
+    await manager.writeFileBytes(sandboxId, APP, encode("\uFEFFheader\nold\n"));
+
+    const result = await patch(`*** Update File: ${APP}`, "@@", ...body);
+
+    expect(result.ok).toBe(true);
+    expect(await manager.readFileBytes(sandboxId, APP)).toEqual({
+      ok: true,
+      value: encode(`\uFEFF${rest}`),
+    });
+  });
+
+  it("keeps a U+FEFF the file holds after its BOM when the line before it goes", async () => {
+    await manager.writeFileBytes(sandboxId, APP, encode("\uFEFFfirst\n\uFEFFkeep\n"));
+
+    const result = await patch(`*** Update File: ${APP}`, "@@", "-first");
+
+    expect(result.ok).toBe(true);
+    expect(await manager.readFileBytes(sandboxId, APP)).toEqual({
+      ok: true,
+      value: encode("\uFEFF\uFEFFkeep\n"),
+    });
+  });
+
+  it("keeps a U+FEFF a hunk quotes as context once the line above it goes", async () => {
+    await manager.writeFileBytes(sandboxId, APP, encode("\uFEFFfirst\n\uFEFFkeep\n"));
+
+    const result = await patch(`*** Update File: ${APP}`, "@@", "-first", " \uFEFFkeep");
+
+    expect(result.ok).toBe(true);
+    expect(await manager.readFileBytes(sandboxId, APP)).toEqual({
+      ok: true,
+      value: encode("\uFEFF\uFEFFkeep\n"),
+    });
+  });
+
+  it("keeps a U+FEFF a file without a BOM holds when the line before it goes", async () => {
+    await manager.writeFileBytes(sandboxId, APP, encode("first\n\uFEFFkeep\n"));
+
+    const result = await patch(`*** Update File: ${APP}`, "@@", "-first");
+
+    expect(result.ok).toBe(true);
+    expect(await manager.readFileBytes(sandboxId, APP)).toEqual({
+      ok: true,
+      value: encode("\uFEFFkeep\n"),
+    });
+  });
+
+  it("adds a BOM a hunk writes into a file that had none", async () => {
+    await manager.writeFileBytes(sandboxId, APP, encode("header\nold\n"));
+
+    const result = await patch(`*** Update File: ${APP}`, "@@", "-header", "+\uFEFFheader");
+
+    expect(result.ok).toBe(true);
+    expect(await manager.readFileBytes(sandboxId, APP)).toEqual({
+      ok: true,
+      value: encode("\uFEFFheader\nold\n"),
+    });
   });
 
   it("changes nothing at all when any one section cannot be applied", async () => {

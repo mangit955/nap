@@ -19,7 +19,7 @@ import type { Result } from "@nap/shared/result";
 import { shellQuote } from "@nap/shared/shell";
 import { failed, type ToolContext, type ToolOutcome } from "./context.ts";
 import { PROJECT_ROOT, type ToolArgs } from "./definitions.ts";
-import { emitChange } from "./files.ts";
+import { emitChange, exactText } from "./files.ts";
 
 export type Hunk = {
   /** The `@@` line's text, which names a line to find before looking for the context. */
@@ -42,6 +42,7 @@ const DELETE = "*** Delete File: ";
 const UPDATE = "*** Update File: ";
 const MOVE = "*** Move to: ";
 const END_OF_FILE = "*** End of File";
+const BOM = "\uFEFF";
 
 export function parsePatch(text: string): Result<PatchSection[], string> {
   const lines = text.replace(/\r\n/g, "\n").split("\n");
@@ -150,8 +151,15 @@ const NORMALIZERS: readonly ((line: string) => string)[] = [
  *
  * Returns the new text or which hunk could not be placed, quoting its context so the model can
  * see what it claimed the file said.
+ *
+ * A leading BOM is the file's, not its first line's, so it is set aside while hunks are placed
+ * and put back in front: a hunk that replaces line one would otherwise drop it. No text read
+ * shows the BOM (`readFile` strips it), so hunks are written as given; one that types U+FEFF
+ * into line one of a file with a BOM writes a second.
  */
-export function applyHunks(original: string, hunks: readonly Hunk[]): Result<string, string> {
+export function applyHunks(text: string, hunks: readonly Hunk[]): Result<string, string> {
+  const bom = text.startsWith(BOM) ? BOM : "";
+  const original = text.slice(bom.length);
   const trailingNewline = original.endsWith("\n");
   const lines =
     original === "" ? [] : (trailingNewline ? original.slice(0, -1) : original).split("\n");
@@ -180,10 +188,10 @@ export function applyHunks(original: string, hunks: readonly Hunk[]): Result<str
     lines.splice(at, hunk.before.length, ...hunk.after);
     cursor = at + hunk.after.length;
   }
-  if (lines.length === 0) return { ok: true, value: "" };
+  if (lines.length === 0) return { ok: true, value: bom };
   return {
     ok: true,
-    value: `${lines.join("\n")}${trailingNewline || original === "" ? "\n" : ""}`,
+    value: `${bom}${lines.join("\n")}${trailingNewline || original === "" ? "\n" : ""}`,
   };
 }
 
@@ -230,21 +238,29 @@ export async function applyPatch(
     // the first. Models write one section per file; refusing the other shape keeps that true.
     if (planned.some((change) => change.path === path))
       return refuse(`${path} appears in more than one section. Put all its changes in one.`);
-    const read = await ctx.sandbox.readFile(ctx.sandboxId, path);
+    const read = await ctx.sandbox.readFileBytes(ctx.sandboxId, path);
     if (!read.ok && read.error.code !== "file_not_found") return failed(read.error);
-    const existing = read.ok ? read.value : null;
+    const bytes = read.ok ? read.value : null;
 
     if (section.kind === "add") {
-      if (existing !== null)
-        return refuse(`${path} already exists. Update it instead of adding it.`);
+      if (bytes !== null) return refuse(`${path} already exists. Update it instead of adding it.`);
       planned.push({ path, before: null, after: section.contents, known: true });
       continue;
     }
-    if (existing === null) return refuse(`${path} does not exist.`);
+    if (bytes === null) return refuse(`${path} does not exist.`);
     if (section.kind === "delete") {
-      planned.push({ path, before: existing, after: null, known: false });
+      // Deleting rewrites no bytes, so a file that is not UTF-8 may go; its text is only the diff.
+      const before = exactText(bytes) ?? new TextDecoder().decode(bytes);
+      planned.push({ path, before, after: null, known: false });
       continue;
     }
+    // Hunks are placed in decoded text and the whole text is written back, so a lossy decode
+    // would rewrite bytes no hunk touched. Refused here, while nothing has been written yet.
+    const existing = exactText(bytes);
+    if (existing === null)
+      return refuse(
+        `${path} is not valid UTF-8 text, so it cannot be patched. Move or change it in the terminal, with a command that keeps its bytes.`,
+      );
     const applied = applyHunks(existing, section.hunks);
     if (!applied.ok) return refuse(`${path}: ${applied.error}`);
     const known = ctx.ledger === undefined || ctx.ledger.knows(path);
