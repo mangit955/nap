@@ -89,7 +89,8 @@ export class PostgresSessionNavigationStore implements SessionNavigationStore, S
         'activity', case when r.state = 'leased' then 'working' when r.state = 'queued' then 'queued'
           when r.state in ('failed','orphaned') then 'attention'
           when e.type = 'turn.failed' or (e.type = 'job.completed' and e.payload->>'outcome' in ('exhausted','abandoned')) then 'attention'
-          when e.type in ('turn.completed','job.completed') then 'completed' else 'ready' end,
+          when e.type in ('turn.completed','job.completed') then 'completed'
+          when w.state in ('failed','orphaned') then 'attention' else 'ready' end,
         'activityAt', greatest(r.created_at, r.started_at, r.finished_at, e.created_at, f.latest),
         'requestedAt', greatest(r.created_at, r.started_at),
         'runStartedAt', case when r.state = 'leased' then r.started_at end,
@@ -110,11 +111,13 @@ export class PostgresSessionNavigationStore implements SessionNavigationStore, S
         select tr.* from turn_requests tr join sessions ss on ss.id = tr.session_id where ss.project_id = p.id
         order by case tr.state when 'leased' then 0 when 'queued' then 1 else 2 end, tr.created_at desc, tr.id desc limit 1
       ) r on true
-      -- How the newest run ended, counted from the newest request that runs the agent. Publishing
-      -- a pull request or reopening a put-away project runs none, so a failure before either
-      -- still stands; were they counted, the row would drop Failed for an unanswered failure.
+      -- How the newest run ended is read from the newest request that runs the agent: the last
+      -- turn or job end since it, or, when nothing ended, the request's own state, since a turn
+      -- can fail before writing anything. A later publish or reopen runs no agent of its own, so
+      -- the outcome before it stands. A reopen can still finish a job an orphaned turn left, and
+      -- that finish is after the turn, so it is the outcome.
       left join lateral (
-        select tr.created_at from turn_requests tr join sessions ss on ss.id = tr.session_id
+        select tr.created_at, tr.state from turn_requests tr join sessions ss on ss.id = tr.session_id
         where ss.project_id = p.id and tr.kind in ('turn','test')
         order by tr.created_at desc, tr.id desc limit 1
       ) w on true

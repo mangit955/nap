@@ -446,6 +446,60 @@ describe("the card's activity beside pull request feedback", () => {
       expect((await summary(created.projectId)).activity).toBe("attention");
     },
   );
+
+  // A turn can fail before it writes anything — its model key gone by the time a worker claims
+  // it — so the failure lives only on the request. A later request that runs no agent leaves it.
+  it.each(["publish", "resume"] as const)(
+    "keeps a failure recorded only on the request after a later %s request",
+    async (kind) => {
+      const created = await createProjectSession(db, { userId: owner });
+      const request = (state: "failed" | "done", k: "turn" | typeof kind, minutesAgo: number) =>
+        db.insert(turnRequests).values({
+          id: randomUUID(),
+          sessionId: created.sessionId,
+          userId: owner,
+          kind: k,
+          message: k === "turn" ? "Work" : null,
+          model: "free",
+          state,
+          createdAt: at(minutesAgo),
+          startedAt: at(minutesAgo),
+          finishedAt: at(minutesAgo - 0.5),
+        });
+      await request("failed", "turn", 10);
+      expect((await summary(created.projectId)).activity).toBe("attention");
+      await request("done", kind, 2);
+      expect((await summary(created.projectId)).activity).toBe("attention");
+    },
+  );
+
+  // Reopening a project can finish the job an orphaned turn left: that finish is the outcome.
+  it("is completed when a reopen finishes the job an orphaned turn left", async () => {
+    const created = await createProjectSession(db, { userId: owner });
+    for (const [kind, state, minutesAgo] of [
+      ["turn", "orphaned", 10],
+      ["resume", "done", 3],
+    ] as const)
+      await db.insert(turnRequests).values({
+        id: randomUUID(),
+        sessionId: created.sessionId,
+        userId: owner,
+        kind,
+        message: kind === "turn" ? "Work" : null,
+        model: "free",
+        state,
+        createdAt: at(minutesAgo),
+        startedAt: at(minutesAgo),
+        finishedAt: at(minutesAgo - 0.5),
+      });
+    await event(
+      created.sessionId,
+      "job.completed",
+      { jobId: randomUUID(), outcome: "verified" },
+      at(2),
+    );
+    expect((await summary(created.projectId)).activity).toBe("completed");
+  });
 });
 
 describe("auto-settle settings", () => {
