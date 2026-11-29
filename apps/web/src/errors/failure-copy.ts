@@ -189,24 +189,27 @@ const STATE_LOST: SignInFailureCopy = {
 };
 
 /**
- * A `Map` rather than an object literal so that a code which happens to be `constructor` or
- * `toString` finds nothing. Keyed on the `error` code better-auth puts on its redirect to `/sign-in`. These are the
- * codes in better-auth's installed source that a person can cause or fix themselves; every
- * other one, from a provider that would not answer to a database that would not write, gets
- * the generic sentence below.
+ * Keyed on the `error` code better-auth puts on its redirect to `/sign-in`. These are the codes
+ * in better-auth's installed source that a person can cause or fix themselves; every other one,
+ * from a provider that would not answer to a database that would not write, gets the generic
+ * sentence below. A `Map` rather than an object literal, so that a code which happens to be
+ * `constructor` or `toString` finds nothing.
  *
  * **No entry names a provider.** The redirect carries the code and nothing about which button
  * was pressed, and a page offering both Google and GitHub cannot tell them apart from here.
  */
 const SIGN_IN_COPY = new Map<string, SignInFailureCopy>([
   // An account with the same email exists and was not linked: better-auth refuses to attach a
-  // provider to an account whose own email is unverified (`requireLocalEmailVerified`), which is
-  // every email-and-password account here. Its password is the way in.
+  // provider to an account whose own email is unverified (`requireLocalEmailVerified`). That is
+  // every email-and-password account here, so the password is usually the way in. It can also be
+  // an account first made through a provider on an unverified address, so the sentence names the
+  // first way in rather than assuming a password exists.
   [
     "account_not_linked",
     {
       title: "An account with this email already exists, so we didn't sign you in that way.",
-      action: "Sign in with that account's email and password instead.",
+      action:
+        "Sign in the way you did the first time, usually with that account's email and password.",
     },
   ],
   ["state_mismatch", STATE_LOST],

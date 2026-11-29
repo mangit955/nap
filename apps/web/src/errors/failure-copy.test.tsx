@@ -10,7 +10,7 @@
 
 import { TurnFailureReasonSchema } from "@nap/shared/events";
 import { describe, expect, it } from "vitest";
-import { requestFailureCopy, turnFailureCopy } from "./failure-copy.ts";
+import { requestFailureCopy, signInFailureCopy, turnFailureCopy } from "./failure-copy.ts";
 
 /**
  * Phrases that say a failure happened without saying anything about it. Modelled on the way
@@ -145,5 +145,26 @@ describe("zero generic messages", () => {
       expect(turnFailureCopy(reason, "raw").title).not.toBe("raw");
       expect(turnFailureCopy(reason, "").detail).not.toBe("");
     }
+  });
+});
+
+describe("a refused social sign-in", () => {
+  const CODES = [
+    "account_not_linked",
+    "state_mismatch",
+    "access_denied",
+    "unable_to_get_user_info",
+  ];
+
+  it.each(CODES)("says something specific for %s, and never repeats the code", (code) => {
+    const copy = signInFailureCopy(code);
+
+    for (const phrase of GENERIC) expect(copy.title).not.toMatch(phrase);
+    expect(`${copy.title} ${copy.action}`).not.toContain(code);
+    expect(copy.action.trim()).not.toBe("");
+  });
+
+  it("gives every code it does not know the same sentence", () => {
+    expect(signInFailureCopy("a_code_from_next_year")).toEqual(signInFailureCopy("no_code"));
   });
 });
