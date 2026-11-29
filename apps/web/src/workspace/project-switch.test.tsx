@@ -564,7 +564,11 @@ describe("switching projects in place", () => {
     // stay on screen under the sentence saying it does not exist.
     expect(await screen.findByText("this project no longer exists")).toBeVisible();
     expect(within(screen.getByRole("main")).queryByText("Alpha reply")).toBeNull();
-    expect(recallLog({ ownerId: "owner", projectId: PROJECT_A })).toBeUndefined();
+    // Forgotten by an effect of the render that drew the sentence, and React may run that effect
+    // a task later when the CPU is busy, so the sentence on screen does not mean it has run yet.
+    await waitFor(() =>
+      expect(recallLog({ ownerId: "owner", projectId: PROJECT_A })).toBeUndefined(),
+    );
     expect(net.opened).toHaveLength(2);
   });
 
