@@ -66,6 +66,11 @@ export function r2Endpoint(accountId: string): string {
  *
  * The SDK retries a timeout like any transient failure (three attempts by default), so the time a
  * caller can wait is about three times one of these, which is still bounded.
+ *
+ * **On Bun 1.3.13, which production pins, the idle limit never fires**: that version ignores the
+ * socket timeout the handler sets, over HTTP and HTTPS alike (Bun 1.4.2 and Node honour it). A
+ * silent server is ended there by the whole-request ceiling instead, which is why the floor on
+ * throughput is set high enough to keep that ceiling short.
  */
 export type R2Timeouts = {
   connectMs: number;
@@ -81,8 +86,9 @@ export const R2_TIMEOUTS: R2Timeouts = {
   // buffer drains and R2 stores the object before answering, is the longest quiet stretch.
   idleMs: 60_000,
   requestBaseMs: 60_000,
-  // 2 Mbit/s: a 100 MB bundle may take almost eight minutes, a 50 KB thumbnail one minute.
-  minBytesPerSecond: 256 * 1024,
+  // 8 Mbit/s, far below any link between a datacenter and Cloudflare: a 100 MiB bundle gets
+  // under three minutes, a 50 KB thumbnail one.
+  minBytesPerSecond: 1024 * 1024,
 };
 
 /** The whole-request ceiling for a body of `bytes`; see `R2Timeouts`. */
@@ -134,7 +140,8 @@ export function createR2Client(config: R2Config, transport: R2Transport = {}): R
       // Every limit in the handler ends when the response's headers arrive, the idle one
       // included (above six seconds it is armed three seconds late, and the headers cancel it
       // first). A body that stops coming is ended here, on the same ceiling an upload of that
-      // size would get, by aborting the request underneath it.
+      // size would get. The read is raced rather than only aborted, because on Bun 1.3.13 the
+      // abort does not reach a response already streaming, and the read would still wait.
       const abort = new AbortController();
       const response = await client.send(
         new GetObjectCommand({ Bucket: config.bucket, Key: key }),
@@ -143,12 +150,16 @@ export function createR2Client(config: R2Config, transport: R2Transport = {}): R
       if (response.Body === undefined) {
         throw new Error(`R2 returned no body for ${key}`);
       }
-      const timer = setTimeout(
-        () => abort.abort(),
-        requestTimeoutFor(response.ContentLength ?? 0, timeouts),
-      );
+      const ms = requestTimeoutFor(response.ContentLength ?? 0, timeouts);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const deadline = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          abort.abort();
+          reject(new Error(`R2 stopped sending ${key}: not all of it arrived within ${ms} ms`));
+        }, ms);
+      });
       try {
-        return await response.Body.transformToByteArray();
+        return await Promise.race([response.Body.transformToByteArray(), deadline]);
       } finally {
         clearTimeout(timer);
       }

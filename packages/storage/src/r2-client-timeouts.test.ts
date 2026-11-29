@@ -211,6 +211,6 @@ describe("the whole-request ceiling", () => {
   it("grows with the body so a large bundle on a healthy link is never cut off", () => {
     expect(requestTimeoutFor(0)).toBe(R2_TIMEOUTS.requestBaseMs);
     // 100 MiB at the slowest rate still counted as working.
-    expect(requestTimeoutFor(100 * 1024 * 1024)).toBe(R2_TIMEOUTS.requestBaseMs + 400_000);
+    expect(requestTimeoutFor(100 * 1024 * 1024)).toBe(R2_TIMEOUTS.requestBaseMs + 100_000);
   });
 });
