@@ -595,6 +595,12 @@ export class SingleAgentRuntime implements Runtime {
     });
 
     if (continuation.kind === "none") return;
+    // Checked after the HEAD read, as a message checks it, because that read can be slow and does
+    // not itself listen for the abort: a resume that lost its lease meanwhile must not write a
+    // close or settle the repository job behind whoever holds the session now.
+    // Read through a local so the narrowing stays here: the catch below asks again, later.
+    const { signal } = options;
+    if (signal?.aborted === true) return;
 
     if (continuation.kind === "close") {
       await this.#closeLeftOpen(scope, sandboxId, continuation, options);
@@ -715,7 +721,7 @@ export class SingleAgentRuntime implements Runtime {
   /**
    * A message is about to open a job: close whatever job a dead worker left open first.
    *
-   * Only `resumeSession` continues an open job, and `openJob` reads only the newest, so a job still
+   * Only `resumeSession` continues an open job, and `unclosedJob` reads only the newest, so a job still
    * open when the message's `job.started` is written would never be continued or closed. Under the
    * message's lease nothing else can be writing to the session, so an open job here is one whose
    * worker died. The log's own answer is kept where it has one; otherwise the message supersedes

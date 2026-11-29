@@ -297,6 +297,10 @@ export class GitHubIntegration implements RepositoryWorkspace {
       binding.sessionId !== options.session.sessionId
     )
       return denied();
+    // Settled already, by a publish that came first. A job whose worker died before closing it
+    // stays publishable from the log until Resume or a message closes it, and that close must not
+    // walk a published pull request back to "ready" or "failed".
+    if (job.publishState === "published") return success();
     if (options.outcome !== "verified") {
       await this.deps.store.updateJob(job.jobId, {
         publishState: "failed",

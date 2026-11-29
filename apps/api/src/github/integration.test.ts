@@ -482,6 +482,7 @@ describe("verified PR publication", () => {
       publishState: "published",
       pullRequestNumber: 10,
     });
+    const published = await f.store.job(f.job.jobId);
   });
   it("preserves a failed push without opening a PR", async () => {
     const f = await fixture();
@@ -866,6 +867,32 @@ describe("job branch preparation", () => {
       f.sandbox.commands(sandbox.value.id).some((command) => /reset|clean -f/.test(command)),
     ).toBe(false);
   });
+
+  it.each(["verified", "abandoned"] as const)(
+    "leaves a job a publish already settled alone when it finishes %s",
+    async (outcome) => {
+      // A worker that died before `job.completed` leaves a job publishable from the log, so the
+      // person can publish it before Resume or a message closes it. That close then finishes it.
+      const f = await fixture();
+      await f.store.updateJob(f.job.jobId, {
+        publishState: "published",
+        pullRequestNumber: 7,
+        updatedAt: new Date().toISOString(),
+      });
+      const published = await f.store.job(f.job.jobId);
+      expect(published).toMatchObject({ publishState: "published", pullRequestNumber: 7 });
+      expect(
+        await f.service.finishJob({
+          session: f.session,
+          sandboxId: "unused",
+          jobId: f.job.jobId,
+          outcome,
+        }),
+      ).toMatchObject({ ok: true });
+      expect(await f.store.job(f.job.jobId)).toEqual(published);
+      expect(f.broker.pushes).toEqual([]);
+    },
+  );
 
   it("does not publish a failed or cancelled verification outcome", async () => {
     const f = await fixture();

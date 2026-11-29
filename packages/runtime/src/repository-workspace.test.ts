@@ -514,11 +514,6 @@ describe("a job whose worker died after its checkpoint and before job.completed"
         },
       },
       { type: "job.checkpointed", payload: { jobId: interrupted, commitSha: FAKE_COMMIT_SHA } },
-      // What the janitor writes for the dead worker's turn.
-      {
-        type: "turn.failed",
-        payload: { reason: "internal", message: "This turn was interrupted." },
-      },
     ] as const;
     for (const event of written) await f.events.append({ ...base, ...event } as PendingEvent);
     return interrupted;
@@ -585,6 +580,25 @@ describe("a job whose worker died after its checkpoint and before job.completed"
     // A second Resume finds the job closed and does not settle, or publish, it again.
     await f.runtime.resumeSession(sessionId, { turnId: crypto.randomUUID() });
     expect(settled).toHaveLength(1);
+  });
+
+  it("Resume writes nothing when it is stopped while reading the workspace HEAD", async () => {
+    // Its lease lapsed during the read, and whoever holds the session now may already have closed
+    // and published the job. A close written after that would be a second one.
+    const f = await fixture();
+    const interrupted = await seedDiedAfterCheckpoint(f);
+    const settled = recordSettles(f, interrupted);
+    const stop = new AbortController();
+    f.sandbox.script(/git rev-parse HEAD/, () => {
+      stop.abort();
+      return { exitCode: 0, stdout: `${FAKE_COMMIT_SHA}\n`, stderr: "" };
+    });
+
+    await f.runtime.resumeSession(sessionId, { turnId: crypto.randomUUID(), signal: stop.signal });
+
+    expect(settled).toEqual([]);
+    const history = await f.events.readFrom(sessionId, 0);
+    expect(history.some((event) => event.type === "job.completed")).toBe(false);
   });
 
   it("a message closes it verified and settles its repository job before its own job opens", async () => {

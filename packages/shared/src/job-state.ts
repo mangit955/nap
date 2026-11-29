@@ -143,9 +143,10 @@ export function openJob(state: SessionJobs): JobState | undefined {
  * would claim a checkpoint the log never recorded.
  */
 export function unclosedJob(state: SessionJobs): JobState | undefined {
+  const open = openJob(state);
+  if (open !== undefined) return open;
   const newest = state.jobs.at(-1);
   if (newest === undefined || newest.completedInLog) return undefined;
-  if (isJobOpen(newest)) return newest;
   return newest.phase === "verified" && newest.checkpointSha !== null ? newest : undefined;
 }
 

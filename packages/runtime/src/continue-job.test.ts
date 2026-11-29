@@ -146,13 +146,13 @@ describe("a job checkpointed by a worker that died before closing it", () => {
     });
   });
 
-  it("closes it as abandoned when the workspace no longer holds the commit that was checked", () => {
-    // Restored from a snapshot taken before the checkpoint. Settling it as verified would publish
-    // a HEAD the checks never saw, and checking that HEAD would credit this job with older work.
+  it("closes it as verified when the workspace has moved off the checkpoint", () => {
+    // Restored from a snapshot taken before the checkpoint, or committed past it by hand. The
+    // checks still passed on the checkpoint; publishing refuses a workspace that is not on it.
     expect(decideAt(LATER_SHA, ...diedAfterCheckpoint)).toEqual({
       kind: "close",
       jobId: JOB_A,
-      outcome: "abandoned",
+      outcome: "verified",
     });
   });
 
