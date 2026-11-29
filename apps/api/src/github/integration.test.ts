@@ -482,7 +482,6 @@ describe("verified PR publication", () => {
       publishState: "published",
       pullRequestNumber: 10,
     });
-    const published = await f.store.job(f.job.jobId);
   });
   it("preserves a failed push without opening a PR", async () => {
     const f = await fixture();
@@ -698,6 +697,25 @@ describe("verified PR publication", () => {
     expect(f.sandbox.commands(sandbox.value.id).some((command) => command.includes(TOKEN))).toBe(
       false,
     );
+  });
+
+  it("does not publish a clean workspace sitting on a commit other than the checkpoint", async () => {
+    // A job a dead worker checkpointed closes as verified whatever HEAD is when Resume or a
+    // message comes back to it; this refusal is what stops a moved workspace being published.
+    const f = await fixture();
+    await verified(f);
+    const sandbox = await f.sandbox.create(f.session.projectId);
+    if (!sandbox.ok) throw new Error("Fixture sandbox failed");
+    f.sandbox.script(/status --porcelain/, { stdout: "" });
+    f.sandbox.script(/rev-parse HEAD/, { stdout: "c".repeat(40) });
+    expect(
+      await f.service.publish({
+        session: f.session,
+        jobId: f.job.jobId,
+        sandboxId: sandbox.value.id,
+      }),
+    ).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(f.broker.pushes).toEqual([]);
   });
 });
 

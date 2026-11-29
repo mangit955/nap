@@ -1146,6 +1146,10 @@ export class SingleAgentRuntime implements Runtime {
       }
 
       await this.#closeInterrupted(scope, sandboxId.value.id, history, request);
+      // Settling the job it closed can mean publishing a pull request, which takes long enough for
+      // the message to be stopped or its lease to go. Either way the job it was about to open is
+      // no longer its to open.
+      request.signal?.throwIfAborted();
 
       // A job opens on a prompt, and this turn belongs to it. Opened after the sandbox is in
       // hand because a job that could never run is a job nothing will ever close — and the

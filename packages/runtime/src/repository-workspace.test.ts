@@ -582,6 +582,25 @@ describe("a job whose worker died after its checkpoint and before job.completed"
     expect(settled).toHaveLength(1);
   });
 
+  it("a message stopped while settling the interrupted job does not open its own", async () => {
+    // Settling can mean publishing a pull request, which is long enough for the message to be
+    // stopped or to lose its lease. The close it wrote stands; the job it would open does not.
+    const f = await fixture();
+    const interrupted = await seedDiedAfterCheckpoint(f);
+    const stop = new AbortController();
+    f.finishJob.mockImplementation(async () => {
+      stop.abort();
+      return { ok: true, value: undefined };
+    });
+
+    expect(await f.run(stop.signal)).toMatchObject({ ok: false, reason: "cancelled" });
+
+    expect(f.agent.calls).toBe(0);
+    const jobs = foldJobs(await f.events.readFrom(sessionId, 0)).jobs;
+    expect(jobs.map((job) => [job.jobId, job.phase])).toEqual([[interrupted, "verified"]]);
+    expect(jobs[0]?.completedInLog).toBe(true);
+  });
+
   it("Resume writes nothing when it is stopped while reading the workspace HEAD", async () => {
     // Its lease lapsed during the read, and whoever holds the session now may already have closed
     // and published the job. A close written after that would be a second one.
