@@ -48,7 +48,7 @@ import {
   turnEntries,
   turnSummary,
 } from "./turn-minimap-model.ts";
-import { passWheelTo } from "./wheel-passthrough.ts";
+import { passWheelTo, prefersReducedMotion } from "./wheel-passthrough.ts";
 
 /** The conversation's lane (`max-w-[46rem]`), whose margin to the left is the minimap's gutter. */
 const LANE_REM = 46;
@@ -82,10 +82,6 @@ function onRelease(done: () => void): () => void {
   window.addEventListener("mouseup", check);
   window.addEventListener("mousemove", check);
   return stop;
-}
-
-function reducedMotion(): boolean {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 export function TurnMinimap({
@@ -262,7 +258,7 @@ export function TurnMinimap({
     if (entry === undefined || box === null) return;
     const prompt = measurePrompts(box)[entries.indexOf(entry)];
     if (prompt === undefined) return;
-    onJump(prompt.top - ANCHOR_MARGIN, !reducedMotion());
+    onJump(prompt.top - ANCHOR_MARGIN, !prefersReducedMotion());
   };
 
   const pointed = (event: MouseEvent<HTMLElement>) => {

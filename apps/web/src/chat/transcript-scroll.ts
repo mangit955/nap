@@ -223,14 +223,12 @@ export function leftAt(memory: ScrollMemory, top: number, height: number): Scrol
 
 /**
  * What a jump from the turn minimap leaves behind: nothing anchored, and no rule moving the box
- * until it arrives at `to`. A jump to where the box already is needs no hold. See the header.
+ * until it arrives at `to`. A jump to where the box already is changes nothing: clicking the tick
+ * of the prompt already anchored at the top must not set the view following the end. See the header.
  */
 export function jumped(memory: ScrollMemory, from: number, to: number): ScrollMemory {
-  return {
-    ...memory,
-    hold: { mode: "follow" },
-    jump: Math.abs(to - from) > MOVED ? to : undefined,
-  };
+  if (Math.abs(to - from) <= MOVED) return memory;
+  return { ...memory, hold: { mode: "follow" }, jump: to };
 }
 
 /** A jump given up on before it arrived: the reader took over, or it ran out of time. */

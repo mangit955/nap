@@ -379,6 +379,15 @@ describe("a jump from the turn minimap", () => {
     expect(box.scrollTop).toBe(2200 - VIEW);
   });
 
+  it("leaves an anchored prompt anchored when the jump is to where it already is", () => {
+    const box = opened().pass({ sending: true, prompts: [100, 900, 2000], contentEnd: 2100 });
+    box.pass({ sending: false, contentEnd: 2400 });
+
+    box.jump(2000 - ANCHOR_MARGIN).pass({ contentEnd: 2700 });
+    expect(box.scrollTop).toBe(2000 - ANCHOR_MARGIN);
+    expect(box.memory.hold.mode).toBe("anchored");
+  });
+
   it("gives way to a message sent before the jump has moved the box", () => {
     const box = opened().jump(100 - ANCHOR_MARGIN);
 

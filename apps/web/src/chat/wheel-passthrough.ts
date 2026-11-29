@@ -83,6 +83,11 @@ function glideBy(box: HTMLElement, delta: number): void {
   glides.set(box, glide);
 }
 
+/** Whether the reader asked for less motion: no glides, no smooth jumps. */
+export function prefersReducedMotion(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 /** Hands a wheel event over to the scroller. Pinch-zoom (`ctrlKey`) is left to the browser. */
 export function passWheelTo(event: WheelEvent, box: HTMLElement): void {
   if (event.defaultPrevented || event.ctrlKey || event.deltaY === 0) return;
@@ -110,7 +115,7 @@ export function passWheelTo(event: WheelEvent, box: HTMLElement): void {
         ? box.clientHeight
         : 1;
   const delta = event.deltaY * unit;
-  if (isPixelPrecise(event) || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  if (isPixelPrecise(event) || prefersReducedMotion()) {
     stopGlide(box);
     box.scrollBy({ top: delta });
   } else glideBy(box, delta);
