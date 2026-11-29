@@ -71,7 +71,8 @@ describe("/sign-in after a refused social sign-in", () => {
     await renderWith({ error: "account_not_linked" });
 
     expect(notice()).toHaveTextContent(/an account with this email already exists/i);
-    expect(notice()).toHaveTextContent(/email and password/i);
+    // The first way in, not a password: the account may have been made through a provider.
+    expect(notice()).toHaveTextContent(/the way you did the first time/i);
   });
 
   it.each(["state_mismatch", "state_not_found", "state_invalid"])(
