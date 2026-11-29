@@ -153,10 +153,9 @@ const NORMALIZERS: readonly ((line: string) => string)[] = [
  * see what it claimed the file said.
  *
  * A leading BOM is the file's, not its first line's, so it is set aside while hunks are placed
- * and put back in front. The indentation pass's `trim()` strips U+FEFF, so a hunk may quote line
- * one with or without it; when it does quote it, the copy in its new lines is dropped rather than
- * doubled. A U+FEFF the file holds elsewhere, or that a hunk writes without quoting the BOM, is
- * content and is kept.
+ * and put back in front: a hunk that replaces line one would otherwise drop it. No text read
+ * shows the BOM (`readFile` strips it), so hunks are written as given; one that types U+FEFF
+ * into line one of a file with a BOM writes a second.
  */
 export function applyHunks(text: string, hunks: readonly Hunk[]): Result<string, string> {
   const bom = text.startsWith(BOM) ? BOM : "";
@@ -186,7 +185,7 @@ export function applyHunks(text: string, hunks: readonly Hunk[]): Result<string,
         ok: false,
         error: `Hunk ${index + 1}: these lines are not in the file${hunk.anchor === null ? "" : ` after "${hunk.anchor}"`}:\n${hunk.before.join("\n")}`,
       };
-    lines.splice(at, hunk.before.length, ...withoutQuotedBom(hunk, at === 0 && bom !== ""));
+    lines.splice(at, hunk.before.length, ...hunk.after);
     cursor = at + hunk.after.length;
   }
   if (lines.length === 0) return { ok: true, value: bom };
@@ -194,17 +193,6 @@ export function applyHunks(text: string, hunks: readonly Hunk[]): Result<string,
     ok: true,
     value: `${bom}${lines.join("\n")}${trailingNewline || original === "" ? "\n" : ""}`,
   };
-}
-
-/**
- * A hunk's new lines. When its first old line quoted the file's BOM, a U+FEFF its first new line
- * starts with is that same quote, and the BOM is put back once already.
- */
-function withoutQuotedBom(hunk: Hunk, atBom: boolean): readonly string[] {
-  const [first, ...rest] = hunk.after;
-  return atBom && hunk.before[0]?.startsWith(BOM) && first?.startsWith(BOM)
-    ? [first.slice(BOM.length), ...rest]
-    : hunk.after;
 }
 
 /**

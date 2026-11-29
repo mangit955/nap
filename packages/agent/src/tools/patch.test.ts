@@ -383,9 +383,9 @@ describe("apply_patch", () => {
   });
 
   it.each([
-    ["quotes the BOM as context", [" \uFEFFheader", "-old", "+new"], "header\nnew\n"],
     ["replaces the first line", ["-header", "+top"], "top\nold\n"],
-    ["replaces the first line, BOM and all", ["-\uFEFFheader", "+\uFEFFtop"], "top\nold\n"],
+    ["quotes the first line as context", [" header", "-old", "+new"], "header\nnew\n"],
+    ["empties the file", ["-header", "-old"], ""],
   ])("leaves exactly one BOM when a hunk %s", async (_, body, rest) => {
     await manager.writeFileBytes(sandboxId, APP, encode("\uFEFFheader\nold\n"));
 
