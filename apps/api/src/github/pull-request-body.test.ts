@@ -242,36 +242,42 @@ describe("redactSecrets", () => {
    * A ratio, not a time, because a fixed bound here failed full local runs at 1.6 s while one run
    * alone took 0.8 s. Counted in this thread's CPU time rather than wall time: on a machine with
    * more work than cores, a longer run is descheduled more often than a short one, so wall time
-   * inflates the ratio itself. An input over the bound is measured again, up to three tries, and
-   * keeps its fastest time at each size, so a pause for garbage collection does not count against
-   * it; one that really is quadratic is over the bound on every try.
+   * inflates the ratio itself.
+   *
+   * A pause for garbage collection inflates whichever side it lands on. On the small side it would
+   * shrink the ratio and could pass a quadratic input, so that side always counts its fastest of
+   * three tries. On the large side it can only fail a linear input, so that side is tried again,
+   * up to three tries, only while the ratio is over the bound, and not at all once a try has taken
+   * a second: no pause turns a healthy tenth of a second into that, and a regression that slow has
+   * shown what it is without blocking the worker twice more.
    */
   function growth(input: (size: number) => string): number {
+    // Node before 23.9 has no per-thread clock. The process clock also counts V8's helper threads,
+    // which is close enough with Vitest's default of one process per test file.
+    const clock = process.threadCpuUsage?.bind(process) ?? process.cpuUsage.bind(process);
     /**
-     * The CPU microseconds this thread spends redacting `text` once. The call is repeated until
-     * 5 ms have been spent, since a small input can take tens of microseconds, too close to the
-     * clock's resolution for a ratio between two of them to mean anything.
+     * The CPU microseconds spent redacting `text` once. The call is repeated until 5 ms have been
+     * spent, since a small input can take tens of microseconds, too close to the clock's
+     * resolution for a ratio between two of them to mean anything.
      */
     const cpu = (text: string) => {
-      const started = process.threadCpuUsage();
+      const started = clock();
       let calls = 0;
       let spent = 0;
       do {
         redactSecrets(text);
         calls += 1;
-        const used = process.threadCpuUsage(started);
+        const used = clock(started);
         spent = used.user + used.system;
       } while (spent < 5_000);
       return spent / calls;
     };
     const smallText = input(2 * PULL_REQUEST_BODY_LIMIT);
     const largeText = input(8 * PULL_REQUEST_BODY_LIMIT);
-    let small = cpu(smallText);
+    const small = Math.min(cpu(smallText), cpu(smallText), cpu(smallText));
     let large = cpu(largeText);
-    for (let retry = 0; retry < 2 && large / small >= SUPERLINEAR; retry++) {
-      small = Math.min(small, cpu(smallText));
+    for (let retry = 0; retry < 2 && large / small >= SUPERLINEAR && large < 1_000_000; retry++)
       large = Math.min(large, cpu(largeText));
-    }
     return large / small;
   }
   /** Halfway between linear and quadratic, on the ratio's own scale: the square root of 4 × 16. */
