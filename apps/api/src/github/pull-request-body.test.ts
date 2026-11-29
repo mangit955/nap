@@ -234,11 +234,45 @@ describe("redactSecrets", () => {
     ).toBe("a\n<redacted private key>\nb");
   });
 
+  /**
+   * How much longer redacting the inputs takes at four times their size: about 4 when linear, 16
+   * when quadratic. A ratio, not a time, because a fixed bound here failed full local runs at 1.6 s
+   * while one run alone took 0.8 s. Counted in this process's CPU time rather than wall time: on a
+   * machine with more work than cores, a longer run is descheduled more often than a short one, so
+   * wall time inflates the ratio itself. Each input counts its fastest of three tries at each size,
+   * taken in turn, so a pause for garbage collection lands on one try and is dropped.
+   */
+  function growth(inputs: ((size: number) => string)[]): number {
+    /** The CPU microseconds this process spends redacting `text`. */
+    const cpu = (text: string) => {
+      const started = process.cpuUsage();
+      redactSecrets(text);
+      const spent = process.cpuUsage(started);
+      return spent.user + spent.system;
+    };
+    let small = 0;
+    let large = 0;
+    for (const input of inputs) {
+      const smallText = input(PULL_REQUEST_BODY_LIMIT / 2);
+      const largeText = input(2 * PULL_REQUEST_BODY_LIMIT);
+      let smallest = Infinity;
+      let largest = Infinity;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        smallest = Math.min(smallest, cpu(smallText));
+        largest = Math.min(largest, cpu(largeText));
+      }
+      small += smallest;
+      large += largest;
+    }
+    return large / small;
+  }
+  /** Halfway between linear and quadratic, on the ratio's own scale: the square root of 4 × 16. */
+  const SUPERLINEAR = 8;
+  const repeated = (unit: string) => (size: number) => unit.repeat(Math.ceil(size / unit.length));
+
   it("takes linear time on output built to make a pattern backtrack", () => {
     // Quadratic before: 64 KiB of `a.` took about five seconds, all of it on the event loop.
-    const started = performance.now();
-    // At eight times the longest description, where a quadratic pattern takes seconds.
-    for (const unit of [
+    const units = [
       "a.",
       "token",
       "token-",
@@ -256,23 +290,22 @@ describe("redactSecrets", () => {
       "$password=",
       "PASSWORD=${",
       "token=${a",
-    ])
-      redactSecrets(unit.repeat(Math.ceil((8 * PULL_REQUEST_BODY_LIMIT) / unit.length)));
-    expect(performance.now() - started).toBeLessThan(1_000);
+    ];
+    expect(growth(units.map(repeated))).toBeLessThan(SUPERLINEAR);
   });
 
   it("takes linear time when the last character decides every value before it", () => {
     // Each was quadratic or worse before: one long value or line judged again from every name in
     // it. Blanks after `token: a` took 11 s on one description; the others took seconds at 8x.
-    const long = (unit: string) =>
-      unit.repeat(Math.ceil((8 * PULL_REQUEST_BODY_LIMIT) / unit.length));
-    const started = performance.now();
-    redactSecrets(`token: a${" ".repeat(PULL_REQUEST_BODY_LIMIT)}x`);
-    redactSecrets(`password: hunter2${"\t".repeat(PULL_REQUEST_BODY_LIMIT)}#x`);
-    redactSecrets(long("token: a # "));
-    redactSecrets(`${long("token=")}x(`);
-    redactSecrets(`${long("token:")}(`);
-    expect(performance.now() - started).toBeLessThan(1_000);
+    expect(
+      growth([
+        (size) => `token: a${" ".repeat(size)}x`,
+        (size) => `password: hunter2${"\t".repeat(size)}#x`,
+        repeated("token: a # "),
+        (size) => `${repeated("token=")(size)}x(`,
+        (size) => `${repeated("token:")(size)}(`,
+      ]),
+    ).toBeLessThan(SUPERLINEAR);
   });
 
   it("still finds a credential passed into a call", () => {
