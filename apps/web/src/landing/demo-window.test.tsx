@@ -131,7 +131,11 @@ describe("a diff that waits until it has drawn", () => {
     expect(box?.querySelector(".t3-diff-notice")).toHaveTextContent("Loading diff…");
     expect(box).toHaveAttribute("data-drawn", "false");
     expect(drawn).not.toHaveBeenCalled();
-    await waitFor(() => expect(isDrawn(box ?? document.body)).toBe(true));
+    // The first draw waits on two module loads, the patch view and the highlighter's grammars,
+    // and in a full parallel run those queue behind every other worker's: one took 1.45 s, past
+    // `waitFor`'s 1 s default. Bounded inside the 5 s test timeout, so a diff that never draws
+    // still fails here.
+    await waitFor(() => expect(isDrawn(box ?? document.body)).toBe(true), { timeout: 4_000 });
     await waitFor(() => expect(box).toHaveAttribute("data-drawn", "true"));
     expect(drawn).toHaveBeenCalledTimes(1);
   });
