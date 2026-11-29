@@ -398,6 +398,42 @@ describe("apply_patch", () => {
     });
   });
 
+  it("keeps a U+FEFF the file holds after its BOM when the line before it goes", async () => {
+    await manager.writeFileBytes(sandboxId, APP, encode("\uFEFFfirst\n\uFEFFkeep\n"));
+
+    const result = await patch(`*** Update File: ${APP}`, "@@", "-first");
+
+    expect(result.ok).toBe(true);
+    expect(await manager.readFileBytes(sandboxId, APP)).toEqual({
+      ok: true,
+      value: encode("\uFEFF\uFEFFkeep\n"),
+    });
+  });
+
+  it("keeps a U+FEFF a hunk quotes as context once the line above it goes", async () => {
+    await manager.writeFileBytes(sandboxId, APP, encode("\uFEFFfirst\n\uFEFFkeep\n"));
+
+    const result = await patch(`*** Update File: ${APP}`, "@@", "-first", " \uFEFFkeep");
+
+    expect(result.ok).toBe(true);
+    expect(await manager.readFileBytes(sandboxId, APP)).toEqual({
+      ok: true,
+      value: encode("\uFEFF\uFEFFkeep\n"),
+    });
+  });
+
+  it("keeps a U+FEFF a file without a BOM holds when the line before it goes", async () => {
+    await manager.writeFileBytes(sandboxId, APP, encode("first\n\uFEFFkeep\n"));
+
+    const result = await patch(`*** Update File: ${APP}`, "@@", "-first");
+
+    expect(result.ok).toBe(true);
+    expect(await manager.readFileBytes(sandboxId, APP)).toEqual({
+      ok: true,
+      value: encode("\uFEFFkeep\n"),
+    });
+  });
+
   it("adds a BOM a hunk writes into a file that had none", async () => {
     await manager.writeFileBytes(sandboxId, APP, encode("header\nold\n"));
 

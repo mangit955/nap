@@ -151,8 +151,16 @@ const NORMALIZERS: readonly ((line: string) => string)[] = [
  *
  * Returns the new text or which hunk could not be placed, quoting its context so the model can
  * see what it claimed the file said.
+ *
+ * A leading BOM is the file's, not its first line's, so it is set aside while hunks are placed
+ * and put back in front. The indentation pass's `trim()` strips U+FEFF, so a hunk may quote line
+ * one with or without it; when it does quote it, the copy in its new lines is dropped rather than
+ * doubled. A U+FEFF the file holds elsewhere, or that a hunk writes without quoting the BOM, is
+ * content and is kept.
  */
-export function applyHunks(original: string, hunks: readonly Hunk[]): Result<string, string> {
+export function applyHunks(text: string, hunks: readonly Hunk[]): Result<string, string> {
+  const bom = text.startsWith(BOM) ? BOM : "";
+  const original = text.slice(bom.length);
   const trailingNewline = original.endsWith("\n");
   const lines =
     original === "" ? [] : (trailingNewline ? original.slice(0, -1) : original).split("\n");
@@ -178,14 +186,25 @@ export function applyHunks(original: string, hunks: readonly Hunk[]): Result<str
         ok: false,
         error: `Hunk ${index + 1}: these lines are not in the file${hunk.anchor === null ? "" : ` after "${hunk.anchor}"`}:\n${hunk.before.join("\n")}`,
       };
-    lines.splice(at, hunk.before.length, ...hunk.after);
+    lines.splice(at, hunk.before.length, ...withoutQuotedBom(hunk, at === 0 && bom !== ""));
     cursor = at + hunk.after.length;
   }
-  if (lines.length === 0) return { ok: true, value: "" };
+  if (lines.length === 0) return { ok: true, value: bom };
   return {
     ok: true,
-    value: `${lines.join("\n")}${trailingNewline || original === "" ? "\n" : ""}`,
+    value: `${bom}${lines.join("\n")}${trailingNewline || original === "" ? "\n" : ""}`,
   };
+}
+
+/**
+ * A hunk's new lines. When its first old line quoted the file's BOM, a U+FEFF its first new line
+ * starts with is that same quote, and the BOM is put back once already.
+ */
+function withoutQuotedBom(hunk: Hunk, atBom: boolean): readonly string[] {
+  const [first, ...rest] = hunk.after;
+  return atBom && hunk.before[0]?.startsWith(BOM) && first?.startsWith(BOM)
+    ? [first.slice(BOM.length), ...rest]
+    : hunk.after;
 }
 
 /**
@@ -254,16 +273,11 @@ export async function applyPatch(
       return refuse(
         `${path} is not valid UTF-8 text, so it cannot be patched. Move or change it in the terminal, with a command that keeps its bytes.`,
       );
-    // A BOM is the file's, not its first line's. The indentation pass's `trim()` strips U+FEFF,
-    // so a hunk may match line one with or without it, and its own text, copied into the output,
-    // would drop the BOM or add a second. A file that had one keeps exactly one.
-    const bom = existing.startsWith(BOM) ? BOM : "";
-    const applied = applyHunks(existing.slice(bom.length), section.hunks);
+    const applied = applyHunks(existing, section.hunks);
     if (!applied.ok) return refuse(`${path}: ${applied.error}`);
-    const after =
-      bom !== "" && applied.value.startsWith(BOM) ? applied.value : `${bom}${applied.value}`;
     const known = ctx.ledger === undefined || ctx.ledger.knows(path);
-    if (section.moveTo === null) planned.push({ path, before: existing, after, known });
+    if (section.moveTo === null)
+      planned.push({ path, before: existing, after: applied.value, known });
     else {
       const target = resolve(section.moveTo);
       if (planned.some((change) => change.path === target))
@@ -271,7 +285,7 @@ export async function applyPatch(
       const occupied = await ctx.sandbox.readFile(ctx.sandboxId, target);
       if (occupied.ok) return refuse(`${target} already exists, so ${path} cannot move there.`);
       if (occupied.error.code !== "file_not_found") return failed(occupied.error);
-      planned.push({ path: target, before: null, after, known });
+      planned.push({ path: target, before: null, after: applied.value, known });
       planned.push({ path, before: existing, after: null, known: false });
     }
   }
