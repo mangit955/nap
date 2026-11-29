@@ -474,6 +474,45 @@ describe("the card's activity beside pull request feedback", () => {
     },
   );
 
+  // A turn queued while the job before it still ran: that job ends after the turn was queued but
+  // before it was claimed, so it is not the turn's outcome, and the turn's failure stands.
+  it.each(["publish", "resume"] as const)(
+    "keeps a queued-behind turn's failure over the job it waited on, after a later %s",
+    async (kind) => {
+      const created = await createProjectSession(db, { userId: owner });
+      const request = (
+        k: "turn" | typeof kind,
+        state: "failed" | "done",
+        queued: number,
+        claimed: number,
+        finished: number,
+      ) =>
+        db.insert(turnRequests).values({
+          id: randomUUID(),
+          sessionId: created.sessionId,
+          userId: owner,
+          kind: k,
+          message: k === "turn" ? "Work" : null,
+          model: "free",
+          state,
+          createdAt: at(queued),
+          startedAt: at(claimed),
+          finishedAt: at(finished),
+        });
+      await request("turn", "done", 20, 20, 5);
+      await request("turn", "failed", 10, 4, 3.5);
+      await event(
+        created.sessionId,
+        "job.completed",
+        { jobId: randomUUID(), outcome: "verified" },
+        at(6),
+      );
+      expect((await summary(created.projectId)).activity).toBe("attention");
+      await request(kind, "done", 2, 2, 1);
+      expect((await summary(created.projectId)).activity).toBe("attention");
+    },
+  );
+
   // Reopening a project can finish the job an orphaned turn left: that finish is the outcome.
   it("is completed when a reopen finishes the job an orphaned turn left", async () => {
     const created = await createProjectSession(db, { userId: owner });

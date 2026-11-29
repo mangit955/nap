@@ -115,16 +115,18 @@ export class PostgresSessionNavigationStore implements SessionNavigationStore, S
       -- turn or job end since it, or, when nothing ended, the request's own state, since a turn
       -- can fail before writing anything. A later publish or reopen starts no work of its own, so
       -- the outcome before it stands. A reopen can still finish a job an orphaned turn left, and
-      -- that finish is after the turn, so it is the outcome.
+      -- that finish is after the turn, so it is the outcome. "Since" is from the claim, not the
+      -- queueing: a turn queued behind a running job sees that job end before it is claimed (one
+      -- lease per session), and that ending is the job's, not the turn's.
       left join lateral (
-        select tr.created_at, tr.state from turn_requests tr join sessions ss on ss.id = tr.session_id
+        select coalesce(tr.started_at, tr.created_at) as since, tr.state from turn_requests tr join sessions ss on ss.id = tr.session_id
         where ss.project_id = p.id and tr.kind in ('turn','test')
         order by tr.created_at desc, tr.id desc limit 1
       ) w on true
       left join lateral (
         select ev.type, ev.payload, ev.created_at from events ev join sessions ss on ss.id = ev.session_id
         where ss.project_id = p.id and ev.type in ('turn.completed','turn.failed','job.completed')
-          and (w.created_at is null or ev.created_at >= w.created_at)
+          and (w.since is null or ev.created_at >= w.since)
         order by ev.created_at desc, ev.seq desc limit 1
       ) e on true
       left join lateral (
