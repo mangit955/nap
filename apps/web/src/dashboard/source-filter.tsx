@@ -58,7 +58,7 @@ export function SourceFilter({
         </button>
       </Tooltip>
       {open && (
-        <div className="composer-surface glass-popover quiet-popover nap-float absolute left-0 top-full z-40 mt-1 w-full rounded-[10px] p-1.5 [--float-origin:top]">
+        <div className="composer-surface nap-float absolute left-0 top-full z-40 mt-1 w-full rounded-[8px] p-1.5 [--float-origin:top]">
           <input
             aria-label="Search sources"
             placeholder="Find a source…"

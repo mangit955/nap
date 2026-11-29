@@ -91,7 +91,7 @@ export function SnoozeMenu({
             role="menu"
             aria-label={`Snooze ${name}`}
             style={position}
-            className="composer-surface nap-float fixed z-50 max-h-[calc(100dvh-16px)] overflow-y-auto w-56 rounded-[10px] p-1 [--float-origin:top_right]"
+            className="composer-surface nap-float fixed z-50 max-h-[calc(100dvh-16px)] overflow-y-auto w-56 rounded-[8px] p-1 [--float-origin:top_right]"
             onKeyDown={(event) => {
               const items = [
                 ...event.currentTarget.querySelectorAll<HTMLElement>("[role='menuitem']"),

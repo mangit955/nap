@@ -17,15 +17,16 @@ The chat pane's timeline is a clone of T3 Code's chat timeline:
   `src/chat/chat-input.tsx`, `src/chat/composer-controls.tsx`)
 - the live-tool shine, the live-activity spotlight and the `.chat-markdown` styles
   (`src/app/globals.css`)
-- the popovers and the composer's icon controls: the popup shadow and its scale-and-fade, and
+- the popovers and the composer's icon controls: the popups' scale-and-fade, and
   the square ghost button (`.nap-float` in `src/app/globals.css`,
   `src/chat/composer-controls.tsx`, `src/chat/composer-add-menu.tsx`,
   `src/chat/context-control.tsx`)
 - the compaction divider and its short token counts (`src/chat/compaction-row.tsx`)
 
-The menu and popover glass, floating surface, dialog glass, and dialog backdrop
-(`.composer-surface`, `.glass-popover`, `.surface-glass`, `.dialog-glass` in
-`src/app/globals.css`) are adapted from T3 Code at commit
+The menu glass, floating surface, dialog glass, and dialog backdrop (`.composer-surface`,
+`.surface-glass`, `.dialog-glass` in `src/app/globals.css`) began as adaptations of T3 Code; their
+glass values are now Nap's own shared recipe, and the surfaces and the dialog backdrop's dimming
+remain from T3 Code at commit
 `71a283aed253f23be1860a31d4ea48f1c06e0b1c`.
 
 The right-panel shell, tabs, toolbar dimensions, dark palette, and Pierre diff theme

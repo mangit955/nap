@@ -20,13 +20,11 @@ import {
   type MouseEvent,
   memo,
   type ReactNode,
-  use,
   useEffect,
   useRef,
   useState,
 } from "react";
 import { NapMark } from "../brand/nap-mark.tsx";
-import { ShowcaseContext } from "../ui/showcase.ts";
 import { Tooltip } from "../ui/tooltip.tsx";
 import {
   compactTime,
@@ -35,10 +33,12 @@ import {
   type RowStatus,
   recedes,
   rowStatus,
+  SCRATCH,
   type SessionSource,
   type Shelf,
   sessionSource,
   snoozeWakeLabel,
+  sourceMonogram,
   workingDuration,
 } from "./session-rows.ts";
 import { SnoozeMenu } from "./snooze-menu.tsx";
@@ -529,30 +529,21 @@ function Elapsed({ since }: { since: string }) {
   return <span aria-hidden>{now === null ? "" : workingDuration(now - Date.parse(since))}</span>;
 }
 
-/** The repository owner's avatar, or the Nap mark for a session that came from no repository. */
+/**
+ * A source's mark: two letters on a grey tile for a repository, the Nap mark for Scratch. The tile
+ * stays grey because the palette has no hues to spare, and it never fetches the owner's avatar:
+ * every repository reads the same way, and nothing on the page loads from github.com.
+ */
 export function SourceMark({ source }: { source: SessionSource }) {
-  const [failed, setFailed] = useState(false);
-  const remote = use(ShowcaseContext)?.remoteAvatars ?? true;
-  if (source.owner === null || failed || !remote)
-    return source.owner === null ? (
-      <NapMark aria-hidden className="size-4 shrink-0 rounded-[4px]" />
-    ) : (
-      <span
-        aria-hidden
-        className="grid size-4 shrink-0 place-items-center rounded-[4px] bg-hover text-[9px] font-semibold text-ink-2 uppercase"
-      >
-        {source.label.slice(0, 1)}
-      </span>
-    );
+  if (source.key === SCRATCH)
+    return <NapMark aria-hidden className="size-4 shrink-0 rounded-[4px]" />;
   return (
-    // biome-ignore lint/performance/noImgElement: a 16px avatar from GitHub needs no image pipeline.
-    <img
-      src={`https://github.com/${encodeURIComponent(source.owner)}.png?size=32`}
-      alt=""
-      referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
-      className="size-4 shrink-0 rounded-[4px] object-cover"
-    />
+    <span
+      aria-hidden
+      className="grid size-4 shrink-0 place-items-center rounded-[4px] bg-hover font-semibold text-[9px] text-ink-2"
+    >
+      {sourceMonogram(source.label)}
+    </span>
   );
 }
 

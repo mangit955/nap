@@ -35,7 +35,7 @@ const GAP_MS = 3400;
 
 export function LitBox({
   paletteRef,
-  radius = 20,
+  radius = 14,
   faceClassName = "",
   children,
 }: {

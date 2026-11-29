@@ -44,7 +44,7 @@
   padding: 9px 14px;
   transform: translateX(-50%);
   border: 1px solid var(--color-edge);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--color-panel);
   box-shadow: var(--shadow-raised);
   color: var(--color-ink);

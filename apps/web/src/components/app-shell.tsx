@@ -273,10 +273,9 @@ export function AppShell({
     recordingPosition && recordingPosition.sessionId === sessionId
       ? tests.find((test) => test.turnId === recordingPosition.turnId)
       : undefined;
-  const recordingUrl =
-    selectedTest && sessionId
-      ? `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001"}/sessions/${encodeURIComponent(sessionId)}/tests/${encodeURIComponent(selectedTest.turnId)}/recording`
-      : null;
+  const videoUrl = (session: string, turnId: string) =>
+    `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001"}/sessions/${encodeURIComponent(session)}/tests/${encodeURIComponent(turnId)}/recording`;
+  const recordingUrl = selectedTest && sessionId ? videoUrl(sessionId, selectedTest.turnId) : null;
   const recording: RecordingView | null =
     selectedTest &&
     selectedTest.status !== "running" &&
@@ -320,9 +319,14 @@ export function AppShell({
           />
           <ComputerNavigation.Provider value={openComputer}>
             <RecordingNavigation.Provider
-              value={(turnId) => {
-                if (sessionId) setRecordingPosition({ sessionId, turnId });
-              }}
+              value={
+                sessionId
+                  ? {
+                      watch: (turnId) => setRecordingPosition({ sessionId, turnId }),
+                      videoUrl: (turnId) => videoUrl(sessionId, turnId),
+                    }
+                  : undefined
+              }
             >
               <LiveChatPane
                 ownerId={ownerId}

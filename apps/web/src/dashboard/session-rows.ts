@@ -271,6 +271,21 @@ export function sessionSource(repository: string | null): SessionSource {
     : { key: repository, label: repository.slice(slash + 1), owner: repository.slice(0, slash) };
 }
 
+/**
+ * Two letters for a source's mark, by T3 Code's monogram rule: the first word's first letter, then
+ * the first digit in the rest of that word, else the last word's first letter, else the word's last
+ * letter. `tab-split` is TS, `nap2-web` is N2, `storefront` is ST.
+ */
+export function sourceMonogram(label: string): string {
+  const words = label.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const [first] = words;
+  if (first === undefined) return label.slice(0, 1).toUpperCase();
+  const second =
+    first.slice(1).match(/\p{N}/u)?.[0] ??
+    (words.length > 1 ? words[words.length - 1]?.slice(0, 1) : first.slice(1).slice(-1));
+  return `${first.slice(0, 1)}${second ?? ""}`.toUpperCase();
+}
+
 /** `5m`, `3h`, `now` — T3's sidebar trims the suffix the rest of the app keeps. */
 export function compactTime(iso: string, now: number): string {
   const label = relativeTime(iso, now);

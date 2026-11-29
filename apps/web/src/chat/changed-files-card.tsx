@@ -53,7 +53,7 @@ export function ChangedFilesCard({ files }: { files: readonly FileChange[] }) {
   return (
     <section
       aria-label="Changed files"
-      className="rounded-lg bg-field"
+      className="surface-rim rounded-lg bg-field"
       data-changed-files-state="tree"
     >
       <div className="sticky top-2 z-10 flex items-center justify-between gap-2 rounded-t-lg bg-field px-3 py-2">

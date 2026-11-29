@@ -75,6 +75,15 @@ function video() {
   if (!(element instanceof HTMLVideoElement)) throw new Error("Expected native video");
   return element;
 }
+/** Each assertion in the chapter detail, read as its verdict mark's name then its expectation. */
+function verdicts() {
+  const detail = screen.getByRole("region", { name: "Current chapter" });
+  return within(detail)
+    .queryAllByRole("listitem")
+    .map(
+      (item) => `${within(item).getByRole("img").getAttribute("aria-label")}: ${item.textContent}`,
+    );
+}
 function metadata() {
   Object.defineProperty(video(), "duration", { configurable: true, value: 8 });
   Object.defineProperty(video(), "readyState", { configurable: true, value: 1 });
@@ -104,8 +113,9 @@ it("renders the empty view with an accessible close and restores focus", () => {
 it("renders counts, ordered chapters, latest assertion verdicts and the owner download URL", () => {
   render(<RecordingViewer recording={recording} onClose={vi.fn()} />);
   expect(screen.getByRole("heading", { name: recording.title })).toBeVisible();
-  for (const name of ["Passed 1", "Failed 1", "Untested 1"])
-    expect(screen.getByText(name)).toBeVisible();
+  const counts = screen.getByRole("region", { name: "Assertion counts" });
+  for (const name of ["1 passed", "1 failed", "1 untested"])
+    expect(within(counts).getByText(name)).toBeVisible();
   const rail = screen.getByRole("navigation", { name: "Recording chapters" });
   expect(
     within(rail)
@@ -116,8 +126,8 @@ it("renders counts, ordered chapters, latest assertion verdicts and the owner do
     expect.stringContaining("Save note"),
     expect.stringContaining("Delete note"),
   ]);
-  expect(within(rail).getByRole("button", { name: /Save note/ })).toHaveTextContent("passed");
-  expect(within(rail).getByRole("button", { name: /Delete note/ })).toHaveTextContent("failed");
+  expect(within(rail).getByRole("button", { name: /Save note/ })).toHaveAccessibleName(/Passed$/);
+  expect(within(rail).getByRole("button", { name: /Delete note/ })).toHaveAccessibleName(/Failed$/);
   expect(screen.getByRole("link", { name: "Download recording" })).toHaveAttribute(
     "href",
     recording.downloadUrl,
@@ -134,7 +144,7 @@ it("seeks chapters, keeps declarations paired with final results and loops only 
   expect(video().currentTime).toBe(2);
   const detail = screen.getByRole("region", { name: "Current chapter" });
   expect(within(detail).getByText("The note appears")).toBeVisible();
-  expect(within(detail).getAllByText("passed")).toHaveLength(1);
+  expect(verdicts()).toEqual(["Passed: The note appears"]);
   fireEvent.click(screen.getByRole("button", { name: "Loop current chapter" }));
   video().currentTime = 5.1;
   fireEvent.timeUpdate(video());
@@ -184,8 +194,9 @@ it("traps focus, handles Escape and removes keyboard/media work on unmount", () 
   const view = render(<RecordingViewer recording={recording} onClose={close} />);
   metadata();
   const dialog = screen.getByRole("dialog");
-  const first = screen.getByRole("button", { name: "Close test recording viewer" });
-  const last = screen.getByRole("link", { name: "Download recording" });
+  // Download sits beside Close in the header now, ahead of it; Full screen ends the control bar.
+  const first = screen.getByRole("link", { name: "Download recording" });
+  const last = screen.getByRole("button", { name: "Full screen" });
   last.focus();
   fireEvent.keyDown(last, { key: "Tab" });
   expect(first).toHaveFocus();
@@ -421,12 +432,12 @@ it.each([0, 2000])("reviews every chapter when two tests start together at %ims"
   fireEvent.click(first);
   fireEvent.timeUpdate(video());
   expect(first).toHaveAttribute("aria-current", "step");
-  expect(detail).toHaveTextContent("First resultpassed");
+  expect(verdicts()).toEqual(["Passed: First result"]);
   expect(loop).toBeDisabled();
   expect(detail).toHaveTextContent("This chapter has no playback duration");
   fireEvent.click(screen.getByRole("button", { name: "Next chapter" }));
   expect(second).toHaveAttribute("aria-current", "step");
-  expect(detail).toHaveTextContent("Second resultfailed");
+  expect(verdicts()).toEqual(["Failed: Second result"]);
   expect(loop).toBeEnabled();
   fireEvent.click(loop);
   fireEvent.keyDown(second, { key: "ArrowLeft", shiftKey: true });
@@ -434,7 +445,7 @@ it.each([0, 2000])("reviews every chapter when two tests start together at %ims"
   expect(loop).toHaveAttribute("aria-pressed", "false");
   fireEvent.keyDown(first, { key: "ArrowLeft", shiftKey: true });
   expect(setup).toHaveAttribute("aria-current", "step");
-  expect(detail).toHaveTextContent("Prepare the app");
+  expect(within(detail).getByRole("heading")).toHaveTextContent("Setup");
   fireEvent.click(first);
   fireEvent.click(screen.getByRole("button", { name: "Play recording" }));
   expect(second).toHaveAttribute("aria-current", "step");

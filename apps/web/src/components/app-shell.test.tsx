@@ -137,7 +137,14 @@ describe("AppShell", () => {
       });
       net.latest.deliver({ type: "ready" });
     });
-    const watch = screen.getByRole("button", { name: "Watch recording" });
+    const watch = screen.getByRole("button", { name: "Watch recording, 0:01" });
+    // The card's thumbnail is the recording's own first frame, from the address the viewer plays.
+    expect(watch.querySelector("video")).toHaveAttribute(
+      "src",
+      expect.stringContaining(
+        `/sessions/${SESSION_ID}/tests/7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f/recording`,
+      ),
+    );
     fireEvent.click(watch);
     const dialog = await screen.findByRole("dialog", { name: "Test recording viewer" });
     expect(within(dialog).getByLabelText("Test recording")).toHaveAttribute(

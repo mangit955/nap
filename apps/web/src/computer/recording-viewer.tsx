@@ -1,8 +1,11 @@
 "use client";
 
 import type { ComputerAnnotation } from "@nap/shared/computer";
+import { Download, Maximize, Pause, Play, Repeat, SkipBack, SkipForward } from "lucide-react";
 import {
+  type CSSProperties,
   type KeyboardEvent,
+  type ReactNode,
   useEffect,
   useEffectEvent,
   useId,
@@ -13,6 +16,7 @@ import {
 import { createPortal } from "react-dom";
 import { CloseIcon } from "../ui/icons.tsx";
 import styles from "./recording-viewer.module.css";
+import { AssertionMark, clock, TestCounts } from "./test-result-parts.tsx";
 
 /** UI-owned projection. The caller supplies an authenticated owner API URL, never an object key. */
 export type RecordingView = {
@@ -86,10 +90,6 @@ function chapterStatus(chapter: Chapter) {
   )
     return "untested";
   return "passed";
-}
-
-function clock(seconds: number) {
-  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 }
 
 function timelineMs(seconds: number) {
@@ -170,19 +170,38 @@ export function RecordingViewer({
         onKeyDown={handleKey}
       >
         <header className={styles.header}>
-          <div>
+          <div className={styles.heading}>
             <p className={styles.eyebrow}>Test recording</p>
             <h2 id={title}>{recording?.title ?? "Test recording viewer"}</h2>
           </div>
-          <button
-            ref={close}
-            type="button"
-            onClick={onClose}
-            aria-label="Close test recording viewer"
-            className={styles.close}
-          >
-            <CloseIcon />
-          </button>
+          {recording !== null && (
+            <section className={styles.counts} aria-label="Assertion counts">
+              <TestCounts counts={recording.counts} />
+            </section>
+          )}
+          <div className={styles.headerActions}>
+            {recording !== null && (
+              <a
+                href={recording.downloadUrl}
+                download
+                aria-label="Download recording"
+                title="Download recording"
+                className={styles.iconButton}
+              >
+                <Download aria-hidden="true" />
+              </a>
+            )}
+            <button
+              ref={close}
+              type="button"
+              onClick={onClose}
+              aria-label="Close test recording viewer"
+              title="Close"
+              className={styles.iconButton}
+            >
+              <CloseIcon />
+            </button>
+          </div>
         </header>
         {recording === null ? (
           <p className={styles.empty}>No browser test recordings in this session yet</p>
@@ -363,118 +382,124 @@ function RecordingPlayer({ recording }: { recording: RecordingView }) {
     }
   }
 
+  const progress = duration > 0 ? time / duration : 0;
   return (
-    <section aria-label="Recording playback" className={styles.player}>
-      <section className={styles.counts} aria-label="Assertion counts">
-        <span data-status="passed">Passed {recording.counts.passed}</span>
-        <span data-status="failed">Failed {recording.counts.failed}</span>
-        <span data-status="untested">Untested {recording.counts.untested}</span>
-      </section>
-      <div className={styles.body}>
-        <nav aria-label="Recording chapters" className={styles.rail}>
-          {chapters.map((chapter, index) => (
-            <button
-              type="button"
-              key={chapter.id}
-              disabled={!ready}
-              aria-current={index === currentIndex ? "step" : undefined}
-              onClick={() => seek(index)}
-            >
-              <span className={styles.chapterLabel}>
-                {chapter.label}
-                <time>{clock(chapter.timeMs / 1000)}</time>
-              </span>
-              <span>{chapter.description}</span>
-              {index > 0 && (
-                <span className={styles.status} data-status={chapterStatus(chapter)}>
-                  {chapterStatus(chapter)}
-                </span>
-              )}
-            </button>
-          ))}
-        </nav>
-        <div className={styles.stage}>
-          {/* The source is silent. Annotation text below is its accessible companion. */}
-          <video
-            ref={video}
-            tabIndex={0}
-            src={recording.videoUrl}
-            crossOrigin="use-credentials"
-            aria-label="Test recording"
-            muted
-            playsInline
-            preload="metadata"
-            className={styles.video}
+    <section aria-label="Recording playback" className={styles.body}>
+      <nav aria-label="Recording chapters" className={styles.rail}>
+        {chapters.map((chapter, index) => (
+          <button
+            type="button"
+            key={chapter.id}
+            disabled={!ready}
+            aria-current={index === currentIndex ? "step" : undefined}
+            onClick={() => seek(index)}
           >
-            <track kind="captions" />
-          </video>
-          <div className={styles.controls}>
-            <div className={styles.transport}>
-              <button
-                type="button"
-                disabled={!ready}
-                onClick={() => {
-                  if (playing) video.current?.pause();
-                  else play();
-                }}
-                aria-keyshortcuts="Space"
-              >
-                {playing ? "Pause recording" : "Play recording"}
-              </button>
-              <button
-                type="button"
-                disabled={!ready || currentIndex === 0}
-                onClick={() => seek(currentIndex - 1)}
-                aria-keyshortcuts="Shift+ArrowLeft"
-              >
-                Previous chapter
-              </button>
-              <button
-                type="button"
-                disabled={!ready || currentIndex >= chapters.length - 1}
-                onClick={() => seek(currentIndex + 1)}
-                aria-keyshortcuts="Shift+ArrowRight"
-              >
-                Next chapter
-              </button>
-              <span className={styles.timestamp}>
-                {clock(time)} / {clock(duration)}
-              </span>
-            </div>
-            <input
-              aria-label="Recording position"
-              type="range"
-              min={0}
-              max={duration}
-              step={0.01}
-              value={time}
-              disabled={!ready}
-              onChange={(event) => {
-                if (!video.current) return;
-                const value = Number(event.target.value);
-                video.current.currentTime = value;
-                setTime(value);
-                const index = chapterIndexAt(value);
-                setSelection(
-                  loopIndex === null ? null : { index, loop: chapterHasDuration(index) },
-                );
-              }}
-            />
-            <div className={styles.options}>
-              <button
-                type="button"
-                disabled={!ready || !chapterHasDuration(currentIndex)}
-                aria-pressed={loopIndex !== null}
-                onClick={() => setSelection({ index: currentIndex, loop: loopIndex === null })}
-              >
-                Loop current chapter
-              </button>
-              <label>
-                Speed{" "}
+            <span className={styles.chapterLabel}>
+              {chapter.label}
+              <time>{clock(chapter.timeMs / 1000)}</time>
+            </span>
+            <span>{chapter.description}</span>
+            {index > 0 && <ChapterStatus status={chapterStatus(chapter)} />}
+          </button>
+        ))}
+      </nav>
+      <div className={styles.stage}>
+        <div className={styles.screen}>
+          <div className={styles.frame}>
+            {/* The source is silent. Annotation text below is its accessible companion. */}
+            <video
+              ref={video}
+              tabIndex={0}
+              src={recording.videoUrl}
+              crossOrigin="use-credentials"
+              aria-label="Test recording"
+              muted
+              playsInline
+              preload="metadata"
+              className={styles.video}
+            >
+              <track kind="captions" />
+            </video>
+            {/* The controls float over the frame as one glass bar; each icon keeps its name. */}
+            <div className={`surface-glass ${styles.controls}`}>
+              <div className={styles.scrubber}>
+                <input
+                  aria-label="Recording position"
+                  type="range"
+                  min={0}
+                  max={duration}
+                  step={0.01}
+                  value={time}
+                  disabled={!ready}
+                  style={{ "--at": progress } as CSSProperties}
+                  onChange={(event) => {
+                    if (!video.current) return;
+                    const value = Number(event.target.value);
+                    video.current.currentTime = value;
+                    setTime(value);
+                    const index = chapterIndexAt(value);
+                    setSelection(
+                      loopIndex === null ? null : { index, loop: chapterHasDuration(index) },
+                    );
+                  }}
+                />
+                {duration > 0 &&
+                  chapters
+                    .filter((chapter) => chapter.timeMs > 0 && chapter.timeMs / 1000 < duration)
+                    .map((chapter) => (
+                      <span
+                        key={chapter.id}
+                        aria-hidden="true"
+                        className={styles.tick}
+                        style={{ "--at": chapter.timeMs / 1000 / duration } as CSSProperties}
+                      />
+                    ))}
+              </div>
+              <div className={styles.transport}>
+                <IconButton
+                  label={playing ? "Pause recording" : "Play recording"}
+                  shortcut="Space"
+                  disabled={!ready}
+                  onClick={() => {
+                    if (playing) video.current?.pause();
+                    else play();
+                  }}
+                >
+                  {playing ? <Pause className="fill-current" /> : <Play className="fill-current" />}
+                </IconButton>
+                <IconButton
+                  label="Previous chapter"
+                  shortcut="Shift+ArrowLeft"
+                  disabled={!ready || currentIndex === 0}
+                  onClick={() => seek(currentIndex - 1)}
+                >
+                  <SkipBack />
+                </IconButton>
+                <IconButton
+                  label="Next chapter"
+                  shortcut="Shift+ArrowRight"
+                  disabled={!ready || currentIndex >= chapters.length - 1}
+                  onClick={() => seek(currentIndex + 1)}
+                >
+                  <SkipForward />
+                </IconButton>
+                <span className={styles.timestamp}>
+                  {clock(time)} / {clock(duration)}
+                </span>
+                <IconButton
+                  label="Loop current chapter"
+                  disabled={!ready || !chapterHasDuration(currentIndex)}
+                  pressed={loopIndex !== null}
+                  onClick={() => setSelection({ index: currentIndex, loop: loopIndex === null })}
+                >
+                  <Repeat />
+                </IconButton>
                 <select
                   aria-label="Playback speed"
+                  title="Playback speed"
                   value={speed}
                   disabled={!ready}
+                  className={styles.speed}
                   onChange={(event) => {
                     const value = Number(event.target.value);
                     setSpeed(value);
@@ -487,48 +512,99 @@ function RecordingPlayer({ recording }: { recording: RecordingView }) {
                     </option>
                   ))}
                 </select>
-              </label>
-              <button type="button" disabled={!ready} onClick={() => void fullscreen()}>
-                Full screen
-              </button>
-              <a href={recording.downloadUrl} download>
-                Download recording
-              </a>
+                <IconButton label="Full screen" disabled={!ready} onClick={() => void fullscreen()}>
+                  <Maximize />
+                </IconButton>
+              </div>
             </div>
           </div>
-          {error && (
-            <p role="alert" className={styles.error}>
-              {error}
-            </p>
-          )}
-          {!ready && !error && (
-            <p role="status" className={styles.loading}>
-              Loading recording…
-            </p>
-          )}
-          <section aria-label="Current chapter" className={styles.detail}>
-            <h3>
-              {current?.label} · {current?.description}
-            </h3>
-            {ready && !chapterHasDuration(currentIndex) && (
-              <p>This chapter has no playback duration and cannot be looped.</p>
-            )}
-            {current?.actions.map((action) => (
-              <p key={action.id}>{action.description}</p>
-            ))}
-            <ul>
-              {current?.assertions.map((assertion) => (
-                <li key={assertion.id}>
-                  <span>{assertion.expectation}</span>
-                  <span className={styles.status} data-status={assertion.result}>
-                    {assertion.result}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
         </div>
+        {error && (
+          <p role="alert" className={styles.error}>
+            {error}
+          </p>
+        )}
+        {!ready && !error && (
+          <p role="status" className={styles.loading}>
+            Loading recording…
+          </p>
+        )}
+        <section aria-label="Current chapter" className={styles.detail}>
+          <h3>
+            {current?.label}
+            {current !== undefined && current.assertions.length > 0 && (
+              <span>
+                {" "}
+                · {current.assertions.length} check{current.assertions.length === 1 ? "" : "s"}
+              </span>
+            )}
+          </h3>
+          {ready && !chapterHasDuration(currentIndex) && (
+            <p>This chapter has no playback duration and cannot be looped.</p>
+          )}
+          {current?.actions.map((action) => (
+            <p key={action.id}>{action.description}</p>
+          ))}
+          <ul>
+            {current?.assertions.map((assertion) => (
+              <li key={assertion.id}>
+                <AssertionMark result={assertion.result} className={styles.mark ?? ""} />
+                <span>{assertion.expectation}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
     </section>
+  );
+}
+
+/** The bar's keyboard shortcuts, as `aria-keyshortcuts` names them and as a tooltip shows them. */
+const SHORTCUT = { Space: "Space", "Shift+ArrowLeft": "Shift+←", "Shift+ArrowRight": "Shift+→" };
+
+/**
+ * One of the bar's icon controls. Its label is its accessible name; a shortcut is announced
+ * through `aria-keyshortcuts` and shown in the tooltip.
+ */
+function IconButton({
+  label,
+  shortcut,
+  pressed,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  shortcut?: keyof typeof SHORTCUT;
+  pressed?: boolean;
+  disabled: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={shortcut ? `${label} (${SHORTCUT[shortcut]})` : label}
+      aria-keyshortcuts={shortcut}
+      aria-pressed={pressed}
+      disabled={disabled}
+      onClick={onClick}
+      className={styles.iconButton}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** A chapter's verdict in the rail: quiet when it passed, red only when it failed. */
+function ChapterStatus({ status }: { status: "passed" | "failed" | "untested" }) {
+  return (
+    <span className={styles.status} data-status={status}>
+      <AssertionMark result={status} className={styles.statusMark ?? ""} />
+      <span aria-hidden="true">
+        {status === "passed" ? "Passed" : status === "failed" ? "Failed" : "Untested"}
+      </span>
+    </span>
   );
 }

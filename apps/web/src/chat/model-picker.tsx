@@ -119,7 +119,7 @@ export function ModelPicker({
       return (
         <div
           aria-hidden="true"
-          className="flex h-7 shrink-0 items-center gap-1 rounded-[8px] px-1.5"
+          className="flex h-7 shrink-0 items-center gap-1 rounded-[6px] px-1.5"
         >
           <span className="inline-block h-3 w-16 animate-pulse rounded bg-hover" />
         </div>
@@ -218,7 +218,7 @@ export function ModelPicker({
             initialFocus={search}
             // On a phone the effort column goes under the list, as T3's does, rather than off the
             // screen to its side.
-            className="composer-surface glass-popover quiet-popover nap-float relative flex max-h-[min(360px,var(--available-height))] overflow-hidden rounded-[12px] text-ink outline-none max-sm:max-h-[var(--available-height)] max-sm:max-w-[calc(100vw-16px)] max-sm:flex-col"
+            className="composer-surface nap-float relative flex max-h-[min(360px,var(--available-height))] overflow-hidden rounded-[10px] text-ink outline-none max-sm:max-h-[var(--available-height)] max-sm:max-w-[calc(100vw-16px)] max-sm:flex-col"
             data-model-picker
           >
             <div className="flex min-h-0 max-sm:max-h-[240px]">
@@ -289,7 +289,7 @@ export function ModelPicker({
                           aria-describedby={
                             option.available ? undefined : `${LOCKED_HINT_ID}-${option.id}`
                           }
-                          className="group flex h-8 w-full cursor-pointer items-center gap-2 rounded-[6px] px-2 text-left hover:bg-hover focus-visible:bg-hover focus-visible:outline-none"
+                          className="group flex h-8 w-full cursor-pointer items-center gap-2 rounded-[5px] px-2 text-left hover:bg-hover focus-visible:bg-hover focus-visible:outline-none"
                         >
                           <VendorLogo vendor={option.vendor} className="size-4" />
                           <span className="flex min-w-0 flex-1 items-center gap-2">
@@ -395,7 +395,7 @@ export function ModelPicker({
                             (at + (event.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length
                           ]?.focus();
                         }}
-                        className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-[6px] px-2 text-left text-[13px] text-ink hover:bg-hover focus-visible:bg-hover focus-visible:outline-none"
+                        className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-[5px] px-2 text-left text-[13px] text-ink hover:bg-hover focus-visible:bg-hover focus-visible:outline-none"
                       >
                         <span className="min-w-0 flex-1 truncate">{EFFORT_LABELS[level]}</span>
                         {level === chosenEffort ? (

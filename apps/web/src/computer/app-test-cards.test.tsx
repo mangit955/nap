@@ -72,22 +72,31 @@ it("opens only a completed available recording by turn identity", () => {
     height: 768,
     interrupted: false,
   } as const;
+  const recordings = { watch, videoUrl: (turnId: string) => `/recordings/${turnId}` };
   const view = render(
-    <RecordingNavigation.Provider value={watch}>
+    <RecordingNavigation.Provider value={recordings}>
       <AppTestResult test={{ ...test, recording: available }} running={false} />
     </RecordingNavigation.Provider>,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Watch recording" }));
+  // The thumbnail is the recording's own first frame, labelled with the recording's length.
+  const thumbnail = screen.getByRole("button", { name: "Watch recording, 0:01" });
+  expect(thumbnail.querySelector("video")).toHaveAttribute(
+    "src",
+    `/recordings/${test.turnId}#t=0.001`,
+  );
+  expect(thumbnail).toHaveTextContent("0:01");
+  fireEvent.click(thumbnail);
   expect(watch).toHaveBeenCalledWith(test.turnId);
   expect(document.body.textContent).not.toContain("private-key");
   view.rerender(
-    <RecordingNavigation.Provider value={watch}>
+    <RecordingNavigation.Provider value={recordings}>
       <AppTestResult test={{ ...test, status: "running", recording: available }} running />
     </RecordingNavigation.Provider>,
   );
   expect(screen.getByRole("button", { name: "Watch recording" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Watch recording" }).querySelector("video")).toBeNull();
   view.rerender(
-    <RecordingNavigation.Provider value={watch}>
+    <RecordingNavigation.Provider value={recordings}>
       <AppTestResult
         test={{ ...test, recording: { state: "unavailable", reason: "capture_failed" } }}
         running={false}
@@ -138,8 +147,10 @@ it("keeps a failed assertion as data until Fix it is clicked and labels unavaila
   const fix = vi.fn();
   render(<AppTestResult test={foldAppTests(result)[0]!} running={false} onFix={fix} />);
   const card = screen.getByRole("region", { name: "App test results" });
-  expect(within(card).getByText("Failed 1")).toBeInTheDocument();
+  expect(within(card).getByText("1 failed")).toBeInTheDocument();
   expect(within(card).getByText("The saved note appears")).toBeInTheDocument();
+  // A failure is marked with a cross that names it; success stays a quiet tick.
+  expect(within(card).getByRole("img", { name: "Failed" })).toBeInTheDocument();
   expect(within(card).getByRole("button", { name: "Watch recording" })).toBeDisabled();
   expect(fix).not.toHaveBeenCalled();
   fireEvent.click(within(card).getByRole("button", { name: "Fix it" }));
