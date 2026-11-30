@@ -100,13 +100,7 @@ describe("planChecks", () => {
 
   it("widens typecheck and tests to everything for a repo-wide config change", () => {
     const result = plan(["bun.lock"]);
-    expect(step(result, "typecheck")?.commands[0]).toEqual([
-      "bunx",
-      "turbo",
-      "run",
-      "typecheck",
-      "--force",
-    ]);
+    expect(step(result, "typecheck")?.commands[0]).toEqual(["bunx", "turbo", "run", "typecheck"]);
     expect(step(result, "tests")?.commands).toEqual([
       [
         "bunx",
@@ -257,7 +251,7 @@ describe("planChecks", () => {
     "vitest.config.ts",
   ])("treats %s as a change to the whole repo", (path) => {
     const result = plan([path]);
-    expect(step(result, "typecheck")?.commands[0]).toContain("--force");
+    expect(step(result, "typecheck")?.commands[0]).toEqual(["bunx", "turbo", "run", "typecheck"]);
     expect(step(result, "tests")?.commands[0]?.slice(0, 3)).toEqual(["bunx", "vitest", "run"]);
   });
 
