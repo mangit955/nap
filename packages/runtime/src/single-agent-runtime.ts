@@ -826,6 +826,7 @@ export class SingleAgentRuntime implements Runtime {
       if (previewPort === null) throw new Error("App tests need a running project preview.");
       // The generated diff prompt stays ephemeral; the durable goal and source commit reserve
       // the recording identity before any capture or upload can occur.
+      const coordinator = this.#options.computer.coordinator;
       const outcome = await withAppTestRecording(
         {
           projectId: scope.session.projectId,
@@ -838,7 +839,12 @@ export class SingleAgentRuntime implements Runtime {
             commitSha: target.commitSha,
             objective: target.goal,
           },
-          desktop: this.#options.computer.coordinator.desktop,
+          // The start script itself, not this process's memory of it: the recording begins as
+          // soon as the desktop is said to be up, and nothing later can bring back a lost one.
+          desktop: {
+            start: (request) => coordinator.restart(request),
+            screenshot: (id, signal) => coordinator.desktop.screenshot(id, signal),
+          },
           recordings: this.#options.computer.recordings,
           objects: this.#options.computer.objects,
           ...(request.signal ? { signal: request.signal } : {}),

@@ -53,7 +53,7 @@ bun run computer:reliability       # "Test the app" against three correct apps, 
                           # anything not :free also needs --allow-spend --max-spend=<usd>, and spends
                           # money. See docs/computer-use-reliability.md
                           # --e2b[=<template>] runs each test on a real E2B machine (needs
-                          # --allow-spend); summary.json's `timing` gives the medians that
+                          # --allow-spend --max-spend=<usd>); summary.json's `timing` gives the medians that
                           # docs/computer-use.md quotes
 bun run ws:smoke          # drives /ws over a real Bun socket — fakes, free, no database
 bun run verify-nap:up     # the real web app, API, Postgres and queue on a scripted model, an in-memory

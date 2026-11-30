@@ -1212,11 +1212,13 @@ it("binds computer access to the project's sandbox dev port rather than the publ
 });
 
 it.each([
-  ["an image model", "anthropic/claude-sonnet-5", ["http://localhost:4444"]],
-  ["a model that cannot see", "unknown-text-model", []],
+  ["an image model", "anthropic/claude-sonnet-5", undefined, ["http://localhost:4444"]],
+  ["a model that cannot see", "unknown-text-model", undefined, []],
+  // Plan mode cannot use the computer, so nothing is started for it.
+  ["a plan", "anthropic/claude-sonnet-5", { intent: "propose" as const }, []],
 ])(
-  "starts the desktop as the turn begins for %s, though the agent never asks for it",
-  async (_name, model, pages) => {
+  "starts the desktop as the turn begins for %s only when it can use it",
+  async (_name, model, plan, pages) => {
     const desktop = new FakeSandboxDesktop({
       bytes: new Uint8Array([255, 216, 255, 217]),
       width: 1024,
@@ -1235,7 +1237,13 @@ it.each([
         coordinator: isolatedProjectComputer(desktop.transport),
         objects: new InMemoryObjectStore(),
       },
-    }).runTurn({ sessionId: SESSION_ID, turnId: crypto.randomUUID(), message: "build", model });
+    }).runTurn({
+      sessionId: SESSION_ID,
+      turnId: crypto.randomUUID(),
+      message: "build",
+      model,
+      ...(plan ? { plan } : {}),
+    });
     expect(desktop.starts.map((start) => start.devServerUrl)).toEqual(pages);
   },
 );

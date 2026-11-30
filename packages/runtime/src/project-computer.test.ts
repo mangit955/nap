@@ -614,3 +614,35 @@ it("forgets the desktop and keeps the scope open when a later piece finds it gon
   expect(f.row()?.state).toBe("active");
   expect(f.computer.desktop.isStarted?.({ sandboxId: "box", devServerUrl: page })).toBe(false);
 });
+
+it("stops the attempt when a later piece's reply is lost, even where a wait was next", async () => {
+  const f = fixture();
+  f.run.mockResolvedValueOnce({
+    ok: true,
+    value: {
+      observations: [{ kind: "none" }],
+      failure: { code: "completion_unknown", message: "Input completion is unknown." },
+      frame: null,
+    },
+  });
+  const scope = f.attempt();
+  await scope.desktop.run("box", {
+    actions: [click, { action: "wait", duration: 1 }, click],
+    screenshot: true,
+    devServerUrl: page,
+  });
+  expect(scope.stopped()).toBe(true);
+  expect(f.row()?.state).toBe("recovering");
+  expect(
+    (await scope.desktop.run("box", { actions: [click], screenshot: true, devServerUrl: page })).ok,
+  ).toBe(false);
+  expect(f.run).toHaveBeenCalledOnce();
+});
+
+it("runs the start script again on restart, whatever it remembers", async () => {
+  const f = fixture();
+  await f.computer.desktop.start({ sandboxId: "box", devServerUrl: page });
+  await f.computer.restart({ sandboxId: "box", devServerUrl: page });
+  expect(f.start).toHaveBeenCalledTimes(2);
+  expect(f.computer.desktop.isStarted?.({ sandboxId: "box", devServerUrl: page })).toBe(true);
+});

@@ -453,3 +453,19 @@ describe("a stretch of actions in one round trip", () => {
     expect(stretches([], () => 0)).toEqual([[]]);
   });
 });
+
+it("gives the provider a deadline past its one-minute default for a stretch that needs it", async () => {
+  const f = fixture([answer({ observations: [], failure: null, image: null })]);
+  await f.desktop.run("s", {
+    actions: [
+      { action: "left_click", coordinate: [1, 1] },
+      { action: "wait", duration: 30 },
+      { action: "wait", duration: 30 },
+    ],
+    screenshot: false,
+    devServerUrl: "http://localhost:5173",
+  });
+  // 20 s of allowance, 10 s per action and the 60 s of waits: the driver's own deadline.
+  expect(f.calls[0]?.command).toContain("--kill-after=2 110s");
+  expect(f.calls[0]?.timeoutMs).toBeGreaterThan(110_000);
+});

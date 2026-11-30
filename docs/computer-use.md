@@ -164,29 +164,38 @@ US$0.01 of E2B time. These estimates are not provider invoices.
 
 ## How fast a computer call is
 
-On 2026-11-30 the scripted app test (`bun run computer:reliability --e2b --runs=2`, three apps)
-ran on real E2B machines before and after the runtime stopped paying for the desktop on every
-call. Before, on the published template; after, on a scratch template built from the new desktop
-build (`5737f1fe…`) under another alias. Six runs each, all passed. Medians, from each run's
-events (`computer-reliability-timing.ts`):
+On 2026-11-30 the scripted app test ran on real E2B machines before and after the runtime stopped
+paying for the desktop on every call, three apps twice each, six runs a side, all passed:
 
-| | Before | After |
+```sh
+bun run computer:reliability --e2b --allow-spend --max-spend=0.05 --runs=2                    # before
+bun run computer:reliability --e2b=nap-perf-scratch --allow-spend --max-spend=0.05 --runs=2   # after
+```
+
+Before ran this runtime's base against the published template (`DESKTOP_BUILD` `a89efce5…`);
+after ran the change against a scratch template built from its desktop sources under another
+alias (`a0a86366…`, E2B build `b3e63915`). Medians, read from each run's events by
+`computer-reliability-timing.ts`:
+
+| From the events | Before | After |
 |---|---|---|
-| App-test turn | 9.1 s | 5.0 s |
-| First computer call | 2.2 s | 1.1 s |
-| Each later call | 3.3 s | 2.1 s |
-| Whole test, recording start included | 26.8 s | 23.1 s |
-| Desktop cold start, before the turn | 15.3 s | 15.8 s |
+| The test turn, `turn.started` to its end | 9.1 s | 5.3 s |
+| A run's first computer call, call to result | 2.2 s | 1.2 s |
+| Every later call, pooled (the verdict call included) | 3.3 s | 2.1 s |
+| The whole test, `test.started` to `test.completed` | 26.8 s | 22.3 s |
+| `test.started` to the recording starting: preview check, desktop start, encoder warm-up | 15.3 s | 15.0 s |
 
-What changed: every call used to run the start script (1.2 s warm), then one exec per action and
-one for the screenshot, each a round trip of about a third of a second from the worker. Now the
-coordinator remembers a started desktop and the driver's `run` op does a call's actions and its
-screenshot in one process ([sandbox gotchas](gotchas/sandbox.md)); the start script's warm
-path fell from 1.2 s to 0.5 s for the starts that remain. A turn on an image model starts the
-desktop as it begins, so an ordinary turn's first look usually finds it up; a scripted test
-looks at once, so these numbers do not show that. The cold start itself is unchanged, and so is
-each annotation's read of the recording clock (about 0.35 s). Model time is not in these
-figures: the scripted model answers at once.
+A separate probe of single operations on one machine each, five samples a side, put a bare exec
+at about 0.3 s from the worker, a warm run of the start script at 1.18 s before and 0.53 s after,
+and a cold one at 11.8 s both times. The events cannot show those on their own.
+
+What changed: every call used to run the start script, then one exec per action and one for the
+screenshot. Now the coordinator remembers a started desktop and the driver's `run` op does a
+call's actions and its screenshot in one process ([sandbox gotchas](gotchas/sandbox.md)). A
+turn on an image model starts the desktop as it begins, so an ordinary turn's first look usually
+finds it up; a scripted test looks at once, so these numbers do not show that. The cold start is
+unchanged, and so is each annotation's read of the recording clock (about 0.35 s). Model time is
+not in these figures: the scripted model answers at once.
 
 ## How often it passes
 

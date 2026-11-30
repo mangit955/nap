@@ -178,6 +178,15 @@ export class ProjectComputer {
     return waitFor(known.started, request.signal);
   }
 
+  /**
+   * Runs the start script whatever this process remembers, for a caller that cannot learn later
+   * that the desktop is down: a recording that begins on a dead display is lost for good.
+   */
+  restart(request: DesktopStart): Promise<Started> {
+    if (this.#starts.get(request.sandboxId)?.done) this.#starts.delete(request.sandboxId);
+    return this.#start(request);
+  }
+
   /** The desktop said it is not up: the next start runs the script again. */
   #forget(sandboxId: string): void {
     if (this.#starts.get(sandboxId)?.done) this.#starts.delete(sandboxId);
@@ -286,9 +295,13 @@ export class ProjectComputer {
         }
         if (result.ok) {
           // Any input action that did not confirm leaves the scope unsettled, as a failed act
-          // always has. A failed look or screenshot after confirmed input does not.
-          const failed = result.value.failure && request.actions[result.value.observations.length];
-          if (!failed || !isDesktopInput(failed)) return result;
+          // always has, and so does a lost reply wherever in the stretch it stopped: a later
+          // piece's reply can be lost after input in it ran. A failed look or screenshot after
+          // confirmed input does not.
+          const failure = result.value.failure;
+          const failed = failure && request.actions[result.value.observations.length];
+          if (failure?.code !== "completion_unknown" && (!failed || !isDesktopInput(failed)))
+            return result;
         }
         await unsettled();
         return result.ok
