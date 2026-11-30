@@ -18,6 +18,7 @@ const repoRoot = join(import.meta.dirname, "..");
 
 const Tsconfig = z.object({ extends: z.union([z.string(), z.array(z.string())]).optional() });
 type Tsconfig = z.infer<typeof Tsconfig>;
+const TurboJson = z.object({ globalDependencies: z.array(z.string()).optional() });
 type ReadConfig = (path: string) => Tsconfig | undefined;
 
 /**
@@ -40,11 +41,14 @@ function parseJsonc(text: string): unknown {
       // -1 would restart the scan at the same comment and never finish.
       if (close === -1) throw new SyntaxError("unterminated block comment");
       i = close + 1;
+    } else if (char === "}" || char === "]") {
+      // Only here, outside every string, is a comma before a closer a trailing comma.
+      out = `${out.replace(/,(\s*)$/, "$1")}${char}`;
     } else {
       out += char;
     }
   }
-  return JSON.parse(out.replace(/,(\s*[}\]])/g, "$1"));
+  return JSON.parse(out);
 }
 
 function readTsconfig(path: string): Tsconfig {
@@ -90,6 +94,10 @@ describe("reading a tsconfig as JSONC", () => {
     expect(parseJsonc(text)).toEqual({ extends: "./a//b/*c*/.json", x: [1] });
   });
 
+  it("leaves a comma before a closer inside a string alone", () => {
+    expect(parseJsonc('{"x": "path, }", "y": ["a, ]",],}')).toEqual({ x: "path, }", y: ["a, ]"] });
+  });
+
   it("rejects an unterminated block comment rather than scanning forever", () => {
     expect(() => parseJsonc('{ /* open "a": 1 }')).toThrow(SyntaxError);
   });
@@ -131,9 +139,7 @@ describe("finding root configs turbo does not hash", () => {
 
 describe("turbo.json", () => {
   it("lists every root config a workspace tsconfig extends in globalDependencies", () => {
-    const turbo = parseJsonc(readFileSync(join(repoRoot, "turbo.json"), "utf8")) as {
-      globalDependencies?: string[];
-    };
+    const turbo = TurboJson.parse(parseJsonc(readFileSync(join(repoRoot, "turbo.json"), "utf8")));
     const workspaces = ["apps", "packages"].flatMap((group) =>
       readdirSync(join(repoRoot, group), { withFileTypes: true })
         .filter((entry) => entry.isDirectory())
