@@ -21,7 +21,12 @@ if ((mode !== "reject" && mode !== "throw") || param === undefined) {
   process.exit(2);
 }
 
-await bootNap("api");
+const nap = await bootNap("api");
+
+// What a busy process has in flight when it dies: lines the main logger has queued but not yet
+// written. Into a backed-up pipe, one of them stops part way, which is what the escaped error's
+// own line must not be glued to.
+for (let line = 0; line < 128; line++) nap.logger.info({ filler: "x".repeat(1024) }, "filler");
 
 const exit = process.exit.bind(process);
 process.exit = ((code?: number) => {

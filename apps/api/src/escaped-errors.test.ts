@@ -68,13 +68,16 @@ function run(command: string, args: string[], logLevel: string): Run {
 }
 
 /**
- * The fixture writing into a pipe that is already full, and read only two seconds later: the
- * state of a log collector falling behind. 64 KiB is a whole Linux pipe buffer, and macOS's
- * largest. Only `bash` can hand a child a pipe in that state, so the exit status comes back on
+ * The fixture writing into a pipe that is nearly full, and read only two seconds later: the state
+ * of a log collector falling behind. 512 bytes short of 64 KiB, which is a whole Linux pipe buffer
+ * and macOS's largest, so the fixture's filler is cut off part way through a line and then stalls,
+ * as a busy process's log would. Seen on both macOS and Linux under Bun 1.3.13: without the
+ * synchronous write the record is lost, and without its leading newline it is glued to the cut-off
+ * line. Only `bash` can hand a child a pipe in that state, so the exit status comes back on
  * stderr, and the padding is taken off before the output is read.
  */
 function runIntoBackedUpPipe(mode: "reject" | "throw"): Run {
-  const script = `{ head -c 65536 /dev/zero; "$@"; echo "status=$?" >&2; } | { sleep 2; cat; } | tr -d '\\000'`;
+  const script = `{ head -c 65024 /dev/zero; "$@"; echo "status=$?" >&2; } | { sleep 2; cat; } | tr -d '\\000'`;
   return run("bash", ["-c", script, "bash", ...fixtureCommand(mode)], "info");
 }
 
@@ -83,7 +86,8 @@ function expectRedactedExit(result: Run, message: string): void {
   expect(result.error).toBeUndefined();
   const records = result.stdout.split("\n").filter((line) => line.includes(`"msg":"${message}"`));
   expect(records).toHaveLength(1);
-  expect(records[0]).toContain('"level":60');
+  // A line of its own, not the tail of one the main logger was cut off writing.
+  expect(records[0]).toMatch(/^\{"level":60,/);
   expect(records[0]).toContain("Failed query:");
   expect(`${result.stdout}${result.stderr}`).not.toContain(ESCAPED_PARAM);
   // A literal, not the module's constant: 1 is what Bun exited with before there was a handler.
