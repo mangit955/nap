@@ -359,7 +359,7 @@
   border-radius: 18px;
 }
 /*
- * The inline card is a solid raised surface, so it takes the quiet rim rather than the glass's. It
+ * The inline card is a solid raised surface, so it takes the cards' rim rather than the menus'. It
  * also wears `.composer-surface`, whose glass rim and raised shadow come later in the cascade (this
  * file is imported at the top of globals.css), so the parent class is what lets this rule win.
  */

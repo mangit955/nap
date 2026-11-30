@@ -2,7 +2,7 @@
  * The product's surfaces take their colours and their glass from tokens, in one place.
  *
  * The dashboard and the workspace declare their palette and one glass recipe (`--glass-filter`,
- * `--glass-tint`, `--glass-rim`) in token blocks in `globals.css` and `right-panel.css`. Before
+ * `--glass-tint`, with a rim token per kind of surface) in token blocks in `globals.css` and `right-panel.css`. Before
  * that, nine declarations each carried their own copy of `blur(16px) saturate(1.08)` and their own
  * fill, so a change to the glass meant finding all nine, and the recording viewer had already
  * drifted to a hard-coded `#0009` behind it. These checks read the source, since jsdom loads no

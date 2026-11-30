@@ -5,6 +5,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { ApiKeyPanel } from "../account/api-key-panel.tsx";
 import { useApiKey } from "../account/use-api-key.ts";
 import { authClient } from "../auth/client.ts";
+import { CHAT_LANE } from "../chat/chat-lane.ts";
 import { TranscriptBlocks } from "../chat/transcript-skeleton.tsx";
 import { Dashboard } from "../dashboard/dashboard.tsx";
 import type { FetchJson } from "../files/use-project-files.ts";
@@ -75,7 +76,7 @@ export function AppFrame({
         <span className="sr-only">Loading session…</span>
         {/* The workspace's shape rather than a line of text, so the real thing lands where this
             was instead of replacing a blank page. */}
-        <div className="mx-auto flex w-full max-w-[46rem] flex-col px-5 pt-16">
+        <div className={`${CHAT_LANE} flex flex-col pt-16`}>
           <TranscriptBlocks />
         </div>
       </main>

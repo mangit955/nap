@@ -1739,9 +1739,9 @@ body {
   }
 }
 /*
- * Menus and popovers. Every glass surface takes the one recipe declared with the palette
- * (`--glass-filter`, `--glass-tint`, `--glass-rim`); what differs between them is only the shadow
- * under the rim, by elevation. The fallbacks below go opaque wherever blur is missing.
+ * Menus and popovers. Every glass surface shares the blur and the fill declared with the palette
+ * (`--glass-filter`, `--glass-tint`); the rim is chosen by kind of surface (`--glass-rim` is the
+ * menus') and the shadow by elevation. The fallbacks below go opaque wherever blur is missing.
  */
 .composer-surface {
   border: 1px solid transparent;
