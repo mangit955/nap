@@ -406,3 +406,42 @@ it("keeps the live connection for a minute after the tab is left", async () => {
     vi.useRealTimers();
   }
 });
+
+it("keeps the newest screenshot under a live view that failed to connect", async () => {
+  const fetchJson = vi.fn(async () => new Response("unavailable", { status: 503 }));
+  const { container } = render(
+    <ComputerPane
+      events={[frame, { ...frame, seq: 6 }]}
+      selectedSeq={null}
+      onSeek={vi.fn()}
+      sessionId="session"
+      sandboxId="vm"
+      fetchJson={fetchJson}
+    />,
+  );
+  await screen.findByText("Failed to connect to Nap's computer");
+  const still = container.querySelector<HTMLImageElement>(".computer-still img");
+  expect(still?.src).toContain("/computer/screenshots/6");
+  expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+});
+
+it("keeps the newest screenshot under a live connection that dropped, with Retry", async () => {
+  const client = fakeClient();
+  const { container } = render(
+    <ComputerPane
+      events={[frame, { ...frame, seq: 6 }]}
+      selectedSeq={null}
+      onSeek={vi.fn()}
+      sessionId="session"
+      sandboxId="vm"
+      fetchJson={vi.fn(async () => Response.json(streamCredentials))}
+      createRfb={() => client}
+    />,
+  );
+  await waitFor(() => expect(client.addEventListener).toHaveBeenCalled());
+  const dropped = client.addEventListener.mock.calls.find(([name]) => name === "disconnect")?.[1];
+  act(() => dropped?.(new CustomEvent("disconnect")));
+  const still = container.querySelector<HTMLImageElement>(".computer-still img");
+  expect(still?.src).toContain("/computer/screenshots/6");
+  expect(screen.getAllByRole("button", { name: "Retry" }).length).toBeGreaterThan(0);
+});

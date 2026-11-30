@@ -40,12 +40,13 @@ async function fixture(
   return { app, objects, events };
 }
 const path = `/sessions/${sessionId}/computer/screenshots/1`;
-it("serves only the owner's JPEG, cached privately for good", async () => {
+it("serves only the owner's JPEG, kept by the browser but checked on every use", async () => {
   const { app } = await fixture();
   const response = await app.request(path);
   expect(response.status).toBe(200);
   expect(response.headers.get("content-type")).toBe("image/jpeg");
-  expect(response.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
+  expect(response.headers.get("cache-control")).toBe("private, no-cache");
+  expect(response.headers.get("etag")).toBe('"1"');
   expect(response.headers.get("x-content-type-options")).toBe("nosniff");
   expect(new Uint8Array(await response.arrayBuffer())).toEqual(
     new Uint8Array([255, 216, 255, 217]),
@@ -94,4 +95,16 @@ it("reads exactly the one event its sequence names, never the rest of the log", 
   const error = await app.request(path.replace(/1$/, "2"));
   expect(error.status).toBe(404);
   expect(error.headers.get("cache-control")).toBeNull();
+});
+
+it("answers a browser that has the picture with 304, only after checking who is asking", async () => {
+  const { app, objects } = await fixture();
+  const get = vi.spyOn(objects, "get");
+  const again = await app.request(path, { headers: { "If-None-Match": '"1"' } });
+  expect(again.status).toBe(304);
+  expect(get).not.toHaveBeenCalled();
+  const stranger = await fixture("someone-else");
+  expect((await stranger.app.request(path, { headers: { "If-None-Match": '"1"' } })).status).toBe(
+    404,
+  );
 });

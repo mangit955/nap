@@ -135,11 +135,13 @@ export function ComputerPane({
       ? connection.status
       : "connecting";
   const connected = current === "connected";
-  // Until the live view has drawn, the newest screenshot stands in for it under "Connecting…",
-  // so the pane is never blank. A failed live view says so itself, with its own Retry.
+  const failedLive =
+    liveWanted &&
+    (stream.state.status === "error" || current === "failed" || current === "disconnected");
+  // Until the live view has drawn, and when it could not connect, the newest screenshot stands in
+  // for it under "Connecting…" or "Failed to connect", so the pane is never blank.
   const latest = frames.at(-1);
-  const covering =
-    liveWanted && stream.state.status !== "error" && current === "connecting" && !!latest;
+  const covering = liveWanted && !!latest && (failedLive || current === "connecting");
   const control = useComputerControl({
     sessionId: sessionId ?? null,
     active: active && liveWanted && eventStreamReady,
@@ -168,9 +170,6 @@ export function ComputerPane({
   // while it was coming up, without anyone pressing Retry.
   const readySeq =
     status?.type === "computer.status" && status.payload.state === "ready" ? status.seq : null;
-  const failedLive =
-    liveWanted &&
-    (stream.state.status === "error" || current === "failed" || current === "disconnected");
   const retryLive = stream.retry;
   // biome-ignore lint/correctness/useExhaustiveDependencies: only a new ready report retries; the failure itself must not loop.
   useEffect(() => {
@@ -196,7 +195,7 @@ export function ComputerPane({
   // the timeline swaps one frame for the next instead of flashing an empty card between them.
   const backdrop = loaded !== null && loaded !== source && failed !== source ? loaded : null;
   const message = liveWanted
-    ? stream.state.status === "error"
+    ? failedLive
       ? "Failed to connect to Nap's computer"
       : liveFrame && !covering
         ? null
@@ -290,18 +289,17 @@ export function ComputerPane({
                 <div
                   className="computer-state"
                   role="status"
-                  data-over-frame={(covering && loaded === source) || undefined}
+                  data-over-frame={(liveWanted && !!source && loaded === source) || undefined}
                 >
-                  {(liveWanted && stream.state.status !== "error") ||
-                  (source && loaded !== source && failed !== source) ? (
+                  {(liveWanted && !failedLive) ||
+                  (!liveWanted && source && loaded !== source && failed !== source) ? (
                     <LitBox paletteRef={frameRef} faceClassName="computer-state-card">
                       <p>{message}</p>
                     </LitBox>
                   ) : (
                     <div className="computer-state-card">
                       <p>{message}</p>
-                      {((liveWanted && stream.state.status === "error") ||
-                        (failed === source && source)) && (
+                      {((liveWanted && failedLive) || (failed === source && source)) && (
                         <button type="button" onClick={retry}>
                           Retry
                         </button>
