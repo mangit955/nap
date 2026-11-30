@@ -338,10 +338,15 @@ describe("redactSecrets", () => {
    *
    * A pause for garbage collection inflates whichever side it lands on. On the small side it would
    * shrink the ratio and could pass a quadratic input, so that side always counts its fastest of
-   * three tries. On the large side it can only fail a linear input, so that side is tried again,
-   * up to three tries, only while the ratio is over the bound, and not at all once a try has taken
-   * a second: no pause turns a healthy tenth of a second into that, and a regression that slow has
-   * shown what it is without blocking the worker twice more.
+   * three tries. On the large side it can only fail a linear input, so the measurement is tried
+   * again, up to three tries, only while the ratio is over the bound, and not at all once a large
+   * try has taken a second: no pause turns a healthy tenth of a second into that, and a regression
+   * that slow has shown what it is without blocking the worker twice more.
+   *
+   * A retry measures both sides again and keeps the lowest ratio, rather than re-measuring the
+   * large side against the first small one. Other test files load the runner unevenly, and every
+   * call slows under that load, this thread's CPU time included: a small side measured before the
+   * load arrived, set against large tries made during it, failed a linear input on CI at 8.4.
    */
   function growth(input: (size: number) => string): number {
     // Node before 23.9 has no per-thread clock. The process clock also counts V8's helper threads,
@@ -366,14 +371,19 @@ describe("redactSecrets", () => {
     };
     const smallText = input(2 * PULL_REQUEST_BODY_LIMIT);
     const largeText = input(8 * PULL_REQUEST_BODY_LIMIT);
-    const small = Math.min(cpu(smallText), cpu(smallText), cpu(smallText));
-    let latest = cpu(largeText);
-    let large = latest;
-    for (let retry = 0; retry < 2 && large / small >= SUPERLINEAR && latest < 1_000_000; retry++) {
-      latest = cpu(largeText);
-      large = Math.min(large, latest);
+    /** One small measurement and the large one straight after it, so both see the same load. */
+    const pair = () => {
+      const small = Math.min(cpu(smallText), cpu(smallText), cpu(smallText));
+      const large = cpu(largeText);
+      return { ratio: large / small, large };
+    };
+    let latest = pair();
+    let ratio = latest.ratio;
+    for (let retry = 0; retry < 2 && ratio >= SUPERLINEAR && latest.large < 1_000_000; retry++) {
+      latest = pair();
+      ratio = Math.min(ratio, latest.ratio);
     }
-    return large / small;
+    return ratio;
   }
   /** Halfway between linear and quadratic, on the ratio's own scale: the square root of 4 × 16. */
   const SUPERLINEAR = 8;
