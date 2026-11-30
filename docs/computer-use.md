@@ -178,7 +178,7 @@ published template (`DESKTOP_BUILD` `a89efce5…`). That cannot be rerun from to
 runtime drives a newer desktop build and refuses the old template as `outdated`. The after run
 used the change against a scratch template built from its desktop sources under another alias
 (`a0a86366…`, E2B build `b3e63915`). The spend cap counts model spend only, which the scripted
-model has none of; E2B billed under four minutes of machine time a side. Medians, read from each run's events by
+model has none of; it does not bound E2B machine time. Medians, read from each run's events by
 `computer-reliability-timing.ts`:
 
 | From the events | Before | After |
