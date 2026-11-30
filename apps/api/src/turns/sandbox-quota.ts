@@ -19,7 +19,7 @@
  * the cap from "sandboxes you may run" to "projects you may talk to" — a user at their limit
  * would find the conversation they were in the middle of had stopped accepting messages.
  *
- * **Two ceilings.** The per-user one keeps one account from holding every sandbox. The
+ * **Two ceilings.** The per-user one bounds how many sandboxes one account can hold. The
  * cluster-wide one is the one whose *number* bounds the total bill — enforced at the
  * reservation, echoed here: per-user limits alone mean N strangers cost N times the cap, which
  * is the arithmetic that matters the first time this is shown to anybody.

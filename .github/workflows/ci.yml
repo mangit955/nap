@@ -39,7 +39,7 @@ jobs:
       - run: bun run test
 
       # Deliberately NOT run here: `bun run test:integration` hits real E2B and
-      # the real Anthropic API. It costs money and needs secrets, so it stays
+      # real model calls. It costs money and needs secrets, so it stays
       # manual: docs/commands.md says when a PR warrants a run.
 
   # The Harbor agent is Python, which none of the gates above can see: Biome does
