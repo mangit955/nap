@@ -19,11 +19,11 @@
  * the cap from "sandboxes you may run" to "projects you may talk to" — a user at their limit
  * would find the conversation they were in the middle of had stopped accepting messages.
  *
- * **Two ceilings.** The per-user one bounds how many sandboxes one account can hold. The
- * cluster-wide one caps how many reservations are held at once, which is what bounds how fast
- * the bill grows (a sandbox whose destroy failed bills on until the reaper finds it) — enforced
- * at the reservation, echoed here: per-user limits alone mean N strangers cost N times the cap,
- * which is the arithmetic that matters the first time this is shown to anybody.
+ * **Two ceilings, both counted in reservations.** The per-user one limits what one account can
+ * reserve; the cluster-wide one limits what all accounts reserve together — enforced at the
+ * reservation, echoed here. The second exists because per-user limits alone mean N strangers
+ * cost N times the cap, which is the arithmetic that matters the first time this is shown to
+ * anybody.
  *
  * The count comes from `projects.sandbox_id`, which the runtime and the reaper already maintain.
  * A consequence worth knowing: a sandbox reclaimed by the provider behind our back still counts
