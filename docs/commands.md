@@ -25,10 +25,12 @@ bun run check:changed     # Biome, typecheck of the changed packages and their d
 bun run test:integration [<file>...]  # needs something external. Run it before merging a PR
                           # that changes what an integration suite covers — a real adapter (E2B,
                           # the model provider, R2, Chrome capture), the local Docker desktop, or
-                          # the full turn-snapshot-restore cycle — passing only the files that PR
-                          # touches. Most of it is real E2B + real model calls and costs money —
-                          # but not all: the browser suites need only a Chrome at NAP_CHROME_PATH
-                          # and skip without one. Each file's doc comment says what it requires.
+                          # the full turn-snapshot-restore cycle — passing only the integration test
+                          # files for what it changed. A path matching no test still passes, so
+                          # check the run listed one. Most of it is real E2B + real model calls and
+                          # costs money — but not all: the browser suites need only a Chrome at
+                          # NAP_CHROME_PATH and skip without one. Each file's doc comment says
+                          # what it requires.
 bun scripts/setup-worktree.ts     # sets up a git worktree: bun install, then symlinks the main
                           # checkout's env files in; writes .t3/setup-{running,done,failed}. T3 Code
                           # runs it on worktree creation (t3.json). Free; safe to rerun anywhere
