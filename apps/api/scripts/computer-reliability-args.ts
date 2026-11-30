@@ -1,4 +1,5 @@
 import type { ScriptedTurn } from "@nap/agent/testing/scripted-llm-provider";
+import { NAP_TEMPLATE } from "@nap/sandbox/template";
 import { modelSupportsImages } from "@nap/shared/model-capabilities";
 import type { Result } from "@nap/shared/result";
 import { RELIABILITY_APP_IDS } from "./computer-reliability-apps.ts";
@@ -14,6 +15,11 @@ export type ReliabilityOptions = {
   allowSpend: boolean;
   /** Stop starting runs once the key has spent this much, in US dollars. Comes with `allowSpend`. */
   maxSpendUsd: number | null;
+  /**
+   * The E2B template to run each test's machine from, or null for the local Docker desktop. E2B
+   * bills machine time whatever the model, so it needs `allowSpend`; the cap counts model spend.
+   */
+  e2b: string | null;
 };
 
 export function parseReliabilityArgs(
@@ -27,6 +33,7 @@ export function parseReliabilityArgs(
     out: null,
     allowSpend: false,
     maxSpendUsd: null,
+    e2b: null,
   };
   const seen = new Set<string>();
   for (const arg of args) {
@@ -34,6 +41,8 @@ export function parseReliabilityArgs(
     if (seen.has(flag)) return refuse(`Repeated flag: ${flag}`);
     seen.add(flag);
     if (arg === "--allow-spend") options.allowSpend = true;
+    else if (arg === "--e2b") options.e2b = NAP_TEMPLATE;
+    else if (flag === "--e2b" && /^[a-z0-9][a-z0-9-]*$/.test(value)) options.e2b = value;
     else if (flag === "--model" && modelSupportsImages(value)) options.model = value;
     else if (flag === "--model")
       return refuse(`${value} is not a model Nap lets use the computer.`);
@@ -59,6 +68,8 @@ export function parseReliabilityArgs(
   // Consent and a ceiling arrive together: consent with no ceiling has no stopping point.
   if (options.allowSpend !== (options.maxSpendUsd !== null))
     return refuse("--allow-spend and --max-spend=<usd> are given together or not at all.");
+  if (options.e2b !== null && !options.allowSpend)
+    return refuse("--e2b bills E2B machine time. Pass --allow-spend once the cost is agreed.");
   return { ok: true, value: options };
 }
 

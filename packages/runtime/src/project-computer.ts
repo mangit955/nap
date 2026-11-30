@@ -16,7 +16,13 @@ import {
   type ProjectComputerAccess,
   type QueueLeaseIdentity,
 } from "@nap/shared/ports/project-computer-access";
-import type { DesktopError, SandboxDesktop } from "@nap/shared/ports/sandbox-desktop";
+import {
+  type DesktopError,
+  type DesktopStart,
+  desktopRunBudgetMs,
+  isDesktopInput,
+  type SandboxDesktop,
+} from "@nap/shared/ports/sandbox-desktop";
 import type { Result } from "@nap/shared/result";
 import { EventSink } from "./event-sink.ts";
 
@@ -56,7 +62,24 @@ export type AbandonAnnouncement = {
   sessionIds(request: { projectId: string; userId: string }): Promise<string[]>;
   now?: () => string;
 };
-const noInput = new Set(["screenshot", "cursor_position", "read_dom", "console", "wait", "zoom"]);
+type Started = Awaited<ReturnType<SandboxDesktop["start"]>>;
+const cancelled: DesktopError = { code: "cancelled", message: "Desktop operation cancelled." };
+
+/** Waits for a start that others may share; giving up stops this caller's wait, not the start. */
+async function waitFor(start: Promise<Started>, signal?: AbortSignal): Promise<Started> {
+  if (!signal) return start;
+  if (signal.aborted) return { ok: false, error: cancelled };
+  let stop = () => {};
+  const stopped = new Promise<Started>((resolve) => {
+    stop = () => resolve({ ok: false, error: cancelled });
+    signal.addEventListener("abort", stop, { once: true });
+  });
+  try {
+    return await Promise.race([start, stopped]);
+  } finally {
+    signal.removeEventListener("abort", stop);
+  }
+}
 
 async function bounded<T>(
   operation: (signal: AbortSignal) => Promise<T>,
@@ -88,13 +111,24 @@ export type ComputerAttempt = {
 
 /** A committed row is the admission fence; local deadlines only bound this caller's work. */
 export class ProjectComputer {
-  readonly desktop: Omit<SandboxDesktop, "act">;
+  readonly desktop: Omit<SandboxDesktop, "act" | "run">;
   readonly #access: ProjectComputerAccess;
   readonly #transport: DesktopInputTransport;
   readonly #now: () => number;
   readonly #announce: AbandonAnnouncement | undefined;
   // A machine's driver is fixed for its life, so a yes never needs asking twice.
   readonly #scoped = new Set<string>();
+  /**
+   * Each machine's desktop as this process last started it, by page. A start runs the start script
+   * over a third-of-a-second round trip, and every computer call used to pay for one; a desktop
+   * that has since died says so on the next stretch (`not_started`), which forgets it here.
+   * Concurrent starts of one desktop share one, so a start begun ahead of the agent's first look
+   * is the one that look waits for.
+   */
+  readonly #starts = new Map<
+    string,
+    { devServerUrl: string; started: Promise<Started>; done: boolean }
+  >();
   constructor(options: {
     access: ProjectComputerAccess;
     transport: DesktopInputTransport;
@@ -106,10 +140,56 @@ export class ProjectComputer {
     this.#announce = options.announce;
     this.#transport = options.transport;
     this.desktop = {
-      start: (request) => options.transport.start(request),
+      start: (request) => this.#start(request),
+      isStarted: ({ sandboxId, devServerUrl }) => {
+        const known = this.#starts.get(sandboxId);
+        return known?.devServerUrl === devServerUrl && known.done;
+      },
       screenshot: (id, signal) => options.transport.screenshot(id, signal),
       streamCredentials: (id) => options.transport.streamCredentials(id),
     };
+  }
+
+  #start(request: DesktopStart): Promise<Started> {
+    let known = this.#starts.get(request.sandboxId);
+    if (known?.devServerUrl !== request.devServerUrl) {
+      const entry = {
+        devServerUrl: request.devServerUrl,
+        // No caller's signal: the start is shared, and the script bounds itself.
+        started: this.#transport
+          .start({ sandboxId: request.sandboxId, devServerUrl: request.devServerUrl })
+          .catch(
+            (): Started => ({
+              ok: false,
+              error: { code: "unavailable", message: "Nap's computer is unavailable." },
+            }),
+          ),
+        done: false,
+      };
+      void entry.started.then((result) => {
+        if (result.ok) entry.done = true;
+        else if (this.#starts.get(request.sandboxId) === entry)
+          this.#starts.delete(request.sandboxId);
+      });
+      if (this.#starts.size >= 1000) this.#starts.clear();
+      this.#starts.set(request.sandboxId, entry);
+      known = entry;
+    }
+    return waitFor(known.started, request.signal);
+  }
+
+  /**
+   * Runs the start script whatever this process remembers, for a caller that cannot learn later
+   * that the desktop is down: a recording that begins on a dead display is lost for good.
+   */
+  restart(request: DesktopStart): Promise<Started> {
+    if (this.#starts.get(request.sandboxId)?.done) this.#starts.delete(request.sandboxId);
+    return this.#start(request);
+  }
+
+  /** The desktop said it is not up: the next start runs the script again. */
+  #forget(sandboxId: string): void {
+    if (this.#starts.get(sandboxId)?.done) this.#starts.delete(sandboxId);
   }
 
   forTurn(request: {
@@ -137,9 +217,105 @@ export class ProjectComputer {
     let closed = false;
     let admission: ComputerInputRefusal | undefined;
     let closeResult: Promise<Result<void, { code: "recovery_pending" }>> | undefined;
+    /** Reserves the scope before its first input; an error means nothing may be sent. */
+    const admit = async (sandboxId: string, signal?: AbortSignal): Promise<DesktopError | null> => {
+      if (reserved) return null;
+      if (!actor) {
+        stopped = true;
+        return pending;
+      }
+      // An older driver rejects the scoped act and can never drain, so a reservation against
+      // it would block the project for good. Nothing was sent, so the attempt carries on.
+      const supported = await this.#supportsScopedInput(sandboxId, signal);
+      if (supported !== "yes") {
+        admission = { code: supported === "no" ? "outdated" : "unavailable" };
+        return supported === "no" ? outdated : unanswered;
+      }
+      if (stopped || closed) return pending;
+      try {
+        const result = await bounded(() => this.#access.reserve({ ...scope, actor }), 5000, signal);
+        if (!result.ok) {
+          admission = result.error;
+          stopped = true;
+          return pending;
+        }
+        reserved = true;
+        if (closed || stopped) {
+          await bounded(() => this.#access.markRecovering(scope), 1000).catch(() => undefined);
+          return pending;
+        }
+      } catch {
+        // Commit may have landed. Never dispatch after an uncertain acknowledgment.
+        stopped = true;
+        return pending;
+      }
+      return null;
+    };
+    const unsettled = async () => {
+      stopped = true;
+      await bounded(() => this.#access.markRecovering(scope), 1000).catch(() => undefined);
+    };
+    const run: SandboxDesktop["run"] = async (sandboxId, request, signal) => {
+      if (stopped || closed || sandboxId !== scope.sandboxId) return { ok: false, error: pending };
+      const budget = desktopRunBudgetMs(request.actions) + 5000;
+      if (!request.actions.some(isDesktopInput)) {
+        try {
+          const result = await bounded(
+            (signal) => this.#transport.run({ ...request, sandboxId, signal }),
+            budget,
+            signal,
+          );
+          if (!result.ok && result.error.code === "not_started") this.#forget(sandboxId);
+          return result;
+        } catch {
+          return {
+            ok: false,
+            error: { code: "unavailable", message: "Computer observation unavailable." },
+          };
+        }
+      }
+      const refused = await admit(sandboxId, signal);
+      if (refused) return { ok: false, error: refused };
+      try {
+        const result = await bounded(
+          (signal) =>
+            this.#transport.run({ ...request, sandboxId, scopeId: scope.scopeId, signal }),
+          budget,
+          signal,
+        );
+        // The driver checks the desktop before taking the lock or sending anything.
+        if (!result.ok && result.error.code === "not_started") {
+          this.#forget(sandboxId);
+          return result;
+        }
+        // A later piece of a long stretch can find the desktop gone; that piece sent nothing.
+        if (result.ok && result.value.failure?.code === "not_started") {
+          this.#forget(sandboxId);
+          return result;
+        }
+        if (result.ok) {
+          // Any input action that did not confirm leaves the scope unsettled, as a failed act
+          // always has, and so does a lost reply wherever in the stretch it stopped: a later
+          // piece's reply can be lost after input in it ran. A failed look or screenshot after
+          // confirmed input does not.
+          const failure = result.value.failure;
+          const failed = failure && request.actions[result.value.observations.length];
+          if (failure?.code !== "completion_unknown" && (!failed || !isDesktopInput(failed)))
+            return result;
+        }
+        await unsettled();
+        return result.ok
+          ? { ok: true, value: { ...result.value, failure: pending } }
+          : { ok: false, error: pending };
+      } catch {
+        /* A lost reply says nothing about physical completion. */
+      }
+      await unsettled();
+      return { ok: false, error: pending };
+    };
     const act: SandboxDesktop["act"] = async (sandboxId, action, signal) => {
       if (stopped || closed || sandboxId !== scope.sandboxId) return { ok: false, error: pending };
-      if (noInput.has(action.action)) {
+      if (!isDesktopInput(action)) {
         try {
           return await bounded(
             (signal) => this.#transport.observe({ sandboxId, action, signal }),
@@ -153,41 +329,8 @@ export class ProjectComputer {
           };
         }
       }
-      if (!reserved) {
-        if (!actor) {
-          stopped = true;
-          return { ok: false, error: pending };
-        }
-        // An older driver rejects the scoped act and can never drain, so a reservation against
-        // it would block the project for good. Nothing was sent, so the attempt carries on.
-        const supported = await this.#supportsScopedInput(sandboxId, signal);
-        if (supported !== "yes") {
-          admission = { code: supported === "no" ? "outdated" : "unavailable" };
-          return { ok: false, error: supported === "no" ? outdated : unanswered };
-        }
-        if (stopped || closed) return { ok: false, error: pending };
-        try {
-          const result = await bounded(
-            () => this.#access.reserve({ ...scope, actor }),
-            5000,
-            signal,
-          );
-          if (!result.ok) {
-            admission = result.error;
-            stopped = true;
-            return { ok: false, error: pending };
-          }
-          reserved = true;
-          if (closed || stopped) {
-            await bounded(() => this.#access.markRecovering(scope), 1000).catch(() => undefined);
-            return { ok: false, error: pending };
-          }
-        } catch {
-          // Commit may have landed. Never dispatch after an uncertain acknowledgment.
-          stopped = true;
-          return { ok: false, error: pending };
-        }
-      }
+      const refused = await admit(sandboxId, signal);
+      if (refused) return { ok: false, error: refused };
       try {
         const result = await bounded(
           (signal) => this.#transport.act({ ...scope, action, signal }),
@@ -198,11 +341,10 @@ export class ProjectComputer {
       } catch {
         /* A lost reply says nothing about physical completion. */
       }
-      stopped = true;
-      await bounded(() => this.#access.markRecovering(scope), 1000).catch(() => undefined);
+      await unsettled();
       return { ok: false, error: pending };
     };
-    const desktop: SandboxDesktop = { ...this.desktop, act };
+    const desktop: SandboxDesktop = { ...this.desktop, act, run };
     return {
       desktop,
       admissionError: () => admission,

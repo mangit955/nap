@@ -162,6 +162,45 @@ Captured usage and the driver's price constants put model cost at an estimated U
 (build $0.009, test $0.007). The VM ran for under four minutes, estimated at roughly another
 US$0.01 of E2B time. These estimates are not provider invoices.
 
+## How fast a computer call is
+
+On 2026-11-30 the scripted app test ran on real E2B machines before and after the runtime stopped
+paying for the desktop on every call, three apps twice each, six runs a side, all passed:
+
+```sh
+bun run computer:reliability --e2b --allow-spend --max-spend=0.05 --runs=2                    # before
+bun run computer:reliability --e2b=nap-perf-scratch --allow-spend --max-spend=0.05 --runs=2   # after
+```
+
+The `--e2b` flag and the timing summary came in with this change, so the before run used them
+with nothing else changed: the runtime, agent and driver were `main` at `70fd5246`, against the
+published template (`DESKTOP_BUILD` `a89efce5…`). That cannot be rerun from today's `main`, whose
+runtime drives a newer desktop build and refuses the old template as `outdated`. The after run
+used the change against a scratch template built from its desktop sources under another alias
+(`a0a86366…`, E2B build `b3e63915`). The spend cap counts model spend only, which the scripted
+model has none of; it does not bound E2B machine time. Medians, read from each run's events by
+`computer-reliability-timing.ts`:
+
+| From the events | Before | After |
+|---|---|---|
+| The test turn, `turn.started` to its end | 9.1 s | 5.3 s |
+| A run's first computer call, call to result | 2.2 s | 1.2 s |
+| Every later call, pooled: an annotated click, then an annotation-only verdict | 3.3 s | 2.1 s |
+| The whole test, `test.started` to `test.completed` | 26.8 s | 22.3 s |
+| `test.started` to the recording starting: preview check, desktop start, encoder warm-up | 15.3 s | 15.0 s |
+
+A separate probe of single operations on one machine each, five samples a side, put a bare exec
+at about 0.3 s from the worker, a warm run of the start script at 1.18 s before and 0.53 s after,
+and a cold one at 11.8 s both times. The events cannot show those on their own.
+
+What changed: every call used to run the start script, then one exec per action and one for the
+screenshot. Now the coordinator remembers a started desktop and the driver's `run` op does a
+call's actions and its screenshot in one process ([sandbox gotchas](gotchas/sandbox.md)). A
+turn on an image model starts the desktop as it begins, so an ordinary turn's first look usually
+finds it up; a scripted test looks at once, so these numbers do not show that. The cold start is
+unchanged, and so is each annotation's read of the recording clock (about 0.35 s). Model time is
+not in these figures: the scripted model answers at once.
+
 ## How often it passes
 
 [computer-use-reliability.md](computer-use-reliability.md) runs "Test the app" 10 times on each of three

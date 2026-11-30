@@ -379,3 +379,116 @@ it("says which actions a stopped batch did not run, naming the assertions it nev
   expect(result.output).toContain("left_click");
   expect(result.output).not.toContain("3");
 });
+
+describe("one round trip per stretch", () => {
+  const click: DesktopAction = { action: "left_click", coordinate: [1, 2] };
+  it("sends a whole call's actions and its screenshot to the desktop at once", async () => {
+    const { desktop, context } = fixture();
+    const run = vi.spyOn(desktop, "run");
+    const result = await executeTool(
+      call([
+        click,
+        { action: "type", text: "x" },
+        { action: "wait", duration: 0 },
+        { action: "screenshot" },
+      ]),
+      context,
+    );
+    expect(result.ok).toBe(true);
+    expect(run).toHaveBeenCalledOnce();
+    expect(run.mock.calls[0]?.[1]).toEqual({
+      actions: [click, { action: "type", text: "x" }, { action: "wait", duration: 0 }],
+      screenshot: true,
+      devServerUrl: "http://localhost:5173",
+    });
+  });
+
+  it("splits at annotations, so each is checked against the input before it", async () => {
+    const { desktop, context } = fixture();
+    const journal: string[] = [];
+    if (!context.computer) throw new Error("Missing computer");
+    context.computer.annotate = async (annotation) => {
+      journal.push(`annotate ${annotation.type}`);
+      return { ok: true, value: undefined };
+    };
+    const run = desktop.run.bind(desktop);
+    vi.spyOn(desktop, "run").mockImplementation(async (id, request, signal) => {
+      journal.push(`run ${request.actions.length}${request.screenshot ? " + screenshot" : ""}`);
+      return run(id, request, signal);
+    });
+    const result = await executeTool(
+      call([
+        { action: "annotate", annotation: { type: "action", description: "first" } },
+        click,
+        click,
+        { action: "annotate", annotation: { type: "action", description: "second" } },
+        click,
+        { action: "screenshot" },
+      ]),
+      context,
+    );
+    expect(result.ok).toBe(true);
+    expect(journal).toEqual(["annotate action", "run 2", "annotate action", "run 1 + screenshot"]);
+  });
+
+  it("says the desktop is starting only when it really is", async () => {
+    const { context, events } = fixture();
+    await executeTool(call([{ action: "screenshot" }]), context);
+    const first = events.filter((event) => event.type === "computer.status").length;
+    await executeTool(call([{ action: "screenshot" }]), context);
+    expect(first).toBe(2);
+    expect(events.filter((event) => event.type === "computer.status")).toHaveLength(2);
+  });
+
+  it("starts a desktop that went away and looks again, without ever resending input", async () => {
+    const { desktop, context, events } = fixture();
+    await executeTool(call([{ action: "screenshot" }]), context);
+    const gone = { ok: false as const, error: { code: "not_started" as const, message: "down" } };
+    const start = vi.spyOn(desktop, "start");
+    const run = vi.spyOn(desktop, "run").mockResolvedValueOnce(gone);
+    const looked = await executeTool(call([{ action: "cursor_position" }]), context);
+    expect(looked.ok).toBe(true);
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(start).toHaveBeenCalledTimes(2);
+    expect(events.filter((event) => event.type === "computer.status")).toHaveLength(4);
+
+    run.mockClear();
+    run.mockResolvedValueOnce(gone);
+    const afterAction = vi.fn();
+    if (context.computer) context.computer.afterAction = afterAction;
+    const clicked = await executeTool(call([click, { action: "type", text: "x" }]), context);
+    expect(clicked.ok).toBe(false);
+    expect(clicked.output).toMatch(/started again\. Nothing from this step was sent/);
+    expect(clicked.output).toMatch(/the 1 after it did not run: type/);
+    expect(run).toHaveBeenCalledOnce();
+    expect(desktop.actions.filter((entry) => entry.action.action === "left_click")).toEqual([]);
+    // Refused input still spoils the app test's earlier evidence, as failed input does.
+    expect(afterAction.mock.calls).toEqual([
+      [click, false],
+      [{ action: "type", text: "x" }, false],
+    ]);
+  });
+
+  it("stops where a later piece found the desktop gone, keeping what ran before it", async () => {
+    const { desktop, context } = fixture();
+    const afterAction = vi.fn();
+    if (context.computer) context.computer.afterAction = afterAction;
+    const start = vi.spyOn(desktop, "start");
+    vi.spyOn(desktop, "run").mockResolvedValueOnce({
+      ok: true,
+      value: {
+        observations: [{ kind: "none" }],
+        failure: { code: "not_started", message: "down" },
+        frame: null,
+      },
+    });
+    const result = await executeTool(call([click, { action: "type", text: "x" }]), context);
+    expect(result.ok).toBe(false);
+    expect(result.output).toMatch(/started again/);
+    expect(afterAction.mock.calls).toEqual([
+      [click, true],
+      [{ action: "type", text: "x" }, false],
+    ]);
+    expect(start).toHaveBeenCalledTimes(2);
+  });
+});

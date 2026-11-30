@@ -220,6 +220,13 @@ describe("owner desktop stream", () => {
     expect(start.mock.calls[0]?.[0].signal?.aborted).toBe(true);
     expect(credentials).not.toHaveBeenCalled();
   });
+  it("runs the start script on every request, so Retry can bring a dead VNC back", async () => {
+    const f = fixture();
+    const start = vi.spyOn(f.desktop, "start");
+    expect((await f.app.request(`${base}/stream`)).status).toBe(200);
+    expect((await f.app.request(`${base}/stream`)).status).toBe(200);
+    expect(start).toHaveBeenCalledTimes(2);
+  });
   it("validates credentials before returning them", async () => {
     const f = fixture();
     vi.spyOn(f.desktop, "streamCredentials").mockResolvedValue({

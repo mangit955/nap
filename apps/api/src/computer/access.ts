@@ -12,7 +12,7 @@ import type { AuthVariables } from "../auth/require-user.ts";
 
 export type ComputerAccessDeps = {
   sessions: SessionStore;
-  desktop: Omit<SandboxDesktop, "act">;
+  desktop: Omit<SandboxDesktop, "act" | "run" | "isStarted">;
   computer: ProjectComputer;
   access: ProjectComputerAccess;
   /** The already-required BETTER_AUTH_SECRET, injected by composition. */
@@ -194,6 +194,8 @@ export function registerComputerAccessRoutes(
     try {
       const port = PortSchema.safeParse(await (deps.previewPort?.(session) ?? 5173));
       if (!port.success) return c.json(unavailable, 503);
+      // Never the coordinator's memo: the stream needs VNC and its proxy, which only the start
+      // script checks and restarts, and a viewer's Retry must be able to bring them back.
       const started = await deps.desktop.start({
         sandboxId: session.sandboxId,
         devServerUrl: `http://localhost:${port.data}`,

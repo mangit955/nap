@@ -158,3 +158,28 @@ it("does not claim there was no input when the input ran but its screenshot has 
   expect(sameBatch.error.message).not.toMatch(/no input/);
   expect(sameBatch.error.message).toMatch(/"save" has had input, but no screenshot taken after it/);
 });
+
+// The computer tool checks a whole stretch of input before any of it runs, in one round trip, so
+// whether input is allowed may depend only on annotations, never on the input before it.
+it("allows or refuses input on its annotations alone, whatever input came before", async () => {
+  const click = { action: "left_click" as const, coordinate: [1, 1] as [number, number] };
+  const states: ((run: AppTestRun) => Promise<unknown>)[] = [
+    async () => {},
+    async (run) => run.annotate({ type: "setup", description: "Open" }),
+    async (run) => run.annotate({ type: "test_start", id: "t", description: "Test" }),
+    async (run) => {
+      await run.annotate({ type: "test_start", id: "t", description: "Test" });
+      await run.annotate({ type: "assertion", id: "a", expectation: "Shown", result: "untested" });
+    },
+  ];
+  for (const state of states)
+    for (const outcomes of [[true], [false], [true, false, true]]) {
+      const run = new AppTestRun({ emit: () => {} });
+      await state(run);
+      const before = run.beforeAction(click).ok;
+      for (const succeeded of outcomes) {
+        run.afterAction(click, succeeded);
+        expect(run.beforeAction(click).ok).toBe(before);
+      }
+    }
+});

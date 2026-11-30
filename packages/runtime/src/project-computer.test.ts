@@ -61,12 +61,25 @@ function fixture(options: { now?: () => number; announce?: AbandonAnnouncement }
     value: { protocol: 2, kind: "scope_drained", scopeId, sandboxId },
   }));
   const supports = vi.fn<DesktopInputTransport["supportsScopedInput"]>(async () => "yes");
+  const run = vi.fn<DesktopInputTransport["run"]>(async (request) => ({
+    ok: true,
+    value: {
+      observations: request.actions.map(() => ({ kind: "none" as const })),
+      failure: null,
+      frame: request.screenshot ? { width: 1024, height: 768, bytes: new Uint8Array() } : null,
+    },
+  }));
+  const start = vi.fn<DesktopInputTransport["start"]>(async () => ({
+    ok: true,
+    value: { width: 1024, height: 768 },
+  }));
   const transport: DesktopInputTransport = {
     act,
     closeAndDrain: close,
     supportsScopedInput: supports,
     observe: async () => ({ ok: true, value: { kind: "none" } }),
-    start: async () => ({ ok: true, value: { width: 1024, height: 768 } }),
+    run,
+    start,
     screenshot: async () => ({
       ok: true,
       value: { width: 1024, height: 768, bytes: new Uint8Array() },
@@ -92,6 +105,8 @@ function fixture(options: { now?: () => number; announce?: AbandonAnnouncement }
     clear,
     abandon,
     act,
+    run,
+    start,
     close,
     supports,
     row: () => row,
@@ -442,4 +457,192 @@ it("still abandons when the notice cannot be written", async () => {
   const f = fixture({ now: later, announce: a.announce });
   await strand(f);
   expect(await f.computer.abandon(owned)).toEqual({ ok: true, value: { outcome: "abandoned" } });
+});
+
+const page = "http://localhost:5173";
+const click = { action: "left_click" as const, coordinate: [1, 1] as [number, number] };
+
+it("starts a machine's desktop once per page, sharing a start that is under way", async () => {
+  const f = fixture();
+  let finish: (() => void) | undefined;
+  f.start.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = () => resolve({ ok: true, value: { width: 1024, height: 768 } });
+      }),
+  );
+  const first = f.computer.desktop.start({ sandboxId: "box", devServerUrl: page });
+  const second = f.computer.desktop.start({ sandboxId: "box", devServerUrl: page });
+  expect(f.computer.desktop.isStarted?.({ sandboxId: "box", devServerUrl: page })).toBe(false);
+  finish?.();
+  expect((await first).ok && (await second).ok).toBe(true);
+  expect(f.computer.desktop.isStarted?.({ sandboxId: "box", devServerUrl: page })).toBe(true);
+  await f.computer.desktop.start({ sandboxId: "box", devServerUrl: page });
+  expect(f.start).toHaveBeenCalledOnce();
+  // Another page is another browser.
+  await f.computer.desktop.start({ sandboxId: "box", devServerUrl: "http://localhost:3000" });
+  expect(f.start).toHaveBeenCalledTimes(2);
+});
+
+it("does not remember a start that failed", async () => {
+  const f = fixture();
+  f.start.mockResolvedValueOnce({ ok: false, error: { code: "unavailable", message: "x" } });
+  expect((await f.computer.desktop.start({ sandboxId: "box", devServerUrl: page })).ok).toBe(false);
+  expect((await f.computer.desktop.start({ sandboxId: "box", devServerUrl: page })).ok).toBe(true);
+  expect(f.start).toHaveBeenCalledTimes(2);
+});
+
+it("stops one caller's wait for a shared start without stopping the start", async () => {
+  const f = fixture();
+  let finish: (() => void) | undefined;
+  f.start.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = () => resolve({ ok: true, value: { width: 1024, height: 768 } });
+      }),
+  );
+  const controller = new AbortController();
+  const waiting = f.computer.desktop.start({
+    sandboxId: "box",
+    devServerUrl: page,
+    signal: controller.signal,
+  });
+  const other = f.computer.desktop.start({ sandboxId: "box", devServerUrl: page });
+  controller.abort();
+  expect(await waiting).toMatchObject({ ok: false, error: { code: "cancelled" } });
+  finish?.();
+  expect((await other).ok).toBe(true);
+  expect(f.start).toHaveBeenCalledOnce();
+  expect(f.start.mock.calls[0]?.[0]).not.toHaveProperty("signal");
+});
+
+it("runs a stretch with input under the turn's reserved scope, and one that only looks without", async () => {
+  const f = fixture();
+  const scope = f.attempt();
+  await scope.desktop.run(
+    "box",
+    { actions: [{ action: "wait", duration: 0 }], screenshot: true, devServerUrl: page },
+    undefined,
+  );
+  expect(f.reserve).not.toHaveBeenCalled();
+  expect(f.run.mock.calls[0]?.[0]).not.toHaveProperty("scopeId");
+  await scope.desktop.run("box", { actions: [click], screenshot: true, devServerUrl: page });
+  await scope.desktop.run("box", { actions: [click], screenshot: true, devServerUrl: page });
+  expect(f.reserve).toHaveBeenCalledOnce();
+  const scopes = f.run.mock.calls.slice(1).map(([request]) => request.scopeId);
+  expect(scopes[0]).toBe(f.reserve.mock.calls[0]?.[0].scopeId);
+  expect(scopes[1]).toBe(scopes[0]);
+  expect((await scope.close()).ok).toBe(true);
+  expect(f.close).toHaveBeenCalledOnce();
+});
+
+it("forgets a desktop that says it is not up, which sent nothing and leaves input open", async () => {
+  const f = fixture();
+  await f.computer.desktop.start({ sandboxId: "box", devServerUrl: page });
+  f.run.mockResolvedValueOnce({ ok: false, error: { code: "not_started", message: "down" } });
+  const scope = f.attempt();
+  const result = await scope.desktop.run("box", {
+    actions: [click],
+    screenshot: true,
+    devServerUrl: page,
+  });
+  expect(result).toMatchObject({ ok: false, error: { code: "not_started" } });
+  expect(scope.stopped()).toBe(false);
+  expect(f.computer.desktop.isStarted?.({ sandboxId: "box", devServerUrl: page })).toBe(false);
+  await f.computer.desktop.start({ sandboxId: "box", devServerUrl: page });
+  expect(f.start).toHaveBeenCalledTimes(2);
+  expect(
+    (await scope.desktop.run("box", { actions: [click], screenshot: true, devServerUrl: page })).ok,
+  ).toBe(true);
+});
+
+it.each([
+  [
+    "a lost reply",
+    async (): Promise<never> => {
+      throw new Error("exec lost");
+    },
+  ],
+  [
+    "an input action of unknown outcome",
+    async () => ({
+      ok: true as const,
+      value: {
+        observations: [],
+        failure: { code: "completion_unknown" as const, message: "x" },
+        frame: null,
+      },
+    }),
+  ],
+])("stops the attempt and recovers its scope after %s in a stretch", async (_name, answer) => {
+  const f = fixture();
+  f.run.mockImplementationOnce(answer);
+  const scope = f.attempt();
+  const result = await scope.desktop.run("box", {
+    actions: [click],
+    screenshot: true,
+    devServerUrl: page,
+  });
+  expect(result.ok ? result.value.failure?.code : result.error.code).toBe("completion_unknown");
+  expect(scope.stopped()).toBe(true);
+  expect(f.row()?.state).toBe("recovering");
+  expect(
+    (await scope.desktop.run("box", { actions: [click], screenshot: true, devServerUrl: page })).ok,
+  ).toBe(false);
+  expect(f.run).toHaveBeenCalledOnce();
+});
+
+it("forgets the desktop and keeps the scope open when a later piece finds it gone", async () => {
+  const f = fixture();
+  await f.computer.desktop.start({ sandboxId: "box", devServerUrl: page });
+  f.run.mockResolvedValueOnce({
+    ok: true,
+    value: {
+      observations: [{ kind: "none" }],
+      failure: { code: "not_started", message: "down" },
+      frame: null,
+    },
+  });
+  const scope = f.attempt();
+  const result = await scope.desktop.run("box", {
+    actions: [click, click],
+    screenshot: true,
+    devServerUrl: page,
+  });
+  expect(result).toMatchObject({ ok: true, value: { failure: { code: "not_started" } } });
+  expect(scope.stopped()).toBe(false);
+  expect(f.row()?.state).toBe("active");
+  expect(f.computer.desktop.isStarted?.({ sandboxId: "box", devServerUrl: page })).toBe(false);
+});
+
+it("stops the attempt when a later piece's reply is lost, even where a wait was next", async () => {
+  const f = fixture();
+  f.run.mockResolvedValueOnce({
+    ok: true,
+    value: {
+      observations: [{ kind: "none" }],
+      failure: { code: "completion_unknown", message: "Input completion is unknown." },
+      frame: null,
+    },
+  });
+  const scope = f.attempt();
+  await scope.desktop.run("box", {
+    actions: [click, { action: "wait", duration: 1 }, click],
+    screenshot: true,
+    devServerUrl: page,
+  });
+  expect(scope.stopped()).toBe(true);
+  expect(f.row()?.state).toBe("recovering");
+  expect(
+    (await scope.desktop.run("box", { actions: [click], screenshot: true, devServerUrl: page })).ok,
+  ).toBe(false);
+  expect(f.run).toHaveBeenCalledOnce();
+});
+
+it("runs the start script again on restart, whatever it remembers", async () => {
+  const f = fixture();
+  await f.computer.desktop.start({ sandboxId: "box", devServerUrl: page });
+  await f.computer.restart({ sandboxId: "box", devServerUrl: page });
+  expect(f.start).toHaveBeenCalledTimes(2);
+  expect(f.computer.desktop.isStarted?.({ sandboxId: "box", devServerUrl: page })).toBe(true);
 });

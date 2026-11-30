@@ -118,6 +118,7 @@ async function fixture(
       JSON.stringify({ previewPort: repositoryPreview }),
     );
   const agent = new NapAgentService({ provider });
+  const coordinator = isolatedProjectComputer(desktop.transport);
   const runtime = new SingleAgentRuntime({
     sessions,
     sandbox,
@@ -127,7 +128,7 @@ async function fixture(
     agent,
     memory: new NoopMemoryProvider(),
     computer: {
-      coordinator: isolatedProjectComputer(desktop.transport),
+      coordinator,
       objects,
       ...(record ? { recordings } : {}),
     },
@@ -169,6 +170,7 @@ async function fixture(
     desktop,
     recordings,
     objects,
+    coordinator,
   };
 }
 it.each(["passed", "failed"] as const)(
@@ -646,3 +648,15 @@ it.each([3000, null])(
     }
   },
 );
+
+// A recording begun on a display that died after this process started it is lost for good, and
+// nothing in the turn could bring it back. So the test's preparation runs the start script itself
+// rather than trusting what this process remembers, however recently it started the desktop.
+it("starts the desktop afresh for the recording even when this process remembers it as up", async () => {
+  const f = await fixture("passed", false, true);
+  const page = { sandboxId: f.sandboxId, devServerUrl: "http://localhost:5173" };
+  expect((await f.coordinator.desktop.start(page)).ok).toBe(true);
+  const start = vi.spyOn(f.desktop.transport, "start");
+  expect((await f.runtime.runTurn(f.request)).ok).toBe(true);
+  expect(start).toHaveBeenCalledWith(page);
+});

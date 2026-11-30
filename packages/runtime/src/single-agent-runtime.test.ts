@@ -1211,6 +1211,43 @@ it("binds computer access to the project's sandbox dev port rather than the publ
   expect(agent.requests[0]?.computer?.devServerUrl).toBe("http://localhost:4444");
 });
 
+it.each([
+  ["an image model", "anthropic/claude-sonnet-5", undefined, ["http://localhost:4444"]],
+  ["a model that cannot see", "unknown-text-model", undefined, []],
+  // Plan mode cannot use the computer, so nothing is started for it.
+  ["a plan", "anthropic/claude-sonnet-5", { intent: "propose" as const }, []],
+])(
+  "starts the desktop as the turn begins for %s only when it can use it",
+  async (_name, model, plan, pages) => {
+    const desktop = new FakeSandboxDesktop({
+      bytes: new Uint8Array([255, 216, 255, 217]),
+      width: 1024,
+      height: 768,
+    });
+    await new SingleAgentRuntime({
+      sessions,
+      sandbox,
+      context,
+      agent: new ScriptedAgent(HAPPY_SCRIPT),
+      events,
+      bus,
+      memory: new NoopMemoryProvider(),
+      previewPort: 4444,
+      computer: {
+        coordinator: isolatedProjectComputer(desktop.transport),
+        objects: new InMemoryObjectStore(),
+      },
+    }).runTurn({
+      sessionId: SESSION_ID,
+      turnId: crypto.randomUUID(),
+      message: "build",
+      model,
+      ...(plan ? { plan } : {}),
+    });
+    expect(desktop.starts.map((start) => start.devServerUrl)).toEqual(pages);
+  },
+);
+
 it("makes the computer call durable before creating its screenshot object", async () => {
   const desktop = new FakeSandboxDesktop({
     bytes: new Uint8Array([255, 216, 255, 217]),

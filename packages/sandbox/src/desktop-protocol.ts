@@ -19,6 +19,20 @@ export const DesktopRequestSchema = z.discriminatedUnion("op", [
     ),
   }),
   z.strictObject({ ...identity, op: z.literal("screenshot") }),
+  /**
+   * A stretch of actions and the screenshot after it, in one process: each exec is a round trip
+   * of a third of a second from the worker, which used to be paid per action. Input in it needs
+   * `scopeId`, which the driver checks; the port names the desktop that must already be up.
+   */
+  z.strictObject({
+    ...identity,
+    op: z.literal("run"),
+    sandboxId: scoped.sandboxId,
+    scopeId: z.uuid().optional(),
+    port: z.int().min(1).max(65535),
+    actions: z.array(DesktopActionSchema).max(32),
+    screenshot: z.boolean(),
+  }),
   z.strictObject({ ...identity, op: z.literal("credentials") }),
   z.strictObject({ ...identity, op: z.literal("cancel") }),
   ...(
@@ -67,6 +81,11 @@ export const DesktopObservationSchema = z.discriminatedUnion("kind", [
     ]),
   }),
 ]);
+export const DesktopRunSchema = z.strictObject({
+  observations: z.array(DesktopObservationSchema).max(32),
+  failure: DesktopFailureSchema.nullable(),
+  image: DesktopImageSchema.nullable(),
+});
 export const DesktopPasswordSchema = z.strictObject({ password: z.string().min(8).max(32) });
 /** What the driver prints with no argument. Loose, so every version ever shipped parses. */
 export const DesktopCapabilitiesSchema = z.object({

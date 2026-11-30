@@ -14,6 +14,8 @@ import {
   DESKTOP_WIDTH,
   DesktopActionSchema,
   type DesktopError,
+  type DesktopObservation,
+  isDesktopInput,
 } from "@nap/shared/ports/sandbox-desktop";
 
 import { observeDesktopPage } from "../src/desktop-cdp.ts";
@@ -46,6 +48,7 @@ if (!encoded) {
         "close_scope",
         "observe",
         "screenshot",
+        "run",
         "credentials",
         "cancel",
         "recording_begin",
@@ -89,6 +92,70 @@ function startTicks(pid: number): string | undefined {
     return undefined;
   }
 }
+/**
+ * Whether the desktop the last start brought up is still there for this page, from what that
+ * start recorded: the browser's identity and port, and the display's socket. Files only, so a
+ * warm call pays nothing for it; only a start proves the browser answers. See start-desktop.sh.
+ */
+function desktopUp(port: number): boolean {
+  try {
+    const [pid, ticks, owned, extra] = readFileSync(`${DESKTOP_STATE}/chrome-owner`, "utf8")
+      .trim()
+      .split(" ");
+    return (
+      extra === undefined &&
+      owned === String(port) &&
+      ticks !== undefined &&
+      startTicks(Number(pid)) === ticks &&
+      existsSync("/tmp/.X11-unix/X99") &&
+      existsSync(`${DESKTOP_STATE}/password`)
+    );
+  } catch {
+    return false;
+  }
+}
+async function captureScreen(signal: AbortSignal) {
+  let width = DESKTOP_WIDTH;
+  let height = DESKTOP_HEIGHT;
+  const filters: string[] = [];
+  const cropPath = `${DESKTOP_STATE}/zoom.json`;
+  if (existsSync(cropPath)) {
+    const region: unknown = JSON.parse(readFileSync(cropPath, "utf8"));
+    rmSync(cropPath);
+    const zoom = DesktopActionSchema.parse({ action: "zoom", region });
+    if (zoom.action !== "zoom") throw new Error("Invalid crop.");
+    const [x, y, right, bottom] = zoom.region;
+    width = right - x;
+    height = bottom - y;
+    filters.push("-vf", `crop=${width}:${height}:${x}:${y}`);
+  }
+  const bytes = await run(
+    "ffmpeg",
+    [
+      "-nostdin",
+      "-loglevel",
+      "error",
+      "-f",
+      "x11grab",
+      "-video_size",
+      "1024x768",
+      "-i",
+      ":99",
+      ...filters,
+      "-frames:v",
+      "1",
+      "-q:v",
+      "3",
+      "-f",
+      "image2pipe",
+      "-vcodec",
+      "mjpeg",
+      "pipe:1",
+    ],
+    { signal, maxBytes: 2_000_000 },
+  );
+  return { width, height, data: bytes.toString("base64") };
+}
 let reply: unknown;
 try {
   if (encoded.length > DESKTOP_REQUEST_MAX_BASE64_CHARS || !/^[A-Za-z0-9+/=]+$/.test(encoded))
@@ -117,9 +184,27 @@ try {
     }
     reply = { ok: true, value: { kind: "none" } };
   } else {
-    if (request.op === "act") {
+    // A stretch is input when any of its actions is. Input is checked against its scope under the
+    // lock, exactly as a single act is.
+    const inputScope =
+      request.op === "act"
+        ? request.scopeId
+        : request.op === "run" && request.actions.some(isDesktopInput)
+          ? request.scopeId
+          : undefined;
+    if (request.op === "run") {
+      if (request.actions.some(isDesktopInput) && request.scopeId === undefined)
+        throw new Error("Input needs a scope.");
+      // Checked before the lock and before anything runs, so `not_started` always means
+      // nothing was sent: the caller may start the desktop and send the stretch again.
+      if (!desktopUp(request.port)) {
+        errorCode = "not_started";
+        throw new Error("Desktop not started.");
+      }
+    }
+    if (inputScope !== undefined) {
       await acquireInputLock();
-      if (scopes.closed(request.scopeId)) throw new Error("Input scope is closed.");
+      if (scopes.closed(inputScope)) throw new Error("Input scope is closed.");
     }
     operationId = request.id;
     const ticks = startTicks(process.pid);
@@ -130,10 +215,10 @@ try {
     }
     const host: DesktopActionHost = {
       xdotool: async (args, options) => {
-        if (request.op === "act" && args[0] === "keydown")
-          scopes.hold(request.scopeId, args.slice(1).join("+"));
+        if (inputScope !== undefined && args[0] === "keydown")
+          scopes.hold(inputScope, args.slice(1).join("+"));
         return (
-          await run("xdotool", args, { ...options, inheritInput: request.op === "act" })
+          await run("xdotool", args, { ...options, inheritInput: inputScope !== undefined })
         ).toString();
       },
       sleep: async (ms, abort) => {
@@ -146,6 +231,16 @@ try {
     };
     let value: unknown;
     const recorder = new DesktopRecorder();
+    // A child can close its pipes before a descriptor-holding descendant exits. Drop only our
+    // reference, then acquire a fresh description before reporting success. Never explicitly
+    // unlock the old description while descendants may use it.
+    const settleInput = async (scopeId: string) => {
+      if (inputLock === undefined) throw new Error("Input lock was not acquired.");
+      closeSync(inputLock);
+      inputLock = undefined;
+      await acquireInputLock();
+      if (scopes.closed(scopeId)) throw new Error("Input scope was revoked.");
+    };
     switch (request.op) {
       case "recording_begin":
         await recorder.begin(request.recordingId, controller.signal);
@@ -177,17 +272,47 @@ try {
       case "observe":
       case "act":
         value = await performDesktopAction(request.action, host, controller.signal);
-        if (request.op === "act") {
-          // A child can close its pipes before a descriptor-holding descendant exits.
-          // Drop only our reference, then acquire a fresh description before success.
-          // Never explicitly unlock the old description while descendants may use it.
-          if (inputLock === undefined) throw new Error("Input lock was not acquired.");
-          closeSync(inputLock);
-          inputLock = undefined;
-          await acquireInputLock();
-          if (scopes.closed(request.scopeId)) throw new Error("Input scope was revoked.");
-        }
+        if (request.op === "act") await settleInput(request.scopeId);
         break;
+      case "run": {
+        const observations: DesktopObservation[] = [];
+        let failure: DesktopError | null = null;
+        for (const action of request.actions) {
+          try {
+            // A scope closed while an earlier action ran (a wait, say) sends nothing more.
+            if (isDesktopInput(action) && inputScope !== undefined && scopes.closed(inputScope))
+              throw new Error("Input scope was revoked.");
+            const observed = await performDesktopAction(action, host, controller.signal);
+            if (isDesktopInput(action) && inputScope !== undefined) await settleInput(inputScope);
+            // The tool keeps the first 30,000 characters of any text; the rest is never read.
+            observations.push(
+              observed.kind === "text"
+                ? { ...observed, text: observed.text.slice(0, 30000) }
+                : observed,
+            );
+          } catch {
+            failure = {
+              code: controller.signal.aborted ? "cancelled" : "unavailable",
+              message: "Desktop action failed.",
+            };
+            break;
+          }
+        }
+        let image: Awaited<ReturnType<typeof captureScreen>> | null = null;
+        // A failed screenshot after input that ran is not input of unknown outcome: it is
+        // reported after the last observation, where no action is.
+        if (failure === null && request.screenshot)
+          try {
+            image = await captureScreen(controller.signal);
+          } catch {
+            failure = {
+              code: controller.signal.aborted ? "cancelled" : "unavailable",
+              message: "Desktop screenshot failed.",
+            };
+          }
+        value = { observations, failure, image };
+        break;
+      }
       case "credentials":
         if (!existsSync(`${DESKTOP_STATE}/password`)) {
           errorCode = "not_started";
@@ -195,49 +320,9 @@ try {
         }
         value = { password: readFileSync(`${DESKTOP_STATE}/password`, "utf8").trim() };
         break;
-      case "screenshot": {
-        let width = DESKTOP_WIDTH;
-        let height = DESKTOP_HEIGHT;
-        const filters: string[] = [];
-        const cropPath = `${DESKTOP_STATE}/zoom.json`;
-        if (existsSync(cropPath)) {
-          const region: unknown = JSON.parse(readFileSync(cropPath, "utf8"));
-          rmSync(cropPath);
-          const zoom = DesktopActionSchema.parse({ action: "zoom", region });
-          if (zoom.action !== "zoom") throw new Error("Invalid crop.");
-          const [x, y, right, bottom] = zoom.region;
-          width = right - x;
-          height = bottom - y;
-          filters.push("-vf", `crop=${width}:${height}:${x}:${y}`);
-        }
-        const bytes = await run(
-          "ffmpeg",
-          [
-            "-nostdin",
-            "-loglevel",
-            "error",
-            "-f",
-            "x11grab",
-            "-video_size",
-            "1024x768",
-            "-i",
-            ":99",
-            ...filters,
-            "-frames:v",
-            "1",
-            "-q:v",
-            "3",
-            "-f",
-            "image2pipe",
-            "-vcodec",
-            "mjpeg",
-            "pipe:1",
-          ],
-          { signal: controller.signal, maxBytes: 2_000_000 },
-        );
-        value = { width, height, data: bytes.toString("base64") };
+      case "screenshot":
+        value = await captureScreen(controller.signal);
         break;
-      }
       default: {
         const exhaustive: never = request;
         throw new Error(String(exhaustive));

@@ -12,6 +12,7 @@ describe("parseReliabilityArgs", () => {
         out: null,
         allowSpend: false,
         maxSpendUsd: null,
+        e2b: null,
       },
     });
   });
@@ -34,8 +35,22 @@ describe("parseReliabilityArgs", () => {
         out: "somewhere",
         allowSpend: true,
         maxSpendUsd: 1,
+        e2b: null,
       },
     });
+  });
+
+  it("runs on a real E2B machine only with spend consent, from the project template or another", () => {
+    const paid = ["--allow-spend", "--max-spend=0.5"];
+    expect(parseReliabilityArgs(["--e2b", ...paid])).toMatchObject({
+      ok: true,
+      value: { e2b: "nap-vite-react" },
+    });
+    expect(parseReliabilityArgs(["--e2b=nap-scratch", ...paid])).toMatchObject({
+      ok: true,
+      value: { e2b: "nap-scratch" },
+    });
+    expect(parseReliabilityArgs(["--e2b"]).ok).toBe(false);
   });
 
   it.each([
@@ -52,6 +67,8 @@ describe("parseReliabilityArgs", () => {
     ["--allow-spend"],
     ["--runs=2", "--runs=3"],
     ["--verbose"],
+    ["--e2b=", "--allow-spend", "--max-spend=1"],
+    ["--e2b=has space", "--allow-spend", "--max-spend=1"],
   ])("refuses %j", (...args) => {
     expect(parseReliabilityArgs(args).ok).toBe(false);
   });
