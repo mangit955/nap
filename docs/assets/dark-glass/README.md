@@ -38,7 +38,8 @@ Scratch, which keeps the Nap mark, so repository marks are shown on that route t
 
 The [settings page's API-key dialog](settings-key-dialog-after.png) opens with no `.dashboard-frame`
 above it. Its computed style there: background `--color-panel` at 72%, backdrop filter
-`blur(40px) saturate(2) brightness(0.55)`, and the lit rim, because the glass tokens are declared
+`blur(40px) saturate(2) brightness(0.55)`, and the rim (since replaced by T3 Code's hairlines, see
+[`../t3-borders-skeleton/`](../t3-borders-skeleton/README.md)), because the glass tokens are declared
 at the root as well as in each palette scope.
 
 ## The picker's close

@@ -1532,23 +1532,26 @@ body {
   --glass-filter: blur(40px) saturate(2) brightness(0.55);
   --glass-tint: color-mix(in srgb, var(--color-panel) 72%, transparent);
   /*
-   * The edges are T3 Code's, not Apple's: one even hairline, with no catch-light along the top.
-   * A lit top edge over a heavy blur read as a bright second border on every surface. Each rim is
-   * drawn inset, so it costs no layout, and its strength is the one T3 Code gives that kind of
-   * surface. Adapted from T3 Code (MIT — see apps/web/THIRD_PARTY_NOTICES.md).
+   * The edges are T3 Code's, not Apple's: an even hairline, with a faint line along the top only
+   * where T3 Code draws one (the composer and dialogs). Apple's catch-light over a heavy blur read
+   * as a bright second border on every surface. Each rim is drawn inset, so it costs no layout,
+   * and is mixed from white, as T3's are, rather than from our slightly grey ink; the menus' is
+   * mixed from T3's foreground. Adapted from T3 Code (MIT — see apps/web/THIRD_PARTY_NOTICES.md).
    */
-  /* Menus, popovers and toasts: T3's `dropdown-glass` border, the foreground at 10%. */
-  --glass-rim: inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 10%, transparent);
-  /*
-   * The composer: T3's composer outline, the foreground at 5%, with its 3% highlight along the top.
-   */
+  /* Menus, popovers and toasts: T3's `dropdown-glass` border, its foreground at 10%. */
+  --glass-rim: inset 0 0 0 1px color-mix(in srgb, #f1f3f7 10%, transparent);
+  /* The composer: T3's composer outline, white at 5%, with its 3% highlight along the top. */
   --composer-rim:
-    inset 0 1px 0 0 color-mix(in srgb, var(--color-ink) 3%, transparent),
-    inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 5%, transparent);
+    inset 0 1px 0 0 color-mix(in srgb, white 3%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, white 5%, transparent);
   /* A control floating over content: T3's glass button, at 60% of the border, so 5%. */
-  --float-rim: inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 5%, transparent);
-  /* Cards and dialogs: T3's `--border`, the foreground at 8%. */
-  --surface-rim: inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 8%, transparent);
+  --float-rim: inset 0 0 0 1px color-mix(in srgb, white 5%, transparent);
+  /* Cards: T3's `--border`, white at 8%. */
+  --surface-rim: inset 0 0 0 1px color-mix(in srgb, white 8%, transparent);
+  /* Dialogs: T3's `dialog-glass`, the cards' border with a 4% line along the top. */
+  --dialog-rim:
+    inset 0 1px 0 0 color-mix(in srgb, white 4%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, white 8%, transparent);
 }
 @property --dashboard-sidebar-open {
   syntax: "<number>";
@@ -1765,7 +1768,8 @@ body {
 /*
  * T3 Code's `dialog-glass` and `dialog-backdrop`: a modal is the page's surface under glass, not
  * an opaque card, so the work behind it stays faintly present; and the room behind is dimmed to
- * 64% and softened by 4px rather than blacked out. Its edge is the cards' hairline, as T3's is.
+ * 64% and softened by 4px rather than blacked out. Its edge is T3's: the cards' hairline with a
+ * faint line along the top.
  * Adapted from T3 Code (MIT — see apps/web/THIRD_PARTY_NOTICES.md).
  *
  * `::backdrop` reads custom properties from its dialog in current browsers; the fallback colour is
@@ -1776,7 +1780,7 @@ body {
   background: var(--glass-tint);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
-  box-shadow: var(--surface-rim), var(--shadow-raised);
+  box-shadow: var(--dialog-rim), var(--shadow-raised);
 }
 .dialog-glass::backdrop {
   -webkit-backdrop-filter: blur(4px);

@@ -22,7 +22,7 @@
   background: var(--glass-tint);
   color: var(--color-ink);
   font-size: 13px;
-  box-shadow: var(--surface-rim), var(--shadow-raised);
+  box-shadow: var(--dialog-rim), var(--shadow-raised);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
 }
