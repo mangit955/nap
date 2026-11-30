@@ -1,8 +1,7 @@
 # T3 Code's borders and skeleton
 
-Captured with `verify-nap` (fake model and sandbox, Chrome at 1440×900) at `af193920`. The rims
-were then mixed from white instead of the slightly grey ink, about 10% brighter, and dialogs gained
-T3's top line; the layout and the skeleton are unchanged since.
+Captured with `verify-nap` (fake model and sandbox, Chrome at 1440×900) at `988450fe`, with the
+final rims: each glass surface has a single T3 hairline and no ring from its shadow.
 
 - [`01-add-menu-icons.png`](01-add-menu-icons.png): the composer's add menu, with lucide's
   image-plus for Upload media (disabled: the fake model takes no media) and folder-git for
