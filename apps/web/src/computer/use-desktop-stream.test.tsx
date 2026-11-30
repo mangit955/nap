@@ -70,3 +70,18 @@ it.each([
   );
   await waitFor(() => expect(view.result.current.state).toEqual({ status: "error" }));
 });
+
+it("reuses credentials it already has when the pane is shown again, without asking the API", async () => {
+  const fetchJson = vi.fn<FetchJson>(async () => Response.json(credentials));
+  const view = renderHook(
+    ({ active }) => useDesktopStream({ sessionId: "s", sandboxId: "vm", active, fetchJson }),
+    { initialProps: { active: true } },
+  );
+  await waitFor(() => expect(view.result.current.state.status).toBe("ready"));
+  view.rerender({ active: false });
+  view.rerender({ active: true });
+  // Ready on the very render it is shown, so the pane never draws "Connecting…" for it.
+  expect(view.result.current.state).toEqual({ status: "ready", credentials });
+  await act(async () => {});
+  expect(fetchJson).toHaveBeenCalledOnce();
+});

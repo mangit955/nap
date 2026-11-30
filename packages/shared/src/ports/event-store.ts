@@ -50,10 +50,17 @@ export interface AppendOptions {
   readonly retryAfterSeq?: number;
 }
 
+export interface ReadOptions {
+  readonly limit?: number;
+}
+
 export interface EventStore {
   /** Persists the event and returns it with the assigned `seq`. */
   append(event: PendingEvent, options?: AppendOptions): Promise<StoredEvent>;
 
-  /** Events for a session with `seq` strictly greater than `afterSeq`, in order. */
-  readFrom(sessionId: string, afterSeq: number): Promise<StoredEvent[]>;
+  /**
+   * Events for a session with `seq` strictly greater than `afterSeq`, in order; at most `limit`
+   * of them when one is given, so a caller after one event does not read the whole tail.
+   */
+  readFrom(sessionId: string, afterSeq: number, options?: ReadOptions): Promise<StoredEvent[]>;
 }

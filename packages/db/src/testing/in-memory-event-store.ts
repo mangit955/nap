@@ -24,6 +24,7 @@ import type {
   AppendOptions,
   EventStore,
   PendingEvent,
+  ReadOptions,
   StoredEvent,
 } from "@nap/shared/ports/event-store";
 import type { EventTailReader, SessionCursors } from "../event-tail-reader.ts";
@@ -58,9 +59,16 @@ export class InMemoryEventStore implements EventStore, EventTailReader {
     return copy(stored);
   }
 
-  async readFrom(sessionId: string, afterSeq: number): Promise<StoredEvent[]> {
+  async readFrom(
+    sessionId: string,
+    afterSeq: number,
+    options: ReadOptions = {},
+  ): Promise<StoredEvent[]> {
     const events = this.#bySession.get(sessionId) ?? [];
-    return events.filter((event) => event.seq > afterSeq).map(copy);
+    return events
+      .filter((event) => event.seq > afterSeq)
+      .slice(0, options.limit)
+      .map(copy);
   }
 
   async headSeq(sessionId: string): Promise<number> {

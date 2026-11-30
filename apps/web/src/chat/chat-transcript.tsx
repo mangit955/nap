@@ -24,7 +24,6 @@ import { Check, Monitor } from "lucide-react";
 import { type ReactNode, use, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AppTestResult } from "../computer/app-test-cards.tsx";
 import { ComputerNavigation } from "../computer/navigation.tsx";
-import { ScreenshotCard } from "../computer/screenshot-card.tsx";
 import { turnFailureCopy } from "../errors/failure-copy.ts";
 import { AlertIcon, CopyIcon } from "../ui/icons.tsx";
 import { ShowcaseContext } from "../ui/showcase.ts";
@@ -387,8 +386,6 @@ function Item({
           }
         />
       );
-    case "computer-frame":
-      return <ScreenshotCard frame={item.frame} />;
     case "compaction":
       return (
         <CompactionRow

@@ -109,7 +109,7 @@ const TREATMENTS = [
   {
     type: "computer.screenshot",
     payload: { toolCallId: "screen", key: "computer/p/s/t/screen.jpg", width: 1024, height: 768 },
-    shows: /Computer screenshot available/,
+    shows: /Used computer/,
   },
   {
     type: "computer.status",

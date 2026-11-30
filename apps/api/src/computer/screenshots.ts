@@ -23,10 +23,9 @@ export function registerComputerScreenshotRoutes(
     if (!owned.ok) return c.json({ error: owned.error.message }, owned.error.status);
     const seq = SequenceSchema.safeParse(c.req.param("seq"));
     if (!seq.success) return c.json({ error: "Invalid screenshot sequence." }, 400);
-    const event = (await deps.events.readFrom(owned.value.sessionId, seq.data - 1)).find(
-      (event) => event.seq === seq.data,
-    );
-    if (event?.type !== "computer.screenshot") return c.json({ error: "No such screenshot." }, 404);
+    const [event] = await deps.events.readFrom(owned.value.sessionId, seq.data - 1, { limit: 1 });
+    if (event?.seq !== seq.data || event.type !== "computer.screenshot")
+      return c.json({ error: "No such screenshot." }, 404);
     const key = computerScreenshotKey({
       projectId: owned.value.projectId,
       sessionId: owned.value.sessionId,
@@ -42,7 +41,10 @@ export function registerComputerScreenshotRoutes(
       );
     return c.body(Uint8Array.from(result.value).buffer, 200, {
       "Content-Type": "image/jpeg",
-      "Cache-Control": "private, no-store",
+      // A screenshot is one immutable event's image, so its URL never names other bytes: a pane
+      // or chat remount reuses it instead of downloading it again and drawing blank first.
+      // Private, because it is a picture of somebody's app.
+      "Cache-Control": "private, max-age=31536000, immutable",
       "X-Content-Type-Options": "nosniff",
     });
   });

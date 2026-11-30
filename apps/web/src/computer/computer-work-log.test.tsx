@@ -1,5 +1,5 @@
 import type { NapEventOf } from "@nap/shared/events";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { ChatTranscript } from "../chat/chat-transcript.tsx";
 import { WorkEntryBody } from "../chat/tool-body.tsx";
@@ -47,19 +47,17 @@ it("seeks the same frame from the computer row and each action without exposing 
   expect(screen.queryByText(/private-value/)).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Clicked at (512, 384)" })).toBeInTheDocument();
 });
-it("opens a transcript screenshot card even when its call was outside the replay window", () => {
+it("draws a screenshot whose call was outside the replay window as a computer line, not a card", () => {
   const seek = vi.fn();
   render(
     <ComputerNavigation.Provider value={seek}>
       <ChatTranscript items={buildTranscript([frame])} />
     </ComputerNavigation.Provider>,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Open computer screenshot" }));
+  // The live screen is the Computer tab's; the chat never draws the image itself.
+  expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /Used computer/ }));
   expect(seek).toHaveBeenCalledWith(3);
-  expect(screen.getByRole("img", { name: "Computer screenshot" })).toHaveAttribute(
-    "crossorigin",
-    "use-credentials",
-  );
 });
 it("shows the desktop timer only while startup is pending", () => {
   vi.useFakeTimers();
@@ -75,6 +73,20 @@ it("shows the desktop timer only while startup is pending", () => {
     <WorkEntryBody entry={{ ...pending, desktop: { state: "ready", at: frame.createdAt } }} />,
   );
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  vi.useRealTimers();
+});
+it("says nothing about a desktop start that has not yet taken a second", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-10-24T00:00:10Z"));
+  const pending = {
+    ...entry,
+    status: "running" as const,
+    desktop: { state: "starting" as const, at: new Date(Date.now() - 400).toISOString() },
+  };
+  render(<WorkEntryBody entry={pending} />);
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  act(() => vi.advanceTimersByTime(1000));
+  expect(screen.getByRole("status")).toHaveTextContent(/Waiting for desktop to be ready/);
   vi.useRealTimers();
 });
 

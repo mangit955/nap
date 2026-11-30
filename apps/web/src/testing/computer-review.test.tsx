@@ -8,7 +8,7 @@ it("renders the real Computer pane and tab without authentication or a network t
   expect(screen.getByRole("application", { name: "Remote computer" })).toBeInTheDocument();
 });
 
-it("seeks the pane from the actual work log and screenshot card", () => {
+it("seeks the pane from the actual work log, which draws no screenshot card", () => {
   render(<ComputerReview />);
   fireEvent.change(screen.getByRole("combobox", { name: "Review state" }), {
     target: { value: "work log" },
@@ -17,5 +17,7 @@ it("seeks the pane from the actual work log and screenshot card", () => {
   expect(screen.getByRole("slider", { name: "Session timeline" })).toHaveValue("3");
   expect(screen.getByRole("button", { name: "Typed text" })).toBeInTheDocument();
   expect(screen.queryByText(/fixture-secret/)).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Open computer screenshot" })).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Open computer screenshot" }),
+  ).not.toBeInTheDocument();
 });

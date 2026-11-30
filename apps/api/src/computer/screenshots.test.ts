@@ -37,15 +37,15 @@ async function fixture(
       sessions: new InMemorySessionStore([{ sessionId, projectId: "project", userId: FAKE_OWNER }]),
     },
   });
-  return { app, objects };
+  return { app, objects, events };
 }
 const path = `/sessions/${sessionId}/computer/screenshots/1`;
-it("serves only the owner's JPEG with private non-cacheable headers", async () => {
+it("serves only the owner's JPEG, cached privately for good", async () => {
   const { app } = await fixture();
   const response = await app.request(path);
   expect(response.status).toBe(200);
   expect(response.headers.get("content-type")).toBe("image/jpeg");
-  expect(response.headers.get("cache-control")).toBe("private, no-store");
+  expect(response.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
   expect(response.headers.get("x-content-type-options")).toBe("nosniff");
   expect(new Uint8Array(await response.arrayBuffer())).toEqual(
     new Uint8Array([255, 216, 255, 217]),
@@ -75,4 +75,23 @@ it("keeps missing and unavailable storage distinct", async () => {
   expect((await app.request(path)).status).toBe(503);
   expect((await app.request(path.replace(/1$/, "0"))).status).toBe(400);
   expect((await app.request(path.replace(/1$/, "999"))).status).toBe(404);
+});
+it("reads exactly the one event its sequence names, never the rest of the log", async () => {
+  const { app, events } = await fixture();
+  for (let index = 0; index < 5; index++)
+    await events.append({
+      type: "agent.message",
+      sessionId,
+      turnId,
+      createdAt: "2026-10-24T00:00:01Z",
+      payload: { text: "later" },
+    });
+  const read = vi.spyOn(events, "readFrom");
+  expect((await app.request(path)).status).toBe(200);
+  expect(read).toHaveBeenCalledWith(sessionId, 0, { limit: 1 });
+  expect(await read.mock.results[0]?.value).toHaveLength(1);
+  // A sequence naming another kind of event is not a screenshot, whatever follows it.
+  const error = await app.request(path.replace(/1$/, "2"));
+  expect(error.status).toBe(404);
+  expect(error.headers.get("cache-control")).toBeNull();
 });

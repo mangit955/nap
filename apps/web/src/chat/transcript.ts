@@ -174,7 +174,6 @@ export type TranscriptItem =
       retryPlan?: PlanIntent | undefined;
     }
   | { kind: "computer-recording"; key: number; text: "Started recording" | "Stopped recording" }
-  | { kind: "computer-frame"; key: number; frame: NapEventOf<"computer.screenshot"> }
   | { kind: "files"; key: number; files: FileChange[] }
   | { kind: "preview"; key: number; url: string; port: number }
   /**
@@ -383,9 +382,12 @@ export function buildTranscript(
         });
         break;
       case "computer.screenshot": {
-        const step = stepsById.get(event.payload.toolCallId);
-        if (step) step.frame = event;
-        items.push({ kind: "computer-frame", key, frame: event });
+        // Attached to its call's line, never an item of its own: the live screen is the Computer
+        // tab's, and a row here would split the run the agent is in every time it looked.
+        const step =
+          stepsById.get(event.payload.toolCallId) ??
+          openOrphan(event, "computer", items, stepsById);
+        step.frame = event;
         break;
       }
       case "computer.status": {
