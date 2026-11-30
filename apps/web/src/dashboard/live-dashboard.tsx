@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { modelOptions } from "../chat/model-options.ts";
 import { useModels } from "../chat/use-models.ts";
@@ -30,14 +30,15 @@ export function LiveDashboard() {
   const [settingsRequest, setSettingsRequest] = useState(0);
   const details = useThreadDetails(`${user.id}:new-session`);
   // The card measures the content area, which decides whether it floats or pops over; the area
-  // is the frame's and outlives this page.
+  // is the frame's and outlives this page. Before paint, as when the area was this page's own
+  // ref: after it, a dashboard opened with the card inline paints it closed first.
   const measure = details.ref;
-  useEffect(() => {
+  useLayoutEffect(() => {
     measure(content);
     return () => measure(null);
   }, [measure, content]);
   const card = details.open ? details.presentation : undefined;
-  useEffect(() => {
+  useLayoutEffect(() => {
     setDetailsCard(card);
     return () => setDetailsCard(undefined);
   }, [card, setDetailsCard]);

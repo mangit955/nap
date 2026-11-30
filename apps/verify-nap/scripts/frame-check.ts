@@ -64,6 +64,10 @@ async function atProject(page: Page, projectId: string) {
   });
   // `aria-current` is drawn from `usePathname`, so this is the router having followed the address.
   await page.locator(`${rowFor(projectId)}[aria-current="page"]`).waitFor({ timeout: 30_000 });
+  // And the page beside the sidebar has moved too: the dashboard's composer is gone.
+  await page
+    .getByRole("textbox", { name: COMPOSER, exact: true })
+    .waitFor({ state: "detached", timeout: 30_000 });
 }
 
 async function atDashboard(page: Page) {
@@ -71,50 +75,62 @@ async function atDashboard(page: Page) {
   await page.getByRole("textbox", { name: COMPOSER, exact: true }).waitFor({ timeout: 30_000 });
 }
 
+/**
+ * The nodes a sidebar drawn again would replace: the frame's column, the rail inside it, the
+ * list's scroller and each shelf's header. Deeper than the column, so a remount of the list alone
+ * — which could be served from cache, with no read and no loading state — is still caught.
+ */
+const SIDEBAR_NODES =
+  '.dashboard-sidebar, .dashboard-sidebar > *, .dashboard-sidebar section[aria-label="Session list"], .dashboard-sidebar button[aria-expanded]';
+
 /** Marks the window and the sidebar's nodes, and starts recording the frame's loading states. */
 async function mark(page: Page) {
-  await page.evaluate((token) => {
-    const column = document.querySelector(".dashboard-sidebar");
-    if (column === null) throw new Error("no sidebar on the page");
-    const state = window as unknown as FrameState;
-    state.__frameCheck = token;
-    state.__frameLoads = [];
-    // The column is the frame's; the rail inside it is the sidebar's own.
-    for (const node of [column, ...column.children]) Object.assign(node, { __frameCheck: token });
-    if (state.__frameObserver !== undefined) return;
-    // The frame's own waits: the sign-in gate's, and the sidebar's list. The page beside the
-    // sidebar loading its own content is its business, not the frame's.
-    const counted = new WeakSet<Element>();
-    state.__frameObserver = new MutationObserver(() => {
-      for (const status of document.querySelectorAll(
-        'main[role="status"], .dashboard-sidebar [role="status"]',
-      )) {
-        if (counted.has(status)) continue;
-        counted.add(status);
-        const label = status.getAttribute("aria-label") ?? status.textContent?.trim() ?? "";
-        if (/^Loading|Getting your workspace ready/.test(label))
-          state.__frameLoads?.push({ label, at: location.pathname });
-      }
-    });
-    state.__frameObserver.observe(document.body, { childList: true, subtree: true });
-  }, MARK);
+  await page.evaluate(
+    ({ token, nodes }) => {
+      const column = document.querySelector(".dashboard-sidebar");
+      if (column === null) throw new Error("no sidebar on the page");
+      const state = window as unknown as FrameState;
+      state.__frameCheck = token;
+      state.__frameLoads = [];
+      for (const node of document.querySelectorAll(nodes))
+        Object.assign(node, { __frameCheck: token });
+      if (state.__frameObserver !== undefined) return;
+      // The frame's own waits: the sign-in gate's, and the sidebar's list. The page beside the
+      // sidebar loading its own content is its business, not the frame's.
+      const counted = new WeakSet<Element>();
+      state.__frameObserver = new MutationObserver(() => {
+        for (const status of document.querySelectorAll(
+          'main[role="status"], .dashboard-sidebar [role="status"]',
+        )) {
+          if (counted.has(status)) continue;
+          counted.add(status);
+          const label = status.getAttribute("aria-label") ?? status.textContent?.trim() ?? "";
+          if (/^Loading|Getting your workspace ready/.test(label))
+            state.__frameLoads?.push({ label, at: location.pathname });
+        }
+      });
+      state.__frameObserver.observe(document.body, { childList: true, subtree: true });
+    },
+    { token: MARK, nodes: SIDEBAR_NODES },
+  );
 }
 
 /** The same window, the same sidebar nodes, and no frame loading state since the last mark. */
 async function unchanged(page: Page, step: string) {
-  const state = await page.evaluate((token) => {
-    const column = document.querySelector(".dashboard-sidebar");
-    const own = window as unknown as FrameState;
-    return {
-      window: own.__frameCheck === token,
-      sidebar:
-        column !== null &&
-        [column, ...column.children].every(
-          (node) => (node as unknown as FrameState).__frameCheck === token,
-        ),
-      loads: own.__frameLoads ?? [],
-    };
-  }, MARK);
+  const state = await page.evaluate(
+    ({ token, nodes }) => {
+      const own = window as unknown as FrameState;
+      const drawn = [...document.querySelectorAll(nodes)];
+      return {
+        window: own.__frameCheck === token,
+        sidebar:
+          drawn.length > 2 &&
+          drawn.every((node) => (node as unknown as FrameState).__frameCheck === token),
+        loads: own.__frameLoads ?? [],
+      };
+    },
+    { token: MARK, nodes: SIDEBAR_NODES },
+  );
   const problems = [
     ...(state.window ? [] : ["the document was loaded again"]),
     ...(state.sidebar ? [] : ["the sidebar was drawn again (new nodes)"]),
@@ -209,6 +225,17 @@ async function check(page: Page, web: string) {
   await atDashboard(page);
   await page.locator(PROJECT_ROW).first().waitFor({ timeout: 30_000 });
   const [a, b] = await ensureTwoProjects(page, web);
+  // Each opened once before the walk, so neither is unread during it: opening an unread project
+  // writes a "seen" mark and reads the list back, and the walk excuses reads after a write — which
+  // would also excuse a read a rebuilt sidebar made in the same moment.
+  for (const id of [a, b]) {
+    await page.goto(`${web}/p/${encodeURIComponent(id)}`);
+    await hydrated(page);
+    await atProject(page, id);
+  }
+  await page.goto(`${web}/dashboard`);
+  await hydrated(page);
+  await atDashboard(page);
   // Started from a quiet list: a title still being written is read for every two seconds.
   await quiet(page);
 

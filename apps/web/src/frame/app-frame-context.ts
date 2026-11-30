@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef } from "react";
 import type { authClient } from "../auth/client.ts";
 
 /** Who is signed in, as the session check answered. */
@@ -38,13 +38,18 @@ export function useAppFrame(): AppFrameValue {
 }
 
 /**
- * Makes the sidebar's New session press this page's to answer while it is mounted. With nobody
- * holding it, the press goes to the dashboard. The latest `handler` is the one called, so a
- * caller can pass a fresh closure every render.
+ * Makes the sidebar's New session press this page's to answer while it is mounted. One caller
+ * today, the dashboard, whose reset needs its own state — the frame cannot reach the composer.
+ * With nobody holding it, the press goes to the dashboard. The latest `handler` is the one
+ * called, so a caller can pass a fresh closure every render.
  */
 export function useNewSessionPress(handler: () => void): void {
   const { claimNewSession } = useAppFrame();
   const latest = useRef(handler);
-  latest.current = handler;
+  // After the commit rather than during render, so a render React throws away leaves no handler
+  // (as `useCommands` does).
+  useLayoutEffect(() => {
+    latest.current = handler;
+  });
   useEffect(() => claimNewSession(() => latest.current()), [claimNewSession]);
 }
