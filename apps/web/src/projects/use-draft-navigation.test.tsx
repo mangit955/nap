@@ -128,18 +128,22 @@ it("starts the save for a link that navigates in the page, and does not hold it"
   expect(go).toHaveBeenCalledTimes(2);
 });
 
-it("reports a failed save behind a link that navigated in the page", async () => {
+it("reports a failed save behind a link that left the page, after the page has gone", async () => {
+  const write = pendingWrite();
   const onError = vi.fn();
-  render(
+  const view = render(
     <ClientLink
-      save={() => Promise.reject(new Error("Storage full"))}
+      save={() => write.promise.then(() => Promise.reject(new Error("Storage full")))}
       navigate={vi.fn()}
       onError={onError}
       go={vi.fn()}
     />,
   );
   fireEvent.click(screen.getByRole("link"));
-  await waitFor(() => expect(onError).toHaveBeenCalledOnce());
+  // A link to another route unmounts the composer before its save settles.
+  view.unmount();
+  await act(async () => write.resolve());
+  expect(onError).toHaveBeenCalledOnce();
 });
 
 it("reports a save that never settles instead of swallowing every later click", async () => {

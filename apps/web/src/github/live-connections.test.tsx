@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const replace = vi.fn();
@@ -21,9 +21,7 @@ vi.mock("../settings/connections-overview.tsx", () => ({
     return <p>Every connection</p>;
   },
 }));
-const { ConnectGitHub, LiveConnectionsOverview, LiveGitHubConnections } = await import(
-  "./live-connections.tsx"
-);
+const { LiveConnectionsOverview, LiveGitHubConnections } = await import("./live-connections.tsx");
 
 const draftId = "4f1c5a0e-9b5d-4a63-9f2a-3d6c1b2e8a70";
 beforeEach(() => {
@@ -52,19 +50,5 @@ describe("Connections pages", () => {
       `/settings/connections/github?github=error&draft=${draftId}`,
     );
     expect(overview).not.toHaveBeenCalled();
-  });
-
-  it("asks a guest to sign in before connecting repositories", () => {
-    render(<ConnectGitHub />);
-    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
-      "href",
-      "/sign-in?upgrade=1",
-    );
-    expect(screen.getByRole("heading", { level: 1, name: "Connect GitHub" })).toBeVisible();
-    expect(screen.getByRole("link", { name: "Back to workspace" })).toHaveAttribute(
-      "href",
-      "/dashboard",
-    );
-    expect(screen.getByText(/guest projects stay behind with the guest session/i)).toBeVisible();
   });
 });

@@ -970,3 +970,30 @@ it("shows a refusal that lands while a strict composer waits on it", async () =>
   await waitFor(() => expect(box).toHaveValue(draft.text));
   expect(box).toBeEnabled();
 });
+
+it("says on return that a save failed behind a link that had already left the dashboard", async () => {
+  vi.stubGlobal("indexedDB", new IDBFactory());
+  const ownerId = crypto.randomUUID();
+  // The hook reports a failed save after an in-app link has already unmounted the composer.
+  let reportFailure = () => {};
+  vi.spyOn(draftNavigation, "useDraftNavigation").mockImplementation((_save, onError) => {
+    reportFailure = onError;
+  });
+  const props = { ownerId, models: [], modelsLoading: false, onAddKey: vi.fn() };
+  const left = render(<NewSessionComposer {...props} />);
+  await waitFor(() =>
+    expect(screen.getByRole("textbox", { name: "Describe the app you want" })).toBeEnabled(),
+  );
+  left.unmount();
+  act(() => reportFailure());
+
+  const back = render(<NewSessionComposer {...props} />);
+  expect(await screen.findByText(/could not be saved before you left/)).toBeVisible();
+  back.unmount();
+  // Said once: the composer after that one has nothing new to report.
+  render(<NewSessionComposer {...props} />);
+  await waitFor(() =>
+    expect(screen.getByRole("textbox", { name: "Describe the app you want" })).toBeEnabled(),
+  );
+  expect(screen.queryByText(/could not be saved before you left/)).toBeNull();
+});

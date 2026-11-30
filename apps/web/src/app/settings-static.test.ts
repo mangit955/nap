@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { PLACES } from "../settings/settings-places.ts";
 
 /**
  * The settings pages are prerendered, so a click into settings is served from a static file and
@@ -26,8 +27,11 @@ function files(dir: string): string[] {
 }
 
 describe("settings routes", () => {
-  it("have a page for each settings entry", () => {
-    expect(files(SETTINGS).filter((file) => file.endsWith("page.tsx")).length).toBeGreaterThan(3);
+  it("each have a place in the settings frame's rail and breadcrumb", () => {
+    const routes = files(SETTINGS)
+      .filter((file) => file.endsWith("page.tsx"))
+      .map((file) => `/settings/${relative(SETTINGS, dirname(file))}`);
+    expect(routes.sort()).toEqual(Object.keys(PLACES).sort());
   });
 
   it.each(files(SETTINGS).map((file) => [relative(SETTINGS, file), file]))(

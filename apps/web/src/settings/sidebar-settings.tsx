@@ -20,16 +20,6 @@ import { FOCUS, Section } from "./settings-ui.tsx";
 /** What "after days" starts at when somebody turns it on. */
 const DEFAULT_DAYS = 7;
 
-/** Settings → Sidebar. The settings frame draws the rail and checks for a session. */
-export function SidebarSettingsPage() {
-  return (
-    <>
-      <h1 className="text-xl font-medium tracking-tight text-ink">Sidebar</h1>
-      <SidebarSettings />
-    </>
-  );
-}
-
 export function SidebarSettings({
   fetchJson = credentialedFetch,
   baseUrl = GITHUB_API_URL,

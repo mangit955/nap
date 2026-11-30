@@ -30,6 +30,15 @@ import {
 } from "../workspace/workspace-entry.ts";
 import { DashboardHero } from "./dashboard-hero.tsx";
 
+const SAVE_FAILED =
+  "Could not save your draft. Keep this page open and free browser storage before leaving.";
+
+/**
+ * Owners whose draft save failed behind a link that had already left the dashboard. The composer
+ * that reported it is gone by then, so the next one to mount says it instead.
+ */
+const unsavedOnLeaving = new Set<string>();
+
 export function NewSessionComposer({
   ownerId,
   models,
@@ -105,6 +114,8 @@ export function NewSessionComposer({
         }
         const failure = takeStartFailure(ownerId);
         if (failure !== undefined) setError(failure);
+        if (unsavedOnLeaving.delete(ownerId))
+          setError("Your last changes could not be saved before you left. Free browser storage.");
         id = params.get("draft") ?? sessionStorage.getItem(pointer);
         const saved = id ? await store.current.load(ownerId, id) : null;
         if (cancelled) return;
@@ -176,6 +187,8 @@ export function NewSessionComposer({
       const saved = pending
         .then(() => {
           sessionStorage.setItem(pointer, value.id);
+          // Saved since: a failure recorded on an earlier way out no longer stands.
+          unsavedOnLeaving.delete(value.ownerId);
           if (state.tail === saved) state.blank = isBlankDraft(value);
         })
         .finally(() => {
@@ -190,11 +203,7 @@ export function NewSessionComposer({
     const value = snapshot();
     if (!value || sending.current) return;
     const timer = setTimeout(() => {
-      void persist(value).catch(() =>
-        setError(
-          "Could not save your draft. Keep this page open and free browser storage before leaving.",
-        ),
-      );
+      void persist(value).catch(() => setError(SAVE_FAILED));
     }, 300);
     return () => clearTimeout(timer);
   }, [snapshot, persist]);
@@ -212,10 +221,11 @@ export function NewSessionComposer({
           return persist(value);
         }
       : undefined,
-    () =>
-      setError(
-        "Could not save your draft. Keep this page open and free browser storage before leaving.",
-      ),
+    () => {
+      // Recorded as well as shown: after a link to another route this composer is already gone.
+      unsavedOnLeaving.add(ownerId);
+      setError(SAVE_FAILED);
+    },
   );
 
   const closePicker = useCallback(() => {

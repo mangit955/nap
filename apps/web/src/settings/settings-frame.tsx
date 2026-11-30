@@ -6,52 +6,17 @@
  * is a client-side transition that redraws only the page beneath the header — the rail, its
  * search and the breadcrumb keep their elements, and the session is not asked for again.
  *
- * The shell's highlight and breadcrumb are worked out here from the address rather than passed
- * up by each page, because a page cannot hand props to the layout above it.
+ * The shell's highlight and breadcrumb are worked out here from the address (`PLACES`) rather
+ * than passed up by each page, because a page cannot hand props to the layout above it.
  */
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect } from "react";
-import { z } from "zod";
 import { authClient } from "../auth/client.ts";
-import { ConnectGitHub } from "../github/live-connections.tsx";
-import { type Crumb, SettingsShell } from "./settings-shell.tsx";
-
-type Place = {
-  activePage: "connections" | "archived" | "sidebar";
-  nested?: boolean;
-  crumbs: (draft: string) => Crumb[];
-};
-
-const SETTINGS: Crumb = { label: "Settings" };
-const PLACES: Record<string, Place> = {
-  "/settings/connections": {
-    activePage: "connections",
-    crumbs: () => [SETTINGS, { label: "Connections" }],
-  },
-  "/settings/connections/github": {
-    activePage: "connections",
-    nested: true,
-    crumbs: (draft) => [
-      SETTINGS,
-      { label: "Connections", href: `/settings/connections${draft}` },
-      { label: "GitHub" },
-    ],
-  },
-  "/settings/archived": {
-    activePage: "archived",
-    crumbs: () => [SETTINGS, { label: "Archived sessions" }],
-  },
-  "/settings/sidebar": {
-    activePage: "sidebar",
-    crumbs: () => [SETTINGS, { label: "Sidebar" }],
-  },
-};
-
-/** The composer draft settings was opened from, so every way back returns to it. */
-export function useSettingsDraft(): string | undefined {
-  return z.uuid().safeParse(useSearchParams().get("draft")).data;
-}
+import { ConnectGitHub } from "../github/connect-github.tsx";
+import { useSettingsDraft } from "./settings-draft.ts";
+import { PLACES, SETTINGS } from "./settings-places.ts";
+import { SettingsShell } from "./settings-shell.tsx";
 
 export function SettingsFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -62,12 +27,11 @@ export function SettingsFrame({ children }: { children: ReactNode }) {
     if (!isPending && !session) router.replace("/sign-in");
   }, [isPending, session, router]);
 
-  // Connections belong to a permanent account. A guest is told why in place of the whole page,
-  // and nothing beneath asks the API about installations it cannot have.
-  if (session?.user.isAnonymous && pathname.startsWith("/settings/connections"))
-    return <ConnectGitHub />;
-
   const place = PLACES[pathname];
+  // In place of the whole page, so nothing beneath asks the API about installations a guest
+  // cannot have.
+  if (session?.user.isAnonymous && place?.memberOnly) return <ConnectGitHub />;
+
   const draft = draftId ? `?draft=${draftId}` : "";
   return (
     <SettingsShell
