@@ -20,6 +20,11 @@ const useProjects = vi.fn();
 const signOut = vi.fn();
 
 const prefetch = vi.fn();
+// The composer lists repositories as it mounts, through the real fetcher unless a test passes its
+// own; answered here so no test reaches the network.
+vi.mock("../api/credentialed-fetch.ts", () => ({
+  credentialedFetch: async () => Response.json({ configured: true, installations: [] }),
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, replace, refresh: vi.fn(), prefetch }),
   // Read only by `EntryProbe`, which stands where the workspace's way in would.

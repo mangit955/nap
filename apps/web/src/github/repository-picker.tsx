@@ -8,6 +8,8 @@ import { ArrowLeftIcon } from "../ui/icons.tsx";
 import { type RepositoryChoice, useRepositoryList } from "./repository-list.ts";
 import { GITHUB_API_URL } from "./request.ts";
 
+const choiceKey = (choice: RepositoryChoice) => `${choice.installationId}/${choice.repository.id}`;
+
 export function RepositoryPicker({
   ownerId,
   onSelect,
@@ -29,7 +31,10 @@ export function RepositoryPicker({
   const { list, retry } = useRepositoryList(fetchJson, ownerId, baseUrl);
   const state = list ?? { kind: "loading" as const };
   const [query, setQuery] = useState("");
-  const [highlight, setHighlight] = useState(0);
+  // The highlighted repository by identity, not position: a background refresh can insert rows
+  // above it, and Enter must still pick the row the person sees highlighted. Undefined means the
+  // first row; a highlighted repository the refresh removed leaves nothing for Enter to pick.
+  const [highlight, setHighlight] = useState<string>();
   const root = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
@@ -49,7 +54,12 @@ export function RepositoryPicker({
           item.repository.fullName.toLowerCase().includes(query.trim().toLowerCase()),
         )
       : [];
-  const current = choices.length ? Math.min(highlight, choices.length - 1) : -1;
+  const current =
+    highlight === undefined
+      ? choices.length
+        ? 0
+        : -1
+      : choices.findIndex((choice) => choiceKey(choice) === highlight);
   return (
     // biome-ignore lint/a11y/useSemanticElements: a popover, not a form section; a fieldset brings its own border and form semantics
     <div
@@ -87,7 +97,7 @@ export function RepositoryPicker({
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
-            setHighlight(0);
+            setHighlight(undefined);
           }}
           onKeyDown={(event) => {
             // Tab leaves the list rather than moving through it — except forward for a guest, whose
@@ -98,7 +108,8 @@ export function RepositoryPicker({
               const next = choices.length
                 ? (current + (event.key === "ArrowDown" ? 1 : -1) + choices.length) % choices.length
                 : 0;
-              setHighlight(next);
+              const choice = choices[next];
+              if (choice) setHighlight(choiceKey(choice));
               document.getElementById(`${listId}-${next}`)?.scrollIntoView?.({ block: "nearest" });
             }
             if (event.key === "Enter") {
@@ -120,7 +131,7 @@ export function RepositoryPicker({
         >
           {choices.map((choice, index) => (
             <button
-              key={`${choice.installationId}-${choice.repository.id}`}
+              key={choiceKey(choice)}
               id={`${listId}-${index}`}
               type="button"
               role="option"
@@ -132,7 +143,7 @@ export function RepositoryPicker({
               }
               title={`${choice.repository.fullName}${choice.repository.private ? " · Private" : ""}`}
               data-highlighted={current === index}
-              onMouseEnter={() => setHighlight(index)}
+              onMouseEnter={() => setHighlight(choiceKey(choice))}
               onClick={() => onSelect(choice)}
               className="repository-option"
             >

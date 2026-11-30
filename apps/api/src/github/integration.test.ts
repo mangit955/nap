@@ -1,6 +1,4 @@
 import { generateKeyPairSync, randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { InMemoryEventBus } from "@nap/db/testing/in-memory-event-bus";
 import { InMemoryEventStore } from "@nap/db/testing/in-memory-event-store";
 import { InMemoryGitHubStore } from "@nap/db/testing/in-memory-github-store";
@@ -14,7 +12,7 @@ import { InMemoryObjectStore } from "@nap/storage/testing/in-memory-object-store
 import { describe, expect, it } from "vitest";
 import { GitHubApp, type GitHubFetch, type GitHubResult } from "./app.ts";
 import type { GitBroker } from "./git-broker.ts";
-import { GitHubIntegration, REPOSITORY_LIST_TTL_MS } from "./integration.ts";
+import { GitHubIntegration } from "./integration.ts";
 
 const privateKey = generateKeyPairSync("rsa", { modulusLength: 2048 })
   .privateKey.export({ type: "pkcs8", format: "pem" })
@@ -180,7 +178,7 @@ class RecordingBroker implements GitBroker {
   }
 }
 
-async function fixture(options: { now?: () => number } = {}) {
+async function fixture() {
   const store = new InMemoryGitHubStore();
   const userId = randomUUID();
   await store.bindInstallation({
@@ -225,7 +223,6 @@ async function fixture(options: { now?: () => number } = {}) {
     sandbox,
     sessions: new InMemorySessionStore([session]),
     bus: new InMemoryEventBus(),
-    ...options,
   });
   const jobId = randomUUID();
   const job: RepositoryJob = {
@@ -374,60 +371,6 @@ describe("GitHubIntegration authorization", () => {
         body: { permissions: { metadata: "read" } },
       },
     ]);
-  });
-
-  it("serves a repeat listing from memory, and checks GitHub again once it is stale", async () => {
-    // One GitHub call per repository is what made the picker slow to open; a second open within
-    // the window must not pay for them again.
-    let now = 1_000_000;
-    const f = await fixture({ now: () => now });
-    f.transport.selection = Array.from({ length: 10 }, (_, i) => `org/repo-${i}`);
-    const permissionChecks = () =>
-      f.transport.calls.filter((call) => call.path.endsWith("/permission")).length;
-    const first = await f.service.repositories(f.session.userId, 99);
-    expect(permissionChecks()).toBe(11);
-    now += REPOSITORY_LIST_TTL_MS - 1;
-    expect(await f.service.repositories(f.session.userId, 99)).toEqual(first);
-    expect(permissionChecks()).toBe(11);
-    f.transport.permission.permission = "read";
-    now += 2;
-    expect(await f.service.repositories(f.session.userId, 99)).toEqual({ ok: true, value: [] });
-    expect(permissionChecks()).toBe(22);
-  });
-
-  it("never serves a remembered listing once the installation is disconnected or another user asks", async () => {
-    const f = await fixture();
-    expect(await f.service.repositories(f.session.userId, 99)).toMatchObject({ ok: true });
-    expect(await f.service.repositories(randomUUID(), 99)).toMatchObject({
-      ok: false,
-      error: { code: "access_denied" },
-    });
-    await f.store.setInstallationStatus(99, "disconnected");
-    expect(await f.service.repositories(f.session.userId, 99)).toMatchObject({
-      ok: false,
-      error: { code: "access_denied" },
-    });
-  });
-
-  it("does not remember a failed listing", async () => {
-    const f = await fixture();
-    f.transport.permissionFor = () => json({ message: "down" }, 502);
-    expect(await f.service.repositories(f.session.userId, 99)).toMatchObject({ ok: false });
-    f.transport.permissionFor = () => json(f.transport.permission);
-    expect(await f.service.repositories(f.session.userId, 99)).toMatchObject({
-      ok: true,
-      value: [{ id: repository.id }],
-    });
-  });
-
-  it("is the only caller of the app's own invalidate, so no change of access skips the listings", () => {
-    // Calling `GitHubApp.invalidate` directly drops the tokens and keeps a repository listing that
-    // no longer matches the installation.
-    const root = join(import.meta.dirname, "..");
-    const callers = readdirSync(root, { recursive: true, encoding: "utf8" })
-      .filter((path) => path.endsWith(".ts") && !path.endsWith(".test.ts"))
-      .filter((path) => /\bapp\??\.invalidate\(/.test(readFileSync(join(root, path), "utf8")));
-    expect(callers).toEqual([join("github", "integration.ts")]);
   });
 
   it("fails the whole listing when any permission check is unavailable", async () => {

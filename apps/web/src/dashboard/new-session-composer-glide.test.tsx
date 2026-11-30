@@ -11,6 +11,11 @@ import { NewSessionComposer } from "./new-session-composer.tsx";
  */
 
 const push = vi.fn();
+// The composer lists repositories as it mounts, through the real fetcher unless a test passes its
+// own; answered here so no test reaches the network.
+vi.mock("../api/credentialed-fetch.ts", () => ({
+  credentialedFetch: async () => Response.json({ configured: true, installations: [] }),
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, replace: vi.fn() }),
   usePathname: () => "/dashboard",

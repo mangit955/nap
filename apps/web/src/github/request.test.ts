@@ -13,7 +13,7 @@ describe("githubRequest", () => {
       "/x",
       Body,
     );
-    expect(result).toEqual({ ok: false, error: "Sign in.", code: SIGN_IN_REQUIRED });
+    expect(result).toEqual({ ok: false, error: "Sign in.", code: SIGN_IN_REQUIRED, status: 403 });
   });
 
   it("falls back to its own sentence when the refusal is not an error body", async () => {
@@ -21,6 +21,7 @@ describe("githubRequest", () => {
     expect(result).toEqual({
       ok: false,
       error: "GitHub could not complete that request. Try again.",
+      status: 403,
     });
   });
 

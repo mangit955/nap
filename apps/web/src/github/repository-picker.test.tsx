@@ -1,8 +1,7 @@
 import { SIGN_IN_REQUIRED } from "@nap/shared/api-error";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
-  forgetRepositoryLists,
   loadRepositoryList,
   rememberedRepositoryList,
   warmRepositoryList,
@@ -23,8 +22,6 @@ const repositories = [
   { id: 11, fullName: "example/storefront", defaultBranch: "main", private: true },
   { id: 12, fullName: "river/docs", defaultBranch: "main", private: false },
 ];
-
-afterEach(forgetRepositoryLists);
 
 describe("repository autocomplete", () => {
   it("lists authorized repositories from every installation and selects with the keyboard", async () => {
@@ -88,6 +85,75 @@ describe("repository autocomplete", () => {
     expect(screen.queryByText("Loading repositories…")).toBeNull();
     await screen.findByRole("option", { name: "river/docs" });
     expect(fetchJson).toHaveBeenCalledTimes(4);
+  });
+
+  it("keeps the highlight on the same repository when a refresh adds rows above it", async () => {
+    let listed = repositories;
+    let answer: (() => void) | undefined;
+    const fetchJson = vi.fn(async (url: string) => {
+      if (url.endsWith("/connections"))
+        return Response.json({ configured: true, installations: [installation] });
+      if (listed !== repositories) await new Promise<void>((resolve) => (answer = resolve));
+      return Response.json({ repositories: listed });
+    });
+    await loadRepositoryList(fetchJson, OWNER, "");
+    const onSelect = vi.fn();
+    listed = [
+      { id: 10, fullName: "example/api", defaultBranch: "main", private: true },
+      ...repositories,
+    ];
+    render(
+      <RepositoryPicker
+        ownerId={OWNER}
+        fetchJson={fetchJson}
+        baseUrl=""
+        onSelect={onSelect}
+        onClose={vi.fn()}
+        onConnect={vi.fn()}
+      />,
+    );
+    const input = screen.getByRole("combobox");
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(screen.getByRole("option", { name: "river/docs" })).toHaveAttribute(
+      "data-highlighted",
+      "true",
+    );
+    await waitFor(() => expect(answer).toBeDefined());
+    answer?.();
+    await screen.findByRole("option", { name: "example/api" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onSelect).toHaveBeenCalledWith({ installationId: 1, repository: repositories[1] });
+  });
+
+  it("keeps the rows it had through a passing failure, and drops them on a refusal", async () => {
+    let connections = 200;
+    let listing = 200;
+    const fetchJson = vi.fn(async (url: string) =>
+      url.endsWith("/connections")
+        ? Response.json(
+            connections === 200
+              ? { configured: true, installations: [installation] }
+              : { error: "The server is busy." },
+            { status: connections },
+          )
+        : Response.json(listing === 200 ? { repositories } : { error: "Not now." }, {
+            status: listing,
+          }),
+    );
+    const rows = async () => {
+      const list = await loadRepositoryList(fetchJson, OWNER, "");
+      return list.kind === "loaded"
+        ? { ids: list.choices.map((choice) => choice.repository.id), errors: list.errors.length }
+        : list.kind;
+    };
+    expect(await rows()).toEqual({ ids: [11, 12], errors: 0 });
+    connections = 503;
+    expect(await rows()).toEqual({ ids: [11, 12], errors: 1 });
+    connections = 200;
+    listing = 503;
+    expect(await rows()).toEqual({ ids: [11, 12], errors: 1 });
+    listing = 403;
+    expect(await rows()).toEqual({ ids: [], errors: 1 });
   });
 
   it("keeps each user's list to that user", async () => {
@@ -222,6 +288,35 @@ describe("repository autocomplete", () => {
     const loading = loadRepositoryList(fetchJson, OWNER, "");
     await waitFor(() => expect(asked).toHaveLength(2));
     for (const answer of answers) answer();
+    expect(await loading).toMatchObject({ kind: "loaded", errors: [] });
+  });
+
+  it("lists at most three installations at a time, so GitHub sees no burst", async () => {
+    const asked: string[] = [];
+    const answers: (() => void)[] = [];
+    const fetchJson = vi.fn(async (url: string) => {
+      if (url.endsWith("/connections"))
+        return Response.json({
+          configured: true,
+          installations: [1, 2, 3, 4, 5].map((installationId) => ({
+            ...installation,
+            installationId,
+          })),
+        });
+      asked.push(url);
+      await new Promise<void>((resolve) => answers.push(resolve));
+      return Response.json({ repositories: [] });
+    });
+    const loading = loadRepositoryList(fetchJson, OWNER, "");
+    await waitFor(() => expect(asked).toHaveLength(3));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(asked).toHaveLength(3);
+    answers.shift()?.();
+    await waitFor(() => expect(asked).toHaveLength(4));
+    while (asked.length < 5 || answers.length) {
+      answers.shift()?.();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
     expect(await loading).toMatchObject({ kind: "loaded", errors: [] });
   });
 

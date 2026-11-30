@@ -42,7 +42,27 @@ export function forgetRepositoryLists(): void {
   remembered.clear();
 }
 
-async function fetchList(fetchJson: FetchJson, baseUrl: string): Promise<RepositoryList> {
+/**
+ * A failure that says nothing about access — no answer, or the server or GitHub unavailable — as
+ * against a refusal, which means the rows are gone.
+ */
+/** Installations listed at once; each listing already checks several repositories at once. */
+const INSTALLATION_CONCURRENCY = 3;
+
+const passing = (failure: { status?: number | undefined }) =>
+  failure.status === undefined || failure.status >= 500;
+
+/**
+ * The list as the server gives it now. Where a passing failure leaves part of it unknown, the rows
+ * `previous` had for that part stay, beside the error, so a blip does not empty a list that was
+ * on screen a moment ago.
+ */
+async function fetchList(
+  fetchJson: FetchJson,
+  baseUrl: string,
+  previous: RepositoryList | undefined,
+): Promise<RepositoryList> {
+  const kept = previous?.kind === "loaded" ? previous.choices : [];
   const connection = await githubRequest(
     fetchJson,
     `${baseUrl}/github/connections`,
@@ -51,20 +71,39 @@ async function fetchList(fetchJson: FetchJson, baseUrl: string): Promise<Reposit
   if (!connection.ok)
     return connection.code === SIGN_IN_REQUIRED
       ? { kind: "guest" }
-      : { kind: "loaded", choices: [], errors: [connection.error] };
+      : {
+          kind: "loaded",
+          choices: passing(connection) ? kept : [],
+          errors: [connection.error],
+        };
   const installations = connection.value.installations.filter((item) => item.status === "active");
   if (!installations.length) return { kind: "disconnected" };
   // The installation endpoint traverses GitHub pagination and checks the connected user's write
-  // permission. Read every installation, including ones without any imported projects, all at once.
-  const results = await Promise.all(
-    installations.map(async (installation) => ({
-      installation,
-      result: await githubRequest(
-        fetchJson,
-        `${baseUrl}/github/installations/${installation.installationId}/repositories`,
-        GitHubRepositoriesSchema,
-      ),
-    })),
+  // permission. Read every installation, including ones without any imported projects, a few at a
+  // time: each listing already runs several permission checks at once, and GitHub throttles a
+  // burst of concurrent requests.
+  const results: {
+    installation: (typeof installations)[number];
+    result: Awaited<ReturnType<typeof githubRequest<{ repositories: GitHubRepository[] }>>>;
+  }[] = [];
+  let next = 0;
+  const worker = async () => {
+    for (
+      let installation = installations[next++];
+      installation;
+      installation = installations[next++]
+    )
+      results.push({
+        installation,
+        result: await githubRequest(
+          fetchJson,
+          `${baseUrl}/github/installations/${installation.installationId}/repositories`,
+          GitHubRepositoriesSchema,
+        ),
+      });
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(INSTALLATION_CONCURRENCY, installations.length) }, worker),
   );
   const choices: RepositoryChoice[] = [];
   const errors: string[] = [];
@@ -76,7 +115,13 @@ async function fetchList(fetchJson: FetchJson, baseUrl: string): Promise<Reposit
           repository,
         })),
       );
-    else errors.push(`${installation.accountLogin}: ${result.error}`);
+    else {
+      errors.push(`${installation.accountLogin}: ${result.error}`);
+      if (passing(result))
+        choices.push(
+          ...kept.filter((choice) => choice.installationId === installation.installationId),
+        );
+    }
   }
   choices.sort((a, b) => a.repository.fullName.localeCompare(b.repository.fullName));
   return { kind: "loaded", choices, errors };
@@ -93,7 +138,7 @@ export function loadRepositoryList(
 ): Promise<RepositoryList> {
   const found = entry(keyOf(ownerId, baseUrl));
   if (found.pending !== undefined) return found.pending;
-  const pending = fetchList(fetchJson, baseUrl).then(
+  const pending = fetchList(fetchJson, baseUrl, found.list).then(
     (list) => {
       found.list = list;
       found.pending = undefined;

@@ -10,6 +10,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach, beforeEach, vi } from "vitest";
 import { forgetAccount } from "../account/account-cache.ts";
+import { forgetRepositoryLists } from "../github/repository-list.ts";
 import { forgetAllLogs } from "../hooks/remembered-logs.ts";
 import { forgetKnownProjects } from "../projects/known-projects.ts";
 import { FakeSocket } from "./fake-socket.ts";
@@ -24,6 +25,8 @@ afterEach(forgetAllLogs);
 // The same for the account's models and key, and the project records a session list put in.
 afterEach(forgetAccount);
 afterEach(forgetKnownProjects);
+// And the repository picker's remembered lists, so one test's repositories never open another's.
+afterEach(forgetRepositoryLists);
 
 // jsdom has a real `WebSocket`, and a component that opens one by itself — the tab's session list
 // notices, which every sidebar subscribes to — would otherwise dial whatever is listening on the
