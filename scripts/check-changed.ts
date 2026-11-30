@@ -241,9 +241,10 @@ export function planChecks(input: PlanInput): Plan {
     // `...pkg` is turbo's "this package and everything that depends on it", read from the same
     // package.json graph `bun run typecheck` walks. The root pass is ~2 s and imports from most
     // packages, so it runs whenever anything is typechecked at all.
-    // turbo hashes only each package's own files, so a cached pass would replay after a change
-    // to a root config such as tsconfig.base.json; --force reruns every package.
-    const filters = global ? ["--force"] : packages.map((name) => `--filter=...${name}`);
+    // A repo-wide change runs every package unfiltered. Turbo's cache stays trustworthy there:
+    // the root configs packages extend are in turbo.json's globalDependencies, and the lockfile
+    // and turbo.json are hashed already, so a package whose inputs did not change replays.
+    const filters = global ? [] : packages.map((name) => `--filter=...${name}`);
     const turbo =
       global || packages.length > 0 ? [["bunx", "turbo", "run", "typecheck", ...filters]] : [];
     steps.push({ name: "typecheck", commands: [...turbo, ["bunx", "tsc", "--noEmit"]] });
