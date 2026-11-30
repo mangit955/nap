@@ -172,16 +172,20 @@ bun run computer:reliability --e2b --allow-spend --max-spend=0.05 --runs=2      
 bun run computer:reliability --e2b=nap-perf-scratch --allow-spend --max-spend=0.05 --runs=2   # after
 ```
 
-Before ran this runtime's base against the published template (`DESKTOP_BUILD` `a89efce5…`);
-after ran the change against a scratch template built from its desktop sources under another
-alias (`a0a86366…`, E2B build `b3e63915`). Medians, read from each run's events by
+The `--e2b` flag and the timing summary came in with this change, so the before run used them
+with nothing else changed: the runtime, agent and driver were `main` at `70fd5246`, against the
+published template (`DESKTOP_BUILD` `a89efce5…`). That cannot be rerun from today's `main`, whose
+runtime drives a newer desktop build and refuses the old template as `outdated`. The after run
+used the change against a scratch template built from its desktop sources under another alias
+(`a0a86366…`, E2B build `b3e63915`). The spend cap counts model spend only, which the scripted
+model has none of; E2B billed under four minutes of machine time a side. Medians, read from each run's events by
 `computer-reliability-timing.ts`:
 
 | From the events | Before | After |
 |---|---|---|
 | The test turn, `turn.started` to its end | 9.1 s | 5.3 s |
 | A run's first computer call, call to result | 2.2 s | 1.2 s |
-| Every later call, pooled (the verdict call included) | 3.3 s | 2.1 s |
+| Every later call, pooled: an annotated click, then an annotation-only verdict | 3.3 s | 2.1 s |
 | The whole test, `test.started` to `test.completed` | 26.8 s | 22.3 s |
 | `test.started` to the recording starting: preview check, desktop start, encoder warm-up | 15.3 s | 15.0 s |
 
