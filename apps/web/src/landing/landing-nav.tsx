@@ -9,7 +9,7 @@
  * are the right answer either way.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NapMark } from "../brand/nap-mark.tsx";
 import { REPO_URL } from "./github-button.tsx";
 import type { AuthState } from "./landing.tsx";
@@ -25,12 +25,37 @@ const LINKS = [
 
 export function LandingNav({ auth }: { auth: AuthState }) {
   const [scrolled, setScrolled] = useState(false);
+  const menu = useRef<HTMLDetailsElement>(null);
+  const toggle = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const update = () => setScrolled(window.scrollY > SCROLLED_AT);
     update();
     window.addEventListener("scroll", update, { passive: true });
     return () => window.removeEventListener("scroll", update);
+  }, []);
+
+  // A `<details>` opens and closes from its summary alone; a phone menu is also expected to go
+  // away on Escape and on a tap anywhere else. Escape puts focus back on the toggle, so a keyboard
+  // reader is not left on a link that has just been hidden.
+  useEffect(() => {
+    const closeOutside = (event: PointerEvent) => {
+      const details = menu.current;
+      if (details?.open && event.target instanceof Node && !details.contains(event.target)) {
+        details.open = false;
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || !menu.current?.open) return;
+      menu.current.open = false;
+      toggle.current?.focus();
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
   }, []);
 
   return (
@@ -57,8 +82,11 @@ export function LandingNav({ auth }: { auth: AuthState }) {
         </nav>
 
         <div className="flex items-center gap-2">
-          <details className="group lg:hidden">
-            <summary className="lp-button lp-button-ghost lp-menu-toggle cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+          <details ref={menu} className="group lg:hidden">
+            <summary
+              ref={toggle}
+              className="lp-button lp-button-ghost lp-menu-toggle cursor-pointer list-none [&::-webkit-details-marker]:hidden"
+            >
               <span className="sr-only">Menu</span>
               <svg
                 aria-hidden="true"
