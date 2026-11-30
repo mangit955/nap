@@ -41,6 +41,7 @@ export function LiveDesktopFrame({
   createRfb,
   onConnectionChange,
   onRetry,
+  covered = false,
   children,
 }: {
   credentials: DesktopStreamCredentials;
@@ -48,6 +49,8 @@ export function LiveDesktopFrame({
   createRfb?: RfbFactory | Promise<RfbFactory>;
   onConnectionChange?: (status: DesktopConnectionStatus) => void;
   onRetry?: () => void;
+  /** Drawn over by a picture that says the state for it: hidden from readers and from focus. */
+  covered?: boolean;
   children?: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
@@ -164,6 +167,8 @@ export function LiveDesktopFrame({
       role="application"
       aria-label="Remote computer"
       aria-busy={status === "connecting"}
+      aria-hidden={covered || undefined}
+      inert={covered}
     >
       <div ref={viewport} className={styles.viewport} aria-hidden="true" inert />
       {children}

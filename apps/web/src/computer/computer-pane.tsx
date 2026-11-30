@@ -171,10 +171,19 @@ export function ComputerPane({
   const readySeq =
     status?.type === "computer.status" && status.payload.state === "ready" ? status.seq : null;
   const retryLive = stream.retry;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only a new ready report retries; the failure itself must not loop.
+  // One retry per ready report, whichever came first: the report or the failure it answers. A
+  // retry that fails again waits for the next report, so a dead desktop is not asked in a loop.
+  const answered = useRef<number | null>(null);
   useEffect(() => {
-    if (readySeq !== null && failedLive) retryLive();
-  }, [readySeq]);
+    if (readySeq === null || !failedLive || answered.current === readySeq) return;
+    answered.current = readySeq;
+    retryLive();
+  }, [readySeq, failedLive, retryLive]);
+  // A connection's state belongs to that connection. Left set, a live view shown again on the
+  // same credentials would read as connected before its new transport had said anything.
+  useEffect(() => {
+    if (!liveWanted) setConnection(null);
+  }, [liveWanted]);
   const starting =
     selectedSeq === null &&
     status?.type === "computer.status" &&
@@ -236,6 +245,7 @@ export function ComputerPane({
               quality={quality}
               {...(createRfb ? { createRfb } : {})}
               onRetry={stream.retry}
+              covered={covering && failedLive}
               onConnectionChange={(status) => {
                 if (stream.state.status === "ready")
                   setConnection({ credentials: stream.state.credentials, status });
@@ -256,15 +266,20 @@ export function ComputerPane({
           {(!liveFrame || covering) && (
             <div
               className="computer-still"
-              // Over a live view still connecting, it is a picture: the live view says its own state.
-              {...(liveFrame
+              // Over a live view still connecting, it is a picture: the live view says its own
+              // state. Over one that failed, it says the state, and the live view is hidden.
+              {...(liveFrame && !failedLive
                 ? { "aria-hidden": true, "data-covering": true }
-                : { role: "application", "aria-label": "Remote computer" })}
+                : liveFrame
+                  ? { role: "application", "aria-label": "Remote computer", "data-covering": true }
+                  : { role: "application", "aria-label": "Remote computer" })}
             >
               {backdrop && (
                 // biome-ignore lint/performance/noImgElement: The image optimizer has no owner session cookie.
                 <img
-                  key={`backdrop:${backdrop}`}
+                  // The same key it had as the frame being shown, so the decoded picture stays
+                  // mounted rather than being fetched again as a new element.
+                  key={backdrop}
                   src={backdrop}
                   crossOrigin="use-credentials"
                   alt=""

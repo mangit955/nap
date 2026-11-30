@@ -328,12 +328,15 @@ it("keeps the frame it was showing while the next one along the timeline loads",
   const view = render(
     <ComputerPane events={[frame, { ...frame, seq: 6 }]} selectedSeq={3} onSeek={() => {}} />,
   );
-  fireEvent.load(screen.getByRole("img", { name: "Computer screenshot" }));
+  const shown = screen.getByRole("img", { name: "Computer screenshot" });
+  fireEvent.load(shown);
   view.rerender(
     <ComputerPane events={[frame, { ...frame, seq: 6 }]} selectedSeq={6} onSeek={() => {}} />,
   );
   const backdrop = view.container.querySelector<HTMLImageElement>(".computer-still-backdrop");
   expect(backdrop?.src).toContain("/computer/screenshots/3");
+  // The very element that was showing it, not a new one that would load it again.
+  expect(backdrop).toBe(shown);
   expect(screen.queryByText("Connecting to Nap's computer…")).not.toBeInTheDocument();
   fireEvent.load(screen.getByRole("img", { name: "Computer screenshot" }));
   expect(view.container.querySelector(".computer-still-backdrop")).toBeNull();
@@ -427,6 +430,7 @@ it("keeps the newest screenshot under a live view that failed to connect", async
 
 it("keeps the newest screenshot under a live connection that dropped, with Retry", async () => {
   const client = fakeClient();
+  const fetches = vi.fn(async () => Response.json(streamCredentials));
   const { container } = render(
     <ComputerPane
       events={[frame, { ...frame, seq: 6 }]}
@@ -434,7 +438,7 @@ it("keeps the newest screenshot under a live connection that dropped, with Retry
       onSeek={vi.fn()}
       sessionId="session"
       sandboxId="vm"
-      fetchJson={vi.fn(async () => Response.json(streamCredentials))}
+      fetchJson={fetches}
       createRfb={() => client}
     />,
   );
@@ -443,5 +447,45 @@ it("keeps the newest screenshot under a live connection that dropped, with Retry
   act(() => dropped?.(new CustomEvent("disconnect")));
   const still = container.querySelector<HTMLImageElement>(".computer-still img");
   expect(still?.src).toContain("/computer/screenshots/6");
-  expect(screen.getAllByRole("button", { name: "Retry" }).length).toBeGreaterThan(0);
+  // One Retry a reader can reach: the live view underneath is hidden while it is covered.
+  const retries = screen.getAllByRole("button", { name: "Retry" });
+  expect(retries).toHaveLength(1);
+  fireEvent.click(retries[0] as HTMLElement);
+  await waitFor(() => expect(fetches).toHaveBeenCalledTimes(2));
+});
+
+it("retries once for a ready report that arrived while the failing attempt was still open", async () => {
+  let refuse: (() => void) | undefined;
+  const fetchJson = vi
+    .fn<() => Promise<Response>>()
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          refuse = () => resolve(new Response("starting", { status: 503 }));
+        }),
+    )
+    .mockResolvedValue(new Response("still down", { status: 503 }));
+  const ready: StoredEvent = {
+    type: "computer.status",
+    sessionId: "session",
+    turnId: "turn",
+    seq: 2,
+    createdAt: "2026-10-24T00:00:00Z",
+    payload: { toolCallId: "screen", state: "ready" },
+  };
+  const props = {
+    selectedSeq: null,
+    onSeek: vi.fn(),
+    sessionId: "session",
+    sandboxId: "vm",
+    fetchJson,
+  };
+  const view = render(<ComputerPane {...props} events={[frame]} />);
+  view.rerender(<ComputerPane {...props} events={[frame, ready]} />);
+  await act(async () => refuse?.());
+  await waitFor(() => expect(fetchJson).toHaveBeenCalledTimes(2));
+  // The retry failed too; the same report does not ask again.
+  await screen.findByText("Failed to connect to Nap's computer");
+  await act(async () => {});
+  expect(fetchJson).toHaveBeenCalledTimes(2);
 });
