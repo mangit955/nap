@@ -15,6 +15,11 @@ vi.mock("next/navigation", () => ({
   // Where `EntryProbe` stands: the workspace's way in, which is where a start sends the tab.
   usePathname: () => "/p/new",
 }));
+// The composer lists repositories as it mounts, through the real fetcher unless a test passes its
+// own; answered here so no test reaches the network.
+vi.mock("../api/credentialed-fetch.ts", () => ({
+  credentialedFetch: async () => Response.json({ configured: true, installations: [] }),
+}));
 afterEach(() => {
   vi.unstubAllGlobals();
   sessionStorage.clear();
@@ -111,7 +116,7 @@ it("opens GitHub's settings page carrying the draft when there is nothing to pic
       models={[]}
       modelsLoading={false}
       onAddKey={vi.fn()}
-      fetchJson={fetchJson}
+      githubFetchJson={fetchJson}
     />,
   );
   const box = screen.getByRole("textbox", { name: "Describe the app you want" });

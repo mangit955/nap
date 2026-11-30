@@ -115,22 +115,27 @@ export function registerGitHubRoutes(
     const installations = await deps.store.listInstallations(c.get("userId"));
     const app = deps.app;
     if (app !== null) {
-      for (const installation of installations
-        .filter((entry) => entry.status !== "disconnected")
-        .slice(0, 20)) {
-        const current = await app.installation(installation.installationId);
-        if (
-          current.ok &&
-          current.value.id === installation.installationId &&
-          current.value.app_id === app.config.appId
-        )
-          await deps.store.setInstallationStatus(
-            installation.installationId,
-            current.value.suspended_at === null ? "active" : "suspended",
-          );
-        else if (!current.ok && current.status === 404)
-          await deps.store.setInstallationStatus(installation.installationId, "removed");
-      }
+      // Side by side rather than in turn: the repository picker waits on this before it can ask
+      // for any repositories, and each check is its own GitHub round trip.
+      await Promise.all(
+        installations
+          .filter((entry) => entry.status !== "disconnected")
+          .slice(0, 20)
+          .map(async (installation) => {
+            const current = await app.installation(installation.installationId);
+            if (
+              current.ok &&
+              current.value.id === installation.installationId &&
+              current.value.app_id === app.config.appId
+            )
+              await deps.store.setInstallationStatus(
+                installation.installationId,
+                current.value.suspended_at === null ? "active" : "suspended",
+              );
+            else if (!current.ok && current.status === 404)
+              await deps.store.setInstallationStatus(installation.installationId, "removed");
+          }),
+      );
     }
     return c.json({
       configured: deps.app !== null,

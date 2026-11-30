@@ -1,27 +1,15 @@
 "use client";
 
-import { SIGN_IN_REQUIRED } from "@nap/shared/api-error";
-import {
-  GitHubConnectionsSchema,
-  GitHubRepositoriesSchema,
-  type GitHubRepository,
-} from "@nap/shared/github-protocol";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { credentialedFetch } from "../api/credentialed-fetch.ts";
 import type { FetchJson } from "../files/use-project-files.ts";
 import { BUTTON, PRIMARY_BUTTON } from "../settings/settings-ui.tsx";
 import { ArrowLeftIcon } from "../ui/icons.tsx";
-import { GITHUB_API_URL, githubRequest } from "./request.ts";
-
-export type RepositoryChoice = { installationId: number; repository: GitHubRepository };
-type ListState =
-  | { kind: "loading" }
-  /** A guest session, which the server refuses outright: nothing here can be retried. */
-  | { kind: "guest" }
-  | { kind: "disconnected" }
-  | { kind: "loaded"; choices: RepositoryChoice[]; errors: string[] };
+import { type RepositoryChoice, useRepositoryList } from "./repository-list.ts";
+import { GITHUB_API_URL } from "./request.ts";
 
 export function RepositoryPicker({
+  ownerId,
   onSelect,
   onClose,
   onConnect,
@@ -29,6 +17,8 @@ export function RepositoryPicker({
   fetchJson = credentialedFetch,
   baseUrl = GITHUB_API_URL,
 }: {
+  /** Whose list this is: the last one fetched for them shows at once while a fresh one loads. */
+  ownerId: string;
   onSelect: (choice: RepositoryChoice) => void;
   onClose: () => void;
   onConnect: () => void;
@@ -36,58 +26,13 @@ export function RepositoryPicker({
   fetchJson?: FetchJson;
   baseUrl?: string;
 }) {
-  const [state, setState] = useState<ListState>({ kind: "loading" });
+  const { list, retry } = useRepositoryList(fetchJson, ownerId, baseUrl);
+  const state = list ?? { kind: "loading" as const };
   const [query, setQuery] = useState("");
   const [highlight, setHighlight] = useState(0);
-  const [attempt, setAttempt] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
-  const load = useCallback(async (): Promise<ListState> => {
-    const connection = await githubRequest(
-      fetchJson,
-      `${baseUrl}/github/connections`,
-      GitHubConnectionsSchema,
-    );
-    if (!connection.ok)
-      return connection.code === SIGN_IN_REQUIRED
-        ? { kind: "guest" }
-        : { kind: "loaded", choices: [], errors: [connection.error] };
-    const installations = connection.value.installations.filter((item) => item.status === "active");
-    if (!installations.length) return { kind: "disconnected" };
-    const choices: RepositoryChoice[] = [];
-    const errors: string[] = [];
-    // The installation endpoint traverses GitHub pagination and checks the connected user's
-    // write permission. Read every installation, including ones without any imported projects.
-    for (const installation of installations) {
-      const result = await githubRequest(
-        fetchJson,
-        `${baseUrl}/github/installations/${installation.installationId}/repositories`,
-        GitHubRepositoriesSchema,
-      );
-      if (result.ok)
-        choices.push(
-          ...result.value.repositories.map((repository) => ({
-            installationId: installation.installationId,
-            repository,
-          })),
-        );
-      else errors.push(`${installation.accountLogin}: ${result.error}`);
-    }
-    choices.sort((a, b) => a.repository.fullName.localeCompare(b.repository.fullName));
-    return { kind: "loaded", choices, errors };
-  }, [fetchJson, baseUrl]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: attempt explicitly retries the same load.
-  useEffect(() => {
-    let cancelled = false;
-    setState({ kind: "loading" });
-    void load().then((next) => {
-      if (!cancelled) setState(next);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [load, attempt]);
   useEffect(() => {
     input.current?.focus();
   }, []);
@@ -253,11 +198,7 @@ export function RepositoryPicker({
                 Manage access in Settings → Connections
               </button>
               {state.errors.length > 0 && (
-                <button
-                  type="button"
-                  className="repository-retry"
-                  onClick={() => setAttempt(attempt + 1)}
-                >
+                <button type="button" className="repository-retry" onClick={retry}>
                   Retry
                 </button>
               )}

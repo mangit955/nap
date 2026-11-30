@@ -51,10 +51,28 @@ export type GitHubIntegrationDeps = {
   snapshots: SnapshotStore;
   events: EventStore;
   bus: EventBus;
+  /** The clock the repository listing's memory runs on; tests replace it. */
+  now?: () => number;
 };
 
+/**
+ * How long one user's writable repositories on one installation are remembered. The listing costs
+ * one GitHub call per repository, and the picker asks for it every time it opens. A listing only
+ * offers repositories: importing one, and every later push, checks access again (`authorize`), so
+ * a revocation shows in the list at most this late and is enforced at once everywhere else.
+ */
+export const REPOSITORY_LIST_TTL_MS = 120_000;
+/** Bounds the memory on a process serving many users; the oldest listing goes first. */
+const REPOSITORY_LIST_LIMIT = 1_000;
+
 export class GitHubIntegration implements RepositoryWorkspace {
+  readonly #listings = new Map<string, { expiresAt: number; value: GitHubRepository[] }>();
+
   constructor(readonly deps: GitHubIntegrationDeps) {}
+
+  #now() {
+    return this.deps.now?.() ?? Date.now();
+  }
 
   async installation(userId: string, id: number): Promise<GitHubResult<GitHubInstallation>> {
     const local = await this.deps.store.installation(userId, id);
@@ -141,15 +159,41 @@ export class GitHubIntegration implements RepositoryWorkspace {
     userId: string,
     installationId: number,
   ): Promise<GitHubResult<GitHubRepository[]>> {
+    // Checked on every call, remembered or not: a disconnected or suspended installation, or
+    // another user's, never sees a listing from before.
     const installation = await this.installation(userId, installationId);
     if (!installation.ok || this.deps.app === null)
       return installation.ok ? denied() : installation;
+    const key = `${userId}:${installationId}`;
+    const remembered = this.#listings.get(key);
+    if (remembered !== undefined && remembered.expiresAt > this.#now())
+      return { ok: true, value: remembered.value };
+    this.#listings.delete(key);
+    const listed = await this.#writableRepositories(installationId, installation.value);
+    if (listed.ok) {
+      this.#listings.set(key, {
+        expiresAt: this.#now() + REPOSITORY_LIST_TTL_MS,
+        value: listed.value,
+      });
+      for (const oldest of this.#listings.keys()) {
+        if (this.#listings.size <= REPOSITORY_LIST_LIMIT) break;
+        this.#listings.delete(oldest);
+      }
+    }
+    return listed;
+  }
+
+  async #writableRepositories(
+    installationId: number,
+    installation: GitHubInstallation,
+  ): Promise<GitHubResult<GitHubRepository[]>> {
+    if (this.deps.app === null) return denied();
     const all = await this.deps.app.repositories(installationId);
     if (!all.ok) return all;
     const permissions = await this.deps.app.permissions(
       installationId,
       all.value,
-      installation.value.githubLogin,
+      installation.githubLogin,
     );
     if (!permissions.ok) return permissions;
     return {
@@ -159,7 +203,7 @@ export class GitHubIntegration implements RepositoryWorkspace {
         return (
           permission !== null &&
           permission !== undefined &&
-          permission.user.id === installation.value.githubUserId &&
+          permission.user.id === installation.githubUserId &&
           ["admin", "write", "maintain"].includes(permission.permission)
         );
       }),

@@ -1,6 +1,7 @@
 import { SIGN_IN_REQUIRED } from "@nap/shared/api-error";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { loadRepositoryList } from "./repository-list.ts";
 import { RepositoryPicker } from "./repository-picker.tsx";
 
 const installation = {
@@ -12,6 +13,7 @@ const installation = {
   accountType: "Organization",
   status: "active",
 };
+const OWNER = installation.userId;
 const repositories = [
   { id: 11, fullName: "example/storefront", defaultBranch: "main", private: true },
   { id: 12, fullName: "river/docs", defaultBranch: "main", private: false },
@@ -32,6 +34,7 @@ describe("repository autocomplete", () => {
     const onSelect = vi.fn();
     render(
       <RepositoryPicker
+        ownerId={OWNER}
         fetchJson={fetchJson}
         onSelect={onSelect}
         onClose={vi.fn()}
@@ -49,10 +52,112 @@ describe("repository autocomplete", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("opens again on the list it last showed, then swaps in what the server says now", async () => {
+    let listed = [repositories[0]];
+    const fetchJson = vi.fn(async (url: string) =>
+      Response.json(
+        url.endsWith("/connections")
+          ? { configured: true, installations: [installation] }
+          : { repositories: listed },
+      ),
+    );
+    const picker = () => (
+      <RepositoryPicker
+        ownerId={OWNER}
+        fetchJson={fetchJson}
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+        onConnect={vi.fn()}
+      />
+    );
+    const first = render(picker());
+    expect(screen.getByText("Loading repositories…")).toBeVisible();
+    await screen.findByRole("option", { name: "example/storefront" });
+    first.unmount();
+    listed = repositories;
+    render(picker());
+    // On the first render, before any effect or fetch has run.
+    expect(screen.getByRole("option", { name: "example/storefront" })).toBeVisible();
+    expect(screen.queryByText("Loading repositories…")).toBeNull();
+    await screen.findByRole("option", { name: "river/docs" });
+    expect(fetchJson).toHaveBeenCalledTimes(4);
+  });
+
+  it("keeps each user's list to that user", async () => {
+    const fetchJson = vi.fn(async (url: string) =>
+      Response.json(
+        url.endsWith("/connections")
+          ? { configured: true, installations: [installation] }
+          : { repositories },
+      ),
+    );
+    await loadRepositoryList(fetchJson, OWNER, "");
+    render(
+      <RepositoryPicker
+        ownerId="someone-else"
+        fetchJson={fetchJson}
+        baseUrl=""
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+        onConnect={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Loading repositories…")).toBeVisible();
+    expect(screen.queryByRole("option")).toBeNull();
+    await screen.findByRole("option", { name: "river/docs" });
+  });
+
+  it("shares a warm-up already in flight instead of asking twice", async () => {
+    const fetchJson = vi.fn(async (url: string) =>
+      Response.json(
+        url.endsWith("/connections")
+          ? { configured: true, installations: [installation] }
+          : { repositories },
+      ),
+    );
+    const warming = loadRepositoryList(fetchJson, OWNER, "");
+    render(
+      <RepositoryPicker
+        ownerId={OWNER}
+        fetchJson={fetchJson}
+        baseUrl=""
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+        onConnect={vi.fn()}
+      />,
+    );
+    await act(() => warming);
+    await screen.findByRole("option", { name: "river/docs" });
+    expect(fetchJson.mock.calls.map(([url]) => url)).toEqual([
+      "/github/connections",
+      "/github/installations/1/repositories",
+    ]);
+  });
+
+  it("asks every installation for its repositories at once, not one after another", async () => {
+    const asked: string[] = [];
+    const answers: (() => void)[] = [];
+    const fetchJson = vi.fn(async (url: string) => {
+      if (url.endsWith("/connections"))
+        return Response.json({
+          configured: true,
+          installations: [installation, { ...installation, installationId: 2 }],
+        });
+      asked.push(url);
+      await new Promise<void>((resolve) => answers.push(resolve));
+      return Response.json({ repositories: url.includes("/1/") ? [repositories[0]] : [] });
+    });
+    const loading = loadRepositoryList(fetchJson, OWNER, "");
+    await waitFor(() => expect(asked).toHaveLength(2));
+    for (const answer of answers) answer();
+    expect(await loading).toMatchObject({ kind: "loaded", errors: [] });
+  });
+
   it("keeps disconnected state compact and delegates navigation to the saved-draft flow", async () => {
     const onConnect = vi.fn();
     render(
       <RepositoryPicker
+        ownerId={OWNER}
         fetchJson={async () => Response.json({ configured: true, installations: [] })}
         onSelect={vi.fn()}
         onClose={vi.fn()}
@@ -78,6 +183,7 @@ describe("repository autocomplete", () => {
     const onClose = vi.fn();
     render(
       <RepositoryPicker
+        ownerId={OWNER}
         fetchJson={fetchJson}
         onSelect={vi.fn()}
         onClose={onClose}
@@ -96,6 +202,7 @@ describe("repository autocomplete", () => {
     const onClose = vi.fn();
     render(
       <RepositoryPicker
+        ownerId={OWNER}
         fetchJson={async () =>
           Response.json(
             {
@@ -125,6 +232,7 @@ describe("repository autocomplete", () => {
     const onClose = vi.fn();
     render(
       <RepositoryPicker
+        ownerId={OWNER}
         fetchJson={async () =>
           Response.json(
             { error: "Sign in to a permanent nap account.", code: SIGN_IN_REQUIRED },
@@ -156,6 +264,7 @@ describe("repository autocomplete", () => {
     const onClose = vi.fn();
     const view = render(
       <RepositoryPicker
+        ownerId={OWNER}
         fetchJson={guest}
         onSelect={vi.fn()}
         onClose={onClose}
@@ -181,6 +290,7 @@ describe("repository autocomplete", () => {
     const onClose = vi.fn();
     render(
       <RepositoryPicker
+        ownerId={OWNER}
         fetchJson={async () => Response.json({ configured: true, installations: [] })}
         onSelect={vi.fn()}
         onClose={onClose}
@@ -195,6 +305,7 @@ describe("repository autocomplete", () => {
   it("shows a refusal without the guest code as an error, whatever its wording says", async () => {
     render(
       <RepositoryPicker
+        ownerId={OWNER}
         fetchJson={async () =>
           Response.json({ error: "Sign in again to list repositories." }, { status: 403 })
         }
@@ -213,6 +324,7 @@ describe("repository autocomplete", () => {
   it("offers a retry and the settings link when the connections cannot be reached", async () => {
     render(
       <RepositoryPicker
+        ownerId={OWNER}
         fetchJson={async () => {
           throw new TypeError("Failed to fetch");
         }}
