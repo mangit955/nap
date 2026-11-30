@@ -1,19 +1,11 @@
-import { redirect } from "next/navigation";
-import { z } from "zod";
 import { LiveConnectionsOverview } from "../../../github/live-connections.tsx";
 
-export default async function Page({
-  searchParams,
-}: {
-  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
-}) {
-  const params = await searchParams;
-  const draftId = z.uuid().safeParse(params.draft).data;
-  // GitHub's callback result belongs to the GitHub page. An API deployed before that page
-  // existed still returns here, so its result is passed along rather than dropped.
-  if (typeof params.github === "string")
-    redirect(
-      `/settings/connections/github?github=${encodeURIComponent(params.github)}${draftId ? `&draft=${draftId}` : ""}`,
-    );
-  return <LiveConnectionsOverview draftId={draftId} />;
+/**
+ * Its own title, because a client-side switch is announced to a screen reader only when
+ * `document.title` changes — the pages share their frame, so nothing else on screen says so.
+ */
+export const metadata = { title: "Connections · Settings · nap" };
+
+export default function Page() {
+  return <LiveConnectionsOverview />;
 }

@@ -4,6 +4,7 @@ import type { MediaAttachment } from "@nap/shared/media";
 import { MODEL_MEDIA_UNSUPPORTED } from "@nap/shared/model-capabilities";
 import type { Effort } from "@nap/shared/model-lines";
 import { Paperclip } from "lucide-react";
+import Link from "next/link";
 import {
   type ReactNode,
   type RefObject,
@@ -483,12 +484,12 @@ export function ChatInput({
         {sourceOpen && (
           <div className="p-4 text-xs text-muted">
             <p>This session keeps its current codebase.</p>
-            <a
+            <Link
               href="/dashboard?repositories=1"
               className="mt-2 inline-block underline underline-offset-4"
             >
               Start new session from GitHub
-            </a>
+            </Link>
             <button
               type="button"
               aria-label="Close repository details"

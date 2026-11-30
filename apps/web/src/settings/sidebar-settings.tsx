@@ -11,36 +11,14 @@ import {
   type AutoSettleSettings,
   AutoSettleSettingsSchema,
 } from "@nap/shared/session-navigation";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { credentialedFetch } from "../api/credentialed-fetch.ts";
-import { authClient } from "../auth/client.ts";
 import type { FetchJson } from "../files/use-project-files.ts";
 import { GITHUB_API_URL, githubRequest } from "../github/request.ts";
-import { SettingsShell } from "./settings-shell.tsx";
 import { FOCUS, Section } from "./settings-ui.tsx";
 
 /** What "after days" starts at when somebody turns it on. */
 const DEFAULT_DAYS = 7;
-
-export function LiveSidebarSettings({ draftId }: { draftId?: string | undefined }) {
-  const { data, isPending } = authClient.useSession();
-  const router = useRouter();
-  useEffect(() => {
-    if (!isPending && !data) router.replace("/sign-in");
-  }, [data, isPending, router]);
-  if (!data) return <main role="status">Loading settings…</main>;
-  return (
-    <SettingsShell
-      crumbs={[{ label: "Settings" }, { label: "Sidebar" }]}
-      activePage="sidebar"
-      draftId={draftId}
-    >
-      <h1 className="text-xl font-medium tracking-tight text-ink">Sidebar</h1>
-      <SidebarSettings />
-    </SettingsShell>
-  );
-}
 
 export function SidebarSettings({
   fetchJson = credentialedFetch,

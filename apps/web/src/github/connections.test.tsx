@@ -59,7 +59,7 @@ describe("GitHub connections", () => {
     });
   });
 
-  it("carries a draft through Add connection and every way back", async () => {
+  it("carries a draft through Add connection", async () => {
     const navigate = vi.fn();
     const fetchJson = vi.fn(async (url: string, _init?: RequestInit) =>
       url.endsWith("/connect")
@@ -67,18 +67,7 @@ describe("GitHub connections", () => {
         : Response.json({ configured: true, installations: [] }),
     );
     render(<GitHubConnections fetchJson={fetchJson} navigate={navigate} draftId={draftId} />);
-    const back = `/settings/connections?draft=${draftId}`;
-    const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
-    expect(within(crumbs).getByRole("link", { name: "Connections" })).toHaveAttribute("href", back);
-    const rail = screen.getByRole("navigation", { name: "Settings" });
-    const railLink = within(rail).getByRole("link", { name: "Connections" });
-    expect(railLink).toHaveAttribute("href", back);
-    expect(railLink).toHaveAttribute("aria-current", "true");
-    expect(screen.getByRole("link", { name: "Back to app" })).toHaveAttribute(
-      "href",
-      `/dashboard?draft=${draftId}&repositories=1`,
-    );
-
+    // The rail and breadcrumb ways back are the settings frame's: `settings/settings-frame.test.tsx`.
     fireEvent.click(await screen.findByRole("button", { name: "Add connection" }));
     await waitFor(() => expect(navigate).toHaveBeenCalledOnce());
     const body = fetchJson.mock.calls.find(([url]) => url.endsWith("/connect"))?.[1]?.body;

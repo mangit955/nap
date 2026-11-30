@@ -1,16 +1,11 @@
-import { z } from "zod";
 import { LiveGitHubConnections } from "../../../../github/live-connections.tsx";
 
-export default async function Page({
-  searchParams,
-}: {
-  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
-}) {
-  const params = await searchParams;
-  return (
-    <LiveGitHubConnections
-      draftId={z.uuid().safeParse(params.draft).data}
-      callbackStatus={typeof params.github === "string" ? params.github : undefined}
-    />
-  );
+/**
+ * Its own title, because a client-side switch is announced to a screen reader only when
+ * `document.title` changes — the pages share their frame, so nothing else on screen says so.
+ */
+export const metadata = { title: "GitHub · Settings · nap" };
+
+export default function Page() {
+  return <LiveGitHubConnections />;
 }

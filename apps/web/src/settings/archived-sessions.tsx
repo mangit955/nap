@@ -1,29 +1,14 @@
 "use client";
 import { type SessionSummary, sessionSection } from "@nap/shared/session-navigation";
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
-import { authClient } from "../auth/client.ts";
+import Link from "next/link";
 import { useSessionNavigation } from "../projects/use-session-navigation.ts";
-import { SettingsShell } from "./settings-shell.tsx";
 import { FOCUS } from "./settings-ui.tsx";
 
-export function LiveArchivedSessions({ draftId }: { draftId?: string | undefined }) {
-  const { data, isPending } = authClient.useSession();
-  const router = useRouter();
-  useEffect(() => {
-    if (!isPending && !data) router.replace("/sign-in");
-  }, [data, isPending, router]);
-  if (!data) return <main role="status">Loading archived sessions…</main>;
-  return <ArchivedNavigation draftId={draftId} />;
-}
-function ArchivedNavigation({ draftId }: { draftId: string | undefined }) {
+/** Settings → Archived sessions. The settings frame draws the rail and checks for a session. */
+export function ArchivedSessionsPage() {
   const navigation = useSessionNavigation();
   return (
-    <SettingsShell
-      crumbs={[{ label: "Settings" }, { label: "Archived sessions" }]}
-      activePage="archived"
-      draftId={draftId}
-    >
+    <>
       <h1 className="mb-5 text-xl font-medium tracking-tight text-ink">Archived sessions</h1>
       {navigation.status === "loading" ? (
         <p role="status">Loading archived sessions…</p>
@@ -38,7 +23,7 @@ function ArchivedNavigation({ draftId }: { draftId: string | undefined }) {
           {navigation.actionError ?? "Could not load sessions."}
         </p>
       )}
-    </SettingsShell>
+    </>
   );
 }
 export function ArchivedSessions({
@@ -58,12 +43,12 @@ export function ArchivedSessions({
     >
       {archived.map((row) => (
         <li key={row.projectId} className="flex items-center justify-between gap-3 px-3 py-2">
-          <a
+          <Link
             href={`/p/${row.projectId}`}
             className={`min-w-0 truncate rounded text-sm hover:underline ${FOCUS}`}
           >
             {row.name}
-          </a>
+          </Link>
           <button
             type="button"
             onClick={() => onRestore(row.projectId)}
