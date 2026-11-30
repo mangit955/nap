@@ -1536,10 +1536,13 @@ body {
    * where T3 Code draws one (the composer and dialogs). Apple's catch-light over a heavy blur read
    * as a bright second border on every surface. Each rim is drawn inset, so it costs no layout,
    * and is mixed from white, as T3's are, rather than from our slightly grey ink; the menus' is
-   * mixed from T3's foreground. Adapted from T3 Code (MIT — see apps/web/THIRD_PARTY_NOTICES.md).
+   * mixed from T3's root foreground. Adapted from T3 Code (MIT — see apps/web/THIRD_PARTY_NOTICES.md).
    */
-  /* Menus, popovers and toasts: T3's `dropdown-glass` border, its foreground at 10%. */
-  --glass-rim: inset 0 0 0 1px color-mix(in srgb, #f1f3f7 10%, transparent);
+  /*
+   * Menus, popovers and toasts: T3's `dropdown-glass` border, its root dark foreground (neutral-100,
+   * which a popup portalled to the body takes) at 10%.
+   */
+  --glass-rim: inset 0 0 0 1px color-mix(in srgb, #f5f5f5 10%, transparent);
   /* The composer: T3's composer outline, white at 5%, with its 3% highlight along the top. */
   --composer-rim:
     inset 0 1px 0 0 color-mix(in srgb, white 3%, transparent),
