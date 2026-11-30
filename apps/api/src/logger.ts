@@ -71,8 +71,11 @@ export function createFatalLog(options: CreateLoggerOptions, fd = 1): FatalLog {
       sync: true,
       retryEAGAIN: () => Date.now() < deadline,
     });
+    const logger = pino(settingsFor(options), destination);
+    // Only `silent` turns `fatal` off, and it means not even the newline.
+    if (!logger.isLevelEnabled("fatal")) return;
     destination.write("\n");
-    pino(settingsFor(options), destination).fatal(fields, message);
+    logger.fatal(fields, message);
   };
 }
 

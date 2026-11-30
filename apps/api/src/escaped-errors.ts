@@ -4,7 +4,7 @@
  * With no `unhandledRejection` or `uncaughtException` listener, Bun prints the error itself and
  * exits 1. That print goes around both of the places query parameters are taken out — pino's hook
  * and the patched `console` (`redact-query-params.ts`) — so a `DrizzleQueryError` that escaped
- * would put its values on stdout in its message, its stack and its `params` field.
+ * would put its values on stderr in its message, its stack and its `params` field.
  *
  * **The exit is kept exactly as it was: code 1, at once, no drain.** A listener replaces the
  * runtime's default, so the process would otherwise keep running in whatever state the error left

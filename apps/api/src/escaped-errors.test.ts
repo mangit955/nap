@@ -58,6 +58,8 @@ function run(command: string, args: string[], logLevel: string): Run {
     env: fakeEnv(logLevel),
     cwd: tmpdir(),
     timeout: 20_000,
+    // The fixture logs a megabyte of filler, which is the whole of spawnSync's default.
+    maxBuffer: 16 * 1024 * 1024,
   });
   return {
     status: result.status,
@@ -68,17 +70,30 @@ function run(command: string, args: string[], logLevel: string): Run {
 }
 
 /**
- * The fixture writing into a pipe that is nearly full, and read only two seconds later: the state
- * of a log collector falling behind. 512 bytes short of 64 KiB, which is a whole Linux pipe buffer
- * and macOS's largest, so the fixture's filler is cut off part way through a line and then stalls,
- * as a busy process's log would. Seen on both macOS and Linux under Bun 1.3.13: without the
- * synchronous write the record is lost, and without its leading newline it is glued to the cut-off
- * line. Only `bash` can hand a child a pipe in that state, so the exit status comes back on
- * stderr, and the padding is taken off before the output is read.
+ * The fixture writing into a pipe nobody reads until it says the pipe is full: a log collector
+ * fallen behind at the moment the process dies. The fixture logs a megabyte first, so the pipe
+ * fills part way through a line, and only then lets the error escape; the reader waits for that,
+ * then a little longer, so the process is already exiting before anything drains. Without the
+ * synchronous write the record is lost, and without its leading newline it is glued to the
+ * cut-off line. Only `bash` can hold a pipe back like this, so the fixture's stderr goes through a
+ * file and its exit status comes back on stderr.
  */
+const BACKED_UP_PIPE = `
+err=$(mktemp)
+"$@" 2>"$err" | {
+  n=0
+  until grep -q "escaping now" "$err" || [ $n -ge 300 ]; do sleep 0.05; n=$((n + 1)); done
+  sleep 0.3
+  cat
+}
+status=\${PIPESTATUS[0]}
+cat "$err" >&2
+echo "status=$status" >&2
+rm -f "$err"
+`;
+
 function runIntoBackedUpPipe(mode: "reject" | "throw"): Run {
-  const script = `{ head -c 65024 /dev/zero; "$@"; echo "status=$?" >&2; } | { sleep 2; cat; } | tr -d '\\000'`;
-  return run("bash", ["-c", script, "bash", ...fixtureCommand(mode)], "info");
+  return run("bash", ["-c", BACKED_UP_PIPE, "bash", ...fixtureCommand(mode)], "info");
 }
 
 /** The record the process died with, and what it said about how it exited. */
@@ -119,6 +134,7 @@ describe("a query error escaping a booted process, under Bun", () => {
   it("finishes the line before exiting when stdout is backed up", () => {
     const result = runIntoBackedUpPipe("reject");
 
+    expect(result.stderr).toContain("escaping now");
     expectRedactedExit(result, "unhandled rejection");
     expect(result.stderr).toContain("status=1");
   }, 30_000);
@@ -202,6 +218,14 @@ describe("createFatalLog", () => {
 
     const record: unknown = JSON.parse(written());
     expect(record).toMatchObject({ level: 60, msg: "going down" });
+  });
+
+  it("writes nothing at all when silent", () => {
+    const { log, written } = fatalLogToFile("silent");
+
+    log({ err: aQueryError() }, "going down");
+
+    expect(written()).toBe("");
   });
 
   it("redacts what it writes", () => {

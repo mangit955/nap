@@ -24,9 +24,15 @@ if ((mode !== "reject" && mode !== "throw") || param === undefined) {
 const nap = await bootNap("api");
 
 // What a busy process has in flight when it dies: lines the main logger has queued but not yet
-// written. Into a backed-up pipe, one of them stops part way, which is what the escaped error's
-// own line must not be glued to.
-for (let line = 0; line < 128; line++) nap.logger.info({ filler: "x".repeat(1024) }, "filler");
+// written. A megabyte is more than any default pipe holds, so with nobody reading, the pipe fills
+// part way through a line and the rest waits in the logger — the state the escaped error's own
+// line must survive and not be glued to. The pause lets the logger's writes reach that state.
+for (let line = 0; line < 1024; line++) nap.logger.info({ filler: "x".repeat(1024) }, "filler");
+await new Promise((resolve) => setTimeout(resolve, 300));
+
+// Tells a test holding stdout back that the pipe is as full as it will get. Written to stderr,
+// which nothing holds back.
+process.stderr.write("escaping now\n");
 
 const exit = process.exit.bind(process);
 process.exit = ((code?: number) => {
