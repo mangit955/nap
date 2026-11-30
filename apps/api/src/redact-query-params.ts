@@ -15,8 +15,10 @@
  * (`invalid input syntax for type uuid: "…"`). Both go; the SQLSTATE code and the constraint
  * name still say what happened.
  *
- * Applied where pino is built (`logger.ts`), to `console` at boot (`redactConsole`), and to
- * Better Auth's lines (`auth/better-auth-log.ts`), so no call site has to remember.
+ * Applied where pino is built (`logger.ts`), to `console` at boot (`redactConsole`), to
+ * Better Auth's lines (`auth/better-auth-log.ts`), and to an error nothing caught, which boot
+ * logs through pino rather than leaving to the runtime (`escaped-errors.ts`), so no call site
+ * has to remember.
  */
 
 const QUERY_MARKER = "Failed query: ";
