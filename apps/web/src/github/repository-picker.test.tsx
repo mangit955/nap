@@ -1,7 +1,12 @@
 import { SIGN_IN_REQUIRED } from "@nap/shared/api-error";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
-import { loadRepositoryList } from "./repository-list.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  forgetRepositoryLists,
+  loadRepositoryList,
+  rememberedRepositoryList,
+  warmRepositoryList,
+} from "./repository-list.ts";
 import { RepositoryPicker } from "./repository-picker.tsx";
 
 const installation = {
@@ -18,6 +23,8 @@ const repositories = [
   { id: 11, fullName: "example/storefront", defaultBranch: "main", private: true },
   { id: 12, fullName: "river/docs", defaultBranch: "main", private: false },
 ];
+
+afterEach(forgetRepositoryLists);
 
 describe("repository autocomplete", () => {
   it("lists authorized repositories from every installation and selects with the keyboard", async () => {
@@ -107,6 +114,31 @@ describe("repository autocomplete", () => {
     await screen.findByRole("option", { name: "river/docs" });
   });
 
+  it("drops the list the moment the picker is handed another user", async () => {
+    const fetchJson = vi.fn(async (url: string) =>
+      Response.json(
+        url.endsWith("/connections")
+          ? { configured: true, installations: [installation] }
+          : { repositories },
+      ),
+    );
+    const picker = (ownerId: string) => (
+      <RepositoryPicker
+        ownerId={ownerId}
+        fetchJson={fetchJson}
+        baseUrl=""
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+        onConnect={vi.fn()}
+      />
+    );
+    const view = render(picker(OWNER));
+    await screen.findByRole("option", { name: "river/docs" });
+    view.rerender(picker("someone-else"));
+    expect(screen.queryByRole("option")).toBeNull();
+    expect(screen.getByText("Loading repositories…")).toBeVisible();
+  });
+
   it("shares a warm-up already in flight instead of asking twice", async () => {
     const fetchJson = vi.fn(async (url: string) =>
       Response.json(
@@ -132,6 +164,46 @@ describe("repository autocomplete", () => {
       "/github/connections",
       "/github/installations/1/repositories",
     ]);
+  });
+
+  it("warms up only when nothing is remembered, since every open refreshes anyway", async () => {
+    const fetchJson = vi.fn(async () => Response.json({ configured: true, installations: [] }));
+    warmRepositoryList(fetchJson, OWNER, "");
+    await waitFor(() => expect(rememberedRepositoryList(OWNER, "")).toBeDefined());
+    warmRepositoryList(fetchJson, OWNER, "");
+    expect(fetchJson).toHaveBeenCalledOnce();
+  });
+
+  it("retries with a new request rather than joining the one that failed", async () => {
+    let fail = true;
+    const answers: (() => void)[] = [];
+    const fetchJson = vi.fn(async (url: string) => {
+      if (url.endsWith("/connections"))
+        return Response.json({ configured: true, installations: [installation] });
+      if (fail) return Response.json({ error: "GitHub is unavailable." }, { status: 503 });
+      await new Promise<void>((resolve) => answers.push(resolve));
+      return Response.json({ repositories });
+    });
+    render(
+      <RepositoryPicker
+        ownerId={OWNER}
+        fetchJson={fetchJson}
+        baseUrl=""
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+        onConnect={vi.fn()}
+      />,
+    );
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    fail = false;
+    // A fetch already in flight when Retry is pressed, such as the composer's warm-up.
+    const inFlight = loadRepositoryList(fetchJson, OWNER, "");
+    await waitFor(() => expect(answers).toHaveLength(1));
+    fireEvent.click(retry);
+    await waitFor(() => expect(answers).toHaveLength(2));
+    for (const answer of answers) answer();
+    await act(() => inFlight);
+    await screen.findByRole("option", { name: "river/docs" });
   });
 
   it("asks every installation for its repositories at once, not one after another", async () => {

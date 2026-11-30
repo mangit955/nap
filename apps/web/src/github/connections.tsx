@@ -12,6 +12,7 @@ import type { FetchJson } from "../files/use-project-files.ts";
 import { SettingsShell } from "../settings/settings-shell.tsx";
 import { BUTTON, Callout, FOCUS, PRIMARY_BUTTON } from "../settings/settings-ui.tsx";
 import { ChevronRight, ExternalIcon, GithubIcon, PlusIcon } from "../ui/icons.tsx";
+import { forgetRepositoryLists } from "./repository-list.ts";
 import { GITHUB_API_URL, githubRequest } from "./request.ts";
 
 const disconnectSchema = z.object({ disconnected: z.literal(true) });
@@ -106,6 +107,8 @@ export function GitHubConnections({
       { method: "DELETE" },
     );
     if (result.ok) {
+      // The picker would otherwise open on this connection's repositories until it refetched.
+      forgetRepositoryLists();
       onDisconnected();
       await reload();
       setUpdate({ kind: "idle" });

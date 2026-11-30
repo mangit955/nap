@@ -3,6 +3,7 @@ import { IDBFactory } from "fake-indexeddb";
 import { StrictMode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { peekStartedPrompt } from "../chat/started-prompt.ts";
+import { forgetRepositoryLists } from "../github/repository-list.ts";
 import { type ComposerDraft, ComposerDraftStore } from "../projects/composer-draft.ts";
 import * as draftNavigation from "../projects/use-draft-navigation.ts";
 import { forgetWorkspaceEntry, useWorkspaceEntry } from "../workspace/workspace-entry.ts";
@@ -26,6 +27,7 @@ afterEach(() => {
   push.mockClear();
   replace.mockClear();
   forgetWorkspaceEntry();
+  forgetRepositoryLists();
   vi.restoreAllMocks();
 });
 

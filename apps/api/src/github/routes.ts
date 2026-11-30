@@ -175,7 +175,7 @@ export function registerGitHubRoutes(
     if (update.success && c.req.query("state") === undefined) {
       const installationId = update.data.installation_id;
       if ((await deps.store.installation(c.get("userId"), installationId)) !== null)
-        deps.app.invalidate(installationId);
+        deps.integration.invalidate(installationId);
       return c.redirect(`${deps.webOrigin}/settings/connections/github`);
     }
     const input = z
@@ -219,7 +219,7 @@ export function registerGitHubRoutes(
       accountType: installation.account.type,
       status: "active",
     });
-    if (bound) deps.app.invalidate(installation.id);
+    if (bound) deps.integration.invalidate(installation.id);
     return c.redirect(returnUrl(pending.draftId, bound ? "connected" : "error"));
   });
   router.delete("/github/installations/:installationId", async (c) => {
@@ -227,7 +227,7 @@ export function registerGitHubRoutes(
     if (!parsed.success) return c.json({ error: "Invalid connection." }, 400);
     const disconnected = await deps.store.disconnect(c.get("userId"), parsed.data);
     if (!disconnected) return c.json({ error: "No such connection." }, 404);
-    deps.app?.invalidate(parsed.data);
+    deps.integration.invalidate(parsed.data);
     return c.json({ disconnected: true });
   });
   router.get("/github/installations/:installationId/repositories", async (c) => {

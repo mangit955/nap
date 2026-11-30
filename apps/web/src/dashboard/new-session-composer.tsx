@@ -11,7 +11,7 @@ import { type ModelOption, sendableModel } from "../chat/model-options.ts";
 import { handOffStartedPrompt } from "../chat/started-prompt.ts";
 import { useMediaAttachments } from "../chat/use-media-attachments.ts";
 import type { FetchJson } from "../files/use-project-files.ts";
-import { loadRepositoryList, type RepositoryChoice } from "../github/repository-list.ts";
+import { type RepositoryChoice, warmRepositoryList } from "../github/repository-list.ts";
 import { RepositoryPicker } from "../github/repository-picker.tsx";
 import { GITHUB_API_URL } from "../github/request.ts";
 import {
@@ -74,7 +74,7 @@ export function NewSessionComposer({
   // Fetched before anyone asks, so the repository picker opens on a list rather than a wait: the
   // listing checks write access on every repository, which takes seconds. See `repository-list.ts`.
   useEffect(() => {
-    void loadRepositoryList(githubFetchJson, ownerId, GITHUB_API_URL);
+    warmRepositoryList(githubFetchJson, ownerId, GITHUB_API_URL);
   }, [githubFetchJson, ownerId]);
   const writes = useRef(new Map<string, { blank: boolean; tail: Promise<void> | undefined }>());
   const persistenceFor = useCallback((value: Pick<ComposerDraft, "ownerId" | "id">) => {

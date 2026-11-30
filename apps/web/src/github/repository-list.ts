@@ -19,23 +19,27 @@ export type RepositoryList =
  * The last list each signed-in user was shown, kept for the life of the page so the picker opens
  * with it on screen instead of behind a fetch that takes seconds (a GitHub permission check per
  * repository). Every open still fetches again and replaces it; this only decides what shows
- * meanwhile. Keyed by the fetcher first, so each test's fake has a store of its own.
+ * meanwhile.
  */
 type Entry = { list: RepositoryList | undefined; pending: Promise<RepositoryList> | undefined };
-const remembered = new WeakMap<FetchJson, Map<string, Entry>>();
+const remembered = new Map<string, Entry>();
+const keyOf = (ownerId: string, baseUrl: string) => `${baseUrl} ${ownerId}`;
 
-function entry(fetchJson: FetchJson, key: string): Entry {
-  let byKey = remembered.get(fetchJson);
-  if (byKey === undefined) {
-    byKey = new Map();
-    remembered.set(fetchJson, byKey);
-  }
-  let found = byKey.get(key);
+function entry(key: string): Entry {
+  let found = remembered.get(key);
   if (found === undefined) {
     found = { list: undefined, pending: undefined };
-    byKey.set(key, found);
+    remembered.set(key, found);
   }
   return found;
+}
+
+/**
+ * Drops every remembered list and orphans any fetch in flight, so the next open asks the server
+ * afresh: after a connection changes on this page, and between tests.
+ */
+export function forgetRepositoryLists(): void {
+  remembered.clear();
 }
 
 async function fetchList(fetchJson: FetchJson, baseUrl: string): Promise<RepositoryList> {
@@ -84,10 +88,10 @@ async function fetchList(fetchJson: FetchJson, baseUrl: string): Promise<Reposit
  */
 export function loadRepositoryList(
   fetchJson: FetchJson,
-  key: string,
+  ownerId: string,
   baseUrl: string,
 ): Promise<RepositoryList> {
-  const found = entry(fetchJson, key);
+  const found = entry(keyOf(ownerId, baseUrl));
   if (found.pending !== undefined) return found.pending;
   const pending = fetchList(fetchJson, baseUrl).then(
     (list) => {
@@ -104,43 +108,51 @@ export function loadRepositoryList(
   return pending;
 }
 
+/** Fetches the list ahead of an open, unless one is remembered: the open refreshes it anyway. */
+export function warmRepositoryList(fetchJson: FetchJson, ownerId: string, baseUrl: string): void {
+  if (rememberedRepositoryList(ownerId, baseUrl) === undefined)
+    void loadRepositoryList(fetchJson, ownerId, baseUrl);
+}
+
 /** What the last fetch for this user returned, if one has finished on this page. */
 export function rememberedRepositoryList(
-  fetchJson: FetchJson,
-  key: string,
+  ownerId: string,
+  baseUrl: string,
 ): RepositoryList | undefined {
-  return remembered.get(fetchJson)?.get(key)?.list;
+  return remembered.get(keyOf(ownerId, baseUrl))?.list;
 }
 
 /**
  * The list for one picker: what was remembered at once, then a fresh fetch in its place. `list` is
- * undefined only while nothing has ever come back. `retry` fetches again.
+ * undefined only while nothing has come back for this user. `retry` starts a new fetch rather than
+ * joining one in flight.
  */
-export function useRepositoryList(fetchJson: FetchJson, key: string, baseUrl: string) {
-  const [list, setList] = useState(() => rememberedRepositoryList(fetchJson, key));
-  const [refreshing, setRefreshing] = useState(true);
+export function useRepositoryList(fetchJson: FetchJson, ownerId: string, baseUrl: string) {
+  const key = keyOf(ownerId, baseUrl);
+  const [shown, setShown] = useState(() => ({
+    key,
+    list: rememberedRepositoryList(ownerId, baseUrl),
+  }));
   const [attempt, setAttempt] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: attempt explicitly retries the same load.
   useEffect(() => {
     let cancelled = false;
-    setRefreshing(true);
-    void loadRepositoryList(fetchJson, key, baseUrl).then(
-      (next) => {
-        if (cancelled) return;
-        setList(next);
-        setRefreshing(false);
+    void loadRepositoryList(fetchJson, ownerId, baseUrl).then(
+      (list) => {
+        if (!cancelled) setShown({ key, list });
       },
-      () => {
-        if (!cancelled) setRefreshing(false);
-      },
+      () => undefined,
     );
     return () => {
       cancelled = true;
     };
-  }, [fetchJson, key, baseUrl, attempt]);
+  }, [fetchJson, ownerId, baseUrl, key, attempt]);
   const retry = useCallback(() => {
-    setList(undefined);
+    remembered.delete(key);
+    setShown({ key, list: undefined });
     setAttempt((value) => value + 1);
-  }, []);
-  return { list, refreshing, retry };
+  }, [key]);
+  // Another user's list never shows, even for the render before the effect catches up.
+  const list = shown.key === key ? shown.list : rememberedRepositoryList(ownerId, baseUrl);
+  return { list, retry };
 }

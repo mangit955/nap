@@ -1,4 +1,6 @@
 import { generateKeyPairSync, randomUUID } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { InMemoryEventBus } from "@nap/db/testing/in-memory-event-bus";
 import { InMemoryEventStore } from "@nap/db/testing/in-memory-event-store";
 import { InMemoryGitHubStore } from "@nap/db/testing/in-memory-github-store";
@@ -416,6 +418,16 @@ describe("GitHubIntegration authorization", () => {
       ok: true,
       value: [{ id: repository.id }],
     });
+  });
+
+  it("is the only caller of the app's own invalidate, so no change of access skips the listings", () => {
+    // Calling `GitHubApp.invalidate` directly drops the tokens and keeps a repository listing that
+    // no longer matches the installation.
+    const root = join(import.meta.dirname, "..");
+    const callers = readdirSync(root, { recursive: true, encoding: "utf8" })
+      .filter((path) => path.endsWith(".ts") && !path.endsWith(".test.ts"))
+      .filter((path) => /\bapp\??\.invalidate\(/.test(readFileSync(join(root, path), "utf8")));
+    expect(callers).toEqual([join("github", "integration.ts")]);
   });
 
   it("fails the whole listing when any permission check is unavailable", async () => {

@@ -265,6 +265,35 @@ describe("GitHub connection routes", () => {
       expect(SignInRequiredSchema.safeParse(await response.json()).success).toBe(true);
     }
   });
+  it("lists a repository added under Manage access as soon as GitHub sends the owner back", async () => {
+    // The repository listing is remembered for a while, and the picker sends people to Manage
+    // access when a repository is missing; coming back from there must not show the old list.
+    const f = fixture();
+    await f.bind();
+    const listed = async () =>
+      z
+        .object({ repositories: z.array(z.object({ id: z.number() })) })
+        .parse(await (await f.app.request("/github/installations/99/repositories")).json())
+        .repositories.map((entry) => entry.id);
+    expect(await listed()).toEqual([123]);
+    f.selectMany(1);
+    expect(await listed()).toEqual([123]);
+    await f.app.request("/github/setup?installation_id=99&setup_action=update");
+    expect(await listed()).toEqual([123, 1000]);
+  });
+  it("lists a disconnected and reconnected installation afresh", async () => {
+    const f = fixture();
+    await f.bind();
+    expect((await f.app.request("/github/installations/99/repositories")).status).toBe(200);
+    await f.app.request("/github/installations/99", {
+      method: "DELETE",
+      headers: { origin: config.webOrigin },
+    });
+    f.selectMany(1);
+    await f.bind();
+    const body = await (await f.app.request("/github/installations/99/repositories")).json();
+    expect(body).toMatchObject({ repositories: [{ id: 123 }, { id: 1000 }] });
+  });
   it("returns a repository-selection change to Connections without binding or granting anything", async () => {
     // GitHub's redirect after Manage access carries `setup_action=update` and none of Nap's state.
     const f = fixture();
