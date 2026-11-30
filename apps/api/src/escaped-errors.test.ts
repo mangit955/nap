@@ -73,10 +73,13 @@ function run(command: string, args: string[], logLevel: string): Run {
  * The fixture writing into a pipe nobody reads until it says the pipe is full: a log collector
  * fallen behind at the moment the process dies. The fixture logs a megabyte first, so the pipe
  * fills part way through a line, and only then lets the error escape; the reader waits for that,
- * then a little longer, so the process is already exiting before anything drains. Without the
- * synchronous write the record is lost, and without its leading newline it is glued to the
- * cut-off line. Only `bash` can hold a pipe back like this, so the fixture's stderr goes through a
- * file and its exit status comes back on stderr.
+ * then a little longer, so the process is already exiting before anything drains. Through pino's
+ * default stream (what shipped before) the record is lost, and without its leading newline it is
+ * glued to the cut-off line: on Linux under Bun 1.3.13, five runs of five and three of three. A
+ * narrower break, the fatal stream alone turned asynchronous, is caught on macOS but only in some
+ * Linux runs: a stream opened at the crash has no backlog to queue behind, so its write usually
+ * lands anyway. Only `bash` can hold a pipe back like this, so the fixture's stderr goes through
+ * a file and its exit status comes back on stderr.
  */
 const BACKED_UP_PIPE = `
 err=$(mktemp)
@@ -103,6 +106,9 @@ function expectRedactedExit(result: Run, message: string): void {
   expect(records).toHaveLength(1);
   // A line of its own, not the tail of one the main logger was cut off writing.
   expect(records[0]).toMatch(/^\{"level":60,/);
+  // Whole, as a collector that reads one JSON object per line needs it.
+  const record: unknown = JSON.parse(records[0] ?? "");
+  expect(record).toMatchObject({ level: 60, msg: message });
   expect(records[0]).toContain("Failed query:");
   expect(`${result.stdout}${result.stderr}`).not.toContain(ESCAPED_PARAM);
   // A literal, not the module's constant: 1 is what Bun exited with before there was a handler.
