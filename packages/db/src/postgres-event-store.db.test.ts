@@ -136,6 +136,19 @@ describe("append assigns seq", () => {
   });
 });
 
+describe("reading a stretch of the log", () => {
+  it("stops at the limit, starting right after the cursor", async () => {
+    const sessionId = await seedSession();
+    const turnId = randomUUID();
+    for (const text of ["one", "two", "three", "four"])
+      await store.append(message(sessionId, turnId, text));
+
+    const read = await store.readFrom(sessionId, 1, { limit: 2 });
+    expect(read.map((event) => event.seq)).toEqual([2, 3]);
+    expect((await store.readFrom(sessionId, 1)).map((event) => event.seq)).toEqual([2, 3, 4]);
+  });
+});
+
 describe("concurrent appends", () => {
   it("give a hundred parallel writers a gapless sequence with no duplicates", async () => {
     const sessionId = await seedSession();

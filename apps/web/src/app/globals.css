@@ -6,33 +6,6 @@
 @import "../docs/docs-search.css";
 @import "../palette/command-palette.css";
 
-.computer-screenshot-card {
-  display: block;
-  width: min(100%, 34rem);
-  margin-block: 0.75rem;
-  overflow: hidden;
-  border: 1px solid var(--color-edge);
-  border-radius: 12px;
-  background: var(--color-panel);
-  box-shadow: var(--shadow-card);
-  text-align: left;
-}
-.computer-screenshot-card img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-.computer-screenshot-card span {
-  display: block;
-  padding: 0.6rem 0.8rem;
-  color: var(--color-muted);
-  font-size: 0.75rem;
-}
-.computer-screenshot-card:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 3px;
-}
-
 /*
  * Tailwind v4 is configured in CSS rather than a JS file. Tokens declared here become
  * utilities automatically — `--color-panel` gives `bg-panel`, `border-panel`, and so on.
@@ -2587,6 +2560,24 @@ details[open] > .nap-float {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+/* Over a live view that is still connecting, standing in for it until it draws. */
+.computer-still[data-covering] {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.computer-still img {
+  position: absolute;
+  inset: 0;
+}
+/* Drawn first, so the frame loading over it covers it the moment it decodes. */
+.computer-still-backdrop {
+  pointer-events: none;
+}
+.computer-state[data-over-frame] {
+  align-items: end;
+  background: transparent;
 }
 .computer-state {
   position: absolute;

@@ -7,6 +7,7 @@ import {
   type CSSProperties,
   type RefObject,
   useCallback,
+  useEffect,
   useId,
   useMemo,
   useRef,
@@ -27,6 +28,10 @@ import {
 } from "./live-desktop-frame.tsx";
 import { useComputerControl } from "./use-computer-control.ts";
 import { useDesktopStream } from "./use-desktop-stream.ts";
+import { useLingering } from "./use-lingering.ts";
+
+/** How long the live connection outlasts leaving the Computer tab. */
+export const LIVE_LINGER_MS = 60_000;
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 export function computerScreenshotUrl(sessionId: string, seq: number): string {
@@ -116,29 +121,39 @@ export function ComputerPane({
   const [quality, setQuality] = useState<"auto" | "sharp" | "data-saver">("auto");
   // Where the pointer sits along the timeline, so a growing log moves what it points at.
   const [hover, setHover] = useState<number | null>(null);
-  const liveWanted = active && selectedSeq === null && !!sessionId && !!sandboxId;
+  // Kept for a minute after the tab is left, so coming back finds the desktop already drawn.
+  const shown = useLingering(active, LIVE_LINGER_MS);
+  const liveWanted = shown && selectedSeq === null && !!sessionId && !!sandboxId;
   const stream = useDesktopStream({ sessionId, sandboxId, active: liveWanted, fetchJson });
   const liveFrame = stream.state.status === "ready";
   const [connection, setConnection] = useState<{
     credentials: ComputerStream;
     status: DesktopConnectionStatus;
   } | null>(null);
-  const connected =
-    stream.state.status === "ready" &&
-    connection?.credentials === stream.state.credentials &&
-    connection.status === "connected";
+  const current =
+    stream.state.status === "ready" && connection?.credentials === stream.state.credentials
+      ? connection.status
+      : "connecting";
+  const connected = current === "connected";
+  const failedLive =
+    liveWanted &&
+    (stream.state.status === "error" || current === "failed" || current === "disconnected");
+  // Until the live view has drawn, and when it could not connect, the newest screenshot stands in
+  // for it under "Connecting…" or "Failed to connect", so the pane is never blank.
+  const latest = frames.at(-1);
+  const covering = liveWanted && !!latest && (failedLive || current === "connecting");
   const control = useComputerControl({
     sessionId: sessionId ?? null,
-    active: liveWanted && eventStreamReady,
+    active: active && liveWanted && eventStreamReady,
     connected,
     busy,
     sourceKey: stream.generation ?? "inactive",
     ...(fetchJson ? { fetch: fetchJson } : {}),
   });
-  const source =
-    frame && !liveWanted
-      ? `${computerScreenshotUrl(frame.sessionId, frame.seq)}?attempt=${attempt}`
-      : null;
+  const still = liveWanted ? (covering ? latest : undefined) : frame;
+  const source = still
+    ? `${computerScreenshotUrl(still.sessionId, still.seq)}?attempt=${attempt}`
+    : null;
   const imageRef = useCallback(
     (image: HTMLImageElement | null) => {
       if (!image?.complete) return;
@@ -151,6 +166,24 @@ export function ComputerPane({
     () => events.findLast((event) => event.type === "computer.status"),
     [events],
   );
+  // A desktop that has just said it is ready is worth another try at the live view that failed
+  // while it was coming up, without anyone pressing Retry.
+  const readySeq =
+    status?.type === "computer.status" && status.payload.state === "ready" ? status.seq : null;
+  const retryLive = stream.retry;
+  // One retry per ready report, whichever came first: the report or the failure it answers. A
+  // retry that fails again waits for the next report, so a dead desktop is not asked in a loop.
+  const answered = useRef<number | null>(null);
+  useEffect(() => {
+    if (readySeq === null || !failedLive || answered.current === readySeq) return;
+    answered.current = readySeq;
+    retryLive();
+  }, [readySeq, failedLive, retryLive]);
+  // A connection's state belongs to that connection. Left set, a live view shown again on the
+  // same credentials would read as connected before its new transport had said anything.
+  useEffect(() => {
+    if (!liveWanted) setConnection(null);
+  }, [liveWanted]);
   const starting =
     selectedSeq === null &&
     status?.type === "computer.status" &&
@@ -167,13 +200,18 @@ export function ComputerPane({
         : loaded !== source
           ? "Connecting to Nap's computer…"
           : null;
+  // The last picture that finished loading stays up while the next one loads, so moving along
+  // the timeline swaps one frame for the next instead of flashing an empty card between them.
+  const backdrop = loaded !== null && loaded !== source && failed !== source ? loaded : null;
   const message = liveWanted
-    ? stream.state.status === "error"
+    ? failedLive
       ? "Failed to connect to Nap's computer"
-      : liveFrame
+      : liveFrame && !covering
         ? null
         : "Connecting to Nap's computer…"
-    : screenshotMessage;
+    : backdrop && screenshotMessage === "Connecting to Nap's computer…"
+      ? null
+      : screenshotMessage;
   const progress: CSSProperties & { "--computer-progress": string } = {
     "--computer-progress": `${max ? (cursor / max) * 100 : 0}%`,
   };
@@ -207,6 +245,7 @@ export function ComputerPane({
               quality={quality}
               {...(createRfb ? { createRfb } : {})}
               onRetry={stream.retry}
+              covered={covering && failedLive}
               onConnectionChange={(status) => {
                 if (stream.state.status === "ready")
                   setConnection({ credentials: stream.state.credentials, status });
@@ -224,8 +263,30 @@ export function ComputerPane({
               </div>
             </LiveDesktopFrame>
           )}
-          {!liveFrame && (
-            <div className="computer-still" role="application" aria-label="Remote computer">
+          {(!liveFrame || covering) && (
+            <div
+              className="computer-still"
+              // Over a live view still connecting, it is a picture: the live view says its own
+              // state. Over one that failed, it says the state, and the live view is hidden.
+              {...(liveFrame && !failedLive
+                ? { "aria-hidden": true, "data-covering": true }
+                : liveFrame
+                  ? { role: "application", "aria-label": "Remote computer", "data-covering": true }
+                  : { role: "application", "aria-label": "Remote computer" })}
+            >
+              {backdrop && (
+                // biome-ignore lint/performance/noImgElement: The image optimizer has no owner session cookie.
+                <img
+                  // The same key it had as the frame being shown, so the decoded picture stays
+                  // mounted rather than being fetched again as a new element.
+                  key={backdrop}
+                  src={backdrop}
+                  crossOrigin="use-credentials"
+                  alt=""
+                  className="computer-still-backdrop"
+                  draggable={false}
+                />
+              )}
               {source && (
                 // biome-ignore lint/performance/noImgElement: The image optimizer has no owner session cookie.
                 <img
@@ -240,17 +301,20 @@ export function ComputerPane({
                 />
               )}
               {message && (
-                <div className="computer-state" role="status">
-                  {(liveWanted && stream.state.status !== "error") ||
-                  (source && loaded !== source && failed !== source) ? (
+                <div
+                  className="computer-state"
+                  role="status"
+                  data-over-frame={(liveWanted && !!source && loaded === source) || undefined}
+                >
+                  {(liveWanted && !failedLive) ||
+                  (!liveWanted && source && loaded !== source && failed !== source) ? (
                     <LitBox paletteRef={frameRef} faceClassName="computer-state-card">
                       <p>{message}</p>
                     </LitBox>
                   ) : (
                     <div className="computer-state-card">
                       <p>{message}</p>
-                      {((liveWanted && stream.state.status === "error") ||
-                        (failed === source && source)) && (
+                      {((liveWanted && failedLive) || (failed === source && source)) && (
                         <button type="button" onClick={retry}>
                           Retry
                         </button>

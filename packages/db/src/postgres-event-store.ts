@@ -59,6 +59,7 @@ import type {
   AppendOptions,
   EventStore,
   PendingEvent,
+  ReadOptions,
   StoredEvent,
 } from "@nap/shared/ports/event-store";
 import { and, asc, eq, gt, max, or, sql } from "drizzle-orm";
@@ -180,12 +181,17 @@ export class PostgresEventStore implements EventStore, EventTailReader {
     return toEvent(row);
   }
 
-  async readFrom(sessionId: string, afterSeq: number): Promise<StoredEvent[]> {
-    const rows = await this.#db
+  async readFrom(
+    sessionId: string,
+    afterSeq: number,
+    options: ReadOptions = {},
+  ): Promise<StoredEvent[]> {
+    const query = this.#db
       .select()
       .from(events)
       .where(and(eq(events.sessionId, sessionId), gt(events.seq, afterSeq)))
       .orderBy(asc(events.seq));
+    const rows = options.limit === undefined ? await query : await query.limit(options.limit);
 
     return rows.map(toEvent);
   }

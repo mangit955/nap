@@ -23,10 +23,9 @@ export function registerComputerScreenshotRoutes(
     if (!owned.ok) return c.json({ error: owned.error.message }, owned.error.status);
     const seq = SequenceSchema.safeParse(c.req.param("seq"));
     if (!seq.success) return c.json({ error: "Invalid screenshot sequence." }, 400);
-    const event = (await deps.events.readFrom(owned.value.sessionId, seq.data - 1)).find(
-      (event) => event.seq === seq.data,
-    );
-    if (event?.type !== "computer.screenshot") return c.json({ error: "No such screenshot." }, 404);
+    const [event] = await deps.events.readFrom(owned.value.sessionId, seq.data - 1, { limit: 1 });
+    if (event?.seq !== seq.data || event.type !== "computer.screenshot")
+      return c.json({ error: "No such screenshot." }, 404);
     const key = computerScreenshotKey({
       projectId: owned.value.projectId,
       sessionId: owned.value.sessionId,
@@ -34,6 +33,12 @@ export function registerComputerScreenshotRoutes(
       toolCallId: event.payload.toolCallId,
     });
     if (event.payload.key !== key) return c.json({ error: "No such screenshot." }, 404);
+    // The bytes behind a sequence never change, so the browser may keep them, but it asks again
+    // every time it would use them: a 304 costs a round trip and no download, and the ownership
+    // check above still runs, so a signed-out or deleted project's picture is never reused.
+    const tag = `"${seq.data}"`;
+    const cached = { ETag: tag, "Cache-Control": "private, no-cache" };
+    if (c.req.header("If-None-Match") === tag) return c.body(null, 304, cached);
     const result = await deps.objects.get(key);
     if (!result.ok)
       return c.json(
@@ -42,7 +47,7 @@ export function registerComputerScreenshotRoutes(
       );
     return c.body(Uint8Array.from(result.value).buffer, 200, {
       "Content-Type": "image/jpeg",
-      "Cache-Control": "private, no-store",
+      ...cached,
       "X-Content-Type-Options": "nosniff",
     });
   });

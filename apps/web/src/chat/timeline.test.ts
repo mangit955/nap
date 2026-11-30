@@ -816,3 +816,62 @@ describe("whether the newest response has started working", () => {
     expect(working([...before, prompt("now dark mode", NEXT_TURN)])).toBe(false);
   });
 });
+
+describe("the computer's screenshots", () => {
+  // The live screen is the Computer tab's. In the chat a computer call is one more line in the
+  // work log, and the screenshot it takes is attached to that line, never drawn as a row: drawn as
+  // one, it split the live run every time the agent looked, and the chat jumped.
+  function computer(actions: Record<string, unknown>[]) {
+    const id = `c${nextCall++}`;
+    return {
+      id,
+      call: ev("tool.call", { toolCallId: id, toolName: "computer", input: { actions } }),
+      status: (state: "starting" | "ready") => ev("computer.status", { toolCallId: id, state }),
+      screenshot: ev("computer.screenshot", {
+        toolCallId: id,
+        key: `computer/p/s/t/${id}.jpg`,
+        width: 1024,
+        height: 768,
+      }),
+      result: ev("tool.result", { toolCallId: id, toolName: "computer", ok: true, output: "ok" }),
+    };
+  }
+
+  it("does not split the live run when one arrives while the call is still running", () => {
+    reset();
+    const shot = computer([{ action: "left_click", coordinate: [1, 2] }]);
+    const timeline = rows(
+      [prompt(), started(), ...read("a.ts"), shot.call, shot.status("ready"), shot.screenshot],
+      { running: true },
+    );
+
+    expect(shape(timeline)).toEqual(["user", "working", "turn-start", "live"]);
+    expect(only(timeline, "work-live").entries).toHaveLength(2);
+  });
+
+  it("keeps a run of computer calls one row once they have finished", () => {
+    reset();
+    const first = computer([{ action: "screenshot" }]);
+    const second = computer([{ action: "left_click", coordinate: [1, 2] }]);
+    const timeline = rows([
+      prompt(),
+      started(),
+      first.call,
+      first.screenshot,
+      first.result,
+      second.call,
+      second.screenshot,
+      second.result,
+      say("Looks right."),
+      failed("internal"),
+    ]);
+
+    expect(shape(timeline)).toEqual(["user", "turn-start", "toggle", "agent", "turn-end"]);
+    const entries = only(timeline, "work-toggle").entries;
+    // Still attached to its line, so clicking the line can seek the Computer tab to it.
+    expect(entries.map((entry) => entry.kind === "step" && entry.frame?.payload.key)).toEqual([
+      `computer/p/s/t/${first.id}.jpg`,
+      `computer/p/s/t/${second.id}.jpg`,
+    ]);
+  });
+});
