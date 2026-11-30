@@ -512,7 +512,7 @@ it("keeps a previous owner's late nonblank completion out of the current blank s
   }
 });
 
-it("starts a template with its task and model once, without browser first-prompt replay", async () => {
+it("starts a template with its task and model once, handing the workspace its admitted prompt", async () => {
   vi.stubGlobal("indexedDB", new IDBFactory());
   const fetchJson = vi.fn(async (_url: string, _init?: RequestInit) =>
     Response.json({
@@ -544,7 +544,6 @@ it("starts a template with its task and model once, without browser first-prompt
     source: { kind: "template" },
     prompt: { message: "Build a calendar" },
   });
-  expect(sessionStorage.getItem("nap.first-prompt")).toBeNull();
   // What the workspace shows before its log arrives: the prompt the server admitted, named by the
   // request it admitted it as — for display, never to be sent again.
   expect(peekStartedPrompt("00000000-0000-4000-8000-000000000002")).toMatchObject({

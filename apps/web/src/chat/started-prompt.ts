@@ -1,7 +1,6 @@
 import { MediaAttachmentsSchema } from "@nap/shared/media";
 import { EffortSchema } from "@nap/shared/model-lines";
 import { z } from "zod";
-import { defaultStorage, type PromptStorage } from "./first-prompt.ts";
 
 /**
  * The prompt a new project was started with, carried from the dashboard to its workspace so it
@@ -9,16 +8,33 @@ import { defaultStorage, type PromptStorage } from "./first-prompt.ts";
  *
  * **Display only.** By the time this is written the server has already admitted the prompt as
  * the project's first queued request — `POST /sessions/start` answered with its `requestId` —
- * so nothing that reads this may ever send it: doing so would queue the same turn twice. That is
- * the whole difference from `first-prompt.ts`, whose stash is a prompt nobody has sent yet.
+ * so nothing that reads this may ever send it: doing so would queue the same turn twice.
  *
  * The workspace hands it to the submission hook as a request already accepted, which retires it
  * by that request's identity — its own `user.message`, or the request ending without one — and
  * never by its text, which another turn can share.
  *
- * Kept in `sessionStorage` for the reasons `first-prompt.ts` gives, and addressed to one project:
- * another project's is left where it is, and one that cannot be read is thrown away.
+ * `sessionStorage` rather than a query parameter: a prompt is a paragraph, and as a URL it would
+ * end up in browser history and server logs. Per-tab rather than per-browser, so a second tab does
+ * not inherit the first one's prompt. Addressed to one project: another project's is left where it
+ * is, and one that cannot be read is thrown away.
  */
+
+/** The subset of `Storage` this needs; `window.sessionStorage` satisfies it. */
+export type PromptStorage = {
+  getItem: (key: string) => string | null;
+  setItem: (key: string, value: string) => void;
+  removeItem: (key: string) => void;
+};
+
+/** Absent during server rendering, and in a browser that has disabled storage entirely. */
+function defaultStorage(): PromptStorage | undefined {
+  try {
+    return typeof window === "undefined" ? undefined : window.sessionStorage;
+  } catch {
+    return undefined;
+  }
+}
 
 const KEY = "nap.started-prompt";
 

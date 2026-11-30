@@ -22,7 +22,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../../api/src/app.ts";
 import { createLogger } from "../../../api/src/logger.ts";
 import { type ModelPolicy, resolveTurnAccess } from "../../../api/src/turns/model-access.ts";
-import { stashFirstPrompt } from "../chat/first-prompt.ts";
 import { jobView } from "../chat/job-summary.ts";
 import { handOffStartedPrompt, peekStartedPrompt } from "../chat/started-prompt.ts";
 import type { SessionLog } from "../hooks/use-session-log.ts";
@@ -384,172 +383,6 @@ describe("LiveChatPane", () => {
     expect(turns[0]?.message).toBe("Add a footer");
   });
 
-  it.each(["rate limit", "network"])(
-    "restores the first dashboard prompt after a %s refusal and retries only on request",
-    async (failure) => {
-      stashFirstPrompt(PROJECT_ID, FIRST_PROMPT);
-      const posted: unknown[] = [];
-      const postFirst = async (url: string, init?: RequestInit) => {
-        if (!url.endsWith("/turns")) return fetchJson(url, init);
-        posted.push(JSON.parse(String(init?.body)));
-        if (posted.length === 1) {
-          if (failure === "network") throw new TypeError("Network unavailable");
-          return Response.json({ error: "try again" }, { status: 429 });
-        }
-        return Response.json(
-          { accepted: true, requestId: "8c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f" },
-          { status: 202 },
-        );
-      };
-      const empty = { ...failedTurn(), events: [], lastSeq: 0, jobs: jobView([]) };
-      const pane = (
-        <StrictMode>
-          <LiveChatPane
-            projectId={PROJECT_ID}
-            sessionId={SESSION_ID}
-            log={empty}
-            fetchJson={postFirst}
-          />
-        </StrictMode>
-      );
-      const view = render(pane);
-
-      await screen.findByRole("alert");
-      await waitFor(() => {
-        expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue(FIRST_PROMPT.text);
-        expect(screen.getByRole("button", { name: "Remove pasted.png" })).toBeEnabled();
-        expect(screen.getByRole("button", { name: "Remove flow.webm" })).toBeEnabled();
-      });
-      expect(await screen.findByRole("button", { name: "Model" })).toHaveTextContent("Opus");
-      expect(screen.getByRole("img", { name: "flow.webm" })).toHaveAttribute(
-        "src",
-        "data:image/jpeg;base64,/9j/AAAA",
-      );
-      expect(view.container.querySelector("video")).toBeNull();
-      view.rerender(pane);
-      await act(async () => {});
-      expect(posted).toEqual([
-        {
-          message: FIRST_PROMPT.text,
-          model: FIRST_PROMPT.model,
-          attachments: FIRST_PROMPT.attachments,
-        },
-      ]);
-
-      fireEvent.click(screen.getByRole("button", { name: "Send" }));
-      await waitFor(() => expect(posted).toHaveLength(2));
-      expect(posted[1]).toEqual(posted[0]);
-      expect(screen.getByRole("button", { name: "Stop" })).toBeEnabled();
-      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-      view.unmount();
-      render(pane);
-      await act(async () => {});
-      expect(posted).toHaveLength(2);
-      expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("");
-      expect(screen.queryByRole("button", { name: "Remove flow.webm" })).not.toBeInTheDocument();
-    },
-  );
-
-  it("lets a refused first dashboard prompt be edited and a reference removed before resend", async () => {
-    stashFirstPrompt(PROJECT_ID, FIRST_PROMPT);
-    const posted: unknown[] = [];
-    const empty = { ...failedTurn(), events: [], lastSeq: 0, jobs: jobView([]) };
-    render(
-      <LiveChatPane
-        projectId={PROJECT_ID}
-        sessionId={SESSION_ID}
-        log={empty}
-        fetchJson={async (url, init) => {
-          if (!url.endsWith("/turns")) return fetchJson(url, init);
-          posted.push(JSON.parse(String(init?.body)));
-          return posted.length < 3
-            ? Response.json({ error: "permission required" }, { status: 403 })
-            : Response.json(
-                { accepted: true, requestId: "8c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f" },
-                { status: 202 },
-              );
-        }}
-      />,
-    );
-    await waitFor(() =>
-      expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue(FIRST_PROMPT.text),
-    );
-    fireEvent.change(screen.getByRole("textbox", { name: "Message" }), {
-      target: { value: "Use only the video flow" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Remove pasted.png" }));
-    fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    await waitFor(() => expect(posted).toHaveLength(2));
-    expect(posted[1]).toEqual({
-      message: "Use only the video flow",
-      model: FIRST_PROMPT.model,
-      attachments: [FIRST_PROMPT.attachments[1]],
-    });
-    await waitFor(() => {
-      expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue(
-        "Use only the video flow",
-      );
-      expect(screen.getByRole("button", { name: "Remove flow.webm" })).toBeEnabled();
-      expect(screen.queryByRole("button", { name: "Remove pasted.png" })).not.toBeInTheDocument();
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    await waitFor(() => expect(posted).toHaveLength(3));
-    expect(posted[2]).toEqual(posted[1]);
-  });
-
-  it("does not recover an accepted first prompt when a later transcript retry is refused", async () => {
-    stashFirstPrompt(PROJECT_ID, FIRST_PROMPT);
-    const posted: unknown[] = [];
-    const empty = { ...failedTurn(), events: [], lastSeq: 0, jobs: jobView([]) };
-    const postFirst = async (url: string, init?: RequestInit) => {
-      if (!url.endsWith("/turns")) return fetchJson(url, init);
-      posted.push(JSON.parse(String(init?.body)));
-      return posted.length === 1
-        ? Response.json(
-            { accepted: true, requestId: "8c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f" },
-            { status: 202 },
-          )
-        : Response.json({ error: "try again" }, { status: 429 });
-    };
-    const view = render(
-      <LiveChatPane
-        projectId={PROJECT_ID}
-        sessionId={SESSION_ID}
-        log={empty}
-        fetchJson={postFirst}
-      />,
-    );
-    await act(async () => {});
-    const events = [
-      ev("user.message", { text: FIRST_PROMPT.text, attachments: FIRST_PROMPT.attachments }, 1, {
-        turnId: "8c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f",
-      }),
-      ev("turn.started", { source: "user" }, 2, { turnId: "8c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f" }),
-      ev("turn.failed", { reason: "sandbox_unavailable", message: "no capacity" }, 3, {
-        turnId: "8c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f",
-      }),
-      ev("user.message", { text: "A later unrelated prompt" }, 4),
-      ev("turn.started", { source: "user" }, 5),
-      ev("turn.failed", { reason: "sandbox_unavailable", message: "no capacity" }, 6),
-    ];
-    view.rerender(
-      <LiveChatPane
-        projectId={PROJECT_ID}
-        sessionId={SESSION_ID}
-        log={{ ...empty, events, lastSeq: 6, jobs: jobView(events) }}
-        fetchJson={postFirst}
-      />,
-    );
-    await waitFor(() => expect(screen.getByRole("textbox", { name: "Message" })).toBeEnabled());
-    fireEvent.click(screen.getAllByRole("button", { name: /try again/i })[1]!);
-    await screen.findByRole("alert");
-    await act(async () => {});
-    expect(posted[1]).toEqual({ message: "A later unrelated prompt", model: FIRST_PROMPT.model });
-    expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("");
-    expect(screen.queryByRole("button", { name: "Remove pasted.png" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Remove flow.webm" })).not.toBeInTheDocument();
-  });
-
   it("keeps the skeleton over a replay a dropped connection left half-delivered", () => {
     // The stream commits what it had when a socket drops mid-replay, so events can be here
     // before the log is: the pane waits for the rest rather than drawing the first part of it.
@@ -568,83 +401,6 @@ describe("LiveChatPane", () => {
         "build me a todo list",
       ),
     ).toBeNull();
-  });
-
-  it("shows the front page's prompt at once, and only ever once", async () => {
-    // The project's record and its log are each a round trip away, and the prompt that created
-    // it is already in this tab. Waiting for both before showing it was a blank pane for the one
-    // message the user just typed.
-    stashFirstPrompt(PROJECT_ID, { text: "Build a habit tracker" });
-    const REQUEST = "e7a1c2d3-4b5a-4c6d-8e9f-0a1b2c3d4e5f";
-    const arriving: SessionLog = { ...failedTurn(), events: [], lastSeq: 0, replayed: false };
-    const bubbles = () =>
-      within(screen.getByRole("region", { name: "Conversation" })).queryAllByText(
-        "Build a habit tracker",
-      );
-    const pane = (sessionId: string | undefined, log: SessionLog) => (
-      <LiveChatPane projectId={PROJECT_ID} sessionId={sessionId} log={log} fetchJson={fetchJson} />
-    );
-
-    const view = render(pane(undefined, arriving));
-    expect(bubbles()).toHaveLength(1);
-    expect(screen.queryByRole("status", { name: /loading this conversation/i })).toBeNull();
-
-    // The session arrives and the prompt is sent: the same bubble, not a second one.
-    view.rerender(pane(SESSION_ID, arriving));
-    await waitFor(() => expect(turns).toHaveLength(1));
-    expect(bubbles()).toHaveLength(1);
-
-    // The log's own copy replaces it.
-    const logged = [
-      ev("user.message", { text: "Build a habit tracker" }, 1, { turnId: REQUEST }),
-      ev("turn.started", { source: "user" }, 2, { turnId: REQUEST }),
-    ];
-    view.rerender(
-      pane(SESSION_ID, {
-        ...arriving,
-        events: logged,
-        lastSeq: 2,
-        replayed: true,
-        jobs: jobView(logged),
-      }),
-    );
-    await act(async () => {});
-    expect(bubbles()).toHaveLength(1);
-    expect(turns).toHaveLength(1);
-  });
-
-  it("sends an accepted first dashboard media prompt once across effects and remounts", async () => {
-    stashFirstPrompt(PROJECT_ID, FIRST_PROMPT);
-    const posted: unknown[] = [];
-    const empty = { ...failedTurn(), events: [], lastSeq: 0, jobs: jobView([]) };
-    const pane = (
-      <StrictMode>
-        <LiveChatPane
-          projectId={PROJECT_ID}
-          sessionId={SESSION_ID}
-          log={empty}
-          fetchJson={async (url, init) => {
-            if (url.endsWith("/turns")) posted.push(JSON.parse(String(init?.body)));
-            return fetchJson(url, init);
-          }}
-        />
-      </StrictMode>
-    );
-    const view = render(pane);
-    await waitFor(() => expect(posted).toHaveLength(1));
-    expect(posted[0]).toEqual({
-      message: FIRST_PROMPT.text,
-      model: FIRST_PROMPT.model,
-      attachments: FIRST_PROMPT.attachments,
-    });
-    expect(screen.getByRole("button", { name: "Stop" })).toBeEnabled();
-    expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("");
-    expect(screen.queryByRole("button", { name: "Remove flow.webm" })).not.toBeInTheDocument();
-    view.rerender(pane);
-    view.unmount();
-    render(pane);
-    await act(async () => {});
-    expect(posted).toHaveLength(1);
   });
 
   it("restores reference bytes after a refused POST and sends the same reference again", async () => {
@@ -749,26 +505,6 @@ describe("LiveChatPane", () => {
     // would cost different amounts for no stated reason.
     await vi.waitFor(() => expect(turns).toHaveLength(1));
     expect(turns[0]?.message).toBe("build me a todo list");
-  });
-
-  it("keeps the dashboard model selected after sending its first prompt", async () => {
-    stashFirstPrompt(PROJECT_ID, {
-      text: "build me a todo list",
-      model: "opus",
-    });
-
-    render(
-      <LiveChatPane
-        projectId={PROJECT_ID}
-        sessionId={SESSION_ID}
-        log={failedTurn()}
-        fetchJson={fetchJson}
-      />,
-    );
-
-    await vi.waitFor(() => expect(turns).toHaveLength(1));
-    expect(turns[0]?.model).toBe("opus");
-    expect(await screen.findByRole("button", { name: "Model" })).toHaveTextContent("Opus");
   });
 
   it("sends the effort picked in the composer with the next turn, and keeps it after", async () => {
@@ -1289,15 +1025,6 @@ describe("LiveChatPane showing a prompt the dashboard already started", () => {
     expect(bubbles()).toHaveLength(0);
     expect(screen.getByRole("status", { name: /loading this conversation/i })).toBeInTheDocument();
     expect(peekStartedPrompt(OTHER_PROJECT)).toMatchObject({ text: TEXT });
-  });
-
-  it("is the only early bubble, even beside a front-page prompt nobody has sent", async () => {
-    handOff();
-    stashFirstPrompt(PROJECT_ID, { text: "An unsent front-page prompt" });
-
-    render(pane(undefined, arriving, server().fetch));
-    expect(bubbles()).toHaveLength(1);
-    expect(conversation().queryByText("An unsent front-page prompt")).toBeNull();
   });
 });
 
