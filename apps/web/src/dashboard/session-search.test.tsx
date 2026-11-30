@@ -32,6 +32,7 @@ function mount() {
       navigation={{
         projects: [],
         status: "ready",
+        fresh: true,
         actionError: undefined,
         undoAction: undefined,
         apply: vi.fn(),

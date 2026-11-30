@@ -11,6 +11,9 @@ import {
   type MockInstance,
   vi,
 } from "vitest";
+import { rememberedKey } from "../api/remembered-reads.ts";
+import { GITHUB_API_URL } from "../github/request.ts";
+import { sessionLists } from "../projects/known-projects.ts";
 import { PROJECT_ID, SESSION_ID } from "../testing/events.ts";
 
 const navigate = vi.fn();
@@ -219,6 +222,61 @@ describe("opening a session", () => {
         { revision: 3, change: { kind: "read", at: snoozedUntil, unread: false } },
       ]),
     );
+  });
+});
+
+describe("marking the open session read", () => {
+  it("waits for this visit's own list before writing, not the remembered one", async () => {
+    const earlier = new Date(Date.now() - 60 * 60_000).toISOString();
+    const row = (revision: number) => ({
+      projectId: PROJECT_ID,
+      name: "Current app",
+      status: "ready" as const,
+      sandboxId: null,
+      updatedAt: earlier,
+      createdAt: earlier,
+      sessionIds: [SESSION_ID],
+      navigation: NavigationSchema.parse({}),
+      revision,
+      activity: "completed" as const,
+      activityAt: earlier,
+      requestedAt: earlier,
+      repository: null,
+      branch: null,
+      pullRequest: null,
+      pendingFeedback: 0,
+      runStartedAt: null,
+      // Finished and never read: the open session is marked read on arrival.
+      turnFinishedAt: earlier,
+      diff: null,
+      model: null,
+      titling: false,
+    });
+    // Remembered at revision 2; another tab has since pinned it, so the server holds 3.
+    sessionLists.put(rememberedKey(frame.user.id, GITHUB_API_URL), [row(2)]);
+    const patches: { revision: number }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const path = new URL(url).pathname;
+        if (path === "/sessions") return Response.json({ sessions: [row(3)], next: null });
+        if (init?.method === "PATCH") {
+          const body = JSON.parse(String(init.body));
+          patches.push(body);
+          if (body.revision !== 3)
+            return Response.json({ error: "This session changed." }, { status: 409 });
+          return Response.json({
+            navigation: NavigationSchema.parse({ readAt: earlier }),
+            revision: 4,
+          });
+        }
+        return Response.json({ configured: false });
+      }),
+    );
+    render(<SessionSidebar {...frame} projectId={PROJECT_ID} />);
+    // Drawn from what was remembered, before the server answered.
+    expect(screen.getByRole("link", { name: /Current app/ })).toBeVisible();
+    await waitFor(() => expect(patches.map((patch) => patch.revision)).toEqual([3]));
   });
 });
 

@@ -21,11 +21,27 @@
  */
 
 import type { ProjectSummaryPayload } from "@nap/shared/projects-protocol";
+import type { SessionSummary } from "@nap/shared/session-navigation";
+import { rememberedRead } from "../api/remembered-reads.ts";
+
+/**
+ * The whole session list each person was last shown, which the dashboard, the workspace's sidebar
+ * and Settings → Archived draw at once on arrival while they read it again
+ * (`use-session-navigation.ts`). Unlike the records above it is the truth as of its read, not a
+ * hint: it is drawn as the list, and replaced by the next one.
+ */
+export const sessionLists = rememberedRead<SessionSummary[]>();
 
 /** Bounded, oldest first out: a session list is pages long for somebody with many projects. */
 const MAX_KNOWN = 200;
 
 const known = new Map<string, ProjectSummaryPayload>();
+/**
+ * Projects the server has said are gone, for the life of the sign-in. A list read sent before
+ * the server said so still carries them, and must neither draw them nor put them back here.
+ * Ids are never reused, so a gone project never comes back.
+ */
+const gone = new Set<string>();
 let epoch = 0;
 
 /**
@@ -50,6 +66,7 @@ export function rememberProjects(
 ): void {
   if (since !== epoch) return;
   for (const { projectId, name, status, sandboxId, updatedAt, sessionIds } of records) {
+    if (gone.has(projectId)) continue;
     known.delete(projectId);
     known.set(projectId, { projectId, name, status, sandboxId, updatedAt, sessionIds });
   }
@@ -64,13 +81,30 @@ export function knownProject(projectId: string): ProjectSummaryPayload | undefin
   return known.get(projectId);
 }
 
-/** Drops one project — it was deleted, and must not be drawn as if it were still there. */
+/**
+ * Drops one project — it was deleted, or the server says it is gone — from the records and from
+ * every remembered session list, so no screen draws it as if it were still there.
+ */
 export function forgetKnownProject(projectId: string): void {
   known.delete(projectId);
+  gone.add(projectId);
+  sessionLists.update((rows) =>
+    rows.some((row) => row.projectId === projectId)
+      ? rows.filter((row) => row.projectId !== projectId)
+      : rows,
+  );
+}
+
+/** The rows of a session list, without any project the server has since said is gone. */
+export function withoutGoneProjects<T extends { projectId: string }>(rows: T[]): T[] {
+  return gone.size === 0 || !rows.some((row) => gone.has(row.projectId))
+    ? rows
+    : rows.filter((row) => !gone.has(row.projectId));
 }
 
 /** Drops every record — on sign-out, so the next person in this tab sees none of them. */
 export function forgetKnownProjects(): void {
   epoch += 1;
   known.clear();
+  gone.clear();
 }

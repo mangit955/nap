@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
+import { SettingsOwner } from "./settings-owner.tsx";
 import { SidebarSettings } from "./sidebar-settings.tsx";
 
 function server(initial = { afterDays: null as number | null, onMerge: false }) {
@@ -80,4 +81,59 @@ it("keeps both a typed day count and the switch click that took focus from it", 
     { afterDays: 14, onMerge: true },
   ]);
   await waitFor(() => expect(merge).toBeChecked());
+});
+
+it("draws the rules it last read for this person at once on the next visit", async () => {
+  const owner = "8d7a3c55-0b4e-4f7e-9f0e-1f8f3e3b6a11";
+  const { fetchJson } = server({ afterDays: 14, onMerge: true });
+  const first = render(
+    <SettingsOwner id={owner}>
+      <SidebarSettings fetchJson={fetchJson} baseUrl="https://api.example" />
+    </SettingsOwner>,
+  );
+  await waitFor(() =>
+    expect(screen.getByRole("switch", { name: /pull request merges/ })).toBeChecked(),
+  );
+  first.unmount();
+
+  // The server never answers this visit: what shows is what was remembered.
+  const silent = vi.fn(() => new Promise<Response>(() => {}));
+  render(
+    <SettingsOwner id={owner}>
+      <SidebarSettings fetchJson={silent} baseUrl="https://api.example" />
+    </SettingsOwner>,
+  );
+  expect(screen.queryByText("Loading settings…")).toBeNull();
+  expect(screen.getByRole("switch", { name: "Settle after inactivity" })).toBeChecked();
+  expect(screen.getByRole("spinbutton", { name: "Days without activity" })).toHaveValue(14);
+  expect(silent).toHaveBeenCalledTimes(1);
+  // Shown, but not changeable until the server has answered: a save sends every rule, and one
+  // built on a remembered rule another device changed since would put the old one back.
+  expect(screen.getByRole("switch", { name: "Settle after inactivity" })).toBeDisabled();
+  expect(screen.getByRole("switch", { name: /pull request merges/ })).toBeDisabled();
+  expect(screen.getByRole("spinbutton", { name: "Days without activity" })).toBeDisabled();
+});
+
+it("keeps the remembered rules unchangeable, and says why, when the read on arrival fails", async () => {
+  const owner = "8d7a3c55-0b4e-4f7e-9f0e-1f8f3e3b6a11";
+  const { fetchJson } = server({ afterDays: 14, onMerge: true });
+  const first = render(
+    <SettingsOwner id={owner}>
+      <SidebarSettings fetchJson={fetchJson} baseUrl="https://api.example" />
+    </SettingsOwner>,
+  );
+  await waitFor(() =>
+    expect(screen.getByRole("switch", { name: /pull request merges/ })).toBeChecked(),
+  );
+  first.unmount();
+
+  const failing = vi.fn(async () => Response.json({ error: "Try again." }, { status: 503 }));
+  render(
+    <SettingsOwner id={owner}>
+      <SidebarSettings fetchJson={failing} baseUrl="https://api.example" />
+    </SettingsOwner>,
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent("Try again.");
+  expect(screen.getByRole("switch", { name: /pull request merges/ })).toBeDisabled();
+  expect(screen.getByRole("switch", { name: "Settle after inactivity" })).toBeDisabled();
 });

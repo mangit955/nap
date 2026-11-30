@@ -94,6 +94,7 @@ it("UI-03 reveals the final selected row after persisted shelves have loaded", (
     const navigation = {
       projects: [...inbox, selected],
       status: "ready" as const,
+      fresh: true,
       actionError: undefined,
       undoAction: undefined,
       apply: vi.fn(),

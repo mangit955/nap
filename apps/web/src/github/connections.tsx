@@ -9,7 +9,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { z } from "zod";
 import { credentialedFetch } from "../api/credentialed-fetch.ts";
+import { rememberedEpoch, rememberedKey, rememberedRead } from "../api/remembered-reads.ts";
 import type { FetchJson } from "../files/use-project-files.ts";
+import { useSettingsOwner } from "../settings/settings-owner.tsx";
 import { BUTTON, Callout, FOCUS, PRIMARY_BUTTON } from "../settings/settings-ui.tsx";
 import { ChevronRight, ExternalIcon, GithubIcon, PlusIcon } from "../ui/icons.tsx";
 import { forgetRepositoryLists } from "./repository-list.ts";
@@ -36,6 +38,13 @@ function installationUrl(item: GitHubInstallation): string {
     : `https://github.com/settings/installations/${item.installationId}`;
 }
 
+/**
+ * The connection each person was last shown, which this page and Settings → Connections draw at
+ * once on arrival while they read it again.
+ */
+export const rememberedConnections = rememberedRead<Connection>();
+type Connection = z.infer<typeof GitHubConnectionsSchema>;
+
 type AccessUpdate =
   | { kind: "idle" }
   | { kind: "pending"; installationId: number | undefined }
@@ -54,25 +63,40 @@ export function GitHubConnections({
   callbackStatus?: string | undefined;
   draftId?: string | undefined;
 }) {
-  const [connection, setConnection] = useState<z.infer<typeof GitHubConnectionsSchema>>();
+  const url = `${baseUrl}/github/connections`;
+  const ownerId = useSettingsOwner();
+  const key = ownerId === undefined ? undefined : rememberedKey(ownerId, url);
+  const [connection, setConnection] = useState<Connection | undefined>(() =>
+    key === undefined ? undefined : rememberedConnections.peek(key),
+  );
   const [loadError, setLoadError] = useState<string>();
   const [update, setUpdate] = useState<AccessUpdate>({ kind: "idle" });
   const busy = update.kind === "pending";
+  /**
+   * Moves on every read and every confirmed change, so only the newest read is drawn: one sent on
+   * arrival must not put back a connection a disconnect made since.
+   */
+  const latest = useRef(0);
+  const since = useRef(rememberedEpoch());
 
-  const reload = useCallback(async () => {
-    const result = await githubRequest(
-      fetchJson,
-      `${baseUrl}/github/connections`,
-      GitHubConnectionsSchema,
-    );
-    if (result.ok) {
-      setConnection(result.value);
-      setLoadError(undefined);
-    } else setLoadError(result.error);
-  }, [fetchJson, baseUrl]);
+  /** `join` shares a read already on its way, which only arrival may: a change is read after it. */
+  const reload = useCallback(
+    async ({ join = false }: { join?: boolean } = {}) => {
+      const mine = ++latest.current;
+      const load = () => githubRequest(fetchJson, url, GitHubConnectionsSchema);
+      const result =
+        key === undefined ? await load() : await rememberedConnections.read(key, load, { join });
+      if (mine !== latest.current) return;
+      if (result.ok) {
+        setConnection(result.value);
+        setLoadError(undefined);
+      } else setLoadError(result.error);
+    },
+    [fetchJson, url, key],
+  );
 
   useEffect(() => {
-    void reload();
+    void reload({ join: true });
   }, [reload]);
   useEffect(() => {
     const refresh = () => {
@@ -107,6 +131,18 @@ export function GitHubConnections({
       { method: "DELETE" },
     );
     if (result.ok) {
+      // Drawn and kept as the server confirmed it, whether or not the read below gets through.
+      // An older read cannot draw over it: the read below takes a newer number first.
+      const disconnected = (held: Connection): Connection => ({
+        ...held,
+        installations: held.installations.map((item) =>
+          item.installationId === installationId ? { ...item, status: "disconnected" } : item,
+        ),
+      });
+      setConnection((current) => current && disconnected(current));
+      const held = key === undefined ? undefined : rememberedConnections.peek(key);
+      if (key !== undefined && held !== undefined)
+        rememberedConnections.put(key, disconnected(held), since.current);
       // The picker would otherwise open on this connection's repositories until it refetched.
       forgetRepositoryLists();
       onDisconnected();

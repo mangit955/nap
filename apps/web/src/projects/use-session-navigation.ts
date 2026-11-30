@@ -13,10 +13,17 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { credentialedFetch } from "../api/credentialed-fetch.ts";
+import { type Answer, rememberedEpoch, rememberedKey } from "../api/remembered-reads.ts";
 import type { FetchJson } from "../files/use-project-files.ts";
 import { GITHUB_API_URL, githubRequest } from "../github/request.ts";
 import { forgetLog } from "../hooks/remembered-logs.ts";
-import { forgetKnownProject, knownProjectsEpoch, rememberProjects } from "./known-projects.ts";
+import {
+  forgetKnownProject,
+  knownProjectsEpoch,
+  rememberProjects,
+  sessionLists,
+  withoutGoneProjects,
+} from "./known-projects.ts";
 import { type PendingOp, withPending } from "./navigation-overlay.ts";
 import { type SessionListNotices, sessionListNotices } from "./session-list-notices.ts";
 import type { SearchSessions } from "./use-session-search.ts";
@@ -52,22 +59,51 @@ type Group = { failed: boolean; quiet: boolean };
  * instead of the second colliding with the first. A refusal takes its action, and the rest of
  * that action's group, out of the fold; the row goes back to where the server has it, and the
  * error names it.
+ *
+ * Given the signed-in user's id, the list this tab last read for them is drawn at once, as
+ * `ready`, and read again behind it; a mount joins a read another list already has on its way
+ * rather than sending its own (`sessionLists` in `known-projects.ts`). Every write the server
+ * confirms is kept there too, so the next visit draws it. `fresh` says whether this mount's own
+ * read has answered: a remembered row's revision may be behind the server's, so a write nobody
+ * asked for waits for it.
  */
 export function useSessionNavigation({
   fetchJson = credentialedFetch,
   baseUrl = GITHUB_API_URL,
   notices,
+  ownerId,
 }: {
   fetchJson?: FetchJson;
   baseUrl?: string;
   /** What says the list changed. The tab's own socket unless a test hands in another. */
   notices?: SessionListNotices;
+  /** Whose list this is. Without it nothing is remembered, and every mount starts loading. */
+  ownerId?: string | undefined;
 } = {}) {
-  const [projects, setProjects] = useState<SessionSummary[]>([]);
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const key = ownerId === undefined ? undefined : rememberedKey(ownerId, baseUrl);
+  // A gone project is already out of what is remembered: `forgetKnownProject` takes it out.
+  const recall = (of: string | undefined) => (of === undefined ? undefined : sessionLists.peek(of));
+  const [remembered] = useState(() => recall(key));
+  const [projects, setProjects] = useState<SessionSummary[]>(remembered ?? []);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">(
+    remembered === undefined ? "loading" : "ready",
+  );
+  const [fresh, setFresh] = useState(false);
+  // Somebody else signed in under this mounted list (in another tab): nothing of the last
+  // person's stays on screen while the new person's list is read.
+  const [shownFor, setShownFor] = useState(key);
+  if (shownFor !== key) {
+    const rows = recall(key);
+    setShownFor(key);
+    setProjects(rows ?? []);
+    setStatus(rows === undefined ? "loading" : "ready");
+    setFresh(false);
+  }
   const [actionError, setError] = useState<string>();
   const [undoAction, setUndo] = useState<UndoAction>();
-  const confirmed = useRef<SessionSummary[]>([]);
+  const confirmed = useRef<SessionSummary[]>(remembered ?? []);
+  /** The sign-in this list was mounted under; a write settling after a sign-out is not kept. */
+  const since = useRef(rememberedEpoch());
   const pending = useRef<Entry[]>([]);
   const queue = useRef<Promise<void>>(Promise.resolve());
   /** Moves on every reload and every settled write, so a reply from before either is dropped. */
@@ -86,20 +122,40 @@ export function useSessionNavigation({
     );
   }, []);
 
-  const reload = useCallback(async () => {
-    const version = ++generation.current;
-    readAt.current = Date.now();
-    const since = knownProjectsEpoch();
-    const nextRows: SessionSummary[] = [];
-    let cursor: string | null = null;
-    const seen = new Set<string>();
-    do {
-      const result: { ok: true; value: SessionList } | { ok: false; error: string } =
-        await githubRequest(
-          fetchJson,
-          `${baseUrl}/sessions${cursor ? `?after=${cursor}` : ""}`,
-          SessionListSchema,
-        );
+  /**
+   * Keeps what the server has confirmed for these rows, for the next visit to draw. Only these
+   * rows: the rest of this list may be older than what another list has kept since.
+   */
+  const keep = useCallback(
+    (ids: ReadonlySet<string>) => {
+      if (key === undefined) return;
+      const saved = new Map(
+        confirmed.current
+          .filter((row) => ids.has(row.projectId))
+          .map((row) => [row.projectId, row]),
+      );
+      const held = sessionLists.peek(key) ?? confirmed.current;
+      sessionLists.put(
+        key,
+        held.flatMap((row) => (ids.has(row.projectId) ? (saved.get(row.projectId) ?? []) : [row])),
+        since.current,
+      );
+    },
+    [key],
+  );
+
+  /**
+   * Reads the list again. `join` shares a read another list already has on its way, which only a
+   * mount may do: a read prompted by a change must be sent after it.
+   */
+  const reload = useCallback(
+    async ({ join = false }: { join?: boolean } = {}) => {
+      const version = ++generation.current;
+      readAt.current = Date.now();
+      const epoch = knownProjectsEpoch();
+      const load = () => readSessionList(fetchJson, baseUrl);
+      const result =
+        key === undefined ? await load() : await sessionLists.read(key, load, { join });
       if (generation.current !== version) return;
       if (!result.ok) {
         readFailed.current = true;
@@ -107,24 +163,17 @@ export function useSessionNavigation({
         setError(result.error);
         return;
       }
-      nextRows.push(...result.value.sessions);
-      cursor = result.value.next;
-      if (cursor && seen.has(cursor)) {
-        readFailed.current = true;
-        setStatus("error");
-        setError("The session list could not finish loading. Try again.");
-        return;
-      }
-      if (cursor) seen.add(cursor);
-    } while (cursor);
-    readFailed.current = false;
-    confirmed.current = nextRows;
-    // Every row is a project record, so opening one can draw its title and connect to its session
-    // without waiting for the project's own read. See `known-projects.ts`.
-    rememberProjects(nextRows, since);
-    publish();
-    setStatus("ready");
-  }, [fetchJson, baseUrl, publish]);
+      readFailed.current = false;
+      confirmed.current = withoutGoneProjects(result.value);
+      // Every row is a project record, so opening one can draw its title and connect to its
+      // session without waiting for the project's own read. See `known-projects.ts`.
+      rememberProjects(confirmed.current, epoch);
+      publish();
+      setStatus("ready");
+      setFresh(true);
+    },
+    [fetchJson, baseUrl, key, publish],
+  );
 
   /** One search of the caller's sessions; `signal` lets the next keystroke drop this one. */
   const search: SearchSessions = useCallback(
@@ -137,6 +186,12 @@ export function useSessionNavigation({
       ),
     [fetchJson, baseUrl],
   );
+
+  // What the server last confirmed is the new person's, from before their first read lands.
+  useEffect(() => {
+    const rows = key === undefined ? undefined : sessionLists.peek(key);
+    confirmed.current = rows ?? [];
+  }, [key]);
 
   // The list is read when the server says it changed (`session-list-notices.ts`), and on a timer
   // only while that cannot be heard. A hidden tab reads nothing — it reads when it is looked at —
@@ -155,12 +210,12 @@ export function useSessionNavigation({
     let again = false;
     const reading = () =>
       readVersion === generation.current && Date.now() - readStartedAt < SESSION_LIST_READ_STALL_MS;
-    const read = () => {
+    const read = (join = false) => {
       // `reload` takes the next generation as its first step.
       const version = generation.current + 1;
       readVersion = version;
       readStartedAt = Date.now();
-      void reload().finally(() => {
+      void reload({ join }).finally(() => {
         if (readVersion !== version) return;
         readVersion = -1;
         if (again && !disposed) {
@@ -174,7 +229,9 @@ export function useSessionNavigation({
       if (reading()) again = true;
       else read();
     };
-    read();
+    // The first read may share one already on its way: another list mounted with this one — the
+    // dashboard's and its sidebar's — and whatever it answers is newer than anything drawn.
+    read(true);
     const timer = setInterval(() => {
       if (
         !source.live() ||
@@ -231,6 +288,7 @@ export function useSessionNavigation({
         confirmed.current = confirmed.current.map((row) =>
           row.projectId === projectId ? { ...row, name: result.value.name, titling: false } : row,
         );
+        keep(new Set([projectId]));
         publish();
       } else if (result.code !== "renamed") {
         // A rename the person made meanwhile won, as they meant it to; that is not an error.
@@ -245,7 +303,7 @@ export function useSessionNavigation({
       }
       if (result.ok) announceSessionsChanged();
     },
-    [fetchJson, baseUrl, reload, publish, undim],
+    [fetchJson, baseUrl, reload, publish, keep, undim],
   );
   // A title the server is writing on its own, after a first prompt, lands in seconds; read again
   // every few until it has. Its landing is announced, but a claim that expires unanswered is not —
@@ -385,7 +443,10 @@ export function useSessionNavigation({
                     ? undefined
                     : confirmed.current.find((item) => item.projectId === op.projectId)?.name;
                 if (!quiet) setError(name ? `“${name}”: ${refusal}` : refusal);
-              }
+              } else
+                keep(
+                  new Set(entry.op.kind === "reorder" ? entry.op.projectIds : [entry.op.projectId]),
+                );
             }
             generation.current++;
             pending.current = pending.current.filter((item) =>
@@ -411,7 +472,7 @@ export function useSessionNavigation({
       });
       return done.then(() => !group.failed);
     },
-    [publish, reload, send],
+    [publish, reload, send, keep],
   );
 
   const apply = useCallback(
@@ -453,6 +514,7 @@ export function useSessionNavigation({
   return {
     projects: drawn,
     status,
+    fresh,
     actionError,
     undoAction,
     apply,
@@ -470,6 +532,31 @@ export function useSessionNavigation({
     search,
     regenerateTitle,
   };
+}
+
+/** Every page of the caller's session list, in order, or why it could not be read whole. */
+async function readSessionList(
+  fetchJson: FetchJson,
+  baseUrl: string,
+): Promise<Answer<SessionSummary[]>> {
+  const rows: SessionSummary[] = [];
+  let cursor: string | null = null;
+  const seen = new Set<string>();
+  do {
+    const result: { ok: true; value: SessionList } | { ok: false; error: string } =
+      await githubRequest(
+        fetchJson,
+        `${baseUrl}/sessions${cursor ? `?after=${cursor}` : ""}`,
+        SessionListSchema,
+      );
+    if (!result.ok) return result;
+    rows.push(...result.value.sessions);
+    cursor = result.value.next;
+    if (cursor && seen.has(cursor))
+      return { ok: false, error: "The session list could not finish loading. Try again." };
+    if (cursor) seen.add(cursor);
+  } while (cursor);
+  return { ok: true, value: rows };
 }
 
 /** How soon the list is read again while a model is writing a session's title. */
