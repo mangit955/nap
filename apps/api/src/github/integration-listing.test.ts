@@ -8,7 +8,7 @@ import { InMemorySessionStore } from "@nap/db/testing/in-memory-session-store";
 import { InMemorySnapshotStore } from "@nap/db/testing/in-memory-snapshot-store";
 import { InMemorySandboxManager } from "@nap/sandbox/testing/in-memory-sandbox-manager";
 import { InMemoryObjectStore } from "@nap/storage/testing/in-memory-object-store";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { GitHubApp } from "./app.ts";
 import type { GitBroker } from "./git-broker.ts";
 import { GitHubIntegration, REPOSITORY_LIST_TTL_MS } from "./integration.ts";
@@ -35,6 +35,8 @@ async function fixture(count: number) {
     permission: "write",
     permissionStatus: 200,
     calls: [] as string[],
+    /** When set, permission checks wait on it. */
+    gate: undefined as Promise<void> | undefined,
   };
   const fetcher = async (url: string) => {
     const path = new URL(url).pathname;
@@ -59,11 +61,13 @@ async function fixture(count: number) {
           }),
         ),
       });
-    if (path.endsWith("/permission"))
+    if (path.endsWith("/permission")) {
+      await github.gate;
       return json(
         { permission: github.permission, user: { id: 7, login: "owner" } },
         github.permissionStatus,
       );
+    }
     return json({ message: "Not Found" }, 404);
   };
   const store = new InMemoryGitHubStore();
@@ -146,6 +150,22 @@ describe("the remembered repository listing", () => {
     const f = await fixture(0);
     await f.service.repositories(f.userId, 99);
     f.service.invalidate(99);
+    await f.service.repositories(f.userId, 99);
+    expect(f.permissionChecks()).toBe(2);
+  });
+
+  it("does not remember a listing that was in flight when its access changed", async () => {
+    const f = await fixture(0);
+    let open = () => {};
+    f.github.gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    const listing = f.service.repositories(f.userId, 99);
+    await vi.waitFor(() => expect(f.permissionChecks()).toBe(1));
+    f.service.invalidate(99);
+    open();
+    await listing;
+    f.github.gate = undefined;
     await f.service.repositories(f.userId, 99);
     expect(f.permissionChecks()).toBe(2);
   });

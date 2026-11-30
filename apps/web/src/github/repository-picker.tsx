@@ -105,8 +105,11 @@ export function RepositoryPicker({
             if (event.key === "Tab" && (state.kind !== "guest" || event.shiftKey)) onClose();
             if (event.key === "ArrowDown" || event.key === "ArrowUp") {
               event.preventDefault();
+              // With no row highlighted (a refresh removed it), Down goes to the first, Up to the last.
+              const from =
+                current < 0 ? (event.key === "ArrowDown" ? -1 : choices.length) : current;
               const next = choices.length
-                ? (current + (event.key === "ArrowDown" ? 1 : -1) + choices.length) % choices.length
+                ? (from + (event.key === "ArrowDown" ? 1 : -1) + choices.length) % choices.length
                 : 0;
               const choice = choices[next];
               if (choice) setHighlight(choiceKey(choice));

@@ -13,7 +13,8 @@ export async function githubRequest<T>(
   | { ok: true; value: T }
   /**
    * `code` is the server's machine-readable reason, when it gave one — what a caller branches on.
-   * `status` is the HTTP status, absent when no response arrived.
+   * `status` is the HTTP status of a refusal, absent when no response arrived or a successful one
+   * could not be read.
    */
   | { ok: false; error: string; code?: string | undefined; status?: number | undefined }
 > {

@@ -2,6 +2,7 @@ import { SIGN_IN_REQUIRED } from "@nap/shared/api-error";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
+  detachRepositoryFetch,
   loadRepositoryList,
   rememberedRepositoryList,
   warmRepositoryList,
@@ -272,7 +273,7 @@ describe("repository autocomplete", () => {
     await screen.findByRole("option", { name: "river/docs" });
   });
 
-  it("asks every installation for its repositories at once, not one after another", async () => {
+  it("asks for installations' repositories side by side, not one after another", async () => {
     const asked: string[] = [];
     const answers: (() => void)[] = [];
     const fetchJson = vi.fn(async (url: string) => {
@@ -289,6 +290,32 @@ describe("repository autocomplete", () => {
     await waitFor(() => expect(asked).toHaveLength(2));
     for (const answer of answers) answer();
     expect(await loading).toMatchObject({ kind: "loaded", errors: [] });
+  });
+
+  it("never lets a detached fetch that answers late overwrite the newer list", async () => {
+    let listed = [repositories[0]];
+    const answers: (() => void)[] = [];
+    const fetchJson = vi.fn(async (url: string) => {
+      if (url.endsWith("/connections"))
+        return Response.json({ configured: true, installations: [installation] });
+      const now = listed;
+      await new Promise<void>((resolve) => answers.push(resolve));
+      return Response.json({ repositories: now });
+    });
+    const stale = loadRepositoryList(fetchJson, OWNER, "");
+    await waitFor(() => expect(answers).toHaveLength(1));
+    detachRepositoryFetch(OWNER, "");
+    listed = repositories;
+    const fresh = loadRepositoryList(fetchJson, OWNER, "");
+    await waitFor(() => expect(answers).toHaveLength(2));
+    answers[1]?.();
+    await fresh;
+    answers[0]?.();
+    await stale;
+    const kept = rememberedRepositoryList(OWNER, "");
+    expect(kept?.kind === "loaded" && kept.choices.map((choice) => choice.repository.id)).toEqual([
+      11, 12,
+    ]);
   });
 
   it("lists at most three installations at a time, so GitHub sees no burst", async () => {
@@ -334,6 +361,75 @@ describe("repository autocomplete", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Settings → Connections" }));
     expect(onConnect).toHaveBeenCalledOnce();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("keeps the rows a passing failure kept through a Retry that fails the same way", async () => {
+    let down = false;
+    const fetchJson = vi.fn(async (url: string) =>
+      url.endsWith("/connections")
+        ? Response.json({
+            configured: true,
+            installations: [installation, { ...installation, installationId: 2 }],
+          })
+        : url.includes("/1/")
+          ? Response.json({ repositories: [repositories[0]] })
+          : down
+            ? Response.json({ error: "GitHub is unavailable." }, { status: 503 })
+            : Response.json({ repositories: [repositories[1]] }),
+    );
+    await loadRepositoryList(fetchJson, OWNER, "");
+    down = true;
+    render(
+      <RepositoryPicker
+        ownerId={OWNER}
+        fetchJson={fetchJson}
+        baseUrl=""
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+        onConnect={vi.fn()}
+      />,
+    );
+    await screen.findByText(/GitHub is unavailable/);
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(screen.getByRole("option", { name: "river/docs" })).toBeVisible();
+    await waitFor(() => expect(fetchJson).toHaveBeenCalledTimes(9));
+    await act(() => Promise.resolve());
+    expect(screen.getByRole("option", { name: "river/docs" })).toBeVisible();
+    expect(screen.getByRole("option", { name: "example/storefront" })).toBeVisible();
+  });
+
+  it("moves Up to the last row when a refresh removed the highlighted one", async () => {
+    let listed = repositories;
+    const fetchJson = vi.fn(async (url: string) =>
+      Response.json(
+        url.endsWith("/connections")
+          ? { configured: true, installations: [installation] }
+          : { repositories: listed },
+      ),
+    );
+    const site = { id: 13, fullName: "river/site", defaultBranch: "main", private: false };
+    listed = [...repositories, site];
+    await loadRepositoryList(fetchJson, OWNER, "");
+    listed = [...repositories.filter((repository) => repository.id !== 12), site];
+    const onSelect = vi.fn();
+    render(
+      <RepositoryPicker
+        ownerId={OWNER}
+        fetchJson={fetchJson}
+        baseUrl=""
+        onSelect={onSelect}
+        onClose={vi.fn()}
+        onConnect={vi.fn()}
+      />,
+    );
+    const input = screen.getByRole("combobox");
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    await waitFor(() => expect(screen.queryByRole("option", { name: "river/docs" })).toBeNull());
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onSelect).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onSelect).toHaveBeenCalledWith({ installationId: 1, repository: site });
   });
 
   it("retains successful installations when another is revoked and offers retry", async () => {

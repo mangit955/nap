@@ -67,6 +67,8 @@ const REPOSITORY_LIST_LIMIT = 1_000;
 
 export class GitHubIntegration implements RepositoryWorkspace {
   readonly #listings = new Map<string, { expiresAt: number; value: GitHubRepository[] }>();
+  /** Bumped by `invalidate`, so a listing that was in flight across it is not remembered. */
+  readonly #generations = new Map<number, number>();
 
   constructor(readonly deps: GitHubIntegrationDeps) {}
 
@@ -76,11 +78,14 @@ export class GitHubIntegration implements RepositoryWorkspace {
 
   /**
    * Forgets what this process remembers about an installation — its tokens and its users'
-   * repository listings — after its access changed: a new selection, a rebind, a disconnect or a
-   * webhook. Other processes catch up within `REPOSITORY_LIST_TTL_MS`.
+   * repository listings — after its access changed. The routes call it for a new selection, a
+   * rebind and a disconnect, in the API process that serves listings. Webhooks are processed by
+   * the reaper, so a change made on github.com alone reaches the API's listings only when they
+   * expire, within `REPOSITORY_LIST_TTL_MS`; so does any other API instance.
    */
   invalidate(installationId: number): void {
     this.deps.app?.invalidate(installationId);
+    this.#generations.set(installationId, (this.#generations.get(installationId) ?? 0) + 1);
     for (const key of this.#listings.keys())
       if (key.startsWith(`${installationId}:`)) this.#listings.delete(key);
   }
@@ -182,12 +187,13 @@ export class GitHubIntegration implements RepositoryWorkspace {
     if (remembered !== undefined && remembered.expiresAt > this.#now())
       return { ok: true, value: remembered.value };
     this.#listings.delete(key);
+    const generation = this.#generations.get(installationId);
     const listed = await this.#writableRepositories(
       this.deps.app,
       installationId,
       installation.value,
     );
-    if (listed.ok) {
+    if (listed.ok && this.#generations.get(installationId) === generation) {
       this.#listings.set(key, {
         expiresAt: this.#now() + REPOSITORY_LIST_TTL_MS,
         value: listed.value,

@@ -25,15 +25,6 @@ type Entry = { list: RepositoryList | undefined; pending: Promise<RepositoryList
 const remembered = new Map<string, Entry>();
 const keyOf = (ownerId: string, baseUrl: string) => `${baseUrl} ${ownerId}`;
 
-function entry(key: string): Entry {
-  let found = remembered.get(key);
-  if (found === undefined) {
-    found = { list: undefined, pending: undefined };
-    remembered.set(key, found);
-  }
-  return found;
-}
-
 /**
  * Drops every remembered list and orphans any fetch in flight, so the next open asks the server
  * afresh: after a connection changes on this page, and between tests.
@@ -42,13 +33,13 @@ export function forgetRepositoryLists(): void {
   remembered.clear();
 }
 
-/**
- * A failure that says nothing about access — no answer, or the server or GitHub unavailable — as
- * against a refusal, which means the rows are gone.
- */
 /** Installations listed at once; each listing already checks several repositories at once. */
 const INSTALLATION_CONCURRENCY = 3;
 
+/**
+ * A failure that says nothing about access — no answer, an unreadable one, or the server or GitHub
+ * unavailable — as against a refusal, which means the rows are gone.
+ */
 const passing = (failure: { status?: number | undefined }) =>
   failure.status === undefined || failure.status >= 500;
 
@@ -136,21 +127,35 @@ export function loadRepositoryList(
   ownerId: string,
   baseUrl: string,
 ): Promise<RepositoryList> {
-  const found = entry(keyOf(ownerId, baseUrl));
+  const key = keyOf(ownerId, baseUrl);
+  const found = remembered.get(key) ?? { list: undefined, pending: undefined };
+  remembered.set(key, found);
   if (found.pending !== undefined) return found.pending;
-  const pending = fetchList(fetchJson, baseUrl, found.list).then(
+  // A fetch that Retry or a forget has since replaced answers its own callers but writes nothing.
+  const pending: Promise<RepositoryList> = fetchList(fetchJson, baseUrl, found.list).then(
     (list) => {
-      found.list = list;
-      found.pending = undefined;
+      if (found.pending === pending) {
+        found.list = list;
+        found.pending = undefined;
+      }
       return list;
     },
     (error: unknown) => {
-      found.pending = undefined;
+      if (found.pending === pending) found.pending = undefined;
       throw error;
     },
   );
   found.pending = pending;
   return pending;
+}
+
+/**
+ * Makes the next load start its own fetch instead of joining the one in flight, whose answer then
+ * reaches only the callers already waiting on it. The remembered list stays.
+ */
+export function detachRepositoryFetch(ownerId: string, baseUrl: string): void {
+  const found = remembered.get(keyOf(ownerId, baseUrl));
+  if (found !== undefined) found.pending = undefined;
 }
 
 /** Fetches the list ahead of an open, unless one is remembered: the open refreshes it anyway. */
@@ -170,7 +175,8 @@ export function rememberedRepositoryList(
 /**
  * The list for one picker: what was remembered at once, then a fresh fetch in its place. `list` is
  * undefined only while nothing has come back for this user. `retry` starts a new fetch rather than
- * joining one in flight.
+ * joining one in flight, and keeps what is on screen until it answers: the rows a passing failure
+ * kept stay through a retry that fails the same way.
  */
 export function useRepositoryList(fetchJson: FetchJson, ownerId: string, baseUrl: string) {
   const key = keyOf(ownerId, baseUrl);
@@ -193,10 +199,9 @@ export function useRepositoryList(fetchJson: FetchJson, ownerId: string, baseUrl
     };
   }, [fetchJson, ownerId, baseUrl, key, attempt]);
   const retry = useCallback(() => {
-    remembered.delete(key);
-    setShown({ key, list: undefined });
+    detachRepositoryFetch(ownerId, baseUrl);
     setAttempt((value) => value + 1);
-  }, [key]);
+  }, [ownerId, baseUrl]);
   // Another user's list never shows, even for the render before the effect catches up.
   const list = shown.key === key ? shown.list : rememberedRepositoryList(ownerId, baseUrl);
   return { list, retry };
