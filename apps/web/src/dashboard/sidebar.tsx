@@ -3,6 +3,7 @@
 import type { ProjectSummaryPayload } from "@nap/shared/projects-protocol";
 import { NavigationSchema, type SessionSummary } from "@nap/shared/session-navigation";
 import { SquarePen } from "lucide-react";
+import Link from "next/link";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import { NapMark } from "../brand/nap-mark.tsx";
 import { useCommands } from "../palette/registry.ts";
@@ -167,13 +168,13 @@ export function Sidebar({
       aria-label="Dashboard"
       className="flex h-full min-h-0 flex-col border-r border-edge/55 bg-sidebar px-2 pt-3 pb-2"
     >
-      <a
+      <Link
         href="/dashboard"
         aria-label="nap dashboard"
         className="mb-3 flex h-8 items-center gap-2 px-2 text-sm font-medium text-ink"
       >
         <NapMark className="size-6" /> nap
-      </a>
+      </Link>
       <div className="relative mb-1 flex h-8 items-center gap-1">
         <label className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-muted hover:bg-row-hover focus-within:bg-row-hover has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-accent has-[:focus-visible]:ring-inset">
           <span className="flex text-sidebar-icon">
@@ -414,14 +415,14 @@ export function AccountMenu({
                 <p className="truncate text-xs text-muted">{email ?? "Personal workspace"}</p>
               </div>
             </div>
-            <a role="menuitem" href="/settings/archived" className={MENU_ROW}>
+            <Link role="menuitem" href="/settings/archived" className={MENU_ROW}>
               <ClockIcon />
               Archived sessions
-            </a>
-            <a role="menuitem" href="/settings/connections" className={MENU_ROW}>
+            </Link>
+            <Link role="menuitem" href="/settings/connections" className={MENU_ROW}>
               <ConnectionsIcon className="size-4 shrink-0" />
               Connections
-            </a>
+            </Link>
             <MenuItem onClick={onApiKey}>
               <KeyIcon />
               {keyHint === undefined ? "Add your API key" : `API key · ${keyHint}`}

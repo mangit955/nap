@@ -8,6 +8,7 @@
  */
 
 import { Archive, PanelLeft } from "lucide-react";
+import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ApiKeyPanel } from "../account/api-key-panel.tsx";
 import { useApiKey } from "../account/use-api-key.ts";
@@ -22,21 +23,16 @@ export function SettingsShell({
   crumbs,
   draftId,
   nested = false,
-  activePage = "connections",
-  onApiKey,
+  activePage,
   children,
 }: {
   crumbs: readonly Crumb[];
   /** A composer draft to return to after visiting settings. */
   draftId?: string | undefined;
   /** The page sits beneath the rail's Connections entry rather than being it. */
-  nested?: boolean;
-  activePage?: "connections" | "archived" | "sidebar";
-  /**
-   * Opens the API key dialog. A page that already shows the key's state passes its own, so the
-   * rail and the page answer from one state; without it the rail opens a dialog of its own.
-   */
-  onApiKey?: () => void;
+  nested?: boolean | undefined;
+  /** The rail entry to highlight; none for an address the rail has no entry for. */
+  activePage?: "connections" | "archived" | "sidebar" | undefined;
   children: ReactNode;
 }) {
   const [query, setQuery] = useState("");
@@ -74,13 +70,13 @@ export function SettingsShell({
     <div className="flex h-dvh flex-col bg-surface text-ink md:flex-row">
       <aside className="flex shrink-0 flex-col border-edge/55 border-b bg-sidebar md:w-72 md:border-r md:border-b-0">
         <div className="flex h-11 shrink-0 items-center px-3">
-          <a
+          <Link
             href={appHref}
             className={`flex items-center gap-2 rounded-md px-2 py-1 text-[13px] text-ink-2 transition-colors hover:text-ink ${FOCUS}`}
           >
             <ArrowLeftIcon className="size-3.5" />
             Back to app
-          </a>
+          </Link>
         </div>
         <div className={query ? "px-3 pt-1" : "hidden px-3 pt-1 md:block"}>
           <label className="flex h-8 items-center gap-2 rounded-lg border border-edge/55 bg-field px-2.5 text-muted focus-within:border-accent has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent">
@@ -107,7 +103,7 @@ export function SettingsShell({
           <ul className="grid grid-cols-2 gap-1 md:block md:space-y-0.5">
             {matches("Connections") && (
               <li>
-                <a
+                <Link
                   href={`/settings/connections${draft}`}
                   aria-current={
                     activePage === "connections" ? (nested ? "true" : "page") : undefined
@@ -116,38 +112,38 @@ export function SettingsShell({
                 >
                   <ConnectionsIcon className="size-4 text-ink-2" />
                   Connections
-                </a>
+                </Link>
               </li>
             )}
             {matches("Archived sessions") && (
               <li>
-                <a
+                <Link
                   href={`/settings/archived${draft}`}
                   aria-current={activePage === "archived" ? "page" : undefined}
                   className={`${ITEM} ${activePage === "archived" ? "bg-hover text-ink" : "text-ink-2 hover:bg-hover"}`}
                 >
                   <Archive aria-hidden="true" className="size-4 shrink-0 text-ink-2" />
                   Archived sessions
-                </a>
+                </Link>
               </li>
             )}
             {matches("Sidebar") && (
               <li>
-                <a
+                <Link
                   href={`/settings/sidebar${draft}`}
                   aria-current={activePage === "sidebar" ? "page" : undefined}
                   className={`${ITEM} ${activePage === "sidebar" ? "bg-hover text-ink" : "text-ink-2 hover:bg-hover"}`}
                 >
                   <PanelLeft aria-hidden="true" className="size-4 shrink-0 text-ink-2" />
                   Sidebar
-                </a>
+                </Link>
               </li>
             )}
             {matches("API key") && (
               <li>
                 <button
                   type="button"
-                  onClick={() => (onApiKey ? onApiKey() : setKeyOpen(true))}
+                  onClick={() => setKeyOpen(true)}
                   className={`${ITEM} text-ink-2 hover:bg-hover hover:text-ink`}
                 >
                   <KeyIcon className="size-4" />
@@ -192,12 +188,12 @@ export function SettingsShell({
                         {crumb.label}
                       </span>
                     ) : crumb.href ? (
-                      <a
+                      <Link
                         href={crumb.href}
                         className={`truncate rounded text-ink-2 transition-colors hover:text-ink ${FOCUS}`}
                       >
                         {crumb.label}
-                      </a>
+                      </Link>
                     ) : (
                       <span className="truncate text-ink-2">{crumb.label}</span>
                     )}
@@ -217,7 +213,11 @@ export function SettingsShell({
   );
 }
 
-/** Mounted on first open, so a settings page that never opens it never asks for the key. */
+/**
+ * Mounted on first open, so a settings page that never opens it never asks for the key. The key's
+ * state is the tab's shared copy (`account/account-cache.ts`), so this dialog and the one on the
+ * Connections page always agree.
+ */
 function RailKeyDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const key = useApiKey();
   return <ApiKeyPanel open={open} onClose={onClose} keyState={key} />;

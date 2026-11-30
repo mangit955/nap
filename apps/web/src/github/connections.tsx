@@ -5,11 +5,11 @@ import {
   GitHubConnectResponseSchema,
   type GitHubInstallation,
 } from "@nap/shared/github-protocol";
+import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { z } from "zod";
 import { credentialedFetch } from "../api/credentialed-fetch.ts";
 import type { FetchJson } from "../files/use-project-files.ts";
-import { SettingsShell } from "../settings/settings-shell.tsx";
 import { BUTTON, Callout, FOCUS, PRIMARY_BUTTON } from "../settings/settings-ui.tsx";
 import { ChevronRight, ExternalIcon, GithubIcon, PlusIcon } from "../ui/icons.tsx";
 import { forgetRepositoryLists } from "./repository-list.ts";
@@ -115,19 +115,10 @@ export function GitHubConnections({
     } else setUpdate({ kind: "failed", installationId, error: result.error });
   };
 
-  const draft = draftId ? `?draft=${draftId}` : "";
   const appHref = draftId ? `/dashboard?draft=${draftId}&repositories=1` : "/dashboard";
 
   return (
-    <SettingsShell
-      crumbs={[
-        { label: "Settings" },
-        { label: "Connections", href: `/settings/connections${draft}` },
-        { label: "GitHub" },
-      ]}
-      draftId={draftId}
-      nested
-    >
+    <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="flex items-center gap-2 font-medium text-xl tracking-tight">
           <GithubIcon className="size-5" />
@@ -158,9 +149,9 @@ export function GitHubConnections({
             role="status"
             title="GitHub connected"
             action={
-              <a href={appHref} className={PRIMARY_BUTTON}>
+              <Link href={appHref} className={PRIMARY_BUTTON}>
                 {draftId ? "Back to draft" : "Open dashboard"}
-              </a>
+              </Link>
             }
           >
             Choose one of its repositories in the new-session composer to start working on it.
@@ -219,7 +210,7 @@ export function GitHubConnections({
           </button>
         </div>
       )}
-    </SettingsShell>
+    </>
   );
 }
 

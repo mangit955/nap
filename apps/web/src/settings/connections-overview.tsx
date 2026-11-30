@@ -8,6 +8,7 @@
  */
 
 import { GitHubConnectionsSchema } from "@nap/shared/github-protocol";
+import Link from "next/link";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import type { z } from "zod";
 import { ApiKeyPanel } from "../account/api-key-panel.tsx";
@@ -17,7 +18,6 @@ import type { FetchJson } from "../files/use-project-files.ts";
 import { TROUBLE } from "../github/connections.tsx";
 import { GITHUB_API_URL, githubRequest } from "../github/request.ts";
 import { ChevronRight, GithubIcon, KeyIcon } from "../ui/icons.tsx";
-import { SettingsShell } from "./settings-shell.tsx";
 import { Card, ROW_BUTTON, Section } from "./settings-ui.tsx";
 
 type GitHubState =
@@ -84,11 +84,7 @@ export function ConnectionsOverview({
   );
 
   return (
-    <SettingsShell
-      crumbs={[{ label: "Settings" }, { label: "Connections" }]}
-      draftId={draftId}
-      onApiKey={() => setKeyOpen(true)}
-    >
+    <>
       <h1 className="text-xl font-medium tracking-tight text-ink">Connections</h1>
       <Section title="Git providers">
         <Card>
@@ -114,7 +110,7 @@ export function ConnectionsOverview({
         </Card>
       </Section>
       <ApiKeyPanel open={keyOpen} onClose={() => setKeyOpen(false)} keyState={key} />
-    </SettingsShell>
+    </>
   );
 }
 
@@ -156,9 +152,9 @@ function ProviderRow({
     </>
   );
   return href ? (
-    <a href={href} className={ROW_BUTTON} {...label}>
+    <Link href={href} className={ROW_BUTTON} {...label}>
       {body}
-    </a>
+    </Link>
   ) : (
     <button type="button" onClick={onClick} className={ROW_BUTTON} {...label}>
       {body}

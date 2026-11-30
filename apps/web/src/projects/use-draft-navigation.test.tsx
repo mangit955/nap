@@ -83,10 +83,63 @@ it("leaves modified, cancelled, download, other-target and fragment links alone"
   fireEvent.click(link);
   link.setAttribute("href", "mailto:help@example.com");
   fireEvent.click(link);
-  link.setAttribute("href", "/p/next");
-  link.addEventListener("click", (event) => event.preventDefault(), { once: true });
-  fireEvent.click(link);
   expect(save).not.toHaveBeenCalled();
+});
+
+/** A link whose own handler navigates in the page, the way `next/link` does. */
+function ClientLink({
+  save,
+  navigate,
+  onError,
+  go,
+}: {
+  save: () => Promise<void> | undefined;
+  navigate: (href: string) => void;
+  onError: () => void;
+  go: () => void;
+}) {
+  useDraftNavigation(save, onError, navigate);
+  return (
+    <a
+      href="/settings/archived"
+      onClick={(event) => {
+        event.preventDefault();
+        go();
+      }}
+    >
+      Archived sessions
+    </a>
+  );
+}
+
+it("starts the save for a link that navigates in the page, and does not hold it", async () => {
+  const write = pendingWrite();
+  const save = vi.fn(() => write.promise);
+  const navigate = vi.fn();
+  const go = vi.fn();
+  render(<ClientLink save={save} navigate={navigate} onError={vi.fn()} go={go} />);
+  fireEvent.click(screen.getByRole("link"));
+  expect(save).toHaveBeenCalledOnce();
+  expect(go).toHaveBeenCalledOnce();
+  await act(async () => write.resolve());
+  expect(navigate).not.toHaveBeenCalled();
+  // Nothing is left held: the next click is not swallowed.
+  fireEvent.click(screen.getByRole("link"));
+  expect(go).toHaveBeenCalledTimes(2);
+});
+
+it("reports a failed save behind a link that navigated in the page", async () => {
+  const onError = vi.fn();
+  render(
+    <ClientLink
+      save={() => Promise.reject(new Error("Storage full"))}
+      navigate={vi.fn()}
+      onError={onError}
+      go={vi.fn()}
+    />,
+  );
+  fireEvent.click(screen.getByRole("link"));
+  await waitFor(() => expect(onError).toHaveBeenCalledOnce());
 });
 
 it("reports a save that never settles instead of swallowing every later click", async () => {

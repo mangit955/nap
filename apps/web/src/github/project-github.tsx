@@ -6,6 +6,7 @@ import {
   ProjectGitHubSchema,
   type RepositoryEnvironment,
 } from "@nap/shared/github-protocol";
+import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { z } from "zod";
 import { credentialedFetch } from "../api/credentialed-fetch.ts";
@@ -195,7 +196,7 @@ export function ProjectGitHubControl({
         <GithubIcon className="size-7" />
         <p>No repository connected</p>
         <span>Pull requests appear here for projects imported from GitHub.</span>
-        <a href="/settings/connections/github">Manage GitHub access</a>
+        <Link href="/settings/connections/github">Manage GitHub access</Link>
       </div>
     ) : null;
   if (state === undefined && error === undefined && !signIn)
@@ -378,12 +379,12 @@ export function ProjectGitHubControl({
               </ul>
             </section>
           )}
-          <a
+          <Link
             href="/settings/connections/github"
             className={`mt-6 inline-block rounded text-xs text-muted underline underline-offset-4 hover:text-ink ${FOCUS}`}
           >
             Manage GitHub access
-          </a>
+          </Link>
         </div>
       )}
     </>

@@ -27,7 +27,6 @@ describe("Settings shell", () => {
     render(
       <SettingsShell
         crumbs={[{ label: "Settings" }, { label: "Connections", href: "/c" }, { label: "GitHub" }]}
-        onApiKey={() => {}}
       >
         <p>Page</p>
       </SettingsShell>,
@@ -50,7 +49,7 @@ describe("Settings shell", () => {
 
   it("leaves `/` to a field being typed in, and to a shortcut", () => {
     render(
-      <SettingsShell crumbs={[{ label: "Settings" }]} onApiKey={() => {}}>
+      <SettingsShell crumbs={[{ label: "Settings" }]}>
         <input aria-label="Name" />
       </SettingsShell>,
     );
@@ -66,7 +65,7 @@ describe("Settings shell", () => {
 
   it("leaves `/` alone when the search cannot take focus", () => {
     render(
-      <SettingsShell crumbs={[{ label: "Settings" }]} onApiKey={() => {}}>
+      <SettingsShell crumbs={[{ label: "Settings" }]}>
         <p>Page</p>
       </SettingsShell>,
     );
