@@ -1,11 +1,11 @@
 "use client";
 
-import { type ComponentType, type ReactNode, type RefObject, useRef } from "react";
+import { type ComponentType, useRef } from "react";
 import { COMPUTER_BEATS, ComputerArt } from "./computer-art.tsx";
 import { CHECKS_BEATS, ChecksArt, RepoArt, ReviewArt } from "./feature-art.tsx";
 import { useArrivals } from "./use-arrivals.ts";
 import { useBeats } from "./use-beats.ts";
-import { revealProps, useReveal } from "./use-reveal.ts";
+import { revealAttribute, useReveal } from "./use-reveal.ts";
 import "./features.css";
 
 /**
@@ -47,12 +47,13 @@ const ROWS: readonly {
   },
   {
     // Claims only what `docs/computer-use.md` records on the hosted deployment: the agent opening
-    // its desktop to look at its work, an app test's screenshots and assertions, and a recording
-    // served back that seeks.
+    // its desktop to look at its work, an app test's screenshots and recorded assertions, and the
+    // recording served back. The picture shows a failure and Fix it as an illustration of the
+    // product's card; the words claim neither, since no hosted run has failed an assertion.
     id: "computer",
     title: "It tries the app the way you would.",
     claim: "Nap opens what it built in a browser on its own desktop, and looks.",
-    body: "Ask it to test the app and it writes down what should happen, clicks through to check each one, and marks it passed or failed. The run is recorded, so you can watch what it saw.",
+    body: "Ask it to test the app and it writes down what should happen, checks each one on screen, and records the result. The run is recorded, so you can watch what it saw.",
     link: { label: "How app tests are judged", href: "/docs/verification" },
     Art: ComputerArt,
     beats: COMPUTER_BEATS,
@@ -103,7 +104,7 @@ function Row({
       ref={ref}
       className="lp-row"
       aria-labelledby={`${id}-title`}
-      data-reveal={revealProps(state)["data-reveal"]}
+      data-reveal={revealAttribute(state)}
     >
       <div className="lp-row-copy">
         <span className="lp-row-index" aria-hidden="true">
@@ -117,18 +118,10 @@ function Row({
           {link.label} <span aria-hidden="true">→</span>
         </a>
       </div>
-      <RowArt ref={art}>
+      {/* The backdrop the picture stands on. */}
+      <div ref={art} className="lp-wall lp-row-art">
         <Art shown={shown} />
-      </RowArt>
+      </div>
     </article>
-  );
-}
-
-/** The backdrop a row's picture stands on. */
-function RowArt({ ref, children }: { ref: RefObject<HTMLDivElement | null>; children: ReactNode }) {
-  return (
-    <div ref={ref} className="lp-wall lp-row-art">
-      {children}
-    </div>
   );
 }

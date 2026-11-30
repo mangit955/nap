@@ -52,10 +52,6 @@ export const STAGE_AT_MS: Record<DemoStage, number> = {
 };
 /** What the server draws, and so what a page without script shows. */
 export const SERVER_STAGE: DemoStage = "working";
-/** When the plan is three steps in, the app is in Preview and the checks are running. */
-export const VERIFYING_AFTER_MS = STAGE_AT_MS.verifying;
-/** When the checks have passed and the session is done. */
-export const VERIFIED_AFTER_MS = STAGE_AT_MS.verified;
 /** Enough of the window showing that the run is not playing to the top of the fold. */
 const THRESHOLD = 0.35;
 /** Or, in a window too short to show that much, this much of the window filled by it. */

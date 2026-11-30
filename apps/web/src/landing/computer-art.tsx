@@ -20,16 +20,16 @@ import "./computer-art.css";
  * (`booking-preview.tsx`, the one `/demo/booking` serves) with the agent's pointer over it; the
  * chat draws the product's own app-test card, with its passed and failed checks and its Fix it.
  *
- * It plays in three beats (`use-beats.ts`), each a check made: the pointer moves to what it is
- * checking and the card gains that check's result. The third fails. It is a real gap in the
+ * It plays in three beats (`use-beats.ts`), each an assertion made: the pointer moves to what it
+ * is asserting and the card gains that assertion's result. The third fails. It is a real gap in the
  * example: its dates are buttons with no arrow-key handling.
  */
 
-/** When the second and third checks are made, after the row arrives. */
+/** When the second and third assertions are made, after the row arrives. */
 export const COMPUTER_BEATS = [1500, 3000] as const;
 
 const GOAL = "Let a guest choose dates and reserve a stay at the Heather Cabin.";
-const CHECKS: Extract<ComputerAnnotation, { type: "assertion" }>[] = [
+const ASSERTIONS: Extract<ComputerAnnotation, { type: "assertion" }>[] = [
   {
     type: "assertion",
     id: "dates",
@@ -50,16 +50,16 @@ const CHECKS: Extract<ComputerAnnotation, { type: "assertion" }>[] = [
   },
 ];
 
-/** The app test after `made` checks: still running until the last one is in. */
+/** The app test after `made` assertions: still running until the last one is in. */
 export function appTest(made: number): AppTestState {
-  const assertions = CHECKS.slice(0, made);
+  const assertions = ASSERTIONS.slice(0, made);
   const counts = { passed: 0, failed: 0, untested: 0 };
   for (const assertion of assertions) counts[assertion.result] += 1;
   return {
     turnId: "computer-test",
     jobId: "computer-job",
     goal: GOAL,
-    status: made >= CHECKS.length ? "completed" : "running",
+    status: made >= ASSERTIONS.length ? "completed" : "running",
     assertions,
     annotations: [],
     // A recording is kept, but there is nothing to play in a picture; the card says so by drawing
@@ -85,15 +85,15 @@ function transcript(made: number): TranscriptItem[] {
 const noop = () => {};
 
 export function ComputerArt({ shown = COMPUTER_BEATS.length + 1 }: { shown?: number }) {
-  const made = Math.min(shown, CHECKS.length);
+  const made = Math.min(shown, ASSERTIONS.length);
   return (
     <DemoFrame
-      label="Nap testing a booking app in a browser on its own desktop: two checks passed, one failed, with Fix it offered"
+      label="Nap testing a booking app in a browser on its own desktop: two assertions passed, one failed, with Fix it offered"
       className="lp-computer-demo"
       wide={{ width: ROW_WIDTH, height: 640 }}
       narrow={{ width: 360, height: 920 }}
     >
-      <div className="lp-computer" data-check={made}>
+      <div className="lp-computer" data-assertion={made}>
         <Panel
           icon={<Monitor className="size-3.5" />}
           title="Computer"
@@ -124,7 +124,7 @@ export function ComputerArt({ shown = COMPUTER_BEATS.length + 1 }: { shown?: num
   );
 }
 
-/** The agent's pointer. It travels between the things it checks (`computer-art.css`). */
+/** The agent's pointer. It travels between the things it asserts (`computer-art.css`). */
 function Pointer() {
   return (
     <svg

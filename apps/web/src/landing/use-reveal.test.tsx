@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { revealProps, useReveal } from "./use-reveal.ts";
+import { revealAttribute, useReveal } from "./use-reveal.ts";
 
 /**
  * The hook is a promise that content will be shown again, so every test here is really the same
@@ -45,7 +45,7 @@ function intersect() {
 function Section() {
   const { ref, state } = useReveal<HTMLDivElement>();
   return (
-    <div ref={ref} {...revealProps(state)}>
+    <div ref={ref} data-reveal={revealAttribute(state)}>
       <p>a capability</p>
     </div>
   );
@@ -69,7 +69,7 @@ describe("revealing a section", () => {
   it("arms itself only after mounting, so the markup it renders is never hidden", () => {
     // The server sends this HTML. If it carried the hiding attribute, a visitor with no
     // JavaScript would get a page of blank sections.
-    expect(revealProps("idle")["data-reveal"]).toBeUndefined();
+    expect(revealAttribute("idle")).toBeUndefined();
   });
 
   it("hides the section once it has an observer to bring it back", () => {

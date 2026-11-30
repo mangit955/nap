@@ -41,7 +41,7 @@ describe("the front page's hero", () => {
 
   it("arrives in reading order: each headline line, the paragraph, the ways in, then the product", () => {
     // The order is the stylesheet's (`.lp-rise` delays in `landing.css`); this holds the markup
-    // to it, and `landing-css.test.ts` holds the delays.
+    // to it, and `landing-css.test.tsx` holds the delays.
     render(<Hero />);
     const rising = [...document.querySelectorAll(".lp-hero .lp-rise")];
     expect(rising.map((element) => element.textContent?.slice(0, 18))).toEqual([

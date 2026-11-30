@@ -2,7 +2,7 @@
 
 import type { CSSProperties } from "react";
 import { REPO_URL } from "./github-button.tsx";
-import { revealProps, useReveal } from "./use-reveal.ts";
+import { revealAttribute, useReveal } from "./use-reveal.ts";
 
 /**
  * The four most recent changes a builder would notice, each linked to the pull request that made it.
@@ -43,7 +43,7 @@ export function Changelog() {
           See everything new <span aria-hidden="true">→</span>
         </a>
       </div>
-      <ol ref={ref} className="lp-changelog" data-reveal={revealProps(state)["data-reveal"]}>
+      <ol ref={ref} className="lp-changelog" data-reveal={revealAttribute(state)}>
         {ENTRIES.map((entry, index) => (
           <li key={entry.pr} style={{ "--entry": index } as CSSProperties}>
             <a href={`${REPO_URL}/pull/${entry.pr}`} target="_blank" rel="noreferrer">

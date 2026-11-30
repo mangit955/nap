@@ -135,15 +135,15 @@ describe("the computer row's story", () => {
     expect(desktop?.querySelector(".lp-computer-pointer")).not.toBeNull();
   });
 
-  it("makes one check per beat, still running until the last", () => {
+  it("makes one assertion per beat, still running until the last", () => {
     render(<ComputerArt shown={1} />);
     expect(card()).toHaveTextContent("Testing the app…");
     expect(card()).toHaveTextContent("1 passed");
     expect(within(card()).queryByRole("button", { name: "Fix it", hidden: true })).toBeNull();
-    expect(document.querySelector(".lp-computer")).toHaveAttribute("data-check", "1");
+    expect(document.querySelector(".lp-computer")).toHaveAttribute("data-assertion", "1");
   });
 
-  it("ends with two checks passed, one failed, and Fix it offered as the product offers it", () => {
+  it("ends with two assertions passed, one failed, and Fix it offered as the product offers it", () => {
     render(<ComputerArt />);
     expect(card()).toHaveTextContent("Test results");
     expect(card()).toHaveTextContent("2 passed");

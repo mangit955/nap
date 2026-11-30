@@ -73,15 +73,9 @@ export function useReveal<T extends HTMLElement>(): {
 }
 
 /**
- * What to put on the element. `undefined` while idle, so the markup carries no attribute at all
- * and the hiding rule cannot match — see above.
+ * The element's `data-reveal`. `undefined` while idle, so the markup carries no attribute at all
+ * and the hiding rule (`landing.css`) cannot match — see above.
  */
-export function revealProps(state: RevealState): {
-  className: string;
-  "data-reveal": RevealState | undefined;
-} {
-  return {
-    className: "nap-reveal",
-    "data-reveal": state === "idle" ? undefined : state,
-  };
+export function revealAttribute(state: RevealState): RevealState | undefined {
+  return state === "idle" ? undefined : state;
 }

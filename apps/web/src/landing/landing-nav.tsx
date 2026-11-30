@@ -16,10 +16,10 @@ import type { AuthState } from "./landing.tsx";
 
 /** Strengthen the glass as content starts moving behind the bar. */
 const SCROLLED_AT = 24;
-/** When the hero has finished arriving (`.lp-rise` in `landing.css`: 440ms + 1100ms). */
+/** When the hero has finished arriving: its last `.lp-rise`, the window (`landing.css`). */
 export const HERO_SETTLED_MS = 1600;
-/** One glance: the mark's `nap-glance` runs 3s after a 240ms wait (`globals.css`). */
-const GLANCE_MS = 3300;
+/** One glance: the `[data-glance]` rules in `landing.css`. Both held there by `landing-css.test.tsx`. */
+export const GLANCE_MS = 3300;
 
 const LINKS = [
   { href: "#product", label: "Product" },

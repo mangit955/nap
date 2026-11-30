@@ -9,7 +9,7 @@
     --lp-ink-3: #979492;
     --lp-line: #ffffff12;
     /* Every colour the page's shared classes draw is named here, because the docs wear those
-       classes and their guard can only see tokens (`landing-css.test.ts`). */
+       classes and their guard can only see tokens (`landing-css.test.tsx`). */
     --lp-muted: #858180;
     --lp-white: #fff;
     --lp-ink-on-light: #151411;
@@ -67,7 +67,7 @@
   }
   .lp-text-link svg,
   .lp-text-link > span {
-    transition: transform 160ms ease;
+    transition: transform 160ms var(--lp-ease);
   }
   .lp-text-link:hover > :last-child {
     transform: translate(2px, -1px);
@@ -92,7 +92,7 @@
     -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 40%, #0000 100%);
     mask-image: linear-gradient(to bottom, #000 0%, #000 40%, #0000 100%);
     opacity: 0.78;
-    transition: opacity 220ms ease;
+    transition: opacity 220ms var(--lp-ease);
   }
   .lp-nav[data-scrolled="true"]::before {
     opacity: 1;
@@ -354,14 +354,14 @@
     transition:
       background-color 140ms ease,
       border-color 140ms ease,
-      transform 100ms ease;
+      transform 100ms var(--lp-ease);
   }
   /* A press gives a little under the finger, and comes back as quickly. */
   .lp-button:active {
     transform: scale(0.98);
   }
   .lp-button svg {
-    transition: transform 160ms ease;
+    transition: transform 160ms var(--lp-ease);
   }
   .lp-button:hover svg {
     transform: translateX(2px);
@@ -635,8 +635,8 @@
     opacity: 0;
     transform: translate(-4px, 4px);
     transition:
-      opacity 160ms ease,
-      transform 160ms ease;
+      opacity 160ms var(--lp-ease),
+      transform 160ms var(--lp-ease);
   }
   .lp-changelog a:hover .lp-changelog-arrow {
     opacity: 1;
@@ -848,6 +848,14 @@
       /* biome-ignore lint/complexity/noImportantStyles: Reduced motion overrides scene and utility transitions. */
       transition: none !important;
       scroll-behavior: auto;
+    }
+    /* Belt and braces with `useReveal`, which declines to arm under this query: a stylesheet
+       cannot stop an observer that already wrote the attribute, and the hook cannot help a page
+       whose query changed under it. Each rule that hides waiting content is answered here. */
+    .lp-row[data-reveal="pending"] :is(.lp-row-copy, .lp-row-art),
+    .lp-changelog[data-reveal="pending"] li {
+      opacity: 1;
+      transform: none;
     }
   }
 }

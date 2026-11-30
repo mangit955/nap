@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { GLANCE_MS, HERO_SETTLED_MS } from "./landing-nav.tsx";
 
 /**
  * The landing page draws its focus ring in `currentColor`, which is right for text links and
@@ -12,7 +14,7 @@ import { describe, expect, it } from "vitest";
  * Read from source because jsdom computes no outline colours; `scripts/check-landing.js` checks
  * the rendered contrast in a real browser.
  */
-const css = readFileSync(new URL("./landing.css", import.meta.url), "utf8").replace(
+const css = readFileSync(join(import.meta.dirname, "./landing.css"), "utf8").replace(
   /\/\*[\s\S]*?\*\//g,
   "",
 );
@@ -102,7 +104,7 @@ describe("the landing page's colours", () => {
  *  (`ledger-app.css`, `launch-preview.css`) are pictures of somebody else's app, and keep its motion. */
 const MOTION_SHEETS = ["landing.css", "features.css", "demo.css", "computer-art.css"];
 const sheet = (file: string) =>
-  readFileSync(new URL(`./${file}`, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  readFileSync(join(import.meta.dirname, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 
 describe("the landing page's motion", () => {
   it("moves only opacity and transform in any animation it defines", () => {
@@ -138,7 +140,7 @@ describe("the landing page's motion", () => {
     expect(css).toMatch(/--lp-ease:\s*cubic-bezier\(0\.22, 1, 0\.36, 1\)/);
     expect(css).toMatch(/animation:\s*lp-rise [^;]*var\(--lp-ease\)[^;]*both/);
     // The demos' arrivals use the same curve, written out in script.
-    const arrivals = readFileSync(new URL("./use-arrivals.ts", import.meta.url), "utf8");
+    const arrivals = readFileSync(join(import.meta.dirname, "./use-arrivals.ts"), "utf8");
     expect(arrivals).toContain('"cubic-bezier(0.22, 1, 0.36, 1)"');
   });
 
@@ -152,8 +154,62 @@ describe("the landing page's motion", () => {
   it("shows the hero where it ends up to a page without script", () => {
     // A crawler or a screenshot tool that never advances the clock would otherwise hold the
     // headline at its first, invisible frame.
-    const page = readFileSync(new URL("./landing.tsx", import.meta.url), "utf8");
+    const page = readFileSync(join(import.meta.dirname, "./landing.tsx"), "utf8");
     const noscript = page.slice(page.indexOf("<noscript>"), page.indexOf("</noscript>"));
     expect(noscript).toContain(".lp-rise { animation: none !important; }");
+  });
+
+  it("moves only opacity and transform in its transitions, on the page's ease", () => {
+    // Colours may change on hover; nothing else may move, and what moves uses the one curve.
+    // The booking page is somebody's app, with its own.
+    const colour = ["color", "background-color", "border-color"];
+    for (const file of ["landing.css", "computer-art.css"]) {
+      const sheetRules = [...sheet(file).matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+      for (const [, selector = "", body = ""] of sheetRules) {
+        if (/\.lp-booking/.test(selector)) continue;
+        const declared = body.match(/(?:^|;)\s*transition:\s*([^;]+)/)?.[1];
+        if (declared === undefined || declared.trim().startsWith("none")) continue;
+        for (const entry of declared.split(",")) {
+          const [property = "", , easing = ""] = entry.trim().split(/\s+(?![^(]*\))/);
+          const where = `${file} ${selector.trim()}: ${entry.trim()}`;
+          expect([...colour, "opacity", "transform"], where).toContain(property);
+          if (!colour.includes(property)) expect(easing, where).toBe("var(--lp-ease)");
+        }
+      }
+    }
+  });
+
+  it("shows, under reduced motion, everything it hides while waiting to reveal", () => {
+    const css = sheet("landing.css");
+    const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
+    const hiding = rules
+      .filter(({ selector }) => selector.includes('[data-reveal="pending"]'))
+      .filter(({ body }) => /opacity:\s*0\b/.test(body));
+    expect(hiding.length).toBeGreaterThan(1);
+    for (const { selector } of hiding) {
+      const answer = rules.find(
+        (rule) =>
+          rule.selector.includes(selector) &&
+          /opacity:\s*1\b/.test(rule.body) &&
+          reduced.includes(rule.selector),
+      );
+      expect(answer, `${selector} has no reduced-motion answer`).toBeDefined();
+    }
+  });
+
+  it("wakes the mark only once the hero has settled, for as long as one glance takes", () => {
+    const ms = (text: string | undefined) => Number(text?.replace("ms", "") ?? Number.NaN);
+    const wall = rules.find(({ selector }) => selector === ".lp-hero > .lp-hero-wall.lp-rise");
+    const settles =
+      ms(wall?.body.match(/--rise-delay:\s*(\d+ms)/)?.[1]) +
+      ms(wall?.body.match(/--rise-ms:\s*(\d+ms)/)?.[1]);
+    expect(HERO_SETTLED_MS).toBeGreaterThanOrEqual(settles);
+    const glance = rules.find(({ selector }) =>
+      selector.endsWith("[data-glance] .nap-mark .nap-mark-eyes"),
+    );
+    const [, duration = "", delay = ""] =
+      glance?.body.match(/animation:\s*nap-glance\s+(\d+(?:\.\d+)?s)\s+\S+\s+(\d+ms)\s+1/) ?? [];
+    expect(duration).not.toBe("");
+    expect(GLANCE_MS).toBeGreaterThanOrEqual(Number.parseFloat(duration) * 1000 + ms(delay));
   });
 });

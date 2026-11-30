@@ -45,25 +45,25 @@
     min-height: 0;
     transform: translateY(-212px);
   }
-  /* The pointer goes to what each check is about: a date, the new total, then the dates again
+  /* The pointer goes to what each assertion is about: a date, the new total, then the dates again
      for the keyboard. Each target is clear of the chat window over the desktop's corner. It moves
      by transform alone, on the page's ease. */
   .lp-computer-pointer {
     position: absolute;
     top: 0;
     left: 0;
-    transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 900ms var(--lp-ease);
     transform: translate(var(--pointer-x), var(--pointer-y));
   }
-  .lp-computer[data-check="1"] {
+  .lp-computer[data-assertion="1"] {
     --pointer-x: 296px;
     --pointer-y: 296px;
   }
-  .lp-computer[data-check="2"] {
+  .lp-computer[data-assertion="2"] {
     --pointer-x: 520px;
     --pointer-y: 380px;
   }
-  .lp-computer[data-check="3"] {
+  .lp-computer[data-assertion="3"] {
     --pointer-x: 530px;
     --pointer-y: 296px;
   }
@@ -83,15 +83,15 @@
       height: 500px;
     }
     /* The same three targets, where the narrower booking page puts them. */
-    .lp-computer-demo .lp-computer[data-check="1"] {
+    .lp-computer-demo .lp-computer[data-assertion="1"] {
       --pointer-x: 176px;
       --pointer-y: 316px;
     }
-    .lp-computer-demo .lp-computer[data-check="2"] {
+    .lp-computer-demo .lp-computer[data-assertion="2"] {
       --pointer-x: 296px;
       --pointer-y: 398px;
     }
-    .lp-computer-demo .lp-computer[data-check="3"] {
+    .lp-computer-demo .lp-computer[data-assertion="3"] {
       --pointer-x: 306px;
       --pointer-y: 316px;
     }
