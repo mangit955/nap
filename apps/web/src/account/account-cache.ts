@@ -12,7 +12,7 @@
  *
  * **Module state rather than a provider above the keyed shell**, because the readers are spread
  * over trees that never share a parent below the root layout: the workspace, its sidebar, the
- * dashboard and the settings pages. A provider would cover the `/p` layout and nothing else.
+ * dashboard and the settings pages. A provider in the `(app)` layout would miss the settings pages.
  *
  * **When it is read again.** The model list is per caller — which models are available, and the
  * fallback, depend on the saved key — so a save or a removal of the key replaces the key here and

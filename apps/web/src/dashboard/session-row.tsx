@@ -189,9 +189,9 @@ export const SessionRow = memo(function SessionRow({
   // Double-click renames, as in T3 — without holding the first click back to see whether a second
   // follows. That wait was 300ms on every switch, to serve the rare rename. The first click goes
   // at once; the second click of a double-click is swallowed, and the double-click renames the
-  // row the first one opened. That needs the row to outlive the navigation, which it does in the
-  // workspace, whose sidebar sits in the `/p` layout. Where the first click leaves the page or
-  // closes the drawer, rename is in the row's menu.
+  // row the first one opened. That needs the row to outlive the navigation, which it does: the
+  // sidebar sits in the `(app)` layout. Where the first click closes the drawer, rename is in the
+  // row's menu.
   const linkProps = {
     ref: link,
     href,

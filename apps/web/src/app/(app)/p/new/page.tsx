@@ -1,4 +1,4 @@
-import { LiveWorkspace } from "../../../workspace/live-workspace.tsx";
+import { LiveWorkspace } from "../../../../workspace/live-workspace.tsx";
 
 /**
  * The workspace at a static address, so the dashboard can prefetch it and enter it without a

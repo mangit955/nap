@@ -67,6 +67,14 @@ Preconditions:
 - **New session.** Run `click --role button --name "New session"`. The main area shows the group
   `New session composer` with an empty `Describe the app you want`.
 
+### The sidebar survives moves between pages
+
+One command does the whole walk, after `signin`: `bun run verify-nap:frame-check`. It goes
+dashboard → project A → New session → project B → A by the sidebar (a `pushState`) → back, forward,
+back to the dashboard, and fails if the sidebar's DOM node changes, the frame shows a loading state
+or the session list is read during any move; then it checks a reload and the deep links. It starts
+a second project through the composer when the list has only one. Run it whenever `next` is bumped.
+
 ## Gotchas
 
 - The `More actions for <title>` button is for touch screens only and is not in the tree on a

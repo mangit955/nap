@@ -63,6 +63,9 @@ bun run verify-nap:up     # the real web app, API, Postgres and queue on a scrip
                           # to start; the only way to time navigation, which prefetches only in production)
 bun run verify-nap <cmd>  # drives that Chrome by role and accessible name, and saves screenshots as
                           # evidence: doctor, signin, click, fill, wait, shot, stop… See .agents/skills/verify-nap
+bun run verify-nap:frame-check  # on that run, after signin: dashboard ↔ project moves keep one sidebar node,
+                          # no frame loading state and no session-list read; a sidebar pushState moves
+                          # the router, back/forward/reload follow. Run it when `next` is bumped
 NAP_COMPUTER_LOCAL_MANIFEST=<run-dir>/run.json NAP_CHROME_PATH=<chrome> NAP_INTEGRATION=1 \
   bunx vitest run --project integration apps/verify-nap/src/computer-local.integration.test.ts
                           # drives a running `bun run computer:local` in Chrome: desktop, test, fix and

@@ -52,7 +52,7 @@ vi.mock("./session-sidebar.tsx", () => ({
   },
 }));
 
-const { WorkspaceFrame } = await import("./workspace-frame.tsx");
+const { AppFrame } = await import("../frame/app-frame.tsx");
 const { LiveWorkspace } = await import("./live-workspace.tsx");
 const { beginStart, forgetWorkspaceEntry, openProject } = await import("./workspace-entry.ts");
 
@@ -160,9 +160,9 @@ const fetchJson = async (url: string, init?: RequestInit): Promise<Response> => 
 function workspace(projectId: string) {
   currentPath = `/p/${projectId}`;
   return (
-    <WorkspaceFrame>
+    <AppFrame>
       <LiveWorkspace fetchJson={fetchJson} createSocket={net.createSocket} />
-    </WorkspaceFrame>
+    </AppFrame>
   );
 }
 
@@ -596,18 +596,18 @@ describe("entering from the dashboard", () => {
     currentPath = "/p/new";
     window.history.replaceState(null, "", "/p/new");
     return (
-      <WorkspaceFrame>
+      <AppFrame>
         <LiveWorkspace fetchJson={fetchJson} createSocket={net.createSocket} />
-      </WorkspaceFrame>
+      </AppFrame>
     );
   }
   /** What Next does with a `replaceState`: the pathname hooks follow the address bar. */
   function followAddress(view: ReturnType<typeof render>) {
     currentPath = window.location.pathname;
     view.rerender(
-      <WorkspaceFrame>
+      <AppFrame>
         <LiveWorkspace fetchJson={fetchJson} createSocket={net.createSocket} />
-      </WorkspaceFrame>,
+      </AppFrame>,
     );
   }
   const conversation = () => within(screen.getByRole("region", { name: "Conversation" }));

@@ -14,8 +14,11 @@ import {
 import { PROJECT_ID, SESSION_ID } from "../testing/events.ts";
 
 const navigate = vi.fn();
+/** The address bar: inside the workspace unless a test moves it. */
+let pathname = `/p/${PROJECT_ID}`;
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: navigate, replace: navigate, refresh: vi.fn() }),
+  usePathname: () => pathname,
 }));
 vi.mock("../auth/client.ts", () => ({
   authClient: {
@@ -27,6 +30,17 @@ vi.mock("../auth/client.ts", () => ({
 }));
 
 const { SessionSidebar } = await import("./session-sidebar.tsx");
+const { useWorkspaceEntry } = await import("./workspace-entry.ts");
+
+/** What the frame hands the sidebar, beside the props a test is about. */
+const frame = {
+  user: { id: "reader", name: "Reader", email: "reader@example.test", isAnonymous: false },
+  onApiKey: () => {},
+  keyHint: undefined,
+  onNewProject: () => {},
+  signingOut: false,
+  onSigningOut: () => {},
+} as unknown as Omit<Parameters<typeof SessionSidebar>[0], "projectId">;
 // The rows' drag layer is a lazy import that swaps their shell, and so remounts them, if it lands
 // after they are drawn (`session-list.tsx`). Loaded up front, so a row a test has found is never
 // replaced under it by an import that happened to resolve a microtask later.
@@ -47,6 +61,7 @@ let switched: MockInstance<History["pushState"]>;
 beforeEach(() => {
   vi.clearAllMocks();
   switched = vi.spyOn(window.history, "pushState").mockImplementation(() => {});
+  pathname = `/p/${PROJECT_ID}`;
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -122,7 +137,7 @@ async function remove(name: string) {
 describe("deleting workspace sessions", () => {
   it("leaves the deleted active project for the dashboard after a successful response", async () => {
     const api = server(200);
-    render(<SessionSidebar projectId={PROJECT_ID} />);
+    render(<SessionSidebar {...frame} projectId={PROJECT_ID} />);
     await remove("Current app");
     await waitFor(() => expect(api.deleted).toEqual([`/projects/${PROJECT_ID}`]));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith("/dashboard"));
@@ -131,7 +146,7 @@ describe("deleting workspace sessions", () => {
 
   it("keeps the active workspace when deletion is refused and shows why", async () => {
     server(409);
-    render(<SessionSidebar projectId={PROJECT_ID} />);
+    render(<SessionSidebar {...frame} projectId={PROJECT_ID} />);
     await remove("Current app");
     expect(await screen.findByRole("alert")).toHaveTextContent("a turn is running in this project");
     expect(navigate).not.toHaveBeenCalled();
@@ -141,7 +156,7 @@ describe("deleting workspace sessions", () => {
 
   it("keeps the active workspace when a different project is deleted", async () => {
     const api = server(200);
-    render(<SessionSidebar projectId={PROJECT_ID} />);
+    render(<SessionSidebar {...frame} projectId={PROJECT_ID} />);
     await remove("Other app");
     await waitFor(() => expect(screen.queryByRole("link", { name: /Other app/ })).toBeNull());
     await waitFor(() => expect(api.deleted).toEqual([`/projects/${OTHER_PROJECT}`]));
@@ -198,7 +213,7 @@ describe("opening a session", () => {
         return Response.json({ configured: false });
       }),
     );
-    render(<SessionSidebar projectId={PROJECT_ID} />);
+    render(<SessionSidebar {...frame} projectId={PROJECT_ID} />);
     await waitFor(() =>
       expect(patches).toEqual([
         { revision: 3, change: { kind: "read", at: snoozedUntil, unread: false } },
@@ -219,7 +234,7 @@ describe("switching to another project", () => {
     try {
       server(200);
       const onNavigate = vi.fn();
-      render(<SessionSidebar projectId={PROJECT_ID} onNavigate={onNavigate} />);
+      render(<SessionSidebar {...frame} projectId={PROJECT_ID} onNavigate={onNavigate} />);
       vi.useRealTimers();
       const link = await otherLink();
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -240,7 +255,7 @@ describe("switching to another project", () => {
 
   it("navigates client-side on keyboard activation", async () => {
     server(200);
-    render(<SessionSidebar projectId={PROJECT_ID} />);
+    render(<SessionSidebar {...frame} projectId={PROJECT_ID} />);
 
     expect(fireEvent.click(await otherLink(), { detail: 0 })).toBe(false);
 
@@ -253,7 +268,7 @@ describe("switching to another project", () => {
     "does not switch projects on a %s click",
     async (modifier) => {
       server(200);
-      render(<SessionSidebar projectId={PROJECT_ID} />);
+      render(<SessionSidebar {...frame} projectId={PROJECT_ID} />);
 
       fireEvent.click(await otherLink(), { detail: 1, [modifier]: true });
 
@@ -264,7 +279,7 @@ describe("switching to another project", () => {
 
   it("leaves an Alt-click to the browser", async () => {
     server(200);
-    render(<SessionSidebar projectId={PROJECT_ID} />);
+    render(<SessionSidebar {...frame} projectId={PROJECT_ID} />);
 
     expect(fireEvent.click(await otherLink(), { detail: 1, altKey: true })).toBe(true);
 
@@ -275,12 +290,41 @@ describe("switching to another project", () => {
   it("does not navigate to the project already open", async () => {
     server(200);
     const onNavigate = vi.fn();
-    render(<SessionSidebar projectId={PROJECT_ID} onNavigate={onNavigate} />);
+    render(<SessionSidebar {...frame} projectId={PROJECT_ID} onNavigate={onNavigate} />);
 
     fireEvent.click(await screen.findByRole("link", { name: /Current app/ }), { detail: 1 });
 
     expect(switched).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
     expect(onNavigate).toHaveBeenCalledOnce();
+  });
+});
+
+describe("opening a project from the dashboard", () => {
+  /** What the workspace at `/p/new` would be told to open. */
+  function EntryProbe() {
+    return <output aria-label="Workspace entry">{useWorkspaceEntry().projectId}</output>;
+  }
+
+  it("goes through the router to the workspace's entry, and closes the drawer", async () => {
+    // The sidebar outlives the move into the workspace now, so a phone's drawer has to be put
+    // away here; and a `pushState` from the dashboard would change the address but not the page.
+    pathname = "/dashboard";
+    server(200);
+    const onNavigate = vi.fn();
+    render(<SessionSidebar {...frame} projectId={undefined} onNavigate={onNavigate} />);
+
+    expect(
+      fireEvent.click(await screen.findByRole("link", { name: /Other app/ }), { detail: 1 }),
+    ).toBe(false);
+
+    expect(navigate).toHaveBeenCalledExactlyOnceWith("/p/new");
+    expect(switched).not.toHaveBeenCalled();
+    expect(onNavigate).toHaveBeenCalledOnce();
+    pathname = "/p/new";
+    render(<EntryProbe />);
+    expect(screen.getByRole("status", { name: "Workspace entry" })).toHaveTextContent(
+      OTHER_PROJECT,
+    );
   });
 });
