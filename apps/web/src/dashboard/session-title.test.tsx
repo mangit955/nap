@@ -33,6 +33,7 @@ function sidebar(row: SessionSummary, regenerateTitle = vi.fn(async () => {})) {
       navigation={{
         projects: [row],
         status: "ready",
+        fresh: true,
         actionError: undefined,
         undoAction: undefined,
         apply: vi.fn(async () => true),

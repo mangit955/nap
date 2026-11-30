@@ -1,4 +1,5 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const useSession = vi.fn();
@@ -12,6 +13,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("../auth/client.ts", () => ({ authClient: { useSession: () => useSession() } }));
 const { SettingsFrame } = await import("./settings-frame.tsx");
+const { useSettingsOwner } = await import("./settings-owner.tsx");
 
 const draftId = "4f1c5a0e-9b5d-4a63-9f2a-3d6c1b2e8a70";
 const MEMBER = { data: { user: { isAnonymous: false } }, isPending: false };
@@ -111,5 +113,33 @@ describe("Settings frame", () => {
     query = new URLSearchParams({ draft: "x&repositories=1" });
     render(<SettingsFrame>{page}</SettingsFrame>);
     expect(screen.getByRole("link", { name: "Back to app" })).toHaveAttribute("href", "/dashboard");
+  });
+
+  it("tells its page whose settings these are, and starts the page over for somebody else", () => {
+    const signedIn = (id: string) => ({
+      data: { user: { id, isAnonymous: false } },
+      isPending: false,
+    });
+    // A session that changes under the mounted frame, as Better Auth's hook publishes one.
+    let change: (next: ReturnType<typeof signedIn>) => void = () => {};
+    useSession.mockImplementation(() => {
+      const [session, set] = useState(() => signedIn("owner-a"));
+      change = set;
+      return session;
+    });
+    const mounts: (string | undefined)[] = [];
+    function Page() {
+      const owner = useSettingsOwner();
+      // One entry per mount, with whose page it was mounted for.
+      useState(() => mounts.push(owner));
+      return <p>Page body</p>;
+    }
+    render(
+      <SettingsFrame>
+        <Page />
+      </SettingsFrame>,
+    );
+    act(() => change(signedIn("owner-b")));
+    expect(mounts).toEqual(["owner-a", "owner-b"]);
   });
 });

@@ -14,10 +14,12 @@ import type { z } from "zod";
 import { ApiKeyPanel } from "../account/api-key-panel.tsx";
 import { useApiKey } from "../account/use-api-key.ts";
 import { credentialedFetch } from "../api/credentialed-fetch.ts";
+import { rememberedKey } from "../api/remembered-reads.ts";
 import type { FetchJson } from "../files/use-project-files.ts";
-import { TROUBLE } from "../github/connections.tsx";
+import { rememberedConnections, TROUBLE } from "../github/connections.tsx";
 import { GITHUB_API_URL, githubRequest } from "../github/request.ts";
 import { ChevronRight, GithubIcon, KeyIcon } from "../ui/icons.tsx";
+import { useSettingsOwner } from "./settings-owner.tsx";
 import { Card, ROW_BUTTON, Section } from "./settings-ui.tsx";
 
 type GitHubState =
@@ -36,23 +38,40 @@ export function ConnectionsOverview({
   baseUrl?: string;
   draftId?: string | undefined;
 }) {
-  const [github, setGithub] = useState<GitHubState>({ kind: "loading" });
+  const url = `${baseUrl}/github/connections`;
+  const ownerId = useSettingsOwner();
+  const remembered = ownerId === undefined ? undefined : rememberedKey(ownerId, url);
+  const [github, setGithub] = useState<GitHubState>(() => {
+    const value = remembered === undefined ? undefined : rememberedConnections.peek(remembered);
+    return value === undefined ? { kind: "loading" } : { kind: "loaded", value };
+  });
   const [keyOpen, setKeyOpen] = useState(false);
   const key = useApiKey({ baseUrl, fetchJson });
   const draft = draftId ? `?draft=${draftId}` : "";
 
   useEffect(() => {
     let live = true;
-    void githubRequest(fetchJson, `${baseUrl}/github/connections`, GitHubConnectionsSchema).then(
-      (result) => {
-        if (live)
-          setGithub(result.ok ? { kind: "loaded", value: result.value } : { kind: "failed" });
-      },
-    );
+    const load = () => githubRequest(fetchJson, url, GitHubConnectionsSchema);
+    void (
+      remembered === undefined
+        ? load()
+        : rememberedConnections.read(remembered, load, { join: true })
+    ).then((result) => {
+      if (!live) return;
+      // A refresh that fails leaves what was drawn, as the GitHub page does: only a first read
+      // that fails has nothing better to show than the failure.
+      setGithub((current) =>
+        result.ok
+          ? { kind: "loaded", value: result.value }
+          : current.kind === "loaded"
+            ? current
+            : { kind: "failed" },
+      );
+    });
     return () => {
       live = false;
     };
-  }, [fetchJson, baseUrl]);
+  }, [fetchJson, url, remembered]);
 
   const installations = github.kind === "loaded" ? github.value.installations : [];
   const accounts = installations.filter((item) => item.status === "active").length;

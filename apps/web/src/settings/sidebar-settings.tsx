@@ -13,12 +13,17 @@ import {
 } from "@nap/shared/session-navigation";
 import { useEffect, useRef, useState } from "react";
 import { credentialedFetch } from "../api/credentialed-fetch.ts";
+import { rememberedEpoch, rememberedKey, rememberedRead } from "../api/remembered-reads.ts";
 import type { FetchJson } from "../files/use-project-files.ts";
 import { GITHUB_API_URL, githubRequest } from "../github/request.ts";
+import { useSettingsOwner } from "./settings-owner.tsx";
 import { FOCUS, Section } from "./settings-ui.tsx";
 
 /** What "after days" starts at when somebody turns it on. */
 const DEFAULT_DAYS = 7;
+
+/** The rules each person was last shown, drawn at once on the next visit while they are read again. */
+const remembered = rememberedRead<AutoSettleSettings>();
 
 export function SidebarSettings({
   fetchJson = credentialedFetch,
@@ -28,8 +33,12 @@ export function SidebarSettings({
   baseUrl?: string;
 }) {
   const url = `${baseUrl}/sessions/auto-settle`;
-  const [saved, setSaved] = useState<AutoSettleSettings>();
-  const [days, setDays] = useState(String(DEFAULT_DAYS));
+  const ownerId = useSettingsOwner();
+  const key = ownerId === undefined ? undefined : rememberedKey(ownerId, url);
+  const [saved, setSaved] = useState<AutoSettleSettings | undefined>(() =>
+    key === undefined ? undefined : remembered.peek(key),
+  );
+  const [days, setDays] = useState(() => String(saved?.afterDays ?? DEFAULT_DAYS));
   const [error, setError] = useState<string>();
   /**
    * What the controls last asked for, ahead of the server's answer, and the saves still on their
@@ -40,19 +49,31 @@ export function SidebarSettings({
    */
   const wanted = useRef<AutoSettleSettings | undefined>(undefined);
   const queue = useRef<Promise<void>>(Promise.resolve());
+  const since = useRef(rememberedEpoch());
+  /**
+   * Whether the read on arrival has brought the server's rules. Until then the controls show what
+   * was remembered but take no change — nor after a failed read, which leaves its error showing: a
+   * save sends every rule, and one built on a remembered rule another device has since changed
+   * would put the old one back.
+   */
+  const [arrived, setArrived] = useState(false);
 
   useEffect(() => {
     let live = true;
-    void githubRequest(fetchJson, url, AutoSettleSettingsSchema).then((result) => {
-      if (!live) return;
-      if (!result.ok) return setError(result.error);
-      setSaved(result.value);
-      if (result.value.afterDays !== null) setDays(String(result.value.afterDays));
-    });
+    const load = () => githubRequest(fetchJson, url, AutoSettleSettingsSchema);
+    void (key === undefined ? load() : remembered.read(key, load, { join: true })).then(
+      (result) => {
+        if (!live) return;
+        if (!result.ok) return setError(result.error);
+        setArrived(true);
+        setSaved(result.value);
+        if (result.value.afterDays !== null) setDays(String(result.value.afterDays));
+      },
+    );
     return () => {
       live = false;
     };
-  }, [fetchJson, url]);
+  }, [fetchJson, url, key]);
 
   function save(change: Partial<AutoSettleSettings>) {
     const base = wanted.current ?? saved;
@@ -66,8 +87,10 @@ export function SidebarSettings({
         headers: { "content-type": "application/json" },
         body: JSON.stringify(next),
       });
-      if (result.ok) setSaved(result.value);
-      else setError(result.error);
+      if (result.ok) {
+        setSaved(result.value);
+        if (key !== undefined) remembered.put(key, result.value, since.current);
+      } else setError(result.error);
       // Settled with nothing behind it: the server's answer is what the controls show again.
       if (wanted.current === next) wanted.current = undefined;
     });
@@ -120,7 +143,7 @@ export function SidebarSettings({
                 max={AUTO_SETTLE_MAX_DAYS}
                 aria-label="Days without activity"
                 value={days}
-                disabled={!afterOn}
+                disabled={!afterOn || !arrived}
                 onChange={(event) => setDays(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter") commitDays(saved);
@@ -133,6 +156,7 @@ export function SidebarSettings({
             <Toggle
               label="Settle after inactivity"
               checked={afterOn}
+              disabled={!arrived}
               onChange={(checked) => {
                 const value = parsedDays() ?? DEFAULT_DAYS;
                 setDays(String(value));
@@ -149,6 +173,7 @@ export function SidebarSettings({
           <Toggle
             label="Settle after a pull request merges"
             checked={saved.onMerge}
+            disabled={!arrived}
             onChange={(checked) => save({ onMerge: checked })}
           />
         </div>
@@ -165,10 +190,12 @@ export function SidebarSettings({
 function Toggle({
   label,
   checked,
+  disabled,
   onChange,
 }: {
   label: string;
   checked: boolean;
+  disabled: boolean;
   onChange: (checked: boolean) => void;
 }) {
   return (
@@ -177,8 +204,9 @@ function Toggle({
       role="switch"
       aria-label={label}
       aria-checked={checked}
+      disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`inline-flex h-4 w-7 shrink-0 cursor-pointer items-center rounded-full border p-[2px] transition-colors motion-reduce:transition-none ${checked ? "border-ink bg-ink" : "border-edge/55 bg-field"} ${FOCUS}`}
+      className={`inline-flex h-4 w-7 shrink-0 cursor-pointer items-center rounded-full border p-[2px] transition-colors disabled:cursor-default disabled:opacity-45 motion-reduce:transition-none ${checked ? "border-ink bg-ink" : "border-edge/55 bg-field"} ${FOCUS}`}
     >
       <span
         className={`size-2.5 rounded-full transition-transform motion-reduce:transition-none ${checked ? "translate-x-3 bg-surface" : "bg-muted"}`}

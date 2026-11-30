@@ -54,3 +54,10 @@ describe("the project records a tab holds", () => {
     expect(knownProject(many[204]?.projectId ?? "")?.name).toBe("P204");
   });
 });
+
+it("never takes back a project the server said is gone, from a list read before it said so", () => {
+  rememberProjects([record("Deleted elsewhere")]);
+  forgetKnownProject(PROJECT);
+  rememberProjects([record("Deleted elsewhere")]);
+  expect(knownProject(PROJECT)).toBeUndefined();
+});

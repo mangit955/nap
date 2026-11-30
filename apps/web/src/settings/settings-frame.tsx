@@ -15,6 +15,7 @@ import { type ReactNode, useEffect } from "react";
 import { authClient } from "../auth/client.ts";
 import { ConnectGitHub } from "../github/connect-github.tsx";
 import { useSettingsDraft } from "./settings-draft.ts";
+import { SettingsOwner } from "./settings-owner.tsx";
 import { PLACES, SETTINGS } from "./settings-places.ts";
 import { SettingsShell } from "./settings-shell.tsx";
 
@@ -41,7 +42,10 @@ export function SettingsFrame({ children }: { children: ReactNode }) {
       draftId={draftId}
     >
       {session ? (
-        children
+        // Keyed, so a page mounted when somebody else signs in starts over with nothing of theirs.
+        <SettingsOwner key={session.user.id} id={session.user.id}>
+          {children}
+        </SettingsOwner>
       ) : (
         <p role="status" className="text-sm text-muted">
           Loading settings…

@@ -41,11 +41,13 @@ export function SessionSidebar({
 }) {
   const router = useRouter();
   const inWorkspace = usePathname()?.startsWith("/p/") === true;
-  const navigation = useSessionNavigation();
+  const navigation = useSessionNavigation({ ownerId: user.id });
   const { projects, status, actionError, rename, remove, close } = navigation;
   const lastRead = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (projectId === undefined) return;
+    // A remembered row's revision may be behind the server's, and this write is quiet: sent on
+    // it, a refusal would leave the session unread with nobody told. Wait for this mount's read.
+    if (projectId === undefined || !navigation.fresh) return;
     const row = projects.find((item) => item.projectId === projectId);
     if (!row || document.hidden) return;
     const stamp = `${projectId}:${row.activityAt}:${row.navigation.snoozedUntil}`;

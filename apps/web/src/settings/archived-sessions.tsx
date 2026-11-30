@@ -2,11 +2,12 @@
 import { type SessionSummary, sessionSection } from "@nap/shared/session-navigation";
 import Link from "next/link";
 import { useSessionNavigation } from "../projects/use-session-navigation.ts";
+import { useSettingsOwner } from "./settings-owner.tsx";
 import { FOCUS } from "./settings-ui.tsx";
 
 /** Settings → Archived sessions. The settings frame draws the rail and checks for a session. */
 export function ArchivedSessionsPage() {
-  const navigation = useSessionNavigation();
+  const navigation = useSessionNavigation({ ownerId: useSettingsOwner() });
   return (
     <>
       <h1 className="mb-5 text-xl font-medium tracking-tight text-ink">Archived sessions</h1>
