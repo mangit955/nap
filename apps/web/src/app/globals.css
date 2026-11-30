@@ -1378,25 +1378,6 @@ body {
  */
 
 /*
- * **The glow is removed from the layout while the body changes shape**, not merely hidden.
- * Ten layers each stretching a raster to a box that changes every frame is ten image rescales
- * per frame, on top of the layout that animating width and height already forces — and the
- * morph happens in the dark, so none of it would ever be seen. `opacity: 0` would not do: a
- * transparent element is still laid out and still rescales its mask.
- */
-.ai-lights[data-morphing="true"] .ai-lights-layer {
-  display: none;
-}
-
-/*
- * Contents leave the same way, for the same reason — `content-visibility` skips their layout
- * and their paint entirely while they are faded out.
- */
-.ai-contents[data-morphing="true"] {
-  content-visibility: hidden;
-}
-
-/*
  * Contents arrive a character at a time: up from below, out of a blur, on a stagger. The
  * stagger is what makes text read as *arriving* rather than as appearing — and the blur is
  * what stops the travel looking like a slide.
