@@ -2445,7 +2445,7 @@ details[open] > .nap-float {
   border: 1px solid var(--color-edge);
   border-radius: 6px;
   background: var(--color-field);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-card-drop);
   color: var(--color-ink-2);
   font-size: 11px;
 }
@@ -2510,14 +2510,14 @@ details[open] > .nap-float {
   aspect-ratio: 4 / 3;
   max-height: 100%;
   border: 1px solid var(--color-edge);
-  box-shadow: var(--shadow-raised);
+  box-shadow: var(--shadow-raised-drop);
   background: var(--color-surface);
   overflow: visible;
 }
 .computer-frame[data-driving] {
   border-color: var(--color-accent);
   box-shadow:
-    var(--shadow-raised),
+    var(--shadow-raised-drop),
     0 0 0 1px var(--color-accent);
 }
 .computer-frame[data-driving] .ai-lights-layer {
@@ -2578,7 +2578,7 @@ details[open] > .nap-float {
   border: 1px solid var(--color-edge);
   border-radius: 14px;
   background: var(--color-panel);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-card-drop);
   text-align: center;
   color: var(--color-muted);
   font-size: 13px;
@@ -2591,7 +2591,7 @@ details[open] > .nap-float {
   border-radius: 14px;
   background: var(--color-panel);
   box-shadow:
-    var(--shadow-card),
+    var(--shadow-card-drop),
     inset 0 1px rgb(255 255 255 / 3%);
 }
 .computer-controls input {
@@ -2672,7 +2672,7 @@ details[open] > .nap-float {
   border: 1px solid var(--color-edge);
   border-radius: 8px;
   background: var(--color-panel);
-  box-shadow: var(--shadow-raised);
+  box-shadow: var(--shadow-raised-drop);
   color: var(--color-ink);
   font-size: 12px;
   pointer-events: none;

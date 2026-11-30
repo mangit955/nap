@@ -667,7 +667,7 @@ function DropOverlay() {
     <div className="pointer-events-none absolute inset-2 z-40 flex items-center justify-center rounded-2xl border-2 border-accent/60 border-dashed bg-accent/[0.035]">
       <div
         role="status"
-        className="flex items-center gap-2 rounded-full border border-accent/25 bg-panel/95 px-4 py-2.5 font-medium text-ink text-sm shadow-raised"
+        className="flex items-center gap-2 rounded-full border border-accent/25 bg-panel/95 px-4 py-2.5 font-medium text-ink text-sm shadow-raised-drop"
       >
         <Paperclip aria-hidden="true" className="size-4 text-accent-ink" />
         Drop files to attach

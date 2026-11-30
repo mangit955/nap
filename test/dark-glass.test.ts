@@ -56,16 +56,29 @@ describe("dark glass", () => {
     expect(roots.some((selectors) => selectors.includes(":root"))).toBe(true);
   });
 
-  it("never puts a ringed shadow beside a rim, so a surface has one edge, as in T3 Code", () => {
-    // `--shadow-card` and `--shadow-raised` end in a 1px ring. Beside a rim it sat 1px outside the
-    // rim and doubled it into a 2px edge; a rimmed surface takes the `-drop` shadows instead.
-    const doubled = productFiles(webSource, /\.css$/).flatMap((path) =>
-      [...readFileSync(path, "utf8").matchAll(/box-shadow:([^;{}]+);/g)]
-        .map((match) => match[1] ?? "")
-        .filter((value) => /-rim\)/.test(value) && /--shadow-(card|raised)\)/.test(value))
-        .map((value) => `${file(path)}: ${value.trim()}`),
+  it("never puts a ringed shadow beside a rim or a border, so a surface has one edge, as in T3 Code", () => {
+    // `--shadow-card` and `--shadow-raised` end in a 1px ring. Beside a rim or a 1px border it sat
+    // just outside that edge and doubled it into a 2px one; such a surface takes the `-drop`
+    // shadows instead. The ring is kept only where it is the element's sole edge.
+    const ringed = /--shadow-(card|raised)\)/;
+    const css = productFiles(webSource, /\.css$/).flatMap((path) =>
+      [...readFileSync(path, "utf8").matchAll(/([^{};/]+)\{([^{}]*)\}/g)]
+        .filter(([, , body = ""]) => {
+          const shadow = body.match(/box-shadow:([^;]+);/)?.[1] ?? "";
+          const edged = /-rim\)/.test(shadow) || /border(-color)?:\s*(1px|var\()/.test(body);
+          return ringed.test(shadow) && edged;
+        })
+        .map(([, selector = ""]) => `${file(path)}: ${selector.trim()}`),
     );
-    expect(doubled).toEqual([]);
+    const classes = productFiles(webSource, /\.tsx$/).flatMap((path) =>
+      [...readFileSync(path, "utf8").matchAll(/["'`]([^"'`]*)["'`]/g)]
+        .map((match) => match[1] ?? "")
+        .filter(
+          (value) => /\bborder\b/.test(value) && /\bshadow-(card|raised)(?![\w-])/.test(value),
+        )
+        .map((value) => `${file(path)}: ${value}`),
+    );
+    expect([...css, ...classes]).toEqual([]);
   });
 
   it("names no colour by hex in a component (a .tsx or a CSS module)", () => {
