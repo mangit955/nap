@@ -1199,6 +1199,87 @@ describe("LiveChatPane showing a prompt the dashboard already started", () => {
     },
   );
 
+  it("starts the composer on the model and effort the dashboard sent it with", async () => {
+    // The dashboard's pick is part of the prompt; the turns after it should go out on the same
+    // line unless the user changes it here.
+    handOffStartedPrompt({
+      projectId: PROJECT_ID,
+      sessionId: SESSION_ID,
+      requestId: REQUEST,
+      text: TEXT,
+      model: "opus",
+      effort: "high",
+    });
+
+    render(pane(undefined, arriving, server().fetch));
+    expect(await screen.findByRole("button", { name: /^Model/ })).toHaveAccessibleDescription(
+      "Opus, High effort",
+    );
+  });
+
+  it("draws one started with media once, and never sends it across effects and remounts", async () => {
+    handOffStartedPrompt({
+      projectId: PROJECT_ID,
+      sessionId: SESSION_ID,
+      requestId: REQUEST,
+      text: FIRST_PROMPT.text,
+      attachments: FIRST_PROMPT.attachments,
+    });
+    const net = server();
+    const strict = <StrictMode>{pane(SESSION_ID, replayed([]), net.fetch)}</StrictMode>;
+
+    const view = render(strict);
+    await act(async () => {});
+    expect(conversation().getAllByText(FIRST_PROMPT.text)).toHaveLength(1);
+    // The composer is for the next message, not this one.
+    expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("");
+    view.rerender(strict);
+    view.unmount();
+    render(strict);
+    await act(async () => {});
+    expect(net.posts.filter((url) => url.includes("/turns"))).toEqual([]);
+  });
+
+  it("never puts the started prompt back in the composer when a later retry is refused", async () => {
+    // A refusal restores what the user was sending. The started prompt is not that: it was
+    // admitted before the workspace opened, and putting it back would invite sending it twice.
+    handOffStartedPrompt({
+      projectId: PROJECT_ID,
+      sessionId: SESSION_ID,
+      requestId: REQUEST,
+      text: FIRST_PROMPT.text,
+      attachments: FIRST_PROMPT.attachments,
+    });
+    const posted: unknown[] = [];
+    const refuse = async (url: string, init?: RequestInit) => {
+      if (init?.method !== "POST" || !url.endsWith("/turns")) return server().fetch(url, init);
+      posted.push(JSON.parse(String(init.body)));
+      return Response.json({ error: "try again" }, { status: 429 });
+    };
+    const events = [
+      ev("user.message", { text: FIRST_PROMPT.text, attachments: FIRST_PROMPT.attachments }, 1, {
+        turnId: REQUEST,
+      }),
+      ev("turn.started", { source: "user" }, 2, { turnId: REQUEST }),
+      ev("turn.failed", { reason: "sandbox_unavailable", message: "no capacity" }, 3, {
+        turnId: REQUEST,
+      }),
+      ev("user.message", { text: "A later unrelated prompt" }, 4),
+      ev("turn.started", { source: "user" }, 5),
+      ev("turn.failed", { reason: "sandbox_unavailable", message: "no capacity" }, 6),
+    ];
+
+    render(pane(SESSION_ID, replayed(events), refuse));
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Message" })).toBeEnabled());
+    fireEvent.click(screen.getAllByRole("button", { name: /try again/i })[1]!);
+    await screen.findByRole("alert");
+    await act(async () => {});
+    expect(posted).toEqual([{ message: "A later unrelated prompt" }]);
+    expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("");
+    expect(screen.queryByRole("button", { name: "Remove pasted.png" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove flow.webm" })).not.toBeInTheDocument();
+  });
+
   it("ignores one started for another project, and leaves it for that project", async () => {
     handOff(OTHER_PROJECT);
     const net = server();
