@@ -34,8 +34,9 @@ const SAVE_FAILED =
   "Could not save your draft. Keep this page open and free browser storage before leaving.";
 
 /**
- * Owners whose draft save failed behind a link that had already left the dashboard. The composer
- * that reported it is gone by then, so the next one to mount says it instead.
+ * Owners whose last draft save on the way out failed. After an in-app link the composer that
+ * heard it is already gone, so the next one to mount says it instead; a later successful save
+ * withdraws it, which also covers the failure somebody saw without leaving.
  */
 const unsavedOnLeaving = new Set<string>();
 
@@ -222,7 +223,7 @@ export function NewSessionComposer({
         }
       : undefined,
     () => {
-      // Recorded as well as shown: after a link to another route this composer is already gone.
+      // Recorded as well as shown: after a link to another route this composer may already be gone.
       unsavedOnLeaving.add(ownerId);
       setError(SAVE_FAILED);
     },
