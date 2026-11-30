@@ -97,6 +97,12 @@
   --shadow-hairline: inset 0 0 0 1px #ffffff0f;
   --shadow-card: 0 1px 2px #00000059, 0 0 0 1px #ffffff0a;
   --shadow-raised: 0 12px 32px -8px #000000b8, 0 0 0 1px #ffffff14;
+  /*
+   * The same depth without the ring. A surface that draws its own rim takes these: the ring in the
+   * shadows above sat 1px outside the rim and doubled it into a 2px edge, where T3 Code has one.
+   */
+  --shadow-card-drop: 0 1px 2px #00000059;
+  --shadow-raised-drop: 0 12px 32px -8px #000000b8;
 
   --font-sans:
     ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
@@ -1547,8 +1553,8 @@ body {
   --composer-rim:
     inset 0 1px 0 0 color-mix(in srgb, white 3%, transparent),
     inset 0 0 0 1px color-mix(in srgb, white 5%, transparent);
-  /* A control floating over content: T3's glass button, at 60% of the border, so 5%. */
-  --float-rim: inset 0 0 0 1px color-mix(in srgb, white 5%, transparent);
+  /* A control floating over content: T3's glass button, 60% of the 8% border, so 4.8%. */
+  --float-rim: inset 0 0 0 1px color-mix(in srgb, white 4.8%, transparent);
   /* Cards: T3's `--border`, white at 8%. */
   --surface-rim: inset 0 0 0 1px color-mix(in srgb, white 8%, transparent);
   /* Dialogs: T3's `dialog-glass`, the cards' border with a 4% line along the top. */
@@ -1663,7 +1669,7 @@ body {
   background: var(--glass-tint);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
-  box-shadow: var(--composer-rim), var(--shadow-card);
+  box-shadow: var(--composer-rim), var(--shadow-card-drop);
   pointer-events: none;
 }
 .workspace-composer {
@@ -1754,7 +1760,7 @@ body {
   background: var(--glass-tint);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
-  box-shadow: var(--glass-rim), var(--shadow-raised);
+  box-shadow: var(--glass-rim), var(--shadow-raised-drop);
 }
 /*
  * T3 Code's `surface-glass`, for a control that floats over content rather than opening from
@@ -1766,7 +1772,7 @@ body {
   background: var(--glass-tint);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
-  box-shadow: var(--float-rim), var(--shadow-card);
+  box-shadow: var(--float-rim), var(--shadow-card-drop);
 }
 /*
  * T3 Code's `dialog-glass` and `dialog-backdrop`: a modal is the page's surface under glass, not
@@ -1783,7 +1789,7 @@ body {
   background: var(--glass-tint);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
-  box-shadow: var(--dialog-rim), var(--shadow-raised);
+  box-shadow: var(--dialog-rim), var(--shadow-raised-drop);
 }
 .dialog-glass::backdrop {
   -webkit-backdrop-filter: blur(4px);
@@ -1989,7 +1995,7 @@ details[open] > .nap-float {
   background: var(--glass-tint);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
-  box-shadow: var(--composer-rim), var(--shadow-card);
+  box-shadow: var(--composer-rim), var(--shadow-card-drop);
 }
 .workspace-composer[data-resting="true"] .composer-model-controls button {
   height: 24px;
@@ -2703,7 +2709,7 @@ details[open] > .nap-float {
     border-color: transparent;
     background: var(--glass-tint);
     backdrop-filter: var(--glass-filter);
-    box-shadow: var(--float-rim), var(--shadow-card);
+    box-shadow: var(--float-rim), var(--shadow-card-drop);
   }
 }
 @supports not (backdrop-filter: blur(1px)) {
@@ -2757,7 +2763,7 @@ details[open] > .nap-float {
   background: var(--glass-tint);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
-  box-shadow: var(--surface-rim), var(--shadow-card);
+  box-shadow: var(--surface-rim), var(--shadow-card-drop);
   color: var(--color-ink);
   overflow-wrap: anywhere;
 }

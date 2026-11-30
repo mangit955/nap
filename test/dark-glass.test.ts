@@ -56,6 +56,18 @@ describe("dark glass", () => {
     expect(roots.some((selectors) => selectors.includes(":root"))).toBe(true);
   });
 
+  it("never puts a ringed shadow beside a rim, so a surface has one edge, as in T3 Code", () => {
+    // `--shadow-card` and `--shadow-raised` end in a 1px ring. Beside a rim it sat 1px outside the
+    // rim and doubled it into a 2px edge; a rimmed surface takes the `-drop` shadows instead.
+    const doubled = productFiles(webSource, /\.css$/).flatMap((path) =>
+      [...readFileSync(path, "utf8").matchAll(/box-shadow:([^;{}]+);/g)]
+        .map((match) => match[1] ?? "")
+        .filter((value) => /-rim\)/.test(value) && /--shadow-(card|raised)\)/.test(value))
+        .map((value) => `${file(path)}: ${value.trim()}`),
+    );
+    expect(doubled).toEqual([]);
+  });
+
   it("names no colour by hex in a component (a .tsx or a CSS module)", () => {
     // What remains is not the palette. Logos are drawn in their owners' colours: Nap's mark, a
     // model vendor's mark, Google's on its sign-in button. A merged pull request's purple is the

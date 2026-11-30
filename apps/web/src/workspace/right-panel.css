@@ -367,7 +367,7 @@
   box-shadow: var(--surface-rim);
 }
 .t3-thread-details[data-presentation="popover"] .t3-thread-details-card {
-  box-shadow: var(--surface-rim), var(--shadow-raised);
+  box-shadow: var(--surface-rim), var(--shadow-raised-drop);
 }
 /*
  * The conversation keeps its lane clear of an inline card: the lane is centred until its right edge
