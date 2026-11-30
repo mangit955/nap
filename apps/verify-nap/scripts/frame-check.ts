@@ -25,12 +25,6 @@ const COMPOSER = "Describe the app you want";
 /** What a full document load would wipe, and what a sidebar drawn again would not carry. */
 const MARK = `frame-check-${Date.now()}`;
 
-/**
- * A read of the list this soon after a write is the list changing — opening an unread session
- * marks it seen, and the sidebar reads the answer back — not the move.
- */
-const WRITE_WINDOW_MS = 3_000;
-
 type Loading = { label: string; at: string };
 type FrameState = {
   __frameCheck?: string;
@@ -77,11 +71,17 @@ async function atDashboard(page: Page) {
 
 /**
  * The nodes a sidebar drawn again would replace: the frame's column, the rail inside it, the
- * list's scroller and each shelf's header. Deeper than the column, so a remount of the list alone
+ * list's scroller and each shelf's header — never a row's own controls, which a row's state
+ * draws and removes. Deeper than the column, so a remount of the list alone
  * — which could be served from cache, with no read and no loading state — is still caught.
  */
-const SIDEBAR_NODES =
-  '.dashboard-sidebar, .dashboard-sidebar > *, .dashboard-sidebar section[aria-label="Session list"], .dashboard-sidebar button[aria-expanded]';
+const SIDEBAR_NODES = [
+  ".dashboard-sidebar",
+  ".dashboard-sidebar > *",
+  '.dashboard-sidebar section[aria-label="Session list"]',
+  // The shelf headers only: a row's own buttons come and go with its state.
+  ".dashboard-sidebar button.session-section-label",
+].join(", ");
 
 /** Marks the window and the sidebar's nodes, and starts recording the frame's loading states. */
 async function mark(page: Page) {
@@ -226,8 +226,7 @@ async function check(page: Page, web: string) {
   await page.locator(PROJECT_ROW).first().waitFor({ timeout: 30_000 });
   const [a, b] = await ensureTwoProjects(page, web);
   // Each opened once before the walk, so neither is unread during it: opening an unread project
-  // writes a "seen" mark and reads the list back, and the walk excuses reads after a write — which
-  // would also excuse a read a rebuilt sidebar made in the same moment.
+  // writes a "seen" mark and reads the list back, a read the walk would otherwise count as a move's.
   for (const id of [a, b]) {
     await page.goto(`${web}/p/${encodeURIComponent(id)}`);
     await hydrated(page);
@@ -239,31 +238,27 @@ async function check(page: Page, web: string) {
   // Started from a quiet list: a title still being written is read for every two seconds.
   await quiet(page);
 
-  let lastWrite = Number.NEGATIVE_INFINITY;
+  // Neither project is unread and the list is quiet, so nothing in the walk has a reason to read
+  // the list: every read is one a move caused. A write would be a "seen" mark the setup above
+  // failed to settle, which would muddy the count, so it is reported too.
   const listReads: string[] = [];
-  const readsAfterWrites: string[] = [];
+  const writes: string[] = [];
   const onRequest = (request: Request) => {
     const url = new URL(request.url());
     const at = new URL(page.url()).pathname;
-    if (request.method() !== "GET") {
-      if (/^\/(sessions|projects)\//.test(url.pathname)) lastWrite = Date.now();
-      return;
-    }
-    if (url.pathname !== "/sessions") return;
-    if (Date.now() - lastWrite < WRITE_WINDOW_MS) readsAfterWrites.push(at);
-    else listReads.push(at);
+    if (request.method() !== "GET" && /^\/(sessions|projects)\//.test(url.pathname))
+      writes.push(`${request.method()} ${url.pathname} at ${at}`);
+    else if (request.method() === "GET" && url.pathname === "/sessions") listReads.push(at);
   };
   page.on("request", onRequest);
   await mark(page);
   await walk(page, a, b);
   page.off("request", onRequest);
 
-  console.log(
-    `note: ${readsAfterWrites.length} session-list reads followed a write (a row marked seen): ${JSON.stringify(readsAfterWrites)}`,
-  );
+  if (writes.length > 0) report(`the walk wrote to the list: ${JSON.stringify(writes)}`);
   if (listReads.length > 0)
     report(
-      `the session list was read ${listReads.length} times during the moves, with no write before: ${JSON.stringify(listReads)}`,
+      `the session list was read ${listReads.length} times during the moves: ${JSON.stringify(listReads)}`,
     );
   else console.log("ok: no session-list read caused by a move");
 
