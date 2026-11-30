@@ -383,25 +383,45 @@ describe("native sidebar persistence defaults", () => {
 
   it("gives back the chosen width after the window narrows to a phone and widens again", () => {
     const desktop = window.innerWidth;
-    const widen = (to: number) =>
+    const setWindowWidth = (to: number) =>
       act(() => {
         window.innerWidth = to;
         window.dispatchEvent(new Event("resize"));
       });
     try {
-      widen(1440);
+      window.innerWidth = 1440;
       localStorage.setItem("nap.sidebar.width", "320");
       render(<Dashboard sidebar={<p>Sessions</p>} hero={<p>Composer</p>} />);
       const handle = screen.getByRole("separator", { name: "Sidebar width" });
       expect(handle).toHaveAttribute("aria-valuenow", "320");
 
-      widen(390);
+      setWindowWidth(390);
       expect(handle).toHaveAttribute("aria-valuenow", "208");
       expect(localStorage.getItem("nap.sidebar.width")).toBe("320");
 
-      widen(1440);
+      setWindowWidth(1440);
       expect(handle).toHaveAttribute("aria-valuenow", "320");
       expect(localStorage.getItem("nap.sidebar.width")).toBe("320");
+    } finally {
+      window.innerWidth = desktop;
+    }
+  });
+
+  it("keeps the chosen width when the page opens in a phone-width window", () => {
+    const desktop = window.innerWidth;
+    try {
+      window.innerWidth = 390;
+      localStorage.setItem("nap.sidebar.width", "320");
+      render(<Dashboard sidebar={<p>Sessions</p>} hero={<p>Composer</p>} />);
+      const handle = screen.getByRole("separator", { name: "Sidebar width" });
+      expect(handle).toHaveAttribute("aria-valuenow", "208");
+      expect(localStorage.getItem("nap.sidebar.width")).toBe("320");
+
+      act(() => {
+        window.innerWidth = 1440;
+        window.dispatchEvent(new Event("resize"));
+      });
+      expect(handle).toHaveAttribute("aria-valuenow", "320");
     } finally {
       window.innerWidth = desktop;
     }

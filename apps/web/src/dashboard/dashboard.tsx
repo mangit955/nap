@@ -17,9 +17,12 @@ import { Toaster } from "../ui/toast.tsx";
 import { Tooltip, TooltipProvider } from "../ui/tooltip.tsx";
 import { useDocumentScrollLock } from "../ui/use-document-scroll-lock.ts";
 
-/** The widest the sidebar may be drawn in a window this wide: 208–420, leaving 400 for the rest. */
+const NARROWEST = 208;
+const WIDEST = 420;
+
+/** The widest the sidebar may be drawn in a window this wide, leaving 400px for the rest. */
 function widestFor(windowWidth: number): number {
-  return Math.max(208, Math.min(420, windowWidth - 400));
+  return Math.max(NARROWEST, Math.min(WIDEST, windowWidth - 400));
 }
 
 export function Dashboard({
@@ -49,13 +52,12 @@ export function Dashboard({
   const [collapsed, setCollapsed] = useState(false);
   const [sidebarMotion, setSidebarMotion] = useState(false);
   // The width the reader chose, kept apart from the width drawn: a window too narrow for it
-  // draws less, and widening again gives the choice back. Only the reader's own drag or key
-  // changes the choice, so a window resize never saves anything.
+  // draws less, and widening again gives the choice back.
   const [chosen, setChosen] = useState(256);
   const [widest, setWidest] = useState(420);
   const width = Math.min(chosen, widest);
   const resize = useCallback((next: number) => {
-    const value = Math.round(Math.max(208, Math.min(widestFor(window.innerWidth), next)));
+    const value = Math.round(Math.max(NARROWEST, Math.min(widestFor(window.innerWidth), next)));
     setChosen(value);
     try {
       localStorage.setItem("nap.sidebar.width", String(value));
@@ -67,7 +69,7 @@ export function Dashboard({
     try {
       const saved = Number(localStorage.getItem("nap.sidebar.width"));
       if (saved > 0 && Number.isFinite(saved))
-        setChosen(Math.round(Math.max(208, Math.min(420, saved))));
+        setChosen(Math.round(Math.max(NARROWEST, Math.min(WIDEST, saved))));
       setCollapsed(localStorage.getItem("nap.sidebar.collapsed") === "true");
     } catch {
       /* Storage is optional for layout. */
@@ -303,9 +305,9 @@ export function Dashboard({
                     event.preventDefault();
                     resize(
                       event.key === "Home"
-                        ? 208
+                        ? NARROWEST
                         : event.key === "End"
-                          ? 420
+                          ? WIDEST
                           : width + (event.key === "ArrowLeft" ? -16 : 16),
                     );
                   }
