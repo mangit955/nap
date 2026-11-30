@@ -157,6 +157,35 @@ describe("repository autocomplete", () => {
     expect(await rows()).toEqual({ ids: [], errors: 1 });
   });
 
+  it("keeps the highlight the picker opened on when a refresh adds a row above it", async () => {
+    let listed = [repositories[1]];
+    let answer: (() => void) | undefined;
+    const fetchJson = vi.fn(async (url: string) => {
+      if (url.endsWith("/connections"))
+        return Response.json({ configured: true, installations: [installation] });
+      if (listed === repositories) await new Promise<void>((resolve) => (answer = resolve));
+      return Response.json({ repositories: listed });
+    });
+    await loadRepositoryList(fetchJson, OWNER, "");
+    listed = repositories;
+    const onSelect = vi.fn();
+    render(
+      <RepositoryPicker
+        ownerId={OWNER}
+        fetchJson={fetchJson}
+        baseUrl=""
+        onSelect={onSelect}
+        onClose={vi.fn()}
+        onConnect={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(answer).toBeDefined());
+    answer?.();
+    await screen.findByRole("option", { name: "example/storefront" });
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+    expect(onSelect).toHaveBeenCalledWith({ installationId: 1, repository: repositories[1] });
+  });
+
   it("keeps each user's list to that user", async () => {
     const fetchJson = vi.fn(async (url: string) =>
       Response.json(

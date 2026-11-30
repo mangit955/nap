@@ -32,8 +32,9 @@ export function RepositoryPicker({
   const state = list ?? { kind: "loading" as const };
   const [query, setQuery] = useState("");
   // The highlighted repository by identity, not position: a background refresh can insert rows
-  // above it, and Enter must still pick the row the person sees highlighted. Undefined means the
-  // first row; a highlighted repository the refresh removed leaves nothing for Enter to pick.
+  // above it, and Enter must still pick the row the person sees highlighted. Undefined only until
+  // the first row is pinned below; a highlighted repository the refresh removed leaves nothing
+  // for Enter to pick.
   const [highlight, setHighlight] = useState<string>();
   const root = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -54,6 +55,12 @@ export function RepositoryPicker({
           item.repository.fullName.toLowerCase().includes(query.trim().toLowerCase()),
         )
       : [];
+  const first = choices[0] === undefined ? undefined : choiceKey(choices[0]);
+  // The row highlighted by default is pinned once shown, so a refresh that inserts a row above it
+  // does not move it.
+  useEffect(() => {
+    if (highlight === undefined && first !== undefined) setHighlight(first);
+  }, [highlight, first]);
   const current =
     highlight === undefined
       ? choices.length
