@@ -65,6 +65,7 @@ import { createAuth } from "./auth/auth.ts";
 import { type ComposedNap, composeNap, type NapRole } from "./compose.ts";
 import { databasePoolSize } from "./database-pool.ts";
 import { type Env, EnvValidationError, parseEnv } from "./env.ts";
+import { exitOnEscapedError } from "./escaped-errors.ts";
 import { GitHubApp } from "./github/app.ts";
 import { githubConfigFromEnv } from "./github/config.ts";
 import { createHealthProbe } from "./health.ts";
@@ -153,6 +154,9 @@ export async function bootNap(role: NapRole): Promise<NapProcess> {
   // For libraries that print to `console` directly, beside any logger they are given: a failed
   // query's parameters are user data and must not reach stdout that way either.
   redactConsole();
+  // An error nothing caught would otherwise be printed by the runtime, around both of the above.
+  // Exits 1 at once, as the runtime does, with no drain — see `escaped-errors.ts`.
+  exitOnEscapedError(logger);
 
   // One pool for the process; the stores are handed a database rather than opening their own.
   // Sized by role, because a worker running many turns and an API serving short requests need

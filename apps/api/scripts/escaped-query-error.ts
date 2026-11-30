@@ -1,0 +1,44 @@
+/**
+ * Boots a real API process and lets a query error escape it, for `escaped-errors.test.ts`.
+ *
+ * `bootNap` imports `hono/bun` and cannot run under Vitest's Node, and Bun's own handling of an
+ * error nobody caught is the thing under test, so the test starts this under Bun with a fake
+ * environment. The `api` role on the in-process bus opens no connection until something queries,
+ * and nothing here does.
+ *
+ * `bun scripts/escaped-query-error.ts reject|throw <param>`. The error carries `<param>` as the
+ * query's value; the test asserts it is nowhere in the output. `process.exit` is wrapped to print
+ * `process.exit called with <code>`, so the test can tell this process's handler from Bun's
+ * default, which exits 1 too. Nothing is exported: importing this file would boot a process.
+ */
+
+import { DrizzleQueryError } from "drizzle-orm/errors";
+import { bootNap } from "../src/boot.ts";
+
+const [mode, param] = process.argv.slice(2);
+if ((mode !== "reject" && mode !== "throw") || param === undefined) {
+  process.stderr.write("usage: escaped-query-error.ts reject|throw <param>\n");
+  process.exit(2);
+}
+
+await bootNap("api");
+
+const exit = process.exit.bind(process);
+process.exit = ((code?: number) => {
+  process.stderr.write(`process.exit called with ${String(code)}\n`);
+  return exit(code);
+}) as typeof process.exit;
+
+const error = new DrizzleQueryError(
+  'select * from "sessions" where "token" = $1',
+  [param],
+  Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:1"), { parameters: [param] }),
+);
+
+if (mode === "reject") {
+  void Promise.reject(error);
+} else {
+  setTimeout(() => {
+    throw error;
+  }, 0);
+}
