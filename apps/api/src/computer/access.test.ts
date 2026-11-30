@@ -217,8 +217,19 @@ describe("owner desktop stream", () => {
       new Request(`http://localhost${base}/stream`, { signal: controller.signal }),
     );
     expect(response.status).toBe(503);
-    expect(start.mock.calls[0]?.[0].signal?.aborted).toBe(true);
+    // The start itself carries on: it is shared with the agent and any other viewer, and the
+    // next request finds the desktop up.
+    expect(start.mock.calls[0]?.[0]).not.toHaveProperty("signal");
     expect(credentials).not.toHaveBeenCalled();
+  });
+  it("starts a desktop once, then only asks for its credentials", async () => {
+    const f = fixture();
+    const start = vi.spyOn(f.desktop, "start");
+    const credentials = vi.spyOn(f.desktop, "streamCredentials");
+    expect((await f.app.request(`${base}/stream`)).status).toBe(200);
+    expect((await f.app.request(`${base}/stream`)).status).toBe(200);
+    expect(start).toHaveBeenCalledOnce();
+    expect(credentials).toHaveBeenCalledTimes(2);
   });
   it("validates credentials before returning them", async () => {
     const f = fixture();

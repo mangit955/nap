@@ -4,11 +4,14 @@ import {
   ScopeDrainProofSchema,
   type ScopedDesktopAction,
 } from "@nap/shared/ports/desktop-input-transport";
-import type {
-  DesktopError,
-  DesktopFrame,
-  DesktopObservation,
-  DesktopStart,
+import {
+  type DesktopError,
+  type DesktopFrame,
+  type DesktopObservation,
+  type DesktopRun,
+  type DesktopStart,
+  desktopRunBudgetMs,
+  isDesktopInput,
 } from "@nap/shared/ports/sandbox-desktop";
 import type { SandboxManager } from "@nap/shared/ports/sandbox-manager";
 import type {
@@ -22,6 +25,7 @@ import { DESKTOP_BUILD } from "./desktop-build.ts";
 import {
   DESKTOP_BUILD_FILE,
   DESKTOP_DRIVER,
+  DESKTOP_REQUEST_MAX_BASE64_CHARS,
   DESKTOP_STREAM_PORT,
   DesktopCapabilitiesSchema,
   DesktopImageSchema,
@@ -30,6 +34,7 @@ import {
   DesktopReplySchema,
   type DesktopRequest,
   DesktopRequestSchema,
+  DesktopRunSchema,
   DesktopSizeSchema,
   RecordingEmptySchema,
   RecordingTimestampSchema,
@@ -54,6 +59,67 @@ const outdated: DesktopError = {
 const OUTDATED_EXIT = 86;
 const BUILD_GATE = `[ "$(cat ${DESKTOP_BUILD_FILE} 2>/dev/null)" = ${DESKTOP_BUILD} ] || exit ${OUTDATED_EXIT}; `;
 
+/** Thirty-two observations of 30,000 characters, JSON-escaped, beside a screenshot. */
+const STDOUT_LIMIT: Partial<Record<DesktopRequest["op"], number>> = {
+  recording_finish: 21_400_000,
+  run: 8_000_000,
+};
+
+/** The port of the page the desktop's browser shows. Only a loopback HTTP origin is accepted. */
+function pagePort(devServerUrl: string): number | null {
+  try {
+    const url = new URL(devServerUrl);
+    const port = Number(url.port || "80");
+    if (
+      url.protocol !== "http:" ||
+      !["localhost", "127.0.0.1"].includes(url.hostname) ||
+      url.username ||
+      url.password ||
+      url.pathname !== "/" ||
+      url.search ||
+      url.hash ||
+      !Number.isInteger(port) ||
+      port < 1 ||
+      port > 65535
+    )
+      return null;
+    return port;
+  } catch {
+    return null;
+  }
+}
+
+function jpegFrame(image: { data: string; width: number; height: number }): DesktopFrame | null {
+  const bytes = Buffer.from(image.data, "base64");
+  if (
+    bytes[0] !== 0xff ||
+    bytes[1] !== 0xd8 ||
+    bytes[2] !== 0xff ||
+    bytes.at(-2) !== 0xff ||
+    bytes.at(-1) !== 0xd9
+  )
+    return null;
+  return { bytes: Uint8Array.from(bytes), width: image.width, height: image.height };
+}
+
+const encodedLength = (request: unknown) =>
+  Math.ceil(Buffer.byteLength(JSON.stringify(request)) / 3) * 4;
+
+/**
+ * Consecutive pieces of `actions`, each as long as fits in one request. An action too long to
+ * share one goes alone; the schema keeps any single action inside the limit.
+ */
+export function stretches<T>(actions: readonly T[], size: (actions: T[]) => number): T[][] {
+  const pieces: T[][] = [[]];
+  for (const action of actions) {
+    const current = pieces.at(-1) ?? [];
+    if (current.length > 0 && size([...current, action]) > DESKTOP_REQUEST_MAX_BASE64_CHARS)
+      pieces.push([action]);
+    else current.push(action);
+  }
+  return pieces;
+}
+
 /** Keeps process commands and private transport data behind the existing sandbox exec port. */
 export class E2BSandboxDesktop implements DesktopInputTransport, SandboxRecordings {
   readonly #sandbox: SandboxManager;
@@ -64,32 +130,92 @@ export class E2BSandboxDesktop implements DesktopInputTransport, SandboxRecordin
   async start(
     options: DesktopStart,
   ): Promise<Result<{ width: number; height: number }, DesktopError>> {
-    let port: number;
-    try {
-      const url = new URL(options.devServerUrl);
-      port = Number(url.port || "80");
-      if (
-        url.protocol !== "http:" ||
-        !["localhost", "127.0.0.1"].includes(url.hostname) ||
-        url.username ||
-        url.password ||
-        url.pathname !== "/" ||
-        url.search ||
-        url.hash ||
-        !Number.isInteger(port) ||
-        port < 1 ||
-        port > 65535
-      )
-        return { ok: false, error: unavailable };
-    } catch {
-      return { ok: false, error: unavailable };
-    }
+    const port = pagePort(options.devServerUrl);
+    if (port === null) return { ok: false, error: unavailable };
     return this.#request(
       options.sandboxId,
       { id: crypto.randomUUID(), op: "start", port },
       DesktopSizeSchema,
       options.signal,
     );
+  }
+
+  async run(
+    request: Parameters<DesktopInputTransport["run"]>[0],
+  ): ReturnType<DesktopInputTransport["run"]> {
+    const port = pagePort(request.devServerUrl);
+    if (port === null) return { ok: false, error: unavailable };
+    const input = request.actions.some(isDesktopInput);
+    if (input && request.scopeId === undefined) return { ok: false, error: unavailable };
+    const lost = (error: DesktopError): DesktopError =>
+      // Refused before anything ran, so nothing is unknown about it.
+      input && error.code !== "outdated" && error.code !== "not_started"
+        ? { code: "completion_unknown", message: "Input completion is unknown." }
+        : error;
+    // One process argument holds at most 128 KiB, so a stretch of long text goes in pieces,
+    // each under the same scope and lock, and only the last takes the screenshot.
+    const chunks = stretches(request.actions, (actions) =>
+      encodedLength({
+        id: crypto.randomUUID(),
+        op: "run",
+        sandboxId: request.sandboxId,
+        scopeId: request.scopeId,
+        port,
+        actions,
+        screenshot: true,
+      }),
+    );
+    const observations: DesktopObservation[] = [];
+    for (const [index, actions] of chunks.entries()) {
+      const last = index === chunks.length - 1;
+      const result = await this.#request(
+        request.sandboxId,
+        DesktopRequestSchema.parse({
+          id: crypto.randomUUID(),
+          op: "run",
+          sandboxId: request.sandboxId,
+          ...(request.scopeId === undefined ? {} : { scopeId: request.scopeId }),
+          port,
+          actions,
+          screenshot: last && request.screenshot,
+        }),
+        DesktopRunSchema,
+        request.signal,
+        desktopRunBudgetMs(actions),
+      );
+      if (!result.ok)
+        return observations.length === 0
+          ? { ok: false, error: lost(result.error) }
+          : {
+              ok: true,
+              value: { observations, failure: lost(result.error), frame: null },
+            };
+      observations.push(...result.value.observations);
+      const failure = result.value.failure;
+      if (failure !== null) {
+        const failed = actions[result.value.observations.length];
+        return {
+          ok: true,
+          value: {
+            observations,
+            failure:
+              failed && isDesktopInput(failed)
+                ? { code: "completion_unknown", message: "Input completion is unknown." }
+                : failure,
+            frame: null,
+          },
+        };
+      }
+      if (last && result.value.image) {
+        const frame = jpegFrame(result.value.image);
+        if (!frame) return { ok: false, error: unavailable };
+        return { ok: true, value: { observations, failure: null, frame } };
+      }
+    }
+    return {
+      ok: true,
+      value: { observations, failure: null, frame: null } satisfies DesktopRun,
+    };
   }
 
   async screenshot(
@@ -103,23 +229,8 @@ export class E2BSandboxDesktop implements DesktopInputTransport, SandboxRecordin
       signal,
     );
     if (!result.ok) return result;
-    const bytes = Buffer.from(result.value.data, "base64");
-    if (
-      bytes[0] !== 0xff ||
-      bytes[1] !== 0xd8 ||
-      bytes[2] !== 0xff ||
-      bytes.at(-2) !== 0xff ||
-      bytes.at(-1) !== 0xd9
-    )
-      return { ok: false, error: unavailable };
-    return {
-      ok: true,
-      value: {
-        bytes: Uint8Array.from(bytes),
-        width: result.value.width,
-        height: result.value.height,
-      },
-    };
+    const frame = jpegFrame(result.value);
+    return frame ? { ok: true, value: frame } : { ok: false, error: unavailable };
   }
 
   async supportsScopedInput(
@@ -276,10 +387,10 @@ export class E2BSandboxDesktop implements DesktopInputTransport, SandboxRecordin
     return result.ok ? { ok: true, value: undefined } : result;
   }
 
-  #command(request: DesktopRequest): string {
+  #command(request: DesktopRequest, budgetMs = 55_000): string {
     const data = Buffer.from(JSON.stringify(request)).toString("base64");
     const invoke = `node ${DESKTOP_DRIVER} '${data}'`;
-    return `${BUILD_GATE}timeout --signal=TERM --kill-after=2 55s ${invoke}`;
+    return `${BUILD_GATE}timeout --signal=TERM --kill-after=2 ${Math.ceil(budgetMs / 1000)}s ${invoke}`;
   }
 
   async #request<T>(
@@ -287,6 +398,7 @@ export class E2BSandboxDesktop implements DesktopInputTransport, SandboxRecordin
     request: DesktopRequest,
     schema: z.ZodType<T>,
     signal?: AbortSignal,
+    budgetMs?: number,
   ): Promise<Result<T, DesktopError>> {
     if (signal?.aborted) return { ok: false, error: cancelled };
     let cleanup: Promise<unknown> | undefined;
@@ -301,7 +413,7 @@ export class E2BSandboxDesktop implements DesktopInputTransport, SandboxRecordin
     try {
       const result = await this.#sandbox.exec(
         sandboxId,
-        this.#command(request),
+        this.#command(request, budgetMs),
         undefined,
         signal ? { signal } : undefined,
       );
@@ -322,7 +434,7 @@ export class E2BSandboxDesktop implements DesktopInputTransport, SandboxRecordin
         ...unavailable,
         code: result.value.exitCode === 124 ? "timeout" : "unavailable",
       };
-      if (result.value.stdout.length > (request.op === "recording_finish" ? 21_400_000 : 3_200_000))
+      if (result.value.stdout.length > (STDOUT_LIMIT[request.op] ?? 3_200_000))
         return { ok: false, error: failure };
       let json: unknown;
       try {
@@ -340,7 +452,7 @@ export class E2BSandboxDesktop implements DesktopInputTransport, SandboxRecordin
       return {
         ok: false,
         error:
-          request.op === "act"
+          request.op === "act" || (request.op === "run" && request.actions.some(isDesktopInput))
             ? { code: "completion_unknown", message: "Input completion is unknown." }
             : unavailable,
       };

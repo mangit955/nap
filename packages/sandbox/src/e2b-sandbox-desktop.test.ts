@@ -6,7 +6,7 @@ import type { SandboxManager } from "@nap/shared/ports/sandbox-manager";
 import { describe, expect, it } from "vitest";
 import { DESKTOP_BUILD } from "./desktop-build.ts";
 import { DESKTOP_BUILD_FILE, DESKTOP_DRIVER, DesktopRequestSchema } from "./desktop-protocol.ts";
-import { E2BSandboxDesktop } from "./e2b-sandbox-desktop.ts";
+import { E2BSandboxDesktop, stretches } from "./e2b-sandbox-desktop.ts";
 import { InMemorySandboxManager } from "./testing/in-memory-sandbox-manager.ts";
 import { isolatedDesktop } from "./testing/isolated-desktop.ts";
 
@@ -303,4 +303,145 @@ describe("a machine whose desktop image is not this build", () => {
       }
     },
   );
+});
+
+describe("a stretch of actions in one round trip", () => {
+  const page = "http://localhost:5173";
+  const click = { action: "left_click" as const, coordinate: [10, 20] as [number, number] };
+  it("sends the actions, the scope and the page's port in one command, with its screenshot", async () => {
+    const f = fixture([
+      answer({
+        observations: [{ kind: "none" }, { kind: "cursor", coordinate: [10, 20] }],
+        failure: null,
+        image: { width: 1024, height: 768, data: jpeg.toString("base64") },
+      }),
+    ]);
+    const result = await f.desktop.run(
+      "s",
+      { actions: [click, { action: "cursor_position" }], screenshot: true, devServerUrl: page },
+      undefined,
+    );
+    expect(result).toEqual(
+      answer({
+        observations: [{ kind: "none" }, { kind: "cursor", coordinate: [10, 20] }],
+        failure: null,
+        frame: { width: 1024, height: 768, bytes: Uint8Array.from(jpeg) },
+      }),
+    );
+    expect(f.calls).toHaveLength(1);
+    expect(f.calls[0]?.input).toMatchObject({
+      op: "run",
+      port: 5173,
+      screenshot: true,
+      scopeId: expect.any(String),
+      actions: [click, { action: "cursor_position" }],
+    });
+    // Its deadline is the stretch's own, not the single action's.
+    expect(f.calls[0]?.command).toContain("--kill-after=2 40s");
+  });
+
+  it("runs a stretch that only looks without a scope", async () => {
+    const f = fixture([answer({ observations: [{ kind: "none" }], failure: null, image: null })]);
+    await f.transport.run({
+      sandboxId: "s",
+      actions: [{ action: "wait", duration: 1 }],
+      screenshot: false,
+      devServerUrl: page,
+    });
+    expect(f.calls[0]?.input).not.toHaveProperty("scopeId");
+  });
+
+  it("refuses input without a scope before sending anything", async () => {
+    const f = fixture([]);
+    expect(
+      await f.transport.run({
+        sandboxId: "s",
+        actions: [click],
+        screenshot: true,
+        devServerUrl: page,
+      }),
+    ).toMatchObject({ ok: false, error: { code: "unavailable" } });
+    expect(f.calls).toHaveLength(0);
+  });
+
+  it("passes on a desktop that is not up, which ran nothing", async () => {
+    const f = fixture([
+      { ok: false, error: { code: "not_started", message: "Desktop not started." } },
+    ]);
+    expect(
+      await f.desktop.run("s", { actions: [click], screenshot: true, devServerUrl: page }),
+    ).toEqual({ ok: false, error: { code: "not_started", message: "Desktop not started." } });
+  });
+
+  it("calls a lost reply or a failed input action unknown, and a failed look unavailable", async () => {
+    const lost = fixture([{ ok: false, error: { code: "unavailable", message: "x" } }]);
+    expect(
+      await lost.desktop.run("s", { actions: [click], screenshot: true, devServerUrl: page }),
+    ).toMatchObject({ ok: false, error: { code: "completion_unknown" } });
+    const failed = fixture([
+      answer({
+        observations: [{ kind: "none" }],
+        failure: { code: "unavailable", message: "Desktop action failed." },
+        image: null,
+      }),
+    ]);
+    expect(
+      await failed.desktop.run("s", {
+        actions: [{ action: "wait", duration: 0 }, click],
+        screenshot: true,
+        devServerUrl: page,
+      }),
+    ).toMatchObject({
+      ok: true,
+      value: { observations: [{ kind: "none" }], failure: { code: "completion_unknown" } },
+    });
+    const looked = fixture([
+      answer({
+        observations: [],
+        failure: { code: "unavailable", message: "Desktop action failed." },
+        image: null,
+      }),
+    ]);
+    expect(
+      await looked.desktop.run("s", {
+        actions: [{ action: "read_dom" }],
+        screenshot: true,
+        devServerUrl: page,
+      }),
+    ).toMatchObject({ ok: true, value: { failure: { code: "unavailable" }, frame: null } });
+  });
+
+  it("splits text too long for one process argument, screenshotting only after the last piece", async () => {
+    const text = "\u0001".repeat(9000);
+    const f = fixture([
+      answer({ observations: [{ kind: "none" }], failure: null, image: null }),
+      answer({
+        observations: [{ kind: "none" }],
+        failure: null,
+        image: { width: 1024, height: 768, data: jpeg.toString("base64") },
+      }),
+    ]);
+    const result = await f.desktop.run("s", {
+      actions: [
+        { action: "type", text },
+        { action: "type", text },
+      ],
+      screenshot: true,
+      devServerUrl: page,
+    });
+    expect(result).toMatchObject({ ok: true, value: { observations: [{}, {}], failure: null } });
+    expect(f.calls.map((call) => (call.input as { screenshot: boolean }).screenshot)).toEqual([
+      false,
+      true,
+    ]);
+    for (const call of f.calls) expect(call.command.length).toBeLessThan(131_072);
+  });
+
+  it("packs pieces greedily under the limit", () => {
+    expect(stretches([1, 2, 3, 4], (items) => items.length * 40_000)).toEqual([
+      [1, 2],
+      [3, 4],
+    ]);
+    expect(stretches([], () => 0)).toEqual([[]]);
+  });
 });

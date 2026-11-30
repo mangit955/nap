@@ -28,6 +28,7 @@ import { InMemorySessionStore } from "@nap/db/testing/in-memory-session-store";
 import { SingleAgentRuntime } from "@nap/runtime/single-agent-runtime";
 import { isolatedProjectComputer } from "@nap/runtime/testing/isolated-project-computer";
 import { E2BSandboxDesktop } from "@nap/sandbox/e2b-sandbox-desktop";
+import { E2BSandboxManager } from "@nap/sandbox/e2b-sandbox-manager";
 import { TEMPLATE_DEV_PORT, TEMPLATE_WORKDIR } from "@nap/sandbox/template";
 import { loadEnvFile } from "@nap/shared/env-file";
 import type { PendingEvent, StoredEvent } from "@nap/shared/ports/event-store";
@@ -44,6 +45,7 @@ import {
   type Preparation,
   summarize,
 } from "./computer-reliability-classify.ts";
+import { type TurnTiming, timingSummary, turnTiming } from "./computer-reliability-timing.ts";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const MEMORY_MB = 2_048;
@@ -54,7 +56,7 @@ if (!options.ok) {
   console.error(options.error.message);
   process.exit(1);
 }
-const { model, apps: selected, runs, allowSpend, maxSpendUsd } = options.value;
+const { model, apps: selected, runs, allowSpend, maxSpendUsd, e2b } = options.value;
 loadEnvFile(join(repositoryRoot, "apps/api/.env"), process.env);
 const apiKey = process.env.OPENROUTER_API_KEY;
 if (model !== null && !apiKey) {
@@ -87,12 +89,21 @@ const keyUsage = async (): Promise<number | null> => {
   }
 };
 
-const opened = await LocalDockerSandboxManager.open({
-  repositoryRoot,
-  memoryMB: MEMORY_MB,
-  ttlMs: 60 * 60_000,
-  evidenceDirectory: join(out, "sandbox"),
-});
+// A real E2B machine runs the same test on the hosted desktop, to time it where it is used.
+const opened =
+  e2b === null
+    ? await LocalDockerSandboxManager.open({
+        repositoryRoot,
+        memoryMB: MEMORY_MB,
+        ttlMs: 60 * 60_000,
+        evidenceDirectory: join(out, "sandbox"),
+      })
+    : ({
+        ok: true,
+        value: Object.assign(new E2BSandboxManager({ template: e2b, timeoutMs: RUN_LIMIT_MS }), {
+          close: async () => ({ ok: true as const, value: undefined }),
+        }),
+      } as const);
 if (!opened.ok) {
   console.error(opened.error.message);
   process.exit(1);
@@ -105,6 +116,7 @@ const results: {
   index: number;
   spendUsd: number | null;
   run: ReturnType<typeof classifyRun>;
+  timing: TurnTiming;
 }[] = [];
 
 try {
@@ -119,10 +131,10 @@ try {
         break pass;
       }
       const before = await keyUsage();
-      const run = await runOnce(app, index);
+      const { run, timing } = await runOnce(app, index);
       const after = await keyUsage();
       const spendUsd = before !== null && after !== null ? after - before : null;
-      results.push({ app: app.id, index, spendUsd, run });
+      results.push({ app: app.id, index, spendUsd, run, timing });
       console.log(
         `${app.id} ${index}/${runs}: ${run.passed ? "PASS" : `FAIL ${run.kind}`} — ${run.detail}`,
       );
@@ -134,15 +146,23 @@ try {
 const usageAfter = await keyUsage();
 const summary = {
   model: model ?? "scripted",
+  machine: e2b === null ? "local-docker" : `e2b:${e2b}`,
   memoryMB: MEMORY_MB,
   runsPerApp: runs,
   spendUsd: usageBefore !== null && usageAfter !== null ? usageAfter - usageBefore : null,
   ...summarize(results),
-  runs: results.map(({ app, index, spendUsd, run }) => ({ app, index, spendUsd, ...run })),
+  timing: timingSummary(results.map((result) => result.timing)),
+  runs: results.map(({ app, index, spendUsd, run, timing }) => ({
+    app,
+    index,
+    spendUsd,
+    ...run,
+    timing,
+  })),
 };
 writeFileSync(join(out, "summary.json"), JSON.stringify(summary, null, 2));
 console.log(
-  `\n${summary.total.passed} of ${summary.total.runs} passed. Failures: ${JSON.stringify(summary.failures)}\nEvidence: ${out}`,
+  `\n${summary.total.passed} of ${summary.total.runs} passed. Failures: ${JSON.stringify(summary.failures)}\nTiming: ${JSON.stringify(summary.timing)}\nEvidence: ${out}`,
 );
 
 async function runOnce(app: ReliabilityApp, index: number) {
@@ -267,7 +287,7 @@ async function runOnce(app: ReliabilityApp, index: number) {
       computer: { coordinator: isolatedProjectComputer(desktop), objects, recordings: desktop },
     });
     const limit = AbortSignal.timeout(RUN_LIMIT_MS);
-    const sampler = sampleMemory(id);
+    const sampler = e2b === null ? sampleMemory(id) : { stop: async () => null };
     try {
       outcome = await runtime.runTurn({
         kind: "test",
@@ -321,15 +341,20 @@ async function runOnce(app: ReliabilityApp, index: number) {
       if (video) writeFileSync(join(directory, "recording.mp4"), video);
     }
   }
+  const timing = turnTiming(log, turnId);
   writeFileSync(
     join(directory, "result.json"),
-    JSON.stringify({ app: app.id, index, ...run, outcome, timings, memory, usage }, null, 2),
+    JSON.stringify(
+      { app: app.id, index, ...run, outcome, timings, timing, memory, usage },
+      null,
+      2,
+    ),
   );
   if (sandboxId) {
     const destroyed = await sandbox.destroy(sandboxId);
     if (!destroyed.ok) console.error(`Could not destroy ${sandboxId}: ${destroyed.error.message}`);
   }
-  return run;
+  return { run, timing };
 }
 
 /**

@@ -67,6 +67,32 @@ export const DesktopActionSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("console") }),
 ]);
 export type DesktopAction = z.infer<typeof DesktopActionSchema>;
+/** Actions that only look. Everything else is input, which needs a scope and the input lock. */
+const OBSERVATIONS: ReadonlySet<DesktopAction["action"]> = new Set([
+  "screenshot",
+  "cursor_position",
+  "read_dom",
+  "console",
+  "wait",
+  "zoom",
+]);
+export function isDesktopInput(action: DesktopAction): boolean {
+  return !OBSERVATIONS.has(action.action);
+}
+/**
+ * How long a stretch of actions may take on the machine, in milliseconds: a fixed allowance for
+ * the round trip, the input lock and the screenshot, plus each action's own worst case. Waits and
+ * held keys last as long as they say; typing is one character per millisecond or two.
+ */
+export function desktopRunBudgetMs(actions: readonly DesktopAction[]): number {
+  let budget = 20_000;
+  for (const action of actions) {
+    budget += 10_000;
+    if (action.action === "wait" || action.action === "hold_key") budget += action.duration * 1000;
+    if (action.action === "type") budget += action.text.length * 2;
+  }
+  return Math.min(budget, 300_000);
+}
 export type DesktopFrame = { bytes: Uint8Array; width: number; height: number };
 export type DesktopObservation =
   | { kind: "none" }
@@ -85,6 +111,23 @@ export type DesktopStart = {
   devServerUrl: string;
   signal?: AbortSignal | undefined;
 };
+export type DesktopRunRequest = {
+  /** Run in order; a `screenshot` among them is a no-op, since one ends the stretch. */
+  actions: DesktopAction[];
+  /** Take a screenshot once every action has run. */
+  screenshot: boolean;
+  /** The page the desktop's browser shows, which says which desktop must be up to run. */
+  devServerUrl: string;
+};
+/** A stretch of actions run in one round trip. */
+export type DesktopRun = {
+  /** One per action that ran, in order. */
+  observations: DesktopObservation[];
+  /** Why the action after the last observation failed; null when every action ran. */
+  failure: DesktopError | null;
+  /** Taken after the last action when asked for and nothing failed. */
+  frame: DesktopFrame | null;
+};
 
 /** A project machine's desktop. Does not own the sandbox, turns, storage or authorization. */
 export interface SandboxDesktop {
@@ -95,6 +138,20 @@ export interface SandboxDesktop {
     action: DesktopAction,
     signal?: AbortSignal,
   ): Promise<Result<DesktopObservation, DesktopError>>;
+  /**
+   * A stretch of actions and, optionally, the screenshot after it, in one round trip. Fails as a
+   * whole with `not_started`, having run nothing, when the desktop is not up on that page.
+   */
+  run(
+    sandboxId: string,
+    request: DesktopRunRequest,
+    signal?: AbortSignal,
+  ): Promise<Result<DesktopRun, DesktopError>>;
+  /**
+   * True when this process has already started that desktop, so `start` would answer at once.
+   * Absent means unknown, which callers treat as not started.
+   */
+  isStarted?(request: Omit<DesktopStart, "signal">): boolean;
   /** Private owner-only transport data. Never persist or publish these credentials. */
   streamCredentials(
     sandboxId: string,

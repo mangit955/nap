@@ -231,6 +231,30 @@ it.each([
   30_000,
 );
 
+it("answers a warm start with one probe of the browser and no restart", () => {
+  const item = fixture();
+  expect(item.run().status).toBe(0);
+  rmSync(join(item.root, "probes"));
+  const warm = item.run();
+  expect(warm.status).toBe(0);
+  expect(warm.stdout).toBe('{"width":1024,"height":768}\n');
+  expect(readFileSync(join(item.root, "probes"), "utf8").trim().split("\n")).toHaveLength(1);
+  expect(item.launches()).toHaveLength(1);
+}, 30_000);
+
+it("takes the full path when anything the desktop runs is missing", () => {
+  const item = fixture();
+  expect(item.run().status).toBe(0);
+  rmSync(join(item.root, "probes"));
+  // VNC is gone: the warm answer must not be given, and the full path starts it again.
+  item.command("pgrep", '[[ "$*" != *x11vnc* ]]');
+  expect(item.run().status).toBe(0);
+  expect(readFileSync(join(item.root, "probes"), "utf8").trim().split("\n").length).toBeGreaterThan(
+    1,
+  );
+  expect(item.launches()).toHaveLength(1);
+}, 30_000);
+
 it("retries a downstream failure without restarting a healthy browser", () => {
   const item = fixture();
   writeFileSync(join(item.root, "vnc-fail"), "");

@@ -162,6 +162,32 @@ Captured usage and the driver's price constants put model cost at an estimated U
 (build $0.009, test $0.007). The VM ran for under four minutes, estimated at roughly another
 US$0.01 of E2B time. These estimates are not provider invoices.
 
+## How fast a computer call is
+
+On 2026-11-30 the scripted app test (`bun run computer:reliability --e2b --runs=2`, three apps)
+ran on real E2B machines before and after the runtime stopped paying for the desktop on every
+call. Before, on the published template; after, on a scratch template built from the new desktop
+build (`5737f1fe…`) under another alias. Six runs each, all passed. Medians, from each run's
+events (`computer-reliability-timing.ts`):
+
+| | Before | After |
+|---|---|---|
+| App-test turn | 9.1 s | 5.0 s |
+| First computer call | 2.2 s | 1.1 s |
+| Each later call | 3.3 s | 2.1 s |
+| Whole test, recording start included | 26.8 s | 23.1 s |
+| Desktop cold start, before the turn | 15.3 s | 15.8 s |
+
+What changed: every call used to run the start script (1.2 s warm), then one exec per action and
+one for the screenshot, each a round trip of about a third of a second from the worker. Now the
+coordinator remembers a started desktop and the driver's `run` op does a call's actions and its
+screenshot in one process ([sandbox gotchas](gotchas/sandbox.md)); the start script's warm
+path fell from 1.2 s to 0.5 s for the starts that remain. A turn on an image model starts the
+desktop as it begins, so an ordinary turn's first look usually finds it up; a scripted test
+looks at once, so these numbers do not show that. The cold start itself is unchanged, and so is
+each annotation's read of the recording clock (about 0.35 s). Model time is not in these
+figures: the scripted model answers at once.
+
 ## How often it passes
 
 [computer-use-reliability.md](computer-use-reliability.md) runs "Test the app" 10 times on each of three

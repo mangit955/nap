@@ -6,6 +6,8 @@ import {
   type DesktopError,
   type DesktopFrame,
   type DesktopObservation,
+  type DesktopRun,
+  type DesktopRunRequest,
   type DesktopStart,
   type SandboxDesktop,
 } from "@nap/shared/ports/sandbox-desktop";
@@ -28,6 +30,17 @@ export class FakeSandboxDesktop implements SandboxDesktop {
     screenshot: (id, signal) => this.screenshot(id, signal),
     streamCredentials: (id) => this.streamCredentials(id),
     observe: ({ sandboxId, action, signal }) => this.act(sandboxId, action, signal),
+    run: async ({ sandboxId, scopeId, signal, ...request }) => {
+      if (scopeId !== undefined && this.#closedScopes.has(scopeId))
+        return { ok: false, error: { code: "completion_unknown", message: "Scope closed." } };
+      if (scopeId === undefined) return this.run(sandboxId, request, signal);
+      this.#pendingScopes.set(scopeId, (this.#pendingScopes.get(scopeId) ?? 0) + 1);
+      try {
+        return await this.run(sandboxId, request, signal);
+      } finally {
+        this.#pendingScopes.set(scopeId, (this.#pendingScopes.get(scopeId) ?? 1) - 1);
+      }
+    },
     supportsScopedInput: async () => (this.#legacy ? "no" : "yes"),
     act: async ({ sandboxId, scopeId, action, signal }) => {
       // A protocol-1 driver's strict schema rejects a scoped act before any input runs.
@@ -125,6 +138,47 @@ export class FakeSandboxDesktop implements SandboxDesktop {
       return { ok: true, value: structuredClone(observation) };
     }
     return { ok: true, value: { kind: "none" } };
+  }
+
+  /** Each action through `act` and the screenshot through `screenshot`, as a spy on either sees. */
+  async run(
+    sandboxId: string,
+    request: DesktopRunRequest,
+    signal?: AbortSignal,
+  ): Promise<Result<DesktopRun, DesktopError>> {
+    const failure = this.#blocked(signal, sandboxId);
+    if (failure) return { ok: false, error: failure };
+    const run: DesktopRun = { observations: [], failure: null, frame: null };
+    for (const action of request.actions) {
+      if (signal?.aborted)
+        return {
+          ok: true,
+          value: { ...run, failure: { code: "cancelled", message: "Cancelled." } },
+        };
+      const result =
+        action.action === "screenshot"
+          ? ({ ok: true, value: { kind: "none" } } as const)
+          : await this.act(sandboxId, action, signal);
+      if (!result.ok) return { ok: true, value: { ...run, failure: result.error } };
+      run.observations.push(result.value);
+    }
+    if (!request.screenshot) return { ok: true, value: run };
+    if (signal?.aborted)
+      return { ok: true, value: { ...run, failure: { code: "cancelled", message: "Cancelled." } } };
+    const frame = await this.screenshot(sandboxId, signal);
+    return frame.ok
+      ? { ok: true, value: { ...run, frame: frame.value } }
+      : { ok: true, value: { ...run, failure: frame.error } };
+  }
+
+  isStarted(request: Omit<DesktopStart, "signal">): boolean {
+    return (
+      this.#cursors.has(request.sandboxId) &&
+      this.starts.some(
+        (start) =>
+          start.sandboxId === request.sandboxId && start.devServerUrl === request.devServerUrl,
+      )
+    );
   }
 
   async streamCredentials(

@@ -33,13 +33,22 @@ start_ticks() {
   [[ "${fields[0]:-Z}" != Z && "${fields[19]:-}" =~ ^[0-9]+$ ]] || return 1
   printf '%s\n' "${fields[19]}"
 }
+# The recorded process, unchanged since it was recorded, with every argument that makes it this
+# desktop's bridge and browser. The arguments are read in this shell rather than by a program
+# per argument: a warm start runs this several times, and each program is a process to start.
 owned_chrome() {
-  [[ -n "$chrome_ticks" && "$(start_ticks "$chrome_pid")" == "$chrome_ticks" ]] &&
-    grep -Fzxq -- "--user-data-dir=$state/chrome" "/proc/$chrome_pid/cmdline" &&
-    grep -Fzxq -- '--remote-debugging-pipe' "/proc/$chrome_pid/cmdline" &&
-    grep -Fzxq -- '--cdp-bridge' "/proc/$chrome_pid/cmdline" &&
-    grep -Fzxq -- "$cdp_socket" "/proc/$chrome_pid/cmdline" &&
-    [[ "$(start_ticks "$chrome_pid")" == "$chrome_ticks" ]]
+  local arg found=0
+  [[ -n "$chrome_ticks" && "$(start_ticks "$chrome_pid")" == "$chrome_ticks" ]] || return 1
+  [[ -r "/proc/$chrome_pid/cmdline" ]] || return 1
+  while IFS= read -r -d '' arg; do
+    case "$arg" in
+      "--user-data-dir=$state/chrome") found=$((found | 1)) ;;
+      --remote-debugging-pipe) found=$((found | 2)) ;;
+      --cdp-bridge) found=$((found | 4)) ;;
+      "$cdp_socket") found=$((found | 8)) ;;
+    esac
+  done < "/proc/$chrome_pid/cmdline"
+  ((found == 15)) && [[ "$(start_ticks "$chrome_pid")" == "$chrome_ticks" ]]
 }
 # Listening Unix sockets bound to exactly the debugger path. /proc/net/unix columns are
 # Num RefCount Protocol Flags Type St Inode Path; flag 00010000 marks a listener.
@@ -51,11 +60,9 @@ check_debug_owner() {
   sockets=$(debug_sockets) || fail 'Cannot inspect the browser debugger socket.'
   for inode in $sockets; do
     owned_chrome || fail 'The browser debugger socket is not owned by this desktop.'
-    found=false
-    for fd in /proc/"$chrome_pid"/fd/*; do
-      if [[ "$(readlink "$fd" 2>/dev/null)" == "socket:[$inode]" ]]; then found=true; break; fi
-    done
-    "$found" || fail 'The browser debugger socket is not owned by this desktop.'
+    # One program for every descriptor, rather than one per descriptor.
+    found=$(find /proc/"$chrome_pid"/fd/ -mindepth 1 -maxdepth 1 -lname "socket:\[$inode\]" -print -quit 2>/dev/null)
+    [[ -n "$found" ]] || fail 'The browser debugger socket is not owned by this desktop.'
   done
 }
 cdp_probe() { node "$driver" --cdp-probe "$cdp_socket" >/dev/null 2>&1 8>&- 9>&-; }
@@ -70,11 +77,24 @@ if [[ -f "$state/chrome-owner" ]]; then
   fi
 fi
 check_debug_owner
+probed=false
 if cdp_probe; then
-  chrome_ready || fail 'The browser debugger socket is not owned by this desktop.'
+  owned_chrome && [[ -n "$(debug_sockets)" ]] ||
+    fail 'The browser debugger socket is not owned by this desktop.'
+  probed=true
 fi
 
 export DISPLAY=:99
+# Warm: the browser on the record answered for this page, and everything else this script starts
+# is still up. That is one ownership check and one probe, above; the rest of the script exists to
+# start what is missing, and would check the browser three times more.
+if "$probed" && [[ "$chrome_port" == "$port" && -f "$state/password" ]] &&
+  xdpyinfo >/dev/null 2>&1 && pgrep -u "$(id -u)" -x openbox >/dev/null &&
+  pgrep -u "$(id -u)" -x x11vnc >/dev/null && curl -fsS http://127.0.0.1:6080/vnc.html >/dev/null 2>&1 &&
+  check_debug_owner && owned_chrome; then
+  printf '{"width":1024,"height":768}\n'
+  exit 0
+fi
 if ! xdpyinfo >/dev/null 2>&1; then
   Xvfb :99 -screen 0 1024x768x24 -nolisten tcp >"$state/xvfb.log" 2>&1 9>&- &
   until xdpyinfo >/dev/null 2>&1 9>&- || ((SECONDS >= ready_by)); do sleep .1; done

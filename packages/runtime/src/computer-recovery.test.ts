@@ -117,6 +117,22 @@ async function fixture(
               stderr: "",
             },
           };
+        if (request.op === "run")
+          return {
+            ok: true,
+            value: {
+              exitCode: 0,
+              stdout: JSON.stringify({
+                ok: true,
+                value: {
+                  observations: request.actions.map(() => ({ kind: "none" })),
+                  failure: null,
+                  image: request.screenshot ? { width: 1024, height: 768, data: "/9j/2Q==" } : null,
+                },
+              }),
+              stderr: "",
+            },
+          };
         if (request.op === "screenshot")
           return {
             ok: true,
@@ -299,10 +315,15 @@ it("keeps working on source when a machine predates scoped input, sending it no 
     .mock.calls.map(([, command]) => command.match(/'([A-Za-z0-9+/=]+)'$/)?.[1])
     .flatMap((encoded) =>
       encoded
-        ? [DesktopRequestSchema.parse(JSON.parse(Buffer.from(encoded, "base64").toString())).op]
+        ? [DesktopRequestSchema.parse(JSON.parse(Buffer.from(encoded, "base64").toString()))]
         : [],
+    )
+    // Input travels in a scoped act or a scoped stretch; a stretch that only looks is not input.
+    .map((request) =>
+      request.op === "run" && request.scopeId !== undefined ? "input" : request.op,
     );
   expect(sent).not.toContain("act");
+  expect(sent).not.toContain("input");
   expect(sent).not.toContain("close_scope");
   expect(f.observed().completionUnknown).toBe(false);
   const events = await f.events.readFrom(sessionId, 0);

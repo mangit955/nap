@@ -1543,6 +1543,19 @@ export class SingleAgentRuntime implements Runtime {
       sandboxId,
       lease: settings.lease,
     });
+    // A fresh machine's desktop takes seconds to come up. Begun now, beside the model's first
+    // step, it is usually up by the time the agent first looks, and that look waits for this
+    // same start rather than beginning another (ProjectComputer shares it).
+    if (
+      this.#options.computer !== undefined &&
+      options.previewPort !== null &&
+      options.manualCompaction === undefined &&
+      modelSupportsImages(settings.model)
+    )
+      void this.#options.computer.coordinator.desktop.start({
+        sandboxId,
+        devServerUrl: `http://localhost:${options.previewPort}`,
+      });
     settings.work ??= { stopped: false };
     const work = settings.work;
     try {
