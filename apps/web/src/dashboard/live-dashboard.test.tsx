@@ -20,6 +20,8 @@ const useProjects = vi.fn();
 const signOut = vi.fn();
 
 const prefetch = vi.fn();
+/** The address bar. The dashboard's, unless a test stands where the workspace's way in would. */
+let pathname = "/dashboard";
 // The composer lists repositories as it mounts, through the real fetcher unless a test passes its
 // own; answered here so no test reaches the network.
 vi.mock("../api/credentialed-fetch.ts", () => ({
@@ -27,8 +29,7 @@ vi.mock("../api/credentialed-fetch.ts", () => ({
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, replace, refresh: vi.fn(), prefetch }),
-  // Read only by `EntryProbe`, which stands where the workspace's way in would.
-  usePathname: () => "/p/new",
+  usePathname: () => pathname,
 }));
 
 /** What the workspace at `/p/new` would be told to open. */
@@ -57,11 +58,22 @@ vi.mock("../projects/use-session-navigation.ts", () => ({
   },
 }));
 
-const { LiveDashboard } = await import("./live-dashboard.tsx");
+const { LiveDashboard: Page } = await import("./live-dashboard.tsx");
+const { AppFrame } = await import("../frame/app-frame.tsx");
+
+/** The dashboard as the `(app)` layout draws it: inside the frame that gates and holds the sidebar. */
+function LiveDashboard() {
+  return (
+    <AppFrame>
+      <Page />
+    </AppFrame>
+  );
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
   listed = [];
+  pathname = "/dashboard";
 });
 
 describe("the dashboard, before there is a session", () => {
@@ -243,6 +255,7 @@ it("opens a project from the sidebar client-side, on the first click", () => {
   // Not `/p/<id>`, a dynamic route Next would fetch from the server first: the prefetched entry,
   // told which project to show.
   expect(push).toHaveBeenCalledExactlyOnceWith("/p/new");
+  pathname = "/p/new";
   render(<EntryProbe />);
   expect(screen.getByRole("status", { name: "Workspace entry" })).toHaveTextContent(
     "5e0fbc41-6f5d-4a8e-ab9c-4d5e6f708192",

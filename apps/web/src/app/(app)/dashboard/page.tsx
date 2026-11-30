@@ -1,4 +1,4 @@
-import { LiveDashboard } from "../../dashboard/live-dashboard.tsx";
+import { LiveDashboard } from "../../../dashboard/live-dashboard.tsx";
 
 /**
  * Where somebody signed in lands: their projects, and the box to start another one.

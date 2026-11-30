@@ -1,4 +1,4 @@
-import { LiveWorkspace } from "../../../workspace/live-workspace.tsx";
+import { LiveWorkspace } from "../../../../workspace/live-workspace.tsx";
 
 /**
  * One project's workspace.

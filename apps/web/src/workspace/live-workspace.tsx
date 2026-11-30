@@ -9,7 +9,7 @@ import { StartingWorkspace } from "./starting-workspace.tsx";
 import { useWorkspaceEntry } from "./workspace-entry.ts";
 
 /**
- * One project's workspace, inside the frame the `/p` layout draws.
+ * One project's workspace, inside the frame the `(app)` layout draws.
  *
  * The project is the pathname's, not the route's params: a sidebar switch pushes a new address
  * without re-rendering the page, so params would still name the first project opened. See
