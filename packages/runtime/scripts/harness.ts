@@ -258,8 +258,8 @@ const events = new InMemoryEventStore();
 const bus = new InMemoryEventBus();
 
 // Subscribed before the turn starts, so nothing it emits is missed. The event store is in
-// memory because the Postgres one belongs to the streaming milestone — this run is not a
-// persistence test, and everything printed here was still appended before it was published.
+// memory because this run is not a persistence test, and everything printed here was still
+// appended before it was published.
 bus.subscribe(sessionId, (event) => console.log(formatEvent(event)));
 
 // Allocated here for the reason admission allocates one: nothing queued this turn, so the harness
@@ -402,7 +402,7 @@ if (options.real && sandboxId !== null) {
     console.log(`Sandbox ${sandboxId} left running — it is billed until it is destroyed.`);
   } else {
     // Billed by the second, so it goes away unless asked for. Losing the workspace is fine:
-    // snapshotting a project is a later milestone, and this run's purpose was the stream.
+    // this run never snapshots it, and its purpose was the stream.
     await sandbox.destroy(sandboxId);
     console.log(`Sandbox ${sandboxId} destroyed.`);
   }

@@ -8,8 +8,8 @@
  * **The library is mapped onto this repo's tables rather than allowed to generate its own.**
  * Three things make that necessary and all three are easy to get wrong:
  *
- *   - `projects.user_id` is a uuid with a foreign key onto `users`, and the whole persistence
- *     milestone rests on it. The default schema would have made a second, differently-keyed
+ *   - `projects.user_id` is a uuid with a foreign key onto `users`, and every project ownership
+ *     check rests on it. The default schema would have made a second, differently-keyed
  *     identity table beside it.
  *   - **`sessions` already means a conversation here.** The adapter resolves a model by
  *     looking its name up as a key in the schema object, so the `modelName` below is what

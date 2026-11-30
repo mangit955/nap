@@ -1,6 +1,6 @@
 # Computer tab evidence
 
-Actual `ComputerPane` from `apps/web/src/computer/computer-pane.tsx`, rendered by the test-only `ComputerReview` fixture. This is the stored-screenshot milestone in [#148](https://github.com/mangit955/nap/issues/148). It follows new screenshot events through the workspace's existing log. It does not connect to VNC.
+Actual `ComputerPane` from `apps/web/src/computer/computer-pane.tsx`, rendered by the test-only `ComputerReview` fixture. This is the stored-screenshot step of [#148](https://github.com/mangit955/nap/issues/148). It follows new screenshot events through the workspace's existing log. It does not connect to VNC.
 
 Compare `nap-computer-live.png` with the passive [Devin live reference](../review/devin-computer-live.png). Both show an idle computer at the live end of the timeline. The reference was captured at 2400×1584; Nap desktop captures are 1440×1100. The fixture has a plain tab header. Actual Workbench tab opening and persistence are covered by `workbench.test.tsx`, and AppShell supplies the real Computer pane without adding an event subscription.
 

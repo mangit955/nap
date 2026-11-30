@@ -44,8 +44,8 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { type SweepResult, sweepIdleProjects } from "./reaper.ts";
 import { SingleAgentRuntime } from "./single-agent-runtime.ts";
 
-// Thrown rather than skipped. This is the milestone's acceptance test, and "green end to end"
-// is not something a suite that quietly ran nothing can report.
+// Thrown rather than skipped. This is the only test of the whole cycle wired together, and
+// "green end to end" is not something a suite that quietly ran nothing can report.
 const missing = [
   "E2B_API_KEY",
   "R2_ACCOUNT_ID",

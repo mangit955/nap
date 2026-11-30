@@ -22,7 +22,10 @@ bun run check:changed     # Biome, typecheck of the changed packages and their d
                           # biome.json runs Biome over the repo. db tests run only when Docker is up; a
                           # computer suite only when it, its namesake, or a file it reads changed. CI
                           # still runs everything
-bun run test:integration  # needs something external; run at milestone boundaries only
+bun run test:integration  # needs something external. Run it before merging a PR that changes a
+                          # real adapter or the wiring an integration suite covers (E2B, the model
+                          # provider, R2, the full turn-snapshot-restore cycle) — only the suites
+                          # that change touches, and only with the user's approval when it spends.
                           # most of it is real E2B + real model calls and costs money — but not
                           # all: the browser suites need only a Chrome at NAP_CHROME_PATH and
                           # skip without one. Each file's doc comment says what it requires.
