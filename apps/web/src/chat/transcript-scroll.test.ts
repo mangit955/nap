@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   ANCHOR_MARGIN,
   FRESH,
+  jumped,
   leftAt,
   planScroll,
   type ScrollMemory,
   type ScrollReading,
+  settled,
 } from "./transcript-scroll.ts";
 
 /**
@@ -57,6 +59,15 @@ class Box {
     if (plan.scroll === "bottom") this.scrollTop = this.bottom;
     else if (plan.scroll !== undefined) this.scrollTop = Math.min(this.bottom, plan.scroll);
     this.memory = leftAt(plan.memory, this.scrollTop, Math.max(VIEW, this.contentEnd + this.space));
+    return this;
+  }
+
+  /**
+   * The turn minimap sends the box somewhere. A smooth scroll starts on the next frame, so the box
+   * has not moved yet when the call returns; `arrive` is that scroll finishing.
+   */
+  jump(to: number) {
+    this.memory = jumped(this.memory, this.scrollTop, to);
     return this;
   }
 
@@ -304,5 +315,83 @@ describe("following a turn nobody here sent", () => {
 
     expect(box.scrollTop).toBe(2100 - VIEW);
     expect(box.space).toBe(0);
+  });
+});
+
+describe("a jump from the turn minimap", () => {
+  it("lets go of an anchored prompt, even before the smooth scroll has moved the box", () => {
+    const box = opened().pass({ sending: true, prompts: [100, 900, 2000], contentEnd: 2100 });
+    box.pass({ sending: false, contentEnd: 2400 });
+    const anchored = box.scrollTop;
+
+    // The reply keeps streaming in the frame between the click and the scroll's first step.
+    box.jump(100 - ANCHOR_MARGIN).pass({ contentEnd: 2600 });
+    expect(box.scrollTop).toBe(anchored);
+
+    box.scrollTo(100 - ANCHOR_MARGIN);
+    box.pass({ contentEnd: 2800 }).pass({ contentEnd: 3000 });
+    expect(box.scrollTop).toBe(100 - ANCHOR_MARGIN);
+  });
+
+  it("stops following the end, even before the smooth scroll has moved the box", () => {
+    const box = opened();
+    expect(box.scrollTop).toBe(1400);
+
+    box.jump(100 - ANCHOR_MARGIN).pass({ contentEnd: 2200 });
+    expect(box.scrollTop).toBe(1400);
+
+    box.scrollTo(100 - ANCHOR_MARGIN);
+    box.pass({ contentEnd: 2400 });
+    expect(box.scrollTop).toBe(100 - ANCHOR_MARGIN);
+  });
+
+  it("follows again once a jump lands at the end", () => {
+    const box = new Box(2000, [100, 900]).pass();
+    box.scrollTo(0);
+    box.pass();
+
+    box.jump(1400).pass({ contentEnd: 2000 });
+    box.scrollTo(1400);
+    box.pass({ contentEnd: 2300 });
+    expect(box.scrollTop).toBe(2300 - VIEW);
+  });
+
+  it("is not sent back to the end by a pass mid-flight, still near the old bottom", () => {
+    const box = opened();
+    box.jump(100 - ANCHOR_MARGIN);
+
+    // The smooth scroll's first frames move the box only a little.
+    box.scrollTo(1390);
+    box.pass({ contentEnd: 2100 });
+    expect(box.scrollTop).toBe(1390);
+    box.scrollTo(700);
+    box.pass({ contentEnd: 2200 });
+    expect(box.scrollTop).toBe(700);
+  });
+
+  it("follows again once a jump the reader cancelled is settled", () => {
+    // A wheel during the smooth scroll stops it where it is, which may be where it started.
+    const box = opened().jump(100 - ANCHOR_MARGIN);
+    box.pass();
+    box.memory = settled(box.memory);
+
+    box.pass({ contentEnd: 2200 });
+    expect(box.scrollTop).toBe(2200 - VIEW);
+  });
+
+  it("leaves an anchored prompt anchored when the jump is to where it already is", () => {
+    const box = opened().pass({ sending: true, prompts: [100, 900, 2000], contentEnd: 2100 });
+    box.pass({ sending: false, contentEnd: 2400 });
+
+    box.jump(2000 - ANCHOR_MARGIN).pass({ contentEnd: 2700 });
+    expect(box.scrollTop).toBe(2000 - ANCHOR_MARGIN);
+    expect(box.memory.hold.mode).toBe("anchored");
+  });
+
+  it("gives way to a message sent before the jump has moved the box", () => {
+    const box = opened().jump(100 - ANCHOR_MARGIN);
+
+    box.pass({ sending: true, prompts: [100, 900, 2000], contentEnd: 2100 });
+    expect(box.scrollTop).toBe(2000 - ANCHOR_MARGIN);
   });
 });

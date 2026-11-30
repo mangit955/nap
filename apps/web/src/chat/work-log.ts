@@ -17,6 +17,7 @@
 
 import { TOOL_KINDS, type ToolKind } from "@nap/shared/tool-kinds";
 import { computerActions } from "../computer/action-labels.ts";
+import { plainText } from "./plain-text.ts";
 import type { TranscriptItem } from "./transcript.ts";
 import { shorten } from "./working-state.ts";
 
@@ -230,17 +231,6 @@ function argument(
 ): string | undefined {
   const value = (step.input as Record<string, unknown>)[key];
   return typeof value === "string" && value.trim() !== "" ? shorten(value.trim()) : undefined;
-}
-
-/** Markdown flattened to the words, for a label that has room for one line of them. */
-function plainText(markdown: string): string {
-  return markdown
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/^[ \t]*(?:#{1,6}|[-*+]|\d+\.)[ \t]+/gm, "")
-    .replace(/`+|\*\*|~~/g, "")
-    .replace(/(^|[^\w*])[*_]([^*_\n]+)[*_](?![\w*])/g, "$1$2")
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 /**

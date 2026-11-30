@@ -45,6 +45,18 @@
  *     The anchor is held by the prompt's position among the drawn prompts, so holding on would
  *     land on the prompt before it, and the next prompt to arrive from anywhere would take it.
  *
+ * **Jumping.** The turn minimap sends the box to a turn on purpose, which is the reader scrolling
+ * and lets go of the anchor the same way. It is said explicitly rather than left to be noticed,
+ * because a smooth scroll moves the box only from the next frame: a pass in between would find
+ * the box where it was, put it back at the anchor or the end, and cancel the scroll. Nor is the
+ * first step enough: a pass mid-flight, still within reach of the old bottom, would read as a
+ * reader at the end and send the box back there. So a jump holds every rule off until the box
+ * arrives where it was sent. From there the box is the reader's, as after any scroll, and
+ * following resumes if it landed at the end. A jump that never arrives — something cancelled the
+ * smooth scroll, or the target moved — is let go by the caller (`settled`) when the scroll says
+ * it has ended (`scrollTo`'s promise, or the box sitting still where there is none; see
+ * `use-transcript-scroll.ts`), so the hold cannot outlive the scroll it protects.
+ *
  * Messages from anywhere else do not anchor: another tab's prompt appearing is not something this
  * reader asked to look at, and following already brings it into view for a reader at the end.
  */
@@ -75,6 +87,8 @@ export type ScrollMemory = {
   prompts: number;
   sending: boolean;
   steering: boolean;
+  /** Where a jump in flight is going, until the box arrives there. See the header. */
+  jump: number | undefined;
   /** Where the anchored prompt was, in scroll coordinates, at the last pass. */
   anchorTop: number | undefined;
   /**
@@ -90,6 +104,7 @@ export const FRESH: ScrollMemory = {
   prompts: 0,
   sending: false,
   steering: false,
+  jump: undefined,
   anchorTop: undefined,
   left: undefined,
 };
@@ -127,8 +142,15 @@ export function planScroll(memory: ScrollMemory, now: ScrollReading): ScrollPlan
   let hold = memory.hold;
   let room = memory.room;
   let toBottom = false;
+  let jump =
+    memory.jump !== undefined && Math.abs(now.scrollTop - memory.jump) > MOVED
+      ? memory.jump
+      : undefined;
 
-  if (now.sending && !memory.sending) hold = { mode: "armed", after: memory.prompts };
+  if (now.sending && !memory.sending) {
+    hold = { mode: "armed", after: memory.prompts };
+    jump = undefined;
+  }
   if (hold.mode === "armed") {
     if (count > hold.after) {
       hold = { mode: "anchored" };
@@ -142,6 +164,7 @@ export function planScroll(memory: ScrollMemory, now: ScrollReading): ScrollPlan
   if (now.steering && !memory.steering) {
     hold = { mode: "follow" };
     toBottom = true;
+    jump = undefined;
   }
 
   // The prompt the anchor was kept for is gone, with nothing logged in its place. See the header.
@@ -168,6 +191,7 @@ export function planScroll(memory: ScrollMemory, now: ScrollReading): ScrollPlan
   let scroll: ScrollPlan["scroll"];
   if (hold.mode === "anchored" && target !== undefined) scroll = target;
   else if (toBottom) scroll = "bottom";
+  else if (jump !== undefined) scroll = undefined;
   else {
     // Measured against the height the reader was last looking at. See the header.
     const watching =
@@ -183,6 +207,7 @@ export function planScroll(memory: ScrollMemory, now: ScrollReading): ScrollPlan
       prompts: count,
       sending: now.sending,
       steering: now.steering,
+      jump,
       anchorTop,
       left: memory.left,
     },
@@ -195,6 +220,21 @@ export function planScroll(memory: ScrollMemory, now: ScrollReading): ScrollPlan
 export function leftAt(memory: ScrollMemory, top: number, height: number): ScrollMemory {
   const onScreen = memory.anchorTop === undefined ? undefined : memory.anchorTop - top;
   return { ...memory, left: { top, height, onScreen } };
+}
+
+/**
+ * What a jump from the turn minimap leaves behind: nothing anchored, and no rule moving the box
+ * until it arrives at `to`. A jump to where the box already is changes nothing: clicking the tick
+ * of the prompt already anchored at the top must not set the view following the end. See the header.
+ */
+export function jumped(memory: ScrollMemory, from: number, to: number): ScrollMemory {
+  if (Math.abs(to - from) <= MOVED) return memory;
+  return { ...memory, hold: { mode: "follow" }, jump: to };
+}
+
+/** A jump given up on before it arrived: the reader took over, or it ran out of time. */
+export function settled(memory: ScrollMemory): ScrollMemory {
+  return memory.jump === undefined ? memory : { ...memory, jump: undefined };
 }
 
 /** Whether the reader scrolled since the last pass, rather than the page moving. See the header. */

@@ -16,8 +16,30 @@
  * origin they are measured from.
  */
 
-import { type RefObject, useLayoutEffect, useRef } from "react";
-import { FRESH, leftAt, planScroll, type ScrollMemory } from "./transcript-scroll.ts";
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import {
+  FRESH,
+  jumped,
+  leftAt,
+  planScroll,
+  type ScrollMemory,
+  settled,
+} from "./transcript-scroll.ts";
+
+/**
+ * When a jump is over is asked of the scroll itself, never guessed from the reader's inputs: which
+ * inputs cancel a smooth scroll differs by browser and by what has focus (a click beside the lane
+ * does not; Space on a focused button does not; focusing an offscreen control does), and every
+ * wrong guess handed the box to following mid-flight.
+ *
+ * Where `scrollTo` returns a promise (CSSOM View; current Chrome), it settles when the scroll
+ * ends for any reason — arrived, interrupted, or cancelled where it stood — and that is the whole
+ * answer: it survives a busy main thread or a hidden tab pausing the frames. Elsewhere the box's
+ * own motion stands in for it: a smooth scroll moves the box every frame, so this long with no
+ * `scroll` event means it has ended or never started. That fallback cannot tell a stalled frame
+ * from an ended scroll; see `docs/gotchas/web.md`.
+ */
+const STILL_MS = 150;
 
 /** What a prompt bubble carries so the box can find it. */
 const TURN_PROMPT = "[data-turn-prompt]";
@@ -27,6 +49,11 @@ export type TranscriptScroll<T extends HTMLElement> = {
   scroller: RefObject<T | null>;
   /** An empty element after everything in the box, whose height is the end space. */
   room: RefObject<HTMLDivElement | null>;
+  /**
+   * Sends the box to an offset on the reader's behalf — the turn minimap's click — letting go of
+   * the anchor and of following first. See "Jumping" in `transcript-scroll.ts`.
+   */
+  jump: (top: number, smooth: boolean) => void;
 };
 
 export function useTranscriptScroll<T extends HTMLElement>({
@@ -96,5 +123,45 @@ export function useTranscriptScroll<T extends HTMLElement>({
     memory.current = leftAt(plan.memory, box.scrollTop, box.scrollHeight);
   }, [signal, sending, steering, working]);
 
-  return { scroller, room };
+  // Lets go of a jump that will not arrive: see "Jumping" in `transcript-scroll.ts`.
+  const letGo = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => letGo.current?.(), []);
+
+  const jump = useCallback((top: number, smooth: boolean) => {
+    const box = scroller.current;
+    if (box === null) return;
+    letGo.current?.();
+    const to = Math.max(0, Math.min(box.scrollHeight - box.clientHeight, top));
+    // Settled first: this call's `scrollTo` stops any jump still in flight, even when it is to
+    // where the box already is, and that jump's target must not be held afterwards.
+    memory.current = jumped(settled(memory.current), box.scrollTop, to);
+    const done = new AbortController();
+    let still: ReturnType<typeof setTimeout> | undefined;
+    const cleanUp = () => {
+      clearTimeout(still);
+      done.abort();
+      if (letGo.current === cleanUp) letGo.current = undefined;
+    };
+    const release = () => {
+      // A later jump has taken over: this one's ending is not its to report.
+      if (done.signal.aborted) return;
+      memory.current = settled(memory.current);
+      cleanUp();
+    };
+    letGo.current = cleanUp;
+    // Typed `void` by the DOM library, which predates the promise.
+    const ended: unknown = box.scrollTo({ top: to, behavior: smooth ? "smooth" : "instant" });
+    if (ended instanceof Promise) {
+      ended.then(release, release);
+      return;
+    }
+    const moved = () => {
+      clearTimeout(still);
+      still = setTimeout(release, STILL_MS);
+    };
+    moved();
+    box.addEventListener("scroll", moved, { passive: true, signal: done.signal });
+  }, []);
+
+  return { scroller, room, jump };
 }

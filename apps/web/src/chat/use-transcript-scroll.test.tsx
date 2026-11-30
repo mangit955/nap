@@ -1,5 +1,5 @@
-import { render } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, fireEvent, render } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { useTranscriptScroll } from "./use-transcript-scroll.ts";
 
 /**
@@ -34,14 +34,18 @@ function grow(node: HTMLElement, scrollHeight: number) {
   Object.defineProperty(node, "scrollHeight", { value: scrollHeight, configurable: true });
 }
 
+/** Set by the pane on each render, so a test can jump the way the turn minimap does. */
+let jumpTo: ((top: number, smooth: boolean) => void) | undefined;
+
 function Pane({ count }: { count: number }) {
-  const { scroller } = useTranscriptScroll<HTMLDivElement>({
+  const { scroller, jump } = useTranscriptScroll<HTMLDivElement>({
     signal: count,
     sending: false,
     steering: false,
     working: false,
   });
 
+  jumpTo = jump;
   return (
     <div ref={scroller} data-testid="pane">
       {count}
@@ -124,5 +128,154 @@ describe("following the transcript", () => {
     // A short transcript would otherwise be given a negative offset, which browsers clamp but
     // jsdom faithfully stores.
     expect(pane.scrollTop).toBe(0);
+  });
+});
+
+describe("a jump from the turn minimap", () => {
+  it("is not undone by content arriving before the smooth scroll has started", () => {
+    const { pane, show } = mount();
+    // A smooth scroll records the request and moves the box only from the next frame.
+    const scrollTo = vi.fn();
+    pane.scrollTo = scrollTo as typeof pane.scrollTo;
+
+    act(() => jumpTo?.(100, true));
+    expect(scrollTo).toHaveBeenCalledWith({ top: 100, behavior: "smooth" });
+
+    grow(pane, 1200);
+    show(2);
+    // Without the jump, a reader at the bottom is followed to the new end, 800.
+    expect(pane.scrollTop).toBe(600);
+
+    pane.scrollTop = 100;
+    grow(pane, 1400);
+    show(3);
+    expect(pane.scrollTop).toBe(100);
+  });
+
+  it("holds for as long as the box keeps moving, whatever the reader presses", () => {
+    vi.useFakeTimers();
+    try {
+      const { pane, show } = mount();
+      pane.scrollTo = vi.fn() as typeof pane.scrollTo;
+      act(() => jumpTo?.(100, true));
+
+      // A smooth scroll's slow first frames, all still within reach of the old bottom (600), with
+      // a streamed line landing after each. Clicks and keys in the conversation in between —
+      // which may or may not cancel it — are not what is watched; the motion is.
+      for (const [step, top] of [595, 590, 580, 560].entries()) {
+        vi.advanceTimersByTime(100);
+        pane.scrollTop = top;
+        fireEvent.scroll(pane);
+        show(2 + step);
+        expect(pane.scrollTop).toBe(top);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("lets go once the box has been still, as after a wheel cancels the scroll", () => {
+    vi.useFakeTimers();
+    try {
+      const { pane, show } = mount();
+      pane.scrollTo = vi.fn() as typeof pane.scrollTo;
+      act(() => jumpTo?.(100, true));
+      // The scroll took one step and was stopped near the old bottom.
+      pane.scrollTop = 590;
+      fireEvent.scroll(pane);
+      show(2);
+      expect(pane.scrollTop).toBe(590);
+
+      vi.advanceTimersByTime(150);
+      grow(pane, 1100);
+      show(3);
+      expect(pane.scrollTop).toBe(700);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("lets go when the smooth scroll never starts", () => {
+    vi.useFakeTimers();
+    try {
+      const { pane, show } = mount();
+      pane.scrollTo = vi.fn() as typeof pane.scrollTo;
+      act(() => jumpTo?.(100, true));
+
+      vi.advanceTimersByTime(150);
+      grow(pane, 1200);
+      show(2);
+      expect(pane.scrollTop).toBe(800);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("lets go of a jump still in flight when the next one goes nowhere", () => {
+    const { pane, show } = mount();
+    const scrollTo = vi.fn();
+    pane.scrollTo = scrollTo as typeof pane.scrollTo;
+    act(() => jumpTo?.(100, true));
+    // Stopped part-way by the second jump's own scroll, to where the box already is.
+    pane.scrollTop = 595;
+    act(() => jumpTo?.(596, true));
+
+    grow(pane, 1200);
+    show(2);
+    expect(pane.scrollTop).toBe(800);
+  });
+
+  describe("where scrollTo says when the scroll has ended", () => {
+    /** A box whose `scrollTo` returns a promise, as current Chrome's does, settled by the test. */
+    function promising(pane: HTMLElement) {
+      const endings: (() => void)[] = [];
+      pane.scrollTo = vi.fn(
+        () => new Promise<void>((done) => endings.push(done)),
+      ) as unknown as typeof pane.scrollTo;
+      return (index: number) => endings[index]?.();
+    }
+
+    it("holds through any pause in the frames, until the scroll ends", async () => {
+      vi.useFakeTimers();
+      try {
+        const { pane, show } = mount();
+        const end = promising(pane);
+        act(() => jumpTo?.(100, true));
+
+        // A busy main thread or a hidden tab: no frame for over a second, the box still near
+        // the old bottom, and streamed lines landing.
+        vi.advanceTimersByTime(1500);
+        pane.scrollTop = 590;
+        grow(pane, 1100);
+        show(2);
+        expect(pane.scrollTop).toBe(590);
+
+        // It ends where it was stopped, and the reader is followed from there as usual.
+        await act(async () => end(0));
+        grow(pane, 1200);
+        show(3);
+        expect(pane.scrollTop).toBe(590);
+        // The reader scrolls back to the end, and is followed again.
+        pane.scrollTop = 800;
+        grow(pane, 1300);
+        show(4);
+        expect(pane.scrollTop).toBe(900);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("does not let an earlier jump's ending release the one after it", async () => {
+      const { pane, show } = mount();
+      const end = promising(pane);
+      act(() => jumpTo?.(100, true));
+      act(() => jumpTo?.(300, true));
+
+      // The second jump interrupts the first, whose promise settles now.
+      await act(async () => end(0));
+      grow(pane, 1200);
+      show(2);
+      expect(pane.scrollTop).toBe(600);
+    });
   });
 });

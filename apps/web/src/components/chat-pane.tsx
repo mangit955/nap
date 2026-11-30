@@ -31,6 +31,8 @@ import { peekStartedPrompt, takeStartedPrompt } from "../chat/started-prompt.ts"
 import { latestResponseWorking } from "../chat/timeline.ts";
 import { buildTranscript } from "../chat/transcript.ts";
 import { TranscriptSkeleton } from "../chat/transcript-skeleton.tsx";
+import { TurnMinimap } from "../chat/turn-minimap.tsx";
+import { PENDING_PROMPT } from "../chat/turn-minimap-model.ts";
 import { useFirstPrompt } from "../chat/use-first-prompt.ts";
 import { useModels } from "../chat/use-models.ts";
 import { useTranscriptScroll } from "../chat/use-transcript-scroll.ts";
@@ -215,8 +217,9 @@ export function ChatPane({
   // A message sent from here goes to the top of the view, and the reply fills in below it, until
   // the reply starts working. See `transcript-scroll.ts`. Until the log holds the new prompt, the
   // newest response in the fold is the previous turn's, so it cannot answer for this one.
-  const { scroller, room } = useTranscriptScroll<HTMLElement>({
-    signal: `${events.length}:${pending}:${pendingSteer}:${running}:${composerHeight}:${noticeShown}`,
+  const signal = `${events.length}:${pending}:${pendingSteer}:${running}:${composerHeight}:${noticeShown}`;
+  const { scroller, room, jump } = useTranscriptScroll<HTMLElement>({
+    signal,
     sending: pending !== undefined,
     steering: pendingSteer !== undefined,
     working: pending === undefined && latestResponseWorking(transcript),
@@ -281,6 +284,17 @@ export function ChatPane({
             {/* The end space that lets a just-sent prompt sit at the top. Sized by the hook. */}
             <div ref={room} aria-hidden="true" />
           </section>
+
+          {/* Beside the scroller, not in it, so it stays put while the conversation scrolls. */}
+          {!loading && (
+            <TurnMinimap
+              items={transcript}
+              pending={pendingAfterCompaction ? undefined : pending}
+              scroller={scroller}
+              signal={signal}
+              onJump={jump}
+            />
+          )}
 
           <div ref={composerDock} className="chat-composer-dock absolute inset-x-0 bottom-0 z-10">
             {composer ?? (
@@ -386,8 +400,8 @@ function earliest(...readings: (number | string | undefined)[]): string | undefi
  */
 function PendingMessage({ text }: { text: string }) {
   return (
-    <div className="mx-auto flex max-w-[46rem] justify-end px-5 pb-4">
-      <div className="chat-user-message whitespace-pre-wrap" data-turn-prompt="">
+    <div className="mx-auto flex max-w-[46rem] justify-end px-5 pb-4" data-chat-lane="">
+      <div className="chat-user-message whitespace-pre-wrap" data-turn-prompt={PENDING_PROMPT}>
         <span className="sr-only">You: </span>
         {text}
       </div>
