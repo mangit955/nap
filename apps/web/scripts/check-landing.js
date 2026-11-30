@@ -141,7 +141,8 @@
 
   // The phone menu: its toggle has a box only below `lg`, where the bar's own links have none, so
   // the menu's checks cannot be skipped by a stylesheet that hides both. Each pointer down is
-  // hit-tested: inside, at the panel's padding, so it lands on the panel and not on a link; outside,
+  // hit-tested: inside, mid-way along the panel's top padding, clear of its links and of its rounded
+  // corners (which Chrome's hit test respects), so it lands on the panel itself; outside,
   // just below the panel, so a layer of the menu's spread over the page would count as inside.
   // The menu is left as it was found, since the header says to run this with it open as well.
   const menu = document.querySelector(".lp-nav details");
@@ -169,7 +170,7 @@
       menu.open = true;
       await settle();
       const box = panel().getBoundingClientRect();
-      const inside = document.elementFromPoint(box.left + 4, box.top + 4);
+      const inside = document.elementFromPoint(box.left + box.width / 2, box.top + 4);
       check(inside === panel(), "the phone menu's padding is its own panel");
       tap(inside);
       check(menu.open, "a pointer down on the phone menu's panel leaves it open");
