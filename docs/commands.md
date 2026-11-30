@@ -22,10 +22,14 @@ bun run check:changed     # Biome, typecheck of the changed packages and their d
                           # biome.json runs Biome over the repo. db tests run only when Docker is up; a
                           # computer suite only when it, its namesake, or a file it reads changed. CI
                           # still runs everything
-bun run test:integration  # needs something external; run at milestone boundaries only
-                          # most of it is real E2B + real model calls and costs money — but not
-                          # all: the browser suites need only a Chrome at NAP_CHROME_PATH and
-                          # skip without one. Each file's doc comment says what it requires.
+bun run test:integration [<file>...]  # needs something external. Run it before merging a PR
+                          # that changes what an integration suite covers, passing only those
+                          # files; each file's doc comment or `describe` says what it covers. A
+                          # path matching no test, or a suite that skips (the Docker one needs
+                          # NAP_RUN_LOCAL_DOCKER_INTEGRATION=1), still exits 0, so check the
+                          # selected tests ran and passed. Most of it is real E2B + real model
+                          # calls and costs money — but not all: the browser suites need only a
+                          # Chrome at NAP_CHROME_PATH and skip without one.
 bun scripts/setup-worktree.ts     # sets up a git worktree: bun install, then symlinks the main
                           # checkout's env files in; writes .t3/setup-{running,done,failed}. T3 Code
                           # runs it on worktree creation (t3.json). Free; safe to rerun anywhere

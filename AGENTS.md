@@ -53,7 +53,7 @@ bun run harness "<prompt>"         # one turn against fakes — free, no network
 bun run harness --real "<prompt>"  # real E2B and a real model — spends money
 bun run computer:local    # the whole app on a local Docker desktop, scripted model — free
 bun run verify-nap:up     # the real web app on fakes, to drive a UI change like a user — free. See .agents/skills/verify-nap
-bun run test:integration  # real services; most of it costs money — milestone boundaries only
+bun run test:integration  # real services; most of it costs money — when to run it: docs/commands.md
 ```
 
 **A T3 Code worktree sets itself up** in the background: `t3.json` runs `scripts/setup-worktree.ts`,

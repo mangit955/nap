@@ -1,8 +1,8 @@
 name: CI
 
 on:
-  # Milestone branches are long-lived (one per milestone, many commits), so run
-  # on every push to them rather than waiting for a PR to open.
+  # A feature branch can collect many commits before its PR opens, so its
+  # pushes run the gates too; `pull_request` covers branches named otherwise.
   push:
     branches: [main, "feat/**"]
   pull_request:
@@ -39,8 +39,8 @@ jobs:
       - run: bun run test
 
       # Deliberately NOT run here: `bun run test:integration` hits real E2B and
-      # the real Anthropic API. It costs money and needs secrets, so it stays
-      # manual at milestone boundaries — docs/PLAN.md §3.
+      # real model calls. It costs money and needs secrets, so it stays
+      # manual: docs/commands.md says when a PR warrants a run.
 
   # The Harbor agent is Python, which none of the gates above can see: Biome does
   # not read it, `tsc` cannot, and vitest collects nothing from it. Its own job,
