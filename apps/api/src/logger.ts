@@ -13,7 +13,12 @@
  */
 
 import type { Logger } from "@nap/shared/logging";
-import { type DestinationStream, type LoggerOptions, pino } from "pino";
+import {
+  type DestinationStream,
+  type LoggerOptions,
+  pino,
+  destination as pinoDestination,
+} from "pino";
 import { withoutQueryParams } from "./redact-query-params.ts";
 
 export type CreateLoggerOptions = {
@@ -28,7 +33,44 @@ export type CreateLoggerOptions = {
  * site. No cast, because a cast would assert the compatibility instead of proving it.
  */
 export function createLogger(options: CreateLoggerOptions, stream?: DestinationStream): Logger {
-  const settings: LoggerOptions = {
+  const settings = settingsFor(options);
+  return stream === undefined ? pino(settings) : pino(settings, stream);
+}
+
+/** The line a process writes as it dies: one record at `fatal`, out before the call returns. */
+export type FatalLog = (fields: object, message: string) => void;
+
+/**
+ * How long that line may wait on a full stdout. Past it the line is dropped and the process exits
+ * anyway: a crashed process left hanging on a log reader is worse than a missing line.
+ */
+const FATAL_WRITE_BUDGET_MS = 5_000;
+
+/**
+ * A logger for the one line a process writes on its way out, redacted like every other.
+ *
+ * Not `createLogger`'s stream. Under Bun, pino's default destination is `process.stdout`, which
+ * queues a write it cannot finish yet; a process that exits straight after loses it whenever the
+ * pipe to the log collector is backed up. This one writes with `fs.writeSync`, retrying a full
+ * pipe until the budget runs out. At `fatal` rather than `error`, because `LOG_LEVEL=fatal` is a
+ * setting operators may use and the reason a process died is the line it must still show.
+ *
+ * `fd` is for tests; every process writes to stdout, where the rest of its log goes.
+ */
+export function createFatalLog(options: CreateLoggerOptions, fd = 1): FatalLog {
+  return (fields, message) => {
+    const deadline = Date.now() + FATAL_WRITE_BUDGET_MS;
+    const destination = pinoDestination({
+      fd,
+      sync: true,
+      retryEAGAIN: () => Date.now() < deadline,
+    });
+    pino(settingsFor(options), destination).fatal(fields, message);
+  };
+}
+
+function settingsFor(options: CreateLoggerOptions): LoggerOptions {
+  return {
     level: options.level,
     // Every argument of every line, children included, before pino serializes it: a failed
     // query's parameters are user data and must never reach the log. See
@@ -39,5 +81,4 @@ export function createLogger(options: CreateLoggerOptions, stream?: DestinationS
       },
     },
   };
-  return stream === undefined ? pino(settings) : pino(settings, stream);
 }

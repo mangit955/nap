@@ -1,5 +1,5 @@
 /**
- * What a process does with an error nothing caught: log it through the redacting logger, exit 1.
+ * What a process does with an error nothing caught: log it, redacted, at `fatal`, and exit 1.
  *
  * With no `unhandledRejection` or `uncaughtException` listener, Bun prints the error itself and
  * exits 1. That print goes around both of the places query parameters are taken out — pino's hook
@@ -13,10 +13,11 @@
  * `NAP_DRAIN_TIMEOUT_SECONDS` on them, and a worker that dies without one is already the
  * janitor's to recover (`docs/DEPLOY.md`, "What happens when a pod goes away").
  *
- * pino's default destination writes synchronously, so the line is out before `exit` runs.
+ * The line is written by `createFatalLog`, which finishes the write before `exit` runs and logs at
+ * a level `LOG_LEVEL=fatal` still shows (`logger.ts`).
  */
 
-import type { Logger } from "@nap/shared/logging";
+import type { FatalLog } from "./logger.ts";
 
 /** The part of `process` this needs, so a test can hand it something that is not the process. */
 export type EscapeTarget = {
@@ -25,13 +26,13 @@ export type EscapeTarget = {
 };
 
 /** The code Bun and Node both exit with for an unhandled rejection or an uncaught exception. */
-export const ESCAPED_ERROR_EXIT_CODE = 1;
+const ESCAPED_ERROR_EXIT_CODE = 1;
 
 /** Installed once per process by `bootNap`; it changes a global, so a component never calls it. */
-export function exitOnEscapedError(logger: Logger, target: EscapeTarget = process): void {
+export function exitOnEscapedError(log: FatalLog, target: EscapeTarget = process): void {
   const exit = (message: string) => (error: unknown) => {
     try {
-      logger.error({ err: error }, message);
+      log({ err: error }, message);
     } finally {
       // Even if logging threw: a process left running after an error nobody handled is worse
       // than a missing line.

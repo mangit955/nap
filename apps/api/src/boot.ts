@@ -69,7 +69,7 @@ import { exitOnEscapedError } from "./escaped-errors.ts";
 import { GitHubApp } from "./github/app.ts";
 import { githubConfigFromEnv } from "./github/config.ts";
 import { createHealthProbe } from "./health.ts";
-import { createLogger } from "./logger.ts";
+import { createFatalLog, createLogger } from "./logger.ts";
 import { createDeploymentProvider } from "./model-provider.ts";
 import { fetchCatalogWith } from "./models/model-catalog.ts";
 import { redactConsole } from "./redact-query-params.ts";
@@ -156,7 +156,7 @@ export async function bootNap(role: NapRole): Promise<NapProcess> {
   redactConsole();
   // An error nothing caught would otherwise be printed by the runtime, around both of the above.
   // Exits 1 at once, as the runtime does, with no drain — see `escaped-errors.ts`.
-  exitOnEscapedError(logger);
+  exitOnEscapedError(createFatalLog({ level: env.LOG_LEVEL }));
 
   // One pool for the process; the stores are handed a database rather than opening their own.
   // Sized by role, because a worker running many turns and an API serving short requests need
