@@ -29,6 +29,28 @@ describe("the front page's phone menu", () => {
     expect(toggle).toHaveFocus();
   });
 
+  it("puts focus on the toggle when Escape is pressed with nothing focused", () => {
+    // Safari does not focus a clicked summary, so a menu opened by a pointer leaves focus on body.
+    const { menu, toggle } = openMenu();
+    expect(document.body).toHaveFocus();
+
+    fireEvent.keyDown(document.body, { key: "Escape" });
+
+    expect(menu).not.toHaveAttribute("open");
+    expect(toggle).toHaveFocus();
+  });
+
+  it("leaves focus where it is when Escape is pressed after tabbing past the menu", () => {
+    const { menu } = openMenu();
+    const getStarted = screen.getByRole("link", { name: "Get started" });
+    getStarted.focus();
+
+    fireEvent.keyDown(getStarted, { key: "Escape" });
+
+    expect(menu).not.toHaveAttribute("open");
+    expect(getStarted).toHaveFocus();
+  });
+
   it("closes when a pointer goes down outside it", () => {
     const { menu } = openMenu();
 

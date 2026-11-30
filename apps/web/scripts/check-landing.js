@@ -12,8 +12,9 @@
  * - every focus ring on the page's dark ground can be seen (3:1 against the ground);
  * - the serif is set on the hero and the closing line and nowhere else in the page's own copy;
  * - nothing runs off the side of the page;
- * - below 860px, the phone menu closes on Escape (focus back on its toggle) and on a tap that
- *   lands outside it, and stays open for a tap inside it.
+ * - exactly one of the bar's two navigations is drawn, and wherever the phone menu is (below
+ *   Tailwind's `lg`) it closes on Escape, focus back on its toggle, and on a pointer down that
+ *   lands outside it, and stays open for one on its own panel.
  *
  * A hit test sees only what takes clicks, so a layer with `pointer-events: none` laid over a
  * window passes here; look at the screenshots for that.
@@ -138,34 +139,51 @@
     check(owns(control, centre(control)), `"${name.slice(0, 40)}" gets its own clicks`);
   }
 
-  // The phone menu: its toggle has a box only below `lg`. The tap outside is aimed just below the
-  // menu's panel and hit-tested, so a layer of the menu's spread over the page counts as inside.
+  // The phone menu: its toggle has a box only below `lg`, where the bar's own links have none, so
+  // the menu's checks cannot be skipped by a stylesheet that hides both. Each pointer down is
+  // hit-tested: inside, at the panel's padding, so it lands on the panel and not on a link; outside,
+  // just below the panel, so a layer of the menu's spread over the page would count as inside.
+  // The menu is left as it was found, since the header says to run this with it open as well.
   const menu = document.querySelector(".lp-nav details");
   const toggle = menu?.querySelector("summary");
-  if (toggle && toggle.getBoundingClientRect().width > 0) {
-    scrollTo({ top: 0, behavior: "instant" });
-    await settle();
-    const tap = (target) =>
-      target.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true }));
-    menu.open = true;
-    menu.querySelector("nav a").focus();
-    document.activeElement.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
-    );
-    check(!menu.open && document.activeElement === toggle, "Escape closes the phone menu");
-    menu.open = true;
-    await settle();
-    tap(centre(menu.querySelector("nav")));
-    check(menu.open, "a tap inside the phone menu leaves it open");
-    const panel = menu.querySelector("nav").getBoundingClientRect();
-    const outside = document.elementFromPoint(innerWidth / 2, panel.bottom + 40);
-    check(
-      outside !== null && !menu.contains(outside),
-      "the page below the phone menu is uncovered",
-    );
-    tap(outside);
-    check(!menu.open, "a tap outside closes the phone menu");
-    toggle.blur();
+  const drawn = (element) => element !== null && element.getBoundingClientRect().width > 0;
+  const phone = drawn(toggle ?? null);
+  check(
+    phone !== drawn(document.querySelector('nav[aria-label="Front page"]')),
+    "exactly one of the bar's navigations is drawn",
+  );
+  if (phone) {
+    const wasOpen = menu.open;
+    try {
+      scrollTo({ top: 0, behavior: "instant" });
+      await settle();
+      const tap = (target) =>
+        target.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true }));
+      const panel = () => menu.querySelector("nav");
+      menu.open = true;
+      panel().querySelector("a").focus();
+      document.activeElement.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+      check(!menu.open && document.activeElement === toggle, "Escape closes the phone menu");
+      menu.open = true;
+      await settle();
+      const box = panel().getBoundingClientRect();
+      const inside = document.elementFromPoint(box.left + 4, box.top + 4);
+      check(inside === panel(), "the phone menu's padding is its own panel");
+      tap(inside);
+      check(menu.open, "a pointer down on the phone menu's panel leaves it open");
+      const outside = document.elementFromPoint(innerWidth / 2, box.bottom + 40);
+      check(
+        outside !== null && !menu.contains(outside),
+        "the page below the phone menu is uncovered",
+      );
+      tap(outside);
+      check(!menu.open, "a pointer down outside closes the phone menu");
+    } finally {
+      menu.open = wasOpen;
+      toggle.blur();
+    }
   }
 
   scrollTo({ top: 0, behavior: "instant" });

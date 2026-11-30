@@ -36,8 +36,9 @@ export function LandingNav({ auth }: { auth: AuthState }) {
   }, []);
 
   // A `<details>` opens and closes from its summary alone; a phone menu is also expected to go
-  // away on Escape and on a tap anywhere else. Escape puts focus back on the toggle, so a keyboard
-  // reader is not left on a link that has just been hidden.
+  // away on Escape and on a tap anywhere else. Escape puts focus back on the toggle when it was in
+  // the menu, so a keyboard reader is not left on a link that has just been hidden; a reader who
+  // has tabbed on past the menu keeps their place.
   useEffect(() => {
     const closeOutside = (event: PointerEvent) => {
       const details = menu.current;
@@ -46,9 +47,13 @@ export function LandingNav({ auth }: { auth: AuthState }) {
       }
     };
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || !menu.current?.open) return;
-      menu.current.open = false;
-      toggle.current?.focus();
+      const details = menu.current;
+      if (event.key !== "Escape" || !details?.open) return;
+      const focused = document.activeElement;
+      details.open = false;
+      if (!focused || focused === document.body || details.contains(focused)) {
+        toggle.current?.focus();
+      }
     };
     document.addEventListener("pointerdown", closeOutside);
     document.addEventListener("keydown", closeOnEscape);
