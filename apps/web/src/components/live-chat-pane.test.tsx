@@ -33,9 +33,8 @@ import { LiveChatPane } from "./chat-pane.tsx";
 
 const MODELS = modelList();
 
-const FIRST_PROMPT = {
+const MEDIA_PROMPT = {
   text: "Use the pasted layout and this flow",
-  model: "opus",
   attachments: [
     {
       kind: "image",
@@ -953,22 +952,24 @@ describe("LiveChatPane showing a prompt the dashboard already started", () => {
     );
   });
 
-  it("draws one started with media once, and never sends it across effects and remounts", async () => {
+  it("draws one started with attachments once, keeps them out of the composer, and never sends it", async () => {
     handOffStartedPrompt({
       projectId: PROJECT_ID,
       sessionId: SESSION_ID,
       requestId: REQUEST,
-      text: FIRST_PROMPT.text,
-      attachments: FIRST_PROMPT.attachments,
+      text: MEDIA_PROMPT.text,
+      attachments: MEDIA_PROMPT.attachments,
     });
     const net = server();
     const strict = <StrictMode>{pane(SESSION_ID, replayed([]), net.fetch)}</StrictMode>;
 
     const view = render(strict);
     await act(async () => {});
-    expect(conversation().getAllByText(FIRST_PROMPT.text)).toHaveLength(1);
-    // The composer is for the next message, not this one.
+    expect(conversation().getAllByText(MEDIA_PROMPT.text)).toHaveLength(1);
+    // The composer is for the next message, not this one: neither its words nor its media.
     expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("");
+    expect(screen.queryByRole("button", { name: "Remove pasted.png" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove flow.webm" })).not.toBeInTheDocument();
     view.rerender(strict);
     view.unmount();
     render(strict);
@@ -976,15 +977,19 @@ describe("LiveChatPane showing a prompt the dashboard already started", () => {
     expect(net.posts.filter((url) => url.includes("/turns"))).toEqual([]);
   });
 
-  it("never puts the started prompt back in the composer when a later retry is refused", async () => {
-    // A refusal restores what the user was sending. The started prompt is not that: it was
-    // admitted before the workspace opened, and putting it back would invite sending it twice.
+  it("retries a later turn on the dashboard's model, and a refusal leaves the composer empty", async () => {
+    // The started prompt's model and effort are the workspace's choice from then on, so a retry
+    // goes out on them. A refusal restores what the user was sending, and a transcript retry sent
+    // nothing from the composer: the started prompt, admitted before the workspace opened, must
+    // not appear there either, which would invite sending it twice.
     handOffStartedPrompt({
       projectId: PROJECT_ID,
       sessionId: SESSION_ID,
       requestId: REQUEST,
-      text: FIRST_PROMPT.text,
-      attachments: FIRST_PROMPT.attachments,
+      text: MEDIA_PROMPT.text,
+      attachments: MEDIA_PROMPT.attachments,
+      model: "opus",
+      effort: "high",
     });
     const posted: unknown[] = [];
     const refuse = async (url: string, init?: RequestInit) => {
@@ -993,7 +998,7 @@ describe("LiveChatPane showing a prompt the dashboard already started", () => {
       return Response.json({ error: "try again" }, { status: 429 });
     };
     const events = [
-      ev("user.message", { text: FIRST_PROMPT.text, attachments: FIRST_PROMPT.attachments }, 1, {
+      ev("user.message", { text: MEDIA_PROMPT.text, attachments: MEDIA_PROMPT.attachments }, 1, {
         turnId: REQUEST,
       }),
       ev("turn.started", { source: "user" }, 2, { turnId: REQUEST }),
@@ -1007,10 +1012,16 @@ describe("LiveChatPane showing a prompt the dashboard already started", () => {
 
     render(pane(SESSION_ID, replayed(events), refuse));
     await waitFor(() => expect(screen.getByRole("textbox", { name: "Message" })).toBeEnabled());
+    // The retry goes out on the line the dashboard started the project with, once it is offered.
+    expect(await screen.findByRole("button", { name: /^Model/ })).toHaveAccessibleDescription(
+      "Opus, High effort",
+    );
     fireEvent.click(screen.getAllByRole("button", { name: /try again/i })[1]!);
     await screen.findByRole("alert");
     await act(async () => {});
-    expect(posted).toEqual([{ message: "A later unrelated prompt" }]);
+    expect(posted).toEqual([
+      { message: "A later unrelated prompt", model: "opus", effort: "high" },
+    ]);
     expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("");
     expect(screen.queryByRole("button", { name: "Remove pasted.png" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Remove flow.webm" })).not.toBeInTheDocument();

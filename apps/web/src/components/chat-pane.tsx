@@ -456,7 +456,7 @@ export function LiveChatPane({
   ownerId?: string | undefined;
   active?: boolean;
   sessionId: string | undefined;
-  /** Only so a prompt typed on the front page can be claimed by the project it was meant for. */
+  /** Claims the prompt the dashboard started this project with, and keys this project's draft. */
   projectId?: string | undefined;
   /** The workspace's one subscription, resolved above. See `useSessionLog`. */
   log: SessionLog;

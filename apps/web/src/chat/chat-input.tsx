@@ -281,12 +281,10 @@ export function ChatInput({
   }, [running, visible, scroll.restingRef]);
 
   useEffect(() => {
-    if (error === undefined) return;
-    if (inFlight.current !== "") {
-      setText(inFlight.current);
-      media.setAttachments(sentMedia.current);
-      inFlight.current = "";
-    }
+    if (error === undefined || inFlight.current === "") return;
+    setText(inFlight.current);
+    media.setAttachments(sentMedia.current);
+    inFlight.current = "";
   }, [error, media.setAttachments]);
 
   useEffect(() => {

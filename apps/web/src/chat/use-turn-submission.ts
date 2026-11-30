@@ -56,7 +56,7 @@ import type { FetchJson } from "../files/use-project-files.ts";
  * The line (or free model) and effort a request names. Either absent leaves it to the server's
  * default for this caller.
  */
-export type TurnChoice = { model?: string | undefined; effort?: Effort | undefined };
+type TurnChoice = { model?: string | undefined; effort?: Effort | undefined };
 
 export type TurnSubmission = {
   /** True means admission succeeded; the turn itself runs on past this response. */
