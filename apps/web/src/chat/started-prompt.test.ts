@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { PromptStorage } from "./first-prompt.ts";
 import {
   handOffStartedPrompt,
+  type PromptStorage,
   peekStartedPrompt,
   type StartedPrompt,
   takeStartedPrompt,

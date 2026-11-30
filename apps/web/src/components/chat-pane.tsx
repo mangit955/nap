@@ -19,7 +19,6 @@ import type { PlanActions } from "../chat/agent-cards.tsx";
 import { ChatInput } from "../chat/chat-input.tsx";
 import { ChatTranscript, type RetryHandler } from "../chat/chat-transcript.tsx";
 import { ContextControl } from "../chat/context-control.tsx";
-import { type FirstPrompt, peekFirstPrompt } from "../chat/first-prompt.ts";
 import {
   imagesFor,
   type ModelOption,
@@ -33,7 +32,6 @@ import { buildTranscript } from "../chat/transcript.ts";
 import { TranscriptSkeleton } from "../chat/transcript-skeleton.tsx";
 import { TurnMinimap } from "../chat/turn-minimap.tsx";
 import { PENDING_PROMPT } from "../chat/turn-minimap-model.ts";
-import { useFirstPrompt } from "../chat/use-first-prompt.ts";
 import { useModels } from "../chat/use-models.ts";
 import { useTranscriptScroll } from "../chat/use-transcript-scroll.ts";
 import {
@@ -75,7 +73,6 @@ export function ChatPane({
   testPhase = "idle",
   activity,
   error,
-  firstPrompt,
   onOpenFile,
   onOpenChanges,
   onSubmit = () => {},
@@ -124,8 +121,6 @@ export function ChatPane({
   testPhase?: TurnSubmission["testPhase"];
   activity?: { startedAt: string | undefined; openedAt?: string | undefined };
   error?: string | undefined;
-  /** The dashboard request, retained until admission so a refusal can restore the composer. */
-  firstPrompt?: FirstPrompt | undefined;
   /** Opens a file in the Code tab, from a path in a reply or a changed-files card. */
   onOpenFile?: ((path: string) => void) | undefined;
   onOpenChanges?: (() => void) | undefined;
@@ -323,7 +318,6 @@ export function ChatPane({
                 running={running}
                 steering={steering}
                 error={error}
-                firstPrompt={firstPrompt}
                 onSubmit={onSubmit}
                 onCancel={onCancel}
                 {...(files === undefined ? {} : { files })}
@@ -462,7 +456,7 @@ export function LiveChatPane({
   ownerId?: string | undefined;
   active?: boolean;
   sessionId: string | undefined;
-  /** Only so a prompt typed on the front page can be claimed by the project it was meant for. */
+  /** Claims the prompt the dashboard started this project with, and keys this project's draft. */
   projectId?: string | undefined;
   /** The workspace's one subscription, resolved above. See `useSessionLog`. */
   log: SessionLog;
@@ -532,39 +526,6 @@ export function LiveChatPane({
   // What goes on the wire: the choice as a line, never a stale id a draft held.
   const model = sendableModel(options, chosen);
   const choice = { model, effort };
-  const [firstPrompt, setFirstPrompt] = useState<FirstPrompt>();
-  /**
-   * The front page's prompt, shown from the first frame, before there is a session to send it to.
-   *
-   * Read without taking it — sending it is still `useFirstPrompt`'s, once — and cleared in the
-   * same batch as the send that sets the submission's own pending message, so the two are never
-   * on screen together. From there the submission hook replaces it with the log's copy as it
-   * does for any message.
-   */
-  const [early, setEarly] = useState(() =>
-    // A started prompt is the one on its way: the front page's would be a second bubble.
-    projectId === undefined || handedOver !== undefined
-      ? undefined
-      : peekFirstPrompt(projectId)?.text,
-  );
-
-  // Through the same submission path as the input, so the front page's first message is an
-  // ordinary turn — same optimistic message, same rate limit, same refusal wording.
-  useFirstPrompt({
-    projectId,
-    sessionId,
-    submit: (message, first, attachments) => {
-      // The dashboard's selected model and effort are part of its first prompt. Put them in the
-      // workspace state before sending, so the composer stays truthful for the turns that follow.
-      if (first.model !== undefined) setModel(first.model);
-      if (first.effort !== undefined) setEffort(first.effort);
-      setEarly(undefined);
-      setFirstPrompt({ text: message, ...first, attachments });
-      void submit(message, first, attachments).then((accepted) => {
-        if (accepted) setFirstPrompt(undefined);
-      });
-    },
-  });
 
   return (
     <>
@@ -579,7 +540,7 @@ export function LiveChatPane({
         // Nothing has been asked for yet when there is no session: the project record is still on
         // its way, so the log this pane will show has not even been subscribed to.
         loading={log.remembered === undefined && (sessionId === undefined || !replayed)}
-        pending={pending ?? early}
+        pending={pending}
         pendingSteer={pendingSteer}
         pendingAttachments={pendingAttachments}
         pendingAfterCompaction={pendingAfterCompaction}
@@ -593,13 +554,11 @@ export function LiveChatPane({
         testPhase={testPhase}
         activity={{ startedAt, openedAt }}
         error={error}
-        firstPrompt={firstPrompt}
         onOpenFile={onOpenFile}
         onOpenChanges={onOpenChanges}
-        onSubmit={(message, attachments, mode) => {
-          setFirstPrompt(undefined);
-          void submit(message, choice, attachments, mode === "plan" ? PROPOSE : undefined);
-        }}
+        onSubmit={(message, attachments, mode) =>
+          void submit(message, choice, attachments, mode === "plan" ? PROPOSE : undefined)
+        }
         onCancel={() => void cancel()}
         // The same submission path as the input: a retry is an ordinary turn, and routing it
         // anywhere else would give it different rate-limit and optimistic-message behaviour.

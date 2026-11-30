@@ -24,7 +24,6 @@ import { useDraftNavigation } from "../projects/use-draft-navigation.ts";
 import { ComposerAddMenu } from "./composer-add-menu.tsx";
 import { AttachmentTray, DictationButton, PlanModeButton } from "./composer-controls.tsx";
 import { applyPick, menuRows, parseToken } from "./composer-menu.ts";
-import type { FirstPrompt } from "./first-prompt.ts";
 import { imagesFor, type ModelOption } from "./model-options.ts";
 import { ModelPicker } from "./model-picker.tsx";
 import { useComposerScroll } from "./use-composer-scroll.ts";
@@ -45,7 +44,6 @@ export function ChatInput({
   contextControl,
   timeline,
   error,
-  firstPrompt,
   onSubmit,
   onCancel,
   files = [],
@@ -73,11 +71,10 @@ export function ChatInput({
    * attachments cannot be added while a turn runs, and a message with images is the next turn.
    */
   steering?: boolean;
-  queued?: Pick<FirstPrompt, "text" | "attachments"> | undefined;
+  queued?: QueuedPrompt | undefined;
   contextControl?: ReactNode;
   timeline?: RefObject<HTMLElement | null> | undefined;
   error: string | undefined;
-  firstPrompt?: FirstPrompt | undefined;
   /** `mode` is `"plan"` when the person asked for a plan before anything is built (ADR-0025). */
   onSubmit: (message: string, attachments?: MediaAttachment[], mode?: "plan") => void;
   onCancel: () => void;
@@ -284,22 +281,11 @@ export function ChatInput({
   }, [running, visible, scroll.restingRef]);
 
   useEffect(() => {
-    if (error === undefined) return;
-    if (inFlight.current !== "") {
-      setText(inFlight.current);
-      media.setAttachments(sentMedia.current);
-      inFlight.current = "";
-    } else if (firstPrompt !== undefined) {
-      setText(firstPrompt.text);
-      media.setAttachments(
-        (firstPrompt.attachments ?? []).map((attachment) => ({
-          id: crypto.randomUUID(),
-          previewUrl: undefined,
-          media: attachment,
-        })),
-      );
-    }
-  }, [error, firstPrompt, media.setAttachments]);
+    if (error === undefined || inFlight.current === "") return;
+    setText(inFlight.current);
+    media.setAttachments(sentMedia.current);
+    inFlight.current = "";
+  }, [error, media.setAttachments]);
 
   useEffect(() => {
     if (running || !visible) dictation.stop();
@@ -685,7 +671,10 @@ function DropOverlay() {
   );
 }
 
-function QueuedMessage({ text, attachments }: Pick<FirstPrompt, "text" | "attachments">) {
+/** A message held back until the context has been compacted. */
+type QueuedPrompt = { text: string; attachments?: MediaAttachment[] | undefined };
+
+function QueuedMessage({ text, attachments }: QueuedPrompt) {
   return (
     <details
       open
