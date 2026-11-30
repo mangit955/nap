@@ -36,7 +36,10 @@ function parseJsonc(text: string): unknown {
       while (i < text.length && text[i] !== "\n") i++;
       out += "\n";
     } else if (char === "/" && text[i + 1] === "*") {
-      i = text.indexOf("*/", i + 2) + 1;
+      const close = text.indexOf("*/", i + 2);
+      // -1 would restart the scan at the same comment and never finish.
+      if (close === -1) throw new SyntaxError("unterminated block comment");
+      i = close + 1;
     } else {
       out += char;
     }
@@ -80,6 +83,17 @@ function missingGlobalDependencies(
       .map((config) => ({ workspace, config })),
   );
 }
+
+describe("reading a tsconfig as JSONC", () => {
+  it("drops comments and trailing commas but keeps comment markers inside strings", () => {
+    const text = '{\n  // line\n  "extends": "./a//b/*c*/.json", /* block */\n  "x": [1,],\n}';
+    expect(parseJsonc(text)).toEqual({ extends: "./a//b/*c*/.json", x: [1] });
+  });
+
+  it("rejects an unterminated block comment rather than scanning forever", () => {
+    expect(() => parseJsonc('{ /* open "a": 1 }')).toThrow(SyntaxError);
+  });
+});
 
 describe("finding root configs turbo does not hash", () => {
   const configs: Record<string, { extends?: string | string[] }> = {
