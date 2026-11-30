@@ -24,6 +24,7 @@ export const ROW_WIDTH = 900;
 
 const AT = "2026-11-20T10:00:00.000Z";
 const VERIFIED: JobSummary = { phase: "verified", phaseLabel: "Verified", open: false };
+const WORKING: JobSummary = { phase: "working", phaseLabel: "Working", open: true };
 const JOB_ID = "8a7b6c5d-4e3f-4a2b-9c1d-0e1f2a3b4c5d";
 const SESSION_ID = "1b2c3d4e-5f60-4718-8293-a4b5c6d7e8f9";
 const USER_ID = "2c3d4e5f-6071-4829-93a4-b5c6d7e8f90a";
@@ -363,7 +364,17 @@ const TEST_DIFF: GitComparison["files"][number] = {
   ].join("\n"),
 };
 
-export function ChecksArt() {
+/**
+ * The checks row plays in order, as it happened: the test fails in red, the agent says why and
+ * changes the code, then the checks pass. Shown all at once, the failure and its fix arrived in the
+ * same instant and read as one picture of a green run. Each beat is the transcript up to that
+ * point (`use-beats.ts`): its items, and the diffs open in Code.
+ */
+export const CHECKS_BEATS = [1600, 3400] as const;
+const CHECKS_SHOWN = [2, 4, 6] as const;
+
+export function ChecksArt({ shown = CHECKS_BEATS.length + 1 }: { shown?: number }) {
+  const items = CHECKS.slice(0, CHECKS_SHOWN[Math.min(shown, CHECKS_SHOWN.length) - 1]);
   return (
     <DemoFrame
       label="A failing test caught by the project's own checks, fixed, and passing"
@@ -373,13 +384,17 @@ export function ChecksArt() {
     >
       <DemoWorkspace
         title="acme/storefront"
-        job={VERIFIED}
-        items={CHECKS}
+        job={shown > CHECKS_BEATS.length ? VERIFIED : WORKING}
+        items={items}
         right={
           <div className="lp-pane" data-arrive>
             <PaneTabs tabs={["Preview", "Code"]} active="Code" />
             <div className="lp-pane-code">
-              <DrawnDiff file={FIX_DIFF} />
+              {shown >= 2 && (
+                <div data-arrive>
+                  <DrawnDiff file={FIX_DIFF} />
+                </div>
+              )}
               <DrawnDiff file={TEST_DIFF} />
             </div>
           </div>

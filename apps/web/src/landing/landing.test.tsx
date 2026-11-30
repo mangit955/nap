@@ -221,6 +221,15 @@ describe("the frame", () => {
     expect(serif).toEqual(["Build your first app."]);
   });
 
+  it("closes on the sign-in page's night, with one plain line under the serif", () => {
+    show("signed-out");
+    const close = screen.getByRole("region", { name: /build your first app/i });
+    expect(close).toHaveClass("lp-wall");
+    expect(
+      within(close).getByText("Describe it tonight. Review the pull request in the morning."),
+    ).toBeInTheDocument();
+  });
+
   it("scopes its dark colours to itself rather than to the whole app", () => {
     const { container } = show("signed-out");
     expect(container.firstElementChild).toHaveClass("landing");

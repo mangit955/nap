@@ -16,6 +16,10 @@ import type { AuthState } from "./landing.tsx";
 
 /** Strengthen the glass as content starts moving behind the bar. */
 const SCROLLED_AT = 24;
+/** When the hero has finished arriving (`.lp-rise` in `landing.css`: 440ms + 1100ms). */
+export const HERO_SETTLED_MS = 1600;
+/** One glance: the mark's `nap-glance` runs 3s after a 240ms wait (`globals.css`). */
+const GLANCE_MS = 3300;
 
 const LINKS = [
   { href: "#product", label: "Product" },
@@ -27,6 +31,8 @@ export function LandingNav({ auth }: { auth: AuthState }) {
   const [scrolled, setScrolled] = useState(false);
   const menu = useRef<HTMLDetailsElement>(null);
   const toggle = useRef<HTMLElement>(null);
+  const current = useCurrentSection();
+  const glancing = useGlanceOnce();
 
   useEffect(() => {
     const update = () => setScrolled(window.scrollY > SCROLLED_AT);
@@ -68,6 +74,7 @@ export function LandingNav({ auth }: { auth: AuthState }) {
       <div className="lp-container flex h-[68px] items-center justify-between gap-4">
         <a
           href="/"
+          data-glance={glancing ? "" : undefined}
           className="flex items-center gap-2 font-semibold text-[21px] tracking-[-0.03em] focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-4"
         >
           <NapMark className="size-[30px] text-white" />
@@ -79,7 +86,9 @@ export function LandingNav({ auth }: { auth: AuthState }) {
             <a
               key={link.href}
               href={link.href}
-              className="text-[14.5px] text-[var(--lp-ink-2)] transition-colors hover:text-white"
+              // The section in view is named in full ink, as a place on the page, not a page.
+              aria-current={current === link.href ? "location" : undefined}
+              className="text-[14.5px] text-[var(--lp-ink-2)] transition-colors hover:text-[var(--lp-white)] aria-[current=location]:text-[var(--lp-ink)]"
             >
               {link.label}
             </a>
@@ -145,4 +154,57 @@ export function LandingNav({ auth }: { auth: AuthState }) {
       </div>
     </header>
   );
+}
+
+/**
+ * Which of the bar's in-page links names the section in view: the last one whose top has passed
+ * the middle of the window, so a section counts once it fills the reading line rather than when
+ * its first pixel shows. `null` over the hero, which has no link.
+ */
+function useCurrentSection(): string | null {
+  const [current, setCurrent] = useState<string | null>(null);
+  useEffect(() => {
+    const sections = LINKS.flatMap((link) => {
+      if (!link.href.startsWith("#")) return [];
+      const element = document.getElementById(link.href.slice(1));
+      return element ? [{ href: link.href, element }] : [];
+    });
+    if (sections.length === 0 || typeof IntersectionObserver !== "function") return;
+    const inView = new Set<string>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const href = sections.find((section) => section.element === entry.target)?.href;
+          if (href === undefined) continue;
+          if (entry.isIntersecting) inView.add(href);
+          else inView.delete(href);
+        }
+        setCurrent(sections.findLast((section) => inView.has(section.href))?.href ?? null);
+      },
+      // A band across the middle of the window: a section is current while it crosses it.
+      { rootMargin: "-50% 0px -49% 0px" },
+    );
+    for (const { element } of sections) observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return current;
+}
+
+/**
+ * Whether the mark is taking its one look round, which it does once the hero has settled: the
+ * same wake a hover gives it, played once. Never under reduced motion, where the mark only wakes
+ * for a hover (`globals.css`).
+ */
+function useGlanceOnce(): boolean {
+  const [glancing, setGlancing] = useState(false);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const start = setTimeout(() => setGlancing(true), HERO_SETTLED_MS);
+    const end = setTimeout(() => setGlancing(false), HERO_SETTLED_MS + GLANCE_MS);
+    return () => {
+      clearTimeout(start);
+      clearTimeout(end);
+    };
+  }, []);
+  return glancing;
 }

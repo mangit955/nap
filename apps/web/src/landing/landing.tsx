@@ -38,6 +38,10 @@ export function Landing({ auth, hero }: { auth: AuthState; hero: ReactNode }) {
           shows them at their design size instead, cropped by their frames. */}
       <noscript>
         <style>{".lp-demo-space, .lp-demo-overlay { opacity: 1 !important; }"}</style>
+        {/* The hero's arrival is a stylesheet animation and needs no script, but a crawler or a
+            screenshot tool that never advances the clock would hold it at its first, empty
+            frame; a page without script gets the text where it ends up instead. */}
+        <style>{".lp-rise { animation: none !important; }"}</style>
       </noscript>
 
       <main>

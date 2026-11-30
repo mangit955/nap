@@ -52,6 +52,12 @@ function working(row: SessionSummary, minutes: number, now: number): SessionSumm
   };
 }
 
+/** Made just now, with nothing sent yet: no change to count, and the reader's own clock. */
+function fresh(row: SessionSummary, now: number): SessionSummary {
+  const at = new Date(now).toISOString();
+  return { ...row, diff: null, createdAt: at, updatedAt: at, activityAt: at, turnFinishedAt: at };
+}
+
 const LEDGER = session(LEDGER_ID, "Personal ledger", { diff: { added: 358, removed: 0 } });
 const PAYMENT_EMAILS = session(STOREFRONT_ID, "Email customers when a payment fails", {
   repository: "acme/storefront",
@@ -93,13 +99,17 @@ const REST = [
 ];
 
 /**
- * The list with the ledger at the top, running for `ledgerMinutes`, or finished when that is
- * null. The docs search is always mid-run: somebody's work carries on in another sandbox while
- * this one is watched.
+ * The list with the ledger at the top: `"new"` before its first message has been sent, running
+ * for `ledgerMinutes`, or finished when that is null. The docs search is always mid-run:
+ * somebody's work carries on in another sandbox while this one is watched.
  */
-export function demoSessions(ledgerMinutes: number | null, now: number): SessionSummary[] {
+export function demoSessions(ledgerMinutes: number | null | "new", now: number): SessionSummary[] {
   return [
-    ledgerMinutes === null ? LEDGER : working(LEDGER, ledgerMinutes, now),
+    ledgerMinutes === null
+      ? LEDGER
+      : ledgerMinutes === "new"
+        ? fresh(LEDGER, now)
+        : working(LEDGER, ledgerMinutes, now),
     PAYMENT_EMAILS,
     working(DOCS_SEARCH, 14, now),
     ...REST,

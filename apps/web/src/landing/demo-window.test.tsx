@@ -1,9 +1,9 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { GitComparison } from "@nap/shared/git-protocol";
 import { render, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { chooseSpace, DrawnDiff, isDrawn, narrowBelow } from "./demo-window.tsx";
+import { chooseSpace, DrawnDiff, diffLines, isDrawn, narrowBelow } from "./demo-window.tsx";
 import { ROW_WIDTH } from "./feature-art.tsx";
 import { HERO_SPACE } from "./hero-demo.tsx";
 
@@ -27,8 +27,10 @@ describe("choosing a demo's space", () => {
 
   it("lays out every narrow space where the scale switches to it, so nothing moves on load", () => {
     // The narrow layout is container queries, there before any script; the scale inside follows
-    // `chooseSpace`. Every query must be at the width its demo switches, in either stylesheet.
-    const queries = ["demo.css", "features.css"].flatMap((file) => {
+    // `chooseSpace`. Every query must be at the width its demo switches, in every stylesheet here:
+    // all of them are read, so a picture given a stylesheet of its own cannot slip past.
+    const sheets = readdirSync(import.meta.dirname).filter((file) => file.endsWith(".css"));
+    const queries = sheets.flatMap((file) => {
       const css = readFileSync(join(import.meta.dirname, file), "utf8");
       return [...css.matchAll(/@container \(width < (\d+)px\) \{/g)].map((match) => {
         // The block's selectors: everything before each `{` at the block's own depth.
@@ -50,12 +52,17 @@ describe("choosing a demo's space", () => {
         return { file, width: Number(match[1]), selectors };
       });
     });
-    expect(queries.map(({ file }) => file)).toEqual(["demo.css", "demo.css", "features.css"]);
+    expect(queries.map(({ file }) => file).sort()).toEqual([
+      "computer-art.css",
+      "demo.css",
+      "demo.css",
+      "features.css",
+    ]);
     for (const { file, width, selectors } of queries) {
       expect(selectors.length, file).toBeGreaterThan(0);
       for (const selector of selectors) {
         const hero = selector.startsWith(".lp-hero-demo");
-        const row = /^\.lp-(?:demo:not\(\.lp-hero-demo\)|review-demo)/.test(selector);
+        const row = /^\.lp-(?:demo:not\(\.lp-hero-demo\)|review-demo|computer-demo)/.test(selector);
         expect(hero || row, `${file}: ${selector} names its demo`).toBe(true);
         expect(width, `${file}: ${selector}`).toBe(
           narrowBelow(hero ? HERO.wide.width : ROW.wide.width),
@@ -139,5 +146,22 @@ describe("a diff that waits until it has drawn", () => {
     await waitFor(() => expect(box).toHaveAttribute("data-drawn", "true"));
     // Called from an effect of the render that set `data-drawn`, which React may run a task later.
     await waitFor(() => expect(drawn).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("a diff being written", () => {
+  it("finds the lines the product's diff draws inside its shadow root", () => {
+    const root = document.createElement("div");
+    const host = root.appendChild(document.createElement("div"));
+    const shadow = host.attachShadow({ mode: "open" });
+    shadow.innerHTML = '<div data-line="1"></div><div data-line="2"></div><span></span>';
+    expect(diffLines(root)).toHaveLength(2);
+  });
+
+  it("holds the diff unseen while it waits to be written, and says nothing when it is not", () => {
+    const view = render(<DrawnDiff file={FILE} writing={false} />);
+    expect(view.container.querySelector(".lp-drawn-diff")).toHaveAttribute("data-written", "false");
+    view.rerender(<DrawnDiff file={FILE} />);
+    expect(view.container.querySelector(".lp-drawn-diff")).not.toHaveAttribute("data-written");
   });
 });

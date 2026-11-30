@@ -34,6 +34,16 @@ export type Showcase = {
   revealSelection: boolean;
   /** Which tab a pull request opens on. */
   pullRequestView: "Summary" | "Timeline" | "Code" | "Settings";
+  /**
+   * The bar's phase lit by the timeline's running shine while the job is open. On a page that
+   * plays a run once, a still "Working" reads as a caption rather than as work going on.
+   */
+  livePhase: boolean;
+  /**
+   * What the composer shows, when the picture types into it. `undefined` leaves the composer its
+   * own, as the product has it.
+   */
+  composerText?: string | undefined;
 };
 
 export const SHOWCASE: Showcase = {
@@ -43,6 +53,7 @@ export const SHOWCASE: Showcase = {
   openFailedSteps: true,
   revealSelection: false,
   pullRequestView: "Summary",
+  livePhase: true,
 };
 
 export const ShowcaseContext = createContext<Showcase | null>(null);

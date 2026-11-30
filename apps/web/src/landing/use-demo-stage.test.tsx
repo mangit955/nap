@@ -1,7 +1,11 @@
 import { act, render, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  DEMO_STAGES,
   READY_WAIT_MS,
+  SERVER_STAGE,
+  STAGE_AT_MS,
   useDemoStage,
   VERIFIED_AFTER_MS,
   VERIFYING_AFTER_MS,
@@ -67,8 +71,12 @@ function intersect(
 }
 
 function Stage({ ready }: { ready?: boolean }) {
-  const { ref, stage } = useDemoStage<HTMLDivElement>(ready);
-  return <div ref={ref}>{stage}</div>;
+  const { ref, stage, step } = useDemoStage<HTMLDivElement>(ready);
+  return (
+    <div ref={ref} data-step={step}>
+      {stage}
+    </div>
+  );
 }
 
 const advance = (ms: number) =>
@@ -108,14 +116,14 @@ describe("the hero session's run", () => {
   it("waits at the first beat until it is on screen", () => {
     render(<Stage />);
     advance(VERIFIED_AFTER_MS * 2);
-    expect(screen.getByText("working")).toBeInTheDocument();
+    expect(screen.getByText("compose")).toBeInTheDocument();
   });
 
   it("does not start for an entry that is not intersecting", () => {
     render(<Stage />);
     intersect(false);
     advance(VERIFIED_AFTER_MS * 2);
-    expect(screen.getByText("working")).toBeInTheDocument();
+    expect(screen.getByText("compose")).toBeInTheDocument();
   });
 
   it("does not spend its one play on a sliver at the edge of the screen", () => {
@@ -124,7 +132,7 @@ describe("the hero session's run", () => {
     render(<Stage />);
     intersect(true, { ratio: 0.05 });
     advance(VERIFIED_AFTER_MS * 2);
-    expect(screen.getByText("working")).toBeInTheDocument();
+    expect(screen.getByText("compose")).toBeInTheDocument();
     intersect(true, { ratio: 0.5 });
     advance(VERIFYING_AFTER_MS);
     expect(screen.getByText("verifying")).toBeInTheDocument();
@@ -135,11 +143,11 @@ describe("the hero session's run", () => {
     // the beat on "Loading diff…".
     const view = render(<Stage ready={false} />);
     intersect();
-    advance(VERIFYING_AFTER_MS);
-    expect(screen.getByText("working")).toBeInTheDocument();
+    advance(READY_WAIT_MS - 1);
+    expect(screen.getByText("compose")).toHaveAttribute("data-step", "0");
     view.rerender(<Stage ready />);
     advance(VERIFYING_AFTER_MS - 1);
-    expect(screen.getByText("working")).toBeInTheDocument();
+    expect(screen.getByText("plan-2")).toBeInTheDocument();
     advance(1);
     expect(screen.getByText("verifying")).toBeInTheDocument();
   });
@@ -150,7 +158,7 @@ describe("the hero session's run", () => {
     intersect(false);
     view.rerender(<Stage ready />);
     advance(VERIFIED_AFTER_MS * 2);
-    expect(screen.getByText("working")).toBeInTheDocument();
+    expect(screen.getByText("compose")).toBeInTheDocument();
     intersect(true, { ratio: 0.5 });
     advance(VERIFYING_AFTER_MS);
     expect(screen.getByText("verifying")).toBeInTheDocument();
@@ -175,7 +183,7 @@ describe("the hero session's run", () => {
     render(<Stage />);
     intersect();
     advance(VERIFYING_AFTER_MS - 1);
-    expect(screen.getByText("working")).toBeInTheDocument();
+    expect(screen.getByText("plan-2")).toBeInTheDocument();
     advance(1);
     expect(screen.getByText("verifying")).toBeInTheDocument();
     advance(VERIFIED_AFTER_MS - VERIFYING_AFTER_MS);
@@ -221,5 +229,33 @@ describe("the hero session's run", () => {
     globalThis.IntersectionObserver = undefined;
     render(<Stage />);
     expect(screen.getByText("verified")).toBeInTheDocument();
+  });
+
+  it("draws the working beat on the server, for a page whose script never runs", () => {
+    expect(SERVER_STAGE).toBe("working");
+    expect(renderToString(<Stage />)).toContain(">working<");
+  });
+
+  it("rewinds to the empty composer before it plays, and never shows the server's beat first", () => {
+    render(<Stage />);
+    expect(screen.getByText("compose")).toHaveAttribute("data-step", "0");
+  });
+
+  it("plays every beat in order, each at its time, counting them as it goes", () => {
+    render(<Stage />);
+    intersect();
+    const seen: string[] = [];
+    let at = 0;
+    for (const [index, stage] of DEMO_STAGES.entries()) {
+      advance(STAGE_AT_MS[stage] - at);
+      at = STAGE_AT_MS[stage];
+      const shown = screen.getByText(stage);
+      expect(shown).toHaveAttribute("data-step", String(index + 1));
+      seen.push(stage);
+    }
+    expect(seen).toEqual([...DEMO_STAGES]);
+    expect(Object.values(STAGE_AT_MS)).toEqual(
+      [...Object.values(STAGE_AT_MS)].sort((a, b) => a - b),
+    );
   });
 });

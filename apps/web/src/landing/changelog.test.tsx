@@ -33,4 +33,20 @@ describe("the changelog strip", () => {
       else process.env.TZ = zone;
     }
   });
+
+  it("names each entry's pull request beside its date, and keeps the hover arrow from being read", () => {
+    render(<Changelog />);
+    const [first] = screen.getAllByRole("listitem");
+    expect(first?.querySelector(".lp-changelog-meta")).toHaveTextContent("Nov 21, 2026 · #314");
+    const link = first?.querySelector("a");
+    expect(link).toHaveAccessibleName(/^Nov 21, 2026 · #314 Choose the model/);
+    expect(link?.querySelector(".lp-changelog-arrow")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("brings its entries in one after another, each a step behind the last", () => {
+    render(<Changelog />);
+    expect(
+      screen.getAllByRole("listitem").map((entry) => entry.style.getPropertyValue("--entry")),
+    ).toEqual(["0", "1", "2", "3"]);
+  });
 });
