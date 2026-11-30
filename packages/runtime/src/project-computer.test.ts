@@ -591,3 +591,26 @@ it.each([
   ).toBe(false);
   expect(f.run).toHaveBeenCalledOnce();
 });
+
+it("forgets the desktop and keeps the scope open when a later piece finds it gone", async () => {
+  const f = fixture();
+  await f.computer.desktop.start({ sandboxId: "box", devServerUrl: page });
+  f.run.mockResolvedValueOnce({
+    ok: true,
+    value: {
+      observations: [{ kind: "none" }],
+      failure: { code: "not_started", message: "down" },
+      frame: null,
+    },
+  });
+  const scope = f.attempt();
+  const result = await scope.desktop.run("box", {
+    actions: [click, click],
+    screenshot: true,
+    devServerUrl: page,
+  });
+  expect(result).toMatchObject({ ok: true, value: { failure: { code: "not_started" } } });
+  expect(scope.stopped()).toBe(false);
+  expect(f.row()?.state).toBe("active");
+  expect(f.computer.desktop.isStarted?.({ sandboxId: "box", devServerUrl: page })).toBe(false);
+});

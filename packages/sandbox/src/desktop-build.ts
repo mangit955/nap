@@ -9,4 +9,4 @@
  * sources change; set this to its new value, then republish the template before deploying
  * (docs/DEPLOY.md, "Computer capability rollout").
  */
-export const DESKTOP_BUILD = "5737f1fef0ed09c1fc1fa05fd6f1b44e24951a94adf86879e97e38658c832170";
+export const DESKTOP_BUILD = "a0a86366ee68ed35046240cbd3174bbf76bcaee84ba7339b230efbd452c7997e";

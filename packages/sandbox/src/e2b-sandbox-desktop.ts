@@ -415,7 +415,9 @@ export class E2BSandboxDesktop implements DesktopInputTransport, SandboxRecordin
         sandboxId,
         this.#command(request, budgetMs),
         undefined,
-        signal ? { signal } : undefined,
+        // The provider's own deadline is a minute unless named, which a stretch of waits can pass;
+        // it must outlast the driver's, so the driver's is the one that ends a command.
+        { timeoutMs: (budgetMs ?? 55_000) + 10_000, ...(signal ? { signal } : {}) },
       );
       if (signal?.aborted) {
         await cleanup;

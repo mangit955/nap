@@ -279,6 +279,9 @@ try {
         let failure: DesktopError | null = null;
         for (const action of request.actions) {
           try {
+            // A scope closed while an earlier action ran (a wait, say) sends nothing more.
+            if (isDesktopInput(action) && inputScope !== undefined && scopes.closed(inputScope))
+              throw new Error("Input scope was revoked.");
             const observed = await performDesktopAction(action, host, controller.signal);
             if (isDesktopInput(action) && inputScope !== undefined) await settleInput(inputScope);
             // The tool keeps the first 30,000 characters of any text; the rest is never read.

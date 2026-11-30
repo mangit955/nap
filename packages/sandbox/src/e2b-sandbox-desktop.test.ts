@@ -15,13 +15,19 @@ const jpeg = readFileSync(
 );
 function fixture(replies: unknown[]) {
   const sandbox: SandboxManager = new InMemorySandboxManager();
-  const calls: { sandboxId: string; command: string; input: unknown }[] = [];
-  sandbox.exec = async (sandboxId, command, onOutput) => {
+  const calls: {
+    sandboxId: string;
+    command: string;
+    timeoutMs: number | undefined;
+    input: unknown;
+  }[] = [];
+  sandbox.exec = async (sandboxId, command, onOutput, options) => {
     expect(onOutput).toBeUndefined();
     const encoded = command.match(/'([A-Za-z0-9+/=]+)'$/)?.[1];
     calls.push({
       sandboxId,
       command,
+      timeoutMs: options?.timeoutMs,
       input: encoded ? JSON.parse(Buffer.from(encoded, "base64").toString()) : null,
     });
     return {
@@ -236,7 +242,7 @@ describe("a machine whose desktop image is not this build", () => {
   // What the gate in front of every driver command answers when the image's build differs.
   const outdatedExit = (f: ReturnType<typeof fixture>) => {
     f.sandbox.exec = async (sandboxId, command) => {
-      f.calls.push({ sandboxId, command, input: null });
+      f.calls.push({ sandboxId, command, timeoutMs: undefined, input: null });
       return { ok: true, value: { exitCode: 86, stdout: "", stderr: "" } };
     };
   };
@@ -336,8 +342,10 @@ describe("a stretch of actions in one round trip", () => {
       scopeId: expect.any(String),
       actions: [click, { action: "cursor_position" }],
     });
-    // Its deadline is the stretch's own, not the single action's.
+    // Its deadline is the stretch's own, not the single action's, and the provider's outlasts it
+    // rather than cutting it off at the minute it otherwise allows.
     expect(f.calls[0]?.command).toContain("--kill-after=2 40s");
+    expect(f.calls[0]?.timeoutMs).toBeGreaterThan(42_000);
   });
 
   it("runs a stretch that only looks without a scope", async () => {

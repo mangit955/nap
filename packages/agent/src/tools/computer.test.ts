@@ -454,11 +454,41 @@ describe("one round trip per stretch", () => {
 
     run.mockClear();
     run.mockResolvedValueOnce(gone);
+    const afterAction = vi.fn();
+    if (context.computer) context.computer.afterAction = afterAction;
     const clicked = await executeTool(call([click, { action: "type", text: "x" }]), context);
     expect(clicked.ok).toBe(false);
     expect(clicked.output).toMatch(/started again\. Nothing from this step was sent/);
     expect(clicked.output).toMatch(/the 1 after it did not run: type/);
     expect(run).toHaveBeenCalledOnce();
     expect(desktop.actions.filter((entry) => entry.action.action === "left_click")).toEqual([]);
+    // Refused input still spoils the app test's earlier evidence, as failed input does.
+    expect(afterAction.mock.calls).toEqual([
+      [click, false],
+      [{ action: "type", text: "x" }, false],
+    ]);
+  });
+
+  it("stops where a later piece found the desktop gone, keeping what ran before it", async () => {
+    const { desktop, context } = fixture();
+    const afterAction = vi.fn();
+    if (context.computer) context.computer.afterAction = afterAction;
+    const start = vi.spyOn(desktop, "start");
+    vi.spyOn(desktop, "run").mockResolvedValueOnce({
+      ok: true,
+      value: {
+        observations: [{ kind: "none" }],
+        failure: { code: "not_started", message: "down" },
+        frame: null,
+      },
+    });
+    const result = await executeTool(call([click, { action: "type", text: "x" }]), context);
+    expect(result.ok).toBe(false);
+    expect(result.output).toMatch(/started again/);
+    expect(afterAction.mock.calls).toEqual([
+      [click, true],
+      [{ action: "type", text: "x" }, false],
+    ]);
+    expect(start).toHaveBeenCalledTimes(2);
   });
 });

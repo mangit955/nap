@@ -194,9 +194,9 @@ export function registerComputerAccessRoutes(
     try {
       const port = PortSchema.safeParse(await (deps.previewPort?.(session) ?? 5173));
       if (!port.success) return c.json(unavailable, 503);
-      // Through the coordinator, which remembers a desktop it has started: the first view of the
-      // tab starts it, and every later one only asks for the stream's password.
-      const started = await deps.computer.desktop.start({
+      // Never the coordinator's memo: the stream needs VNC and its proxy, which only the start
+      // script checks and restarts, and a viewer's Retry must be able to bring them back.
+      const started = await deps.desktop.start({
         sandboxId: session.sandboxId,
         devServerUrl: `http://localhost:${port.data}`,
         signal: c.req.raw.signal,

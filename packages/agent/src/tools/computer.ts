@@ -107,23 +107,30 @@ export async function runComputer(
         output: "Computer input completion is unknown. No action was replayed.",
       };
     };
+    const gone =
+      "Nap's computer had stopped, and it has been started again. Nothing from this step was sent; send it again.";
+    /**
+     * The desktop was not up for `refused` and what follows it, so none of it ran. Refused input
+     * still counts against the app test's evidence, as failed input does: a screenshot from
+     * before the desktop went away must not carry a verdict.
+     */
+    const restart = async (refused: Planned): Promise<ToolOutcome> => {
+      for (const entry of sent.slice(sent.indexOf(refused)))
+        if (isDesktopInput(entry.action)) access.afterAction?.(entry.action, false);
+      const restarted = await startDesktop(true);
+      if (!restarted.ok) return { ok: false, output: restarted.error.message };
+      return { ok: false, output: stoppedAt(actions, refused.index, gone) };
+    };
     let result: Awaited<ReturnType<typeof send>>;
     try {
       result = await send(sent, screenshot);
       // Nothing ran: the desktop had gone since it was last started. Start it again; a stretch
       // that only looks may then look, but input is never sent twice on the model's behalf.
       if (!result.ok && result.error.code === "not_started") {
+        const refused = sent[0];
+        if (refused && input.length > 0) return await restart(refused);
         const restarted = await startDesktop(true);
         if (!restarted.ok) return { ok: false, output: restarted.error.message };
-        if (input.length > 0)
-          return {
-            ok: false,
-            output: stoppedAt(
-              actions,
-              first,
-              "Nap's computer had stopped, and it has been started again. Nothing from this step was sent; send it again.",
-            ),
-          };
         result = await send(sent, screenshot);
       }
     } catch {
@@ -153,6 +160,7 @@ export async function runComputer(
       // After the last action: only the screenshot failed, and every action ran.
       if (!failed) return { ok: false, output: failure.message };
       if (failure.code === "cancelled") return cancelled;
+      if (failure.code === "not_started") return restart(failed);
       access.afterAction?.(failed.action, false);
       return {
         ok: false,

@@ -1550,6 +1550,7 @@ export class SingleAgentRuntime implements Runtime {
       this.#options.computer !== undefined &&
       options.previewPort !== null &&
       options.manualCompaction === undefined &&
+      options.mode !== "plan" &&
       modelSupportsImages(settings.model)
     )
       void this.#options.computer.coordinator.desktop.start({

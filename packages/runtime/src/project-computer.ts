@@ -279,6 +279,11 @@ export class ProjectComputer {
           this.#forget(sandboxId);
           return result;
         }
+        // A later piece of a long stretch can find the desktop gone; that piece sent nothing.
+        if (result.ok && result.value.failure?.code === "not_started") {
+          this.#forget(sandboxId);
+          return result;
+        }
         if (result.ok) {
           // Any input action that did not confirm leaves the scope unsettled, as a failed act
           // always has. A failed look or screenshot after confirmed input does not.
