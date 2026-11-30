@@ -18,7 +18,7 @@ import "./computer-art.css";
  *
  * Two windows on the backdrop, as the review row has. The desktop draws the example booking app
  * (`booking-preview.tsx`, the one `/demo/booking` serves) with the agent's pointer over it; the
- * chat draws the product's own app-test card, with its passed and failed checks and its Fix it.
+ * chat draws the product's own app-test card, with its passed and failed assertions and its Fix it.
  *
  * It plays in three beats (`use-beats.ts`), each an assertion made: the pointer moves to what it
  * is asserting and the card gains that assertion's result. The third fails. It is a real gap in the

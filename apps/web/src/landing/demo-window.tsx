@@ -284,6 +284,42 @@ const LINE_MS = 380;
 const LINE_STAGGER_MS = 45;
 
 /**
+ * Brings a drawn diff's lines in from the top, one after another, each held unseen by its own
+ * animation until its turn (`fill: "backwards"`). Returns `null`, having done nothing, when there
+ * are no lines yet to write; under reduced motion the lines are simply there. Turning reduced
+ * motion on mid-write puts every line where it would have ended. The returned function stops
+ * listening for that.
+ */
+export function writeLines(
+  root: Element,
+  motion: Pick<MediaQueryList, "matches" | "addEventListener" | "removeEventListener">,
+): (() => void) | null {
+  if (motion.matches) return () => {};
+  const lines = diffLines(root);
+  if (lines.length === 0) return null;
+  const running = lines.flatMap((line, index) => {
+    const animation = line.animate?.(
+      [
+        { opacity: 0, transform: "translateX(-6px)" },
+        { opacity: 1, transform: "none" },
+      ],
+      {
+        duration: LINE_MS,
+        delay: index * LINE_STAGGER_MS,
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        fill: "backwards",
+      },
+    );
+    return animation ? [animation] : [];
+  });
+  const still = (event: { matches: boolean }) => {
+    if (event.matches) for (const animation of running) animation.finish();
+  };
+  motion.addEventListener("change", still);
+  return () => motion.removeEventListener("change", still);
+}
+
+/**
  * A diff that stays invisible until it has drawn, then fades in.
  *
  * The product draws a diff on the client only, after its highlighter loads, and says "Loading
@@ -311,36 +347,11 @@ export function DrawnDiff({
     const element = ref.current;
     if (element === null || !drawn || writing !== true || written.current) return;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (motion.matches) {
-      written.current = true;
-      return;
-    }
-    const lines = diffLines(element);
-    // Spent only on lines it found: a diff that has not filled its shadow root yet is written
-    // when it has, rather than simply appearing.
-    if (lines.length === 0) return;
-    written.current = true;
-    const running = lines.flatMap((line, index) => {
-      const animation = line.animate?.(
-        [
-          { opacity: 0, transform: "translateX(-6px)" },
-          { opacity: 1, transform: "none" },
-        ],
-        {
-          duration: LINE_MS,
-          delay: index * LINE_STAGGER_MS,
-          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-          fill: "backwards",
-        },
-      );
-      return animation ? [animation] : [];
-    });
-    // Turning reduced motion on mid-write puts every line where it would have ended.
-    const still = (event: { matches: boolean }) => {
-      if (event.matches) for (const animation of running) animation.finish();
-    };
-    motion.addEventListener?.("change", still);
-    return () => motion.removeEventListener?.("change", still);
+    const stop = writeLines(element, motion);
+    // Spent only once it found lines to write. The effect runs again only when `drawn` or
+    // `writing` changes, so a diff whose shadow root is still empty here simply appears.
+    if (stop !== null) written.current = true;
+    return stop ?? undefined;
   }, [drawn, writing]);
   useLayoutEffect(() => {
     const element = ref.current;

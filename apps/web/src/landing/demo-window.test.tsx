@@ -3,7 +3,14 @@ import { join } from "node:path";
 import type { GitComparison } from "@nap/shared/git-protocol";
 import { render, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { chooseSpace, DrawnDiff, diffLines, isDrawn, narrowBelow } from "./demo-window.tsx";
+import {
+  chooseSpace,
+  DrawnDiff,
+  diffLines,
+  isDrawn,
+  narrowBelow,
+  writeLines,
+} from "./demo-window.tsx";
 import { ROW_WIDTH } from "./feature-art.tsx";
 import { HERO_SPACE } from "./hero-demo.tsx";
 
@@ -163,5 +170,59 @@ describe("a diff being written", () => {
     expect(view.container.querySelector(".lp-drawn-diff")).toHaveAttribute("data-written", "false");
     view.rerender(<DrawnDiff file={FILE} />);
     expect(view.container.querySelector(".lp-drawn-diff")).not.toHaveAttribute("data-written");
+  });
+
+  const shadowed = (lines: number) => {
+    const root = document.createElement("div");
+    const shadow = root.appendChild(document.createElement("div")).attachShadow({ mode: "open" });
+    const animations: { delay: number; finish: ReturnType<typeof vi.fn> }[] = [];
+    for (let line = 0; line < lines; line++) {
+      const element = shadow.appendChild(document.createElement("div"));
+      element.setAttribute("data-line", String(line + 1));
+      element.animate = ((_frames: Keyframe[], options: KeyframeAnimationOptions) => {
+        const animation = { delay: Number(options.delay), finish: vi.fn() };
+        animations.push(animation);
+        return animation as unknown as Animation;
+      }) as Element["animate"];
+    }
+    return { root, animations };
+  };
+  const query = (matches: boolean) => {
+    let listener: ((event: { matches: boolean }) => void) | undefined;
+    return {
+      matches,
+      addEventListener: (_: string, next: (event: { matches: boolean }) => void) => {
+        listener = next;
+      },
+      removeEventListener: () => {
+        listener = undefined;
+      },
+      change: (next: boolean) => listener?.({ matches: next }),
+    } as unknown as MediaQueryList & { change: (next: boolean) => void };
+  };
+
+  it("writes the lines top to bottom, each a step behind the last", () => {
+    const { root, animations } = shadowed(3);
+    expect(writeLines(root, query(false))).not.toBeNull();
+    expect(animations.map(({ delay }) => delay)).toEqual([0, 45, 90]);
+  });
+
+  it("does nothing, and says so, while there are no lines to write", () => {
+    const { root } = shadowed(0);
+    expect(writeLines(root, query(false))).toBeNull();
+  });
+
+  it("finishes every line at once when reduced motion is turned on mid-write", () => {
+    const { root, animations } = shadowed(2);
+    const motion = query(false);
+    writeLines(root, motion);
+    motion.change(true);
+    for (const animation of animations) expect(animation.finish).toHaveBeenCalled();
+  });
+
+  it("moves nothing for somebody who asked for no motion", () => {
+    const { root, animations } = shadowed(2);
+    expect(writeLines(root, query(true))).not.toBeNull();
+    expect(animations).toHaveLength(0);
   });
 });
