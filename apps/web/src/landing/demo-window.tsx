@@ -310,10 +310,18 @@ export function DrawnDiff({
   useLayoutEffect(() => {
     const element = ref.current;
     if (element === null || !drawn || writing !== true || written.current) return;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (motion.matches) {
+      written.current = true;
+      return;
+    }
+    const lines = diffLines(element);
+    // Spent only on lines it found: a diff that has not filled its shadow root yet is written
+    // when it has, rather than simply appearing.
+    if (lines.length === 0) return;
     written.current = true;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    diffLines(element).forEach((line, index) => {
-      line.animate?.(
+    const running = lines.flatMap((line, index) => {
+      const animation = line.animate?.(
         [
           { opacity: 0, transform: "translateX(-6px)" },
           { opacity: 1, transform: "none" },
@@ -325,7 +333,14 @@ export function DrawnDiff({
           fill: "backwards",
         },
       );
+      return animation ? [animation] : [];
     });
+    // Turning reduced motion on mid-write puts every line where it would have ended.
+    const still = (event: { matches: boolean }) => {
+      if (event.matches) for (const animation of running) animation.finish();
+    };
+    motion.addEventListener?.("change", still);
+    return () => motion.removeEventListener?.("change", still);
   }, [drawn, writing]);
   useLayoutEffect(() => {
     const element = ref.current;

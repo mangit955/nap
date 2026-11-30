@@ -82,6 +82,10 @@ describe("the landing page's focus ring", () => {
   });
 });
 
+/** A colour written as a value rather than a token. */
+const COLOUR =
+  /#[0-9a-fA-F]{3,8}\b|(?:rgba?|hsla?|oklch|oklab|lab|lch|color-mix)\(|(?<![\w-])(?:white|black)(?![\w-])/g;
+
 describe("the landing page's colours", () => {
   it("are named once, on `.landing`, so the docs that wear its classes follow them", () => {
     // The docs reuse these classes and keep literals out of their own files
@@ -90,13 +94,16 @@ describe("the landing page's colours", () => {
     // colour.
     const offenders = rules.flatMap(({ selector, body }) => {
       if (selector === ".landing" || /\.lp-booking/.test(selector)) return [];
-      const colours = body
-        .replace(/mask-image:[^;]*;/g, "")
-        .match(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(|(?<![\w-])(?:white|black)(?![\w-])/g);
+      const colours = body.replace(/mask-image:[^;]*;/g, "").match(COLOUR);
       return (colours ?? []).map((colour) => `${selector}: ${colour}`);
     });
     expect(rules.length).toBeGreaterThan(50);
     expect(offenders).toEqual([]);
+  });
+
+  it("writes no colour at all in the rows' own stylesheets", () => {
+    for (const file of ["features.css", "computer-art.css"])
+      expect(sheet(file).match(COLOUR), file).toBeNull();
   });
 });
 

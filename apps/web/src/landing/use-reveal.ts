@@ -44,7 +44,10 @@ export function useReveal<T extends HTMLElement>(): {
     // `reduced` is false for the first render — `useReducedMotion` reads the query in its own
     // effect — so this has to put the state *back*, not merely decline to arm it. Returning early
     // would leave content that armed a frame ago hidden with nothing left to reveal it.
-    if (reduced) {
+    // The query is also read here, so the first commit never arms content a reduced-motion
+    // reader will only see swapped back: a row's picture played to its first beat and then its
+    // last (`use-beats.ts`).
+    if (reduced || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
       setState("idle");
       return;
     }

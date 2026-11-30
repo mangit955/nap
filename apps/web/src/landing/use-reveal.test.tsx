@@ -115,9 +115,19 @@ describe("revealing a section", () => {
         }) as MediaQueryList,
     );
 
+    const states: string[] = [];
+    function Recording() {
+      const { ref, state } = useReveal<HTMLDivElement>();
+      states.push(state);
+      return <div ref={ref} />;
+    }
     render(<Section />);
+    render(<Recording />);
 
     expect(shown()).not.toHaveAttribute("data-reveal");
+    // Not even for the one commit before the hook's own reading of the query lands: a row's
+    // picture would be played to its first beat and swapped back to its last.
+    expect(states).not.toContain("pending");
   });
 
   it("leaves the section alone when the browser has no observer at all", () => {

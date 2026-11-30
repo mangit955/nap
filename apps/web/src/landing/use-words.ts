@@ -5,8 +5,9 @@
  * its reply streaming in. Whole words, because a picture typing a letter at a time is a typing
  * demo, and a reader's eye follows words.
  *
- * It starts when `active` turns true and runs once. Until then it is empty, and once it has run
- * it holds the whole text, whatever `active` does after.
+ * It starts when `active` turns true and runs once. Until then it is empty. Turning `active` off
+ * stops it where it is; the hero only does that once its beat has moved on and the text is no
+ * longer drawn.
  */
 
 import { useEffect, useState } from "react";
