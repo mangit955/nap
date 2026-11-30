@@ -16,15 +16,19 @@
  * conversation is loading; being read a list of five grey rectangles is worse than silence.
  */
 
+import { CHAT_LANE } from "./chat-lane.ts";
+
 /** Widths that do not line up, because a conversation does not. */
 const PROSE = ["w-[92%]", "w-[78%]", "w-[85%]", "w-[46%]"] as const;
 
 export function TranscriptSkeleton() {
   return (
+    // The transcript's own lane (`chat-transcript.tsx`), not the whole column. A placeholder wider
+    // than the conversation ran under the thread details card, which only keeps the lane clear.
     <div
       role="status"
       aria-label="Loading this conversation"
-      className="flex flex-col gap-5 px-4 py-4"
+      className={`${CHAT_LANE} flex flex-col py-6`}
     >
       <TranscriptBlocks />
     </div>
@@ -34,28 +38,28 @@ export function TranscriptSkeleton() {
 /** The blocks alone, hidden from a reader, for a placeholder that announces itself elsewhere. */
 export function TranscriptBlocks() {
   return (
-    <div aria-hidden="true" className="flex flex-col gap-5">
+    <div aria-hidden="true" className="nap-skeleton-group flex flex-col gap-6">
       <div className="flex justify-end">
-        <span className="nap-skeleton h-8 w-[55%] rounded-2xl rounded-br-md" />
+        <span className="nap-skeleton h-11 w-[55%] rounded-2xl" />
       </div>
 
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2.5">
         {PROSE.slice(0, 3).map((width) => (
-          <span key={width} className={`nap-skeleton h-3 rounded-md ${width}`} />
+          <span key={width} className={`nap-skeleton h-3 rounded-sm ${width}`} />
         ))}
       </div>
 
-      {/* Where the folded run of tool calls sits — the one block with a border, since that
-            card is the only bordered thing in the transcript. */}
-      <span className="nap-skeleton h-11 w-full rounded-xl border border-edge" />
+      {/* Where the folded run of tool calls sits — the one block with an edge, since that card is
+            the only bordered thing in the transcript. */}
+      <span className="nap-skeleton surface-rim h-11 w-full rounded-lg" />
 
       <div className="flex justify-end">
-        <span className="nap-skeleton h-8 w-[38%] rounded-2xl rounded-br-md" />
+        <span className="nap-skeleton h-11 w-[38%] rounded-2xl" />
       </div>
 
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2.5">
         {PROSE.slice(1).map((width) => (
-          <span key={width} className={`nap-skeleton h-3 rounded-md ${width}`} />
+          <span key={width} className={`nap-skeleton h-3 rounded-sm ${width}`} />
         ))}
       </div>
     </div>
