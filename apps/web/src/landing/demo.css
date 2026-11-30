@@ -164,7 +164,8 @@
   .lp-drawn-diff {
     transition: opacity 360ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .lp-drawn-diff[data-drawn="false"] {
+  .lp-drawn-diff[data-drawn="false"],
+  .lp-drawn-diff[data-written="false"] {
     opacity: 0;
   }
   /* Fade through rather than dissolve: two panes of text at half opacity read as a smudge, so

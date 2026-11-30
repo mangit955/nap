@@ -8,6 +8,29 @@
     --lp-ink-2: #c2bfbd;
     --lp-ink-3: #979492;
     --lp-line: #ffffff12;
+    /* Every colour the page's shared classes draw is named here, because the docs wear those
+       classes and their guard can only see tokens (`landing-css.test.tsx`). */
+    --lp-muted: #858180;
+    --lp-white: #fff;
+    --lp-ink-on-light: #151411;
+    --lp-line-strong: #ffffff26;
+    --lp-line-hover: #ffffff4d;
+    --lp-underline: #ffffff33;
+    --lp-underline-soft: #ffffff55;
+    --lp-hover: #ffffff08;
+    --lp-hover-quiet: #ffffff06;
+    --lp-wall: #0a0a0a;
+    --lp-wall-rim: #ffffff0f;
+    --lp-wall-top: #ffffff14;
+    --lp-nav-glass: #0a0a0ad6;
+    --lp-nav-glass-mid: #0a0a0a8c;
+    --lp-nav-glass-end: #0a0a0a00;
+    --lp-menu: #101010bd;
+    --lp-menu-rim: #ffffff0e;
+    --lp-menu-top: #ffffff05;
+    --lp-menu-shadow: #0008;
+    /* The page's one ease, shared with the demos' arrivals (`use-arrivals.ts`). */
+    --lp-ease: cubic-bezier(0.22, 1, 0.36, 1);
     background: var(--lp-ground);
     color: var(--lp-ink);
     font-family: var(--font-inter), sans-serif;
@@ -24,7 +47,7 @@
     letter-spacing: -0.045em;
   }
   .lp-muted {
-    color: #858180;
+    color: var(--lp-muted);
   }
   .landing :is(a, button, select, summary):focus-visible {
     outline: 2px solid currentColor;
@@ -40,11 +63,11 @@
     transition: color 140ms ease;
   }
   .lp-text-link:hover {
-    color: white;
+    color: var(--lp-white);
   }
   .lp-text-link svg,
   .lp-text-link > span {
-    transition: transform 160ms ease;
+    transition: transform 160ms var(--lp-ease);
   }
   .lp-text-link:hover > :last-child {
     transform: translate(2px, -1px);
@@ -58,25 +81,30 @@
     inset: 0 0 -36px;
     z-index: -1;
     pointer-events: none;
-    background: linear-gradient(to bottom, #0a0a0ad6 0%, #0a0a0a8c 46%, #0a0a0a00 100%);
+    background: linear-gradient(
+      to bottom,
+      var(--lp-nav-glass) 0%,
+      var(--lp-nav-glass-mid) 46%,
+      var(--lp-nav-glass-end) 100%
+    );
     -webkit-backdrop-filter: blur(20px) saturate(1.25);
     backdrop-filter: blur(20px) saturate(1.25);
     -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 40%, #0000 100%);
     mask-image: linear-gradient(to bottom, #000 0%, #000 40%, #0000 100%);
     opacity: 0.78;
-    transition: opacity 220ms ease;
+    transition: opacity 220ms var(--lp-ease);
   }
   .lp-nav[data-scrolled="true"]::before {
     opacity: 1;
   }
   .lp-nav-menu {
-    border: 1px solid #ffffff0e;
-    background: #101010bd;
+    border: 1px solid var(--lp-menu-rim);
+    background: var(--lp-menu);
     -webkit-backdrop-filter: blur(24px) saturate(1.2);
     backdrop-filter: blur(24px) saturate(1.2);
     box-shadow:
-      0 16px 48px -12px #0008,
-      inset 0 1px 0 #ffffff05;
+      0 16px 48px -12px var(--lp-menu-shadow),
+      inset 0 1px 0 var(--lp-menu-top);
   }
   .lp-booking-app {
     color-scheme: light;
@@ -325,10 +353,15 @@
     white-space: nowrap;
     transition:
       background-color 140ms ease,
-      border-color 140ms ease;
+      border-color 140ms ease,
+      transform 100ms var(--lp-ease);
+  }
+  /* A press gives a little under the finger, and comes back as quickly. */
+  .lp-button:active {
+    transform: scale(0.98);
   }
   .lp-button svg {
-    transition: transform 160ms ease;
+    transition: transform 160ms var(--lp-ease);
   }
   .lp-button:hover svg {
     transform: translateX(2px);
@@ -339,11 +372,11 @@
     font-size: 15px;
   }
   .lp-button-light {
-    color: #151411;
+    color: var(--lp-ink-on-light);
     background: var(--lp-ink);
   }
   .lp-button-light:hover {
-    background: #fff;
+    background: var(--lp-white);
   }
   /* The page's focus ring is drawn in the text colour, which on this button is the dark ink and
      would vanish against the dark page around it. Scoped under `.landing` so it outranks the
@@ -353,11 +386,11 @@
   }
   .lp-button-ghost {
     color: var(--lp-ink);
-    border: 1px solid #ffffff26;
+    border: 1px solid var(--lp-line-strong);
   }
   .lp-button-ghost:hover {
-    border-color: #ffffff4d;
-    background: #ffffff08;
+    border-color: var(--lp-line-hover);
+    background: var(--lp-hover);
   }
   .lp-menu-toggle {
     width: 38px;
@@ -373,7 +406,7 @@
     display: inline-flex;
     gap: 6px;
     padding-bottom: 1px;
-    border-bottom: 1px solid #ffffff33;
+    border-bottom: 1px solid var(--lp-underline);
     color: var(--lp-ink);
     font-size: var(--lp-text-small);
     transition: border-color 140ms ease;
@@ -390,10 +423,10 @@
     isolation: isolate;
     overflow: hidden;
     border-radius: 16px;
-    background: #0a0a0a url("/landing/night-sky.jpg") center 22% / cover;
+    background: var(--lp-wall) url("/landing/night-sky.jpg") center 22% / cover;
     box-shadow:
-      inset 0 0 0 1px #ffffff0f,
-      inset 0 1px 0 #ffffff14;
+      inset 0 0 0 1px var(--lp-wall-rim),
+      inset 0 1px 0 var(--lp-wall-top);
   }
 
   .lp-hero {
@@ -403,6 +436,49 @@
     max-width: 820px;
     font-size: clamp(44px, 5.6vw, 76px);
     line-height: 1;
+  }
+  .lp-hero h1 > span {
+    display: block;
+  }
+  /* The hero arrives in reading order, once: each line, the paragraph, the ways in, then the
+     product. A stylesheet animation rather than script, so it plays from the server's first paint
+     and never hides text waiting for JavaScript. Only opacity and transform move, so nothing
+     shifts the layout. The reduced-motion rule below removes it, and so does `landing.tsx` for
+     a page without script, where a screenshot tool may never advance the clock. */
+  .lp-rise {
+    animation: lp-rise var(--rise-ms, 800ms) var(--lp-ease) var(--rise-delay, 0ms) both;
+  }
+  .lp-hero h1 > span:nth-child(2) {
+    --rise-delay: 90ms;
+  }
+  .lp-hero > p.lp-rise {
+    --rise-delay: 220ms;
+    --rise-y: 12px;
+    --rise-ms: 700ms;
+  }
+  .lp-hero > .lp-actions.lp-rise {
+    --rise-delay: 320ms;
+    --rise-y: 12px;
+    --rise-ms: 700ms;
+  }
+  .lp-hero > .lp-hero-replay.lp-rise {
+    --rise-delay: 380ms;
+    --rise-y: 12px;
+    --rise-ms: 700ms;
+  }
+  .lp-hero > .lp-hero-wall.lp-rise {
+    --rise-delay: 440ms;
+    --rise-y: 36px;
+    --rise-ms: 1100ms;
+  }
+  @keyframes lp-rise {
+    from {
+      opacity: 0;
+      transform: translateY(var(--rise-y, 18px));
+    }
+  }
+  .lp-hero-replay {
+    margin-top: 18px;
   }
   .lp-hero > p {
     max-width: 560px;
@@ -443,11 +519,37 @@
   .lp-row:nth-child(even) .lp-row-copy {
     order: 2;
   }
+  .lp-row-index {
+    display: block;
+    margin-bottom: 16px;
+    color: var(--lp-ink-3);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+  }
   .lp-row h2 {
     font-size: 26px;
     font-weight: 500;
     line-height: 1.2;
     letter-spacing: -0.02em;
+  }
+  /* The heading carries on into its claim at the same size, in the quieter ink. */
+  .lp-row h2 > span {
+    color: var(--lp-ink-3);
+  }
+  /* A row arrives as it is scrolled to: the words first, the picture a beat behind them. It is
+     hidden only once an observer can bring it back (`use-reveal.ts`). */
+  :where(.lp-row) :is(.lp-row-copy, .lp-row-art) {
+    transition:
+      opacity 700ms var(--lp-ease),
+      transform 700ms var(--lp-ease);
+  }
+  :where(.lp-row) .lp-row-art {
+    transition-delay: 120ms;
+  }
+  .lp-row[data-reveal="pending"] :is(.lp-row-copy, .lp-row-art) {
+    opacity: 0;
+    transform: translateY(12px);
   }
   .lp-row p {
     margin-top: 14px;
@@ -470,6 +572,9 @@
     background-position: 85% 60%;
   }
   .lp-row:nth-child(3) .lp-row-art {
+    background-position: 30% 75%;
+  }
+  .lp-row:nth-child(4) .lp-row-art {
     padding-bottom: 40px;
     background-position: 50% 10%;
   }
@@ -497,41 +602,83 @@
     margin-top: 32px;
     border-top: 1px solid var(--lp-line);
   }
+  /* Entries arrive one after another as the list is reached (`use-reveal.ts`). */
+  :where(.lp-changelog) li {
+    transition:
+      opacity 600ms var(--lp-ease),
+      transform 600ms var(--lp-ease);
+    transition-delay: calc(var(--entry, 0) * 90ms);
+  }
+  .lp-changelog[data-reveal="pending"] li {
+    opacity: 0;
+    transform: translateY(12px);
+  }
   .lp-changelog li + li {
     border-left: 1px solid var(--lp-line);
   }
   .lp-changelog a {
+    position: relative;
     display: block;
     height: 100%;
     padding: 20px;
+    border-radius: 10px;
+    transition: background-color 160ms ease;
+  }
+  .lp-changelog a:hover {
+    background: var(--lp-hover-quiet);
+  }
+  .lp-changelog-arrow {
+    position: absolute;
+    top: 20px;
+    right: 18px;
+    color: var(--lp-ink);
+    opacity: 0;
+    transform: translate(-4px, 4px);
+    transition:
+      opacity 160ms var(--lp-ease),
+      transform 160ms var(--lp-ease);
+  }
+  .lp-changelog a:hover .lp-changelog-arrow {
+    opacity: 1;
+    transform: none;
   }
   .lp-changelog li:first-child a {
     padding-left: 0;
   }
-  .lp-changelog time {
+  .lp-changelog-meta {
     color: var(--lp-ink-3);
     font-size: 13px;
   }
-  .lp-changelog span {
+  .lp-changelog-title {
     display: block;
     margin-top: 6px;
     color: var(--lp-ink);
     font-size: 15px;
     line-height: 1.45;
   }
-  .lp-changelog a:hover span {
+  .lp-changelog a:hover .lp-changelog-title {
     text-decoration: underline;
-    text-decoration-color: #ffffff55;
+    text-decoration-color: var(--lp-underline-soft);
     text-underline-offset: 3px;
   }
 
+  /* The last word stands on the same night as the sign-in page it leads to. */
   .lp-close {
-    padding-block: 160px 140px;
+    margin-top: 120px;
+    padding: 150px 24px 160px;
     text-align: center;
+    background-image: url("/landing/auth-midnight.webp");
+    background-position: center 82%;
   }
   .lp-close h2 {
     font-size: clamp(44px, 5vw, 64px);
     line-height: 1.05;
+  }
+  .lp-close h2 + p {
+    margin-top: 14px;
+    color: var(--lp-ink-2);
+    font-size: 17px;
+    letter-spacing: -0.015em;
   }
   .lp-close .lp-actions {
     justify-content: center;
@@ -573,7 +720,7 @@
     transition: color 140ms ease;
   }
   .lp-footer nav a:hover {
-    color: #fff;
+    color: var(--lp-white);
   }
   .lp-footer-fine {
     display: flex;
@@ -638,7 +785,7 @@
     .lp-row-art {
       padding: 20px 16px 0;
     }
-    .lp-row:nth-child(3) .lp-row-art {
+    .lp-row:nth-child(4) .lp-row-art {
       padding-bottom: 20px;
     }
     .lp-heading {
@@ -660,7 +807,12 @@
       padding: 16px 0;
     }
     .lp-close {
-      padding-block: 120px 110px;
+      margin-top: 96px;
+      padding-block: 110px 100px;
+      border-radius: 12px;
+    }
+    .lp-close h2 + p {
+      font-size: var(--lp-text-body);
     }
     .lp-footer-main {
       flex-direction: column;
@@ -697,6 +849,14 @@
       transition: none !important;
       scroll-behavior: auto;
     }
+    /* Belt and braces with `useReveal`, which declines to arm under this query: a stylesheet
+       cannot stop an observer that already wrote the attribute, and the hook cannot help a page
+       whose query changed under it. Each rule that hides waiting content is answered here. */
+    .lp-row[data-reveal="pending"] :is(.lp-row-copy, .lp-row-art),
+    .lp-changelog[data-reveal="pending"] li {
+      opacity: 1;
+      transform: none;
+    }
   }
 }
 /* The mark stays still at rest on the landing page; hover can wake it once. */
@@ -707,4 +867,18 @@
 .landing .nap-mark:hover .nap-mark-body,
 .landing .nap-mark:hover .nap-mark-eyes {
   animation-iteration-count: 1;
+}
+/* Once the hero has settled, the mark looks round once, as a hover would wake it
+   (`landing-nav.tsx`). The same rules as hover, keyed on an attribute instead. */
+.landing [data-glance] .nap-mark .nap-mark-shut {
+  opacity: 0;
+}
+.landing [data-glance] .nap-mark .nap-mark-open {
+  opacity: 1;
+}
+.landing [data-glance] .nap-mark .nap-mark-eyes {
+  animation: nap-glance 3s ease-in-out 240ms 1;
+}
+.landing [data-glance] .nap-mark .nap-mark-body {
+  animation: nap-bob 3s ease-in-out 240ms 1;
 }

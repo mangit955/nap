@@ -7,6 +7,7 @@ import { Paperclip } from "lucide-react";
 import {
   type ReactNode,
   type RefObject,
+  use,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -21,6 +22,7 @@ import {
   isBlankDraft,
 } from "../projects/composer-draft.ts";
 import { useDraftNavigation } from "../projects/use-draft-navigation.ts";
+import { ShowcaseContext } from "../ui/showcase.ts";
 import { ComposerAddMenu } from "./composer-add-menu.tsx";
 import { AttachmentTray, DictationButton, PlanModeButton } from "./composer-controls.tsx";
 import { applyPick, menuRows, parseToken } from "./composer-menu.ts";
@@ -100,6 +102,8 @@ export function ChatInput({
   files?: readonly string[];
 }) {
   const [text, setText] = useState("");
+  // A picture of the composer shows the words it is given instead (`ui/showcase.ts`).
+  const shown = use(ShowcaseContext)?.composerText ?? text;
   // Stays on across sends until switched off: answering a plan with more words is asking for
   // another plan, and a switch that reset itself would quietly turn the second reply into a build.
   const [planning, setPlanning] = useState(false);
@@ -297,7 +301,7 @@ export function ChatInput({
       field.style.minHeight = "0px";
       field.style.height = "0px";
       const lineHeight = Number.parseFloat(getComputedStyle(field).lineHeight) || 24;
-      setMultiline(text.includes("\n") || field.scrollHeight > lineHeight * 1.5);
+      setMultiline(shown.includes("\n") || field.scrollHeight > lineHeight * 1.5);
       field.style.minHeight = "";
       field.style.height = scroll.resting
         ? "32px"
@@ -319,7 +323,7 @@ export function ChatInput({
     });
     observer.observe(field);
     return () => observer.disconnect();
-  }, [text, scroll.resting]);
+  }, [shown, scroll.resting]);
 
   // Keyed to the token rather than reset by an effect: a new query is a new list, and an
   // index left over from the last one points at a row that has moved.
@@ -507,7 +511,7 @@ export function ChatInput({
             rows={1}
             onPointerDown={scroll.expand}
             onFocus={scroll.focusEditor}
-            value={text}
+            value={shown}
             disabled={!draftReady || (running && !accepting)}
             onPaste={(event) => {
               const files = Array.from(event.clipboardData.files);

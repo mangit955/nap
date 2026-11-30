@@ -1,0 +1,99 @@
+/* The computer-use row's picture (`computer-art.tsx`). The windows themselves are `demo.css`. */
+@layer components {
+  /* Two windows on the backdrop, as the review row has: the frame draws no window of its own. */
+  .lp-computer-demo .lp-demo-crop {
+    overflow: visible;
+    background: none;
+    box-shadow: none;
+  }
+  .lp-computer-demo .lp-demo-crop::after {
+    content: none;
+  }
+  .lp-computer {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+  .lp-computer-desktop {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 600px;
+    height: 520px;
+  }
+  .lp-computer-desktop .lp-panel-body {
+    display: flex;
+    flex-direction: column;
+  }
+  .lp-computer-chat {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 470px;
+  }
+  .lp-computer-chat .lp-panel-body {
+    padding: 4px 4px 0;
+  }
+  /* The desktop's screen, scrolled to the part of the booking page under test. */
+  .lp-computer-screen {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .lp-computer-screen > .lp-booking-app {
+    min-height: 0;
+    transform: translateY(-212px);
+  }
+  /* The pointer goes to what each assertion is about: a date, the new total, then the dates again
+     for the keyboard. Each target is clear of the chat window over the desktop's corner. It moves
+     by transform alone, on the page's ease. */
+  .lp-computer-pointer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transition: transform 900ms var(--lp-ease);
+    transform: translate(var(--pointer-x), var(--pointer-y));
+  }
+  .lp-computer[data-assertion="1"] {
+    --pointer-x: 296px;
+    --pointer-y: 296px;
+  }
+  .lp-computer[data-assertion="2"] {
+    --pointer-x: 520px;
+    --pointer-y: 380px;
+  }
+  .lp-computer[data-assertion="3"] {
+    --pointer-x: 530px;
+    --pointer-y: 296px;
+  }
+  /* On a phone the two windows stack, the desktop above its results. The width is the rows'
+     `narrowBelow` (`demo.css`). */
+  @container (width < 705px) {
+    .lp-computer-demo .lp-computer {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .lp-computer-demo :is(.lp-computer-desktop, .lp-computer-chat) {
+      position: static;
+      width: auto;
+    }
+    .lp-computer-demo .lp-computer-desktop {
+      height: 500px;
+    }
+    /* The same three targets, where the narrower booking page puts them. */
+    .lp-computer-demo .lp-computer[data-assertion="1"] {
+      --pointer-x: 176px;
+      --pointer-y: 316px;
+    }
+    .lp-computer-demo .lp-computer[data-assertion="2"] {
+      --pointer-x: 296px;
+      --pointer-y: 398px;
+    }
+    .lp-computer-demo .lp-computer[data-assertion="3"] {
+      --pointer-x: 306px;
+      --pointer-y: 316px;
+    }
+  }
+}

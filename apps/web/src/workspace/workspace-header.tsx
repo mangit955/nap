@@ -1,9 +1,12 @@
 "use client";
 
 import { PanelRight } from "lucide-react";
+import { use } from "react";
 import { PhaseDot } from "../chat/job-marks.tsx";
 import type { JobSummary } from "../chat/job-summary.ts";
+import { observeVisibleAnimation } from "../chat/visible-animation.ts";
 import { EditableTitle } from "../ui/editable-title.tsx";
+import { ShowcaseContext } from "../ui/showcase.ts";
 import { Tooltip } from "../ui/tooltip.tsx";
 import { type DetailsPresentation, ThreadDetailsToggle } from "./thread-details.tsx";
 
@@ -28,6 +31,7 @@ export function WorkspaceHeader({
   detailsPresentation?: DetailsPresentation;
   onToggleDetails?: (() => void) | undefined;
 }) {
+  const shine = (use(ShowcaseContext)?.livePhase ?? false) && job?.open === true;
   return (
     <header className="workspace-header t3-chat-header">
       {onRename ? (
@@ -48,7 +52,14 @@ export function WorkspaceHeader({
         {job && (
           <>
             <PhaseDot job={job} />
-            <span className="truncate">{job.phaseLabel}</span>
+            <span
+              // Keyed so the shine's paused state is set afresh when it starts and stops.
+              key={shine ? "shine" : "still"}
+              ref={shine ? observeVisibleAnimation : undefined}
+              className={`truncate ${shine ? "live-tool-shine" : ""}`}
+            >
+              {job.phaseLabel}
+            </span>
           </>
         )}
       </p>

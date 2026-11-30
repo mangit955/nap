@@ -9,7 +9,8 @@
  *   (the transcript, the plan's count, the pane's tabs, a panel's title) renders at 9px or more
  *   on any screen from a 360px phone up, and none of it larger than the product draws it;
  * - every link and button on the page gets its own clicks rather than a sibling laid over it;
- * - every focus ring on the page's dark ground can be seen (3:1 against the ground);
+ * - every focus ring on the page's dark ground can be seen (3:1 against the ground), and no
+ *   ancestor that clips its overflow cuts it off (the closing section is a clipped backdrop);
  * - the serif is set on the hero and the closing line and nowhere else in the page's own copy;
  * - nothing runs off the side of the page;
  * - exactly one of the bar's two navigations is drawn, and wherever the phone menu is (below
@@ -107,6 +108,24 @@
     const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
     return (high + 0.05) / (low + 0.05);
   };
+  // The ring is drawn outside the control, by its offset plus its width; an ancestor whose overflow
+  // is not visible draws none of it beyond its own box.
+  const clipper = (control, style) => {
+    const grow = Number.parseFloat(style.outlineOffset) + Number.parseFloat(style.outlineWidth);
+    const box = control.getBoundingClientRect();
+    for (let parent = control.parentElement; parent; parent = parent.parentElement) {
+      const { overflowX, overflowY } = getComputedStyle(parent);
+      const edge = parent.getBoundingClientRect();
+      const clipsX = overflowX !== "visible";
+      const clipsY = overflowY !== "visible";
+      if (
+        (clipsX && (box.left - grow < edge.left || box.right + grow > edge.right)) ||
+        (clipsY && (box.top - grow < edge.top || box.bottom + grow > edge.bottom))
+      )
+        return parent;
+    }
+    return null;
+  };
   // Script focus draws the keyboard ring only until the page has seen a pointer, so run this on
   // a fresh load; a control the browser would not ring is skipped, and at least one must count.
   const ground = getComputedStyle(document.querySelector(".landing")).backgroundColor;
@@ -121,6 +140,11 @@
       check(
         drawn && contrast(style.outlineColor, ground) >= 3,
         `"${control.textContent.trim()}" has a visible focus ring`,
+      );
+      const cut = clipper(control, style);
+      check(
+        cut === null,
+        `"${control.textContent.trim()}" keeps its whole focus ring${cut ? `, but ${cut.className} clips it` : ""}`,
       );
     }
     control.blur();

@@ -1,4 +1,8 @@
+"use client";
+
+import type { CSSProperties } from "react";
 import { REPO_URL } from "./github-button.tsx";
+import { revealAttribute, useReveal } from "./use-reveal.ts";
 
 /**
  * The four most recent changes a builder would notice, each linked to the pull request that made it.
@@ -22,6 +26,8 @@ const DAY = new Intl.DateTimeFormat("en-US", {
 });
 
 export function Changelog() {
+  // The entries arrive one after another as the list is reached (`landing.css`).
+  const { ref, state } = useReveal<HTMLOListElement>();
   return (
     <section id="changelog" aria-labelledby="changelog-title" className="lp-section lp-container">
       <div className="lp-section-head">
@@ -37,12 +43,17 @@ export function Changelog() {
           See everything new <span aria-hidden="true">→</span>
         </a>
       </div>
-      <ol className="lp-changelog">
-        {ENTRIES.map((entry) => (
-          <li key={entry.pr}>
+      <ol ref={ref} className="lp-changelog" data-reveal={revealAttribute(state)}>
+        {ENTRIES.map((entry, index) => (
+          <li key={entry.pr} style={{ "--entry": index } as CSSProperties}>
             <a href={`${REPO_URL}/pull/${entry.pr}`} target="_blank" rel="noreferrer">
-              <time dateTime={entry.date}>{DAY.format(new Date(entry.date))}</time>
-              <span>{entry.title}</span>
+              <span className="lp-changelog-meta">
+                <time dateTime={entry.date}>{DAY.format(new Date(entry.date))}</time> · #{entry.pr}
+              </span>{" "}
+              <span className="lp-changelog-title">{entry.title}</span>
+              <span className="lp-changelog-arrow" aria-hidden="true">
+                ↗
+              </span>
             </a>
           </li>
         ))}

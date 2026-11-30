@@ -1,9 +1,16 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { GitComparison } from "@nap/shared/git-protocol";
 import { render, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { chooseSpace, DrawnDiff, isDrawn, narrowBelow } from "./demo-window.tsx";
+import {
+  chooseSpace,
+  DrawnDiff,
+  diffLines,
+  isDrawn,
+  narrowBelow,
+  writeLines,
+} from "./demo-window.tsx";
 import { ROW_WIDTH } from "./feature-art.tsx";
 import { HERO_SPACE } from "./hero-demo.tsx";
 
@@ -27,8 +34,10 @@ describe("choosing a demo's space", () => {
 
   it("lays out every narrow space where the scale switches to it, so nothing moves on load", () => {
     // The narrow layout is container queries, there before any script; the scale inside follows
-    // `chooseSpace`. Every query must be at the width its demo switches, in either stylesheet.
-    const queries = ["demo.css", "features.css"].flatMap((file) => {
+    // `chooseSpace`. Every query must be at the width its demo switches, in every stylesheet here:
+    // all of them are read, so a picture given a stylesheet of its own cannot slip past.
+    const sheets = readdirSync(import.meta.dirname).filter((file) => file.endsWith(".css"));
+    const queries = sheets.flatMap((file) => {
       const css = readFileSync(join(import.meta.dirname, file), "utf8");
       return [...css.matchAll(/@container \(width < (\d+)px\) \{/g)].map((match) => {
         // The block's selectors: everything before each `{` at the block's own depth.
@@ -50,12 +59,17 @@ describe("choosing a demo's space", () => {
         return { file, width: Number(match[1]), selectors };
       });
     });
-    expect(queries.map(({ file }) => file)).toEqual(["demo.css", "demo.css", "features.css"]);
+    expect(queries.map(({ file }) => file).sort()).toEqual([
+      "computer-art.css",
+      "demo.css",
+      "demo.css",
+      "features.css",
+    ]);
     for (const { file, width, selectors } of queries) {
       expect(selectors.length, file).toBeGreaterThan(0);
       for (const selector of selectors) {
         const hero = selector.startsWith(".lp-hero-demo");
-        const row = /^\.lp-(?:demo:not\(\.lp-hero-demo\)|review-demo)/.test(selector);
+        const row = /^\.lp-(?:demo:not\(\.lp-hero-demo\)|review-demo|computer-demo)/.test(selector);
         expect(hero || row, `${file}: ${selector} names its demo`).toBe(true);
         expect(width, `${file}: ${selector}`).toBe(
           narrowBelow(hero ? HERO.wide.width : ROW.wide.width),
@@ -139,5 +153,76 @@ describe("a diff that waits until it has drawn", () => {
     await waitFor(() => expect(box).toHaveAttribute("data-drawn", "true"));
     // Called from an effect of the render that set `data-drawn`, which React may run a task later.
     await waitFor(() => expect(drawn).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("a diff being written", () => {
+  it("finds the lines the product's diff draws inside its shadow root", () => {
+    const root = document.createElement("div");
+    const host = root.appendChild(document.createElement("div"));
+    const shadow = host.attachShadow({ mode: "open" });
+    shadow.innerHTML = '<div data-line="1"></div><div data-line="2"></div><span></span>';
+    expect(diffLines(root)).toHaveLength(2);
+  });
+
+  it("holds the diff unseen while it waits to be written, and says nothing when it is not", () => {
+    const view = render(<DrawnDiff file={FILE} writing={false} />);
+    expect(view.container.querySelector(".lp-drawn-diff")).toHaveAttribute("data-written", "false");
+    view.rerender(<DrawnDiff file={FILE} />);
+    expect(view.container.querySelector(".lp-drawn-diff")).not.toHaveAttribute("data-written");
+  });
+
+  const shadowed = (lines: number) => {
+    const root = document.createElement("div");
+    const shadow = root.appendChild(document.createElement("div")).attachShadow({ mode: "open" });
+    const animations: { delay: number; finish: ReturnType<typeof vi.fn> }[] = [];
+    for (let line = 0; line < lines; line++) {
+      const element = shadow.appendChild(document.createElement("div"));
+      element.setAttribute("data-line", String(line + 1));
+      element.animate = ((_frames: Keyframe[], options: KeyframeAnimationOptions) => {
+        const animation = { delay: Number(options.delay), finish: vi.fn() };
+        animations.push(animation);
+        return animation as unknown as Animation;
+      }) as Element["animate"];
+    }
+    return { root, animations };
+  };
+  const query = (matches: boolean) => {
+    let listener: ((event: { matches: boolean }) => void) | undefined;
+    return {
+      matches,
+      addEventListener: (_: string, next: (event: { matches: boolean }) => void) => {
+        listener = next;
+      },
+      removeEventListener: () => {
+        listener = undefined;
+      },
+      change: (next: boolean) => listener?.({ matches: next }),
+    } as unknown as MediaQueryList & { change: (next: boolean) => void };
+  };
+
+  it("writes the lines top to bottom, each a step behind the last", () => {
+    const { root, animations } = shadowed(3);
+    expect(writeLines(root, query(false))).not.toBeNull();
+    expect(animations.map(({ delay }) => delay)).toEqual([0, 45, 90]);
+  });
+
+  it("does nothing, and says so, while there are no lines to write", () => {
+    const { root } = shadowed(0);
+    expect(writeLines(root, query(false))).toBeNull();
+  });
+
+  it("finishes every line at once when reduced motion is turned on mid-write", () => {
+    const { root, animations } = shadowed(2);
+    const motion = query(false);
+    writeLines(root, motion);
+    motion.change(true);
+    for (const animation of animations) expect(animation.finish).toHaveBeenCalled();
+  });
+
+  it("moves nothing for somebody who asked for no motion", () => {
+    const { root, animations } = shadowed(2);
+    expect(writeLines(root, query(true))).not.toBeNull();
+    expect(animations).toHaveLength(0);
   });
 });

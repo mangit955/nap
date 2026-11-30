@@ -144,7 +144,8 @@ export function DemoWorkspace({
   sessions?: readonly SessionSummary[] | undefined;
   activeProjectId?: string | undefined;
   title: string;
-  job: JobSummary;
+  /** Null before the first message has been sent: the bar shows no phase. */
+  job: JobSummary | null;
   items: readonly TranscriptItem[];
   right: ReactNode;
 }) {
@@ -272,22 +273,86 @@ export function isDrawn(root: Element): boolean {
   );
 }
 
+/** The lines of a drawn diff. The product's diff draws inside an open shadow root. */
+export function diffLines(root: Element): Element[] {
+  return [root, ...root.querySelectorAll("*")].flatMap((element) =>
+    element.shadowRoot ? [...element.shadowRoot.querySelectorAll("[data-line]")] : [],
+  );
+}
+
+const LINE_MS = 380;
+const LINE_STAGGER_MS = 45;
+
+/**
+ * Brings a drawn diff's lines in from the top, one after another, each held unseen by its own
+ * animation until its turn (`fill: "backwards"`). Returns `null`, having done nothing, when there
+ * are no lines yet to write; under reduced motion the lines are simply there. Turning reduced
+ * motion on mid-write puts every line where it would have ended. The returned function stops
+ * listening for that.
+ */
+export function writeLines(
+  root: Element,
+  motion: Pick<MediaQueryList, "matches" | "addEventListener" | "removeEventListener">,
+): (() => void) | null {
+  if (motion.matches) return () => {};
+  const lines = diffLines(root);
+  if (lines.length === 0) return null;
+  const running = lines.flatMap((line, index) => {
+    const animation = line.animate?.(
+      [
+        { opacity: 0, transform: "translateX(-6px)" },
+        { opacity: 1, transform: "none" },
+      ],
+      {
+        duration: LINE_MS,
+        delay: index * LINE_STAGGER_MS,
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        fill: "backwards",
+      },
+    );
+    return animation ? [animation] : [];
+  });
+  const still = (event: { matches: boolean }) => {
+    if (event.matches) for (const animation of running) animation.finish();
+  };
+  motion.addEventListener("change", still);
+  return () => motion.removeEventListener("change", still);
+}
+
 /**
  * A diff that stays invisible until it has drawn, then fades in.
  *
  * The product draws a diff on the client only, after its highlighter loads, and says "Loading
  * diff…" until then: honest in the app, but on the landing page it is the first thing the hero
  * shows and then a hard cut (`isDrawn`). `onDrawn` lets the hero start its clock from here.
+ *
+ * **`writing`** plays the diff being written. `false` holds it unseen, waiting; `true` brings its
+ * lines in from the top, one after another, once. Left out, the diff simply appears. Each line
+ * is held unseen by its own animation until its turn (`fill: "backwards"`), so nothing shows
+ * whole and then vanishes, and under reduced motion the lines are simply there.
  */
 export function DrawnDiff({
   file,
   onDrawn,
+  writing,
 }: {
   file: GitComparison["files"][number];
   onDrawn?: (() => void) | undefined;
+  writing?: boolean | undefined;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [drawn, setDrawn] = useState(false);
+  const written = useRef(false);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (element === null || !drawn || writing !== true || written.current) return;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const stop = writeLines(element, motion);
+    // Spent only once it found lines to write. The effect runs again only when `drawn` or
+    // `writing` changes, so a diff whose shadow root is still empty here simply appears.
+    if (stop !== null) written.current = true;
+    return stop ?? undefined;
+  }, [drawn, writing]);
   useLayoutEffect(() => {
     const element = ref.current;
     if (element === null) return;
@@ -305,7 +370,12 @@ export function DrawnDiff({
     if (drawn) onDrawn?.();
   }, [drawn, onDrawn]);
   return (
-    <div ref={ref} className="lp-drawn-diff" data-drawn={drawn}>
+    <div
+      ref={ref}
+      className="lp-drawn-diff"
+      data-drawn={drawn}
+      data-written={writing === undefined ? undefined : writing && drawn}
+    >
       <DiffFile file={file} split={false} />
     </div>
   );

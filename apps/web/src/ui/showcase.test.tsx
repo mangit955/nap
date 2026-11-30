@@ -2,6 +2,7 @@ import type { ProjectGitHub, PullRequestInspection } from "@nap/shared/github-pr
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ChatInput } from "../chat/chat-input.tsx";
 import { ChatTranscript } from "../chat/chat-transcript.tsx";
 import type { ModelOption } from "../chat/model-options.ts";
 import { ModelPicker } from "../chat/model-picker.tsx";
@@ -9,6 +10,7 @@ import type { TranscriptItem } from "../chat/transcript.ts";
 import { SourceMark } from "../dashboard/session-row.tsx";
 import { Sidebar } from "../dashboard/sidebar.tsx";
 import { PullRequestsPanel } from "../github/pull-requests-panel.tsx";
+import { WorkspaceHeader } from "../workspace/workspace-header.tsx";
 import { SHOWCASE, ShowcaseContext } from "./showcase.ts";
 
 /**
@@ -218,5 +220,52 @@ describe("the showcase", () => {
       "true",
     );
     expect(screen.getByText("Looks good.")).toBeVisible();
+  });
+
+  it("lights the bar's phase only for an open job, and only in a picture", () => {
+    const header = (open: boolean) => (
+      <WorkspaceHeader
+        projectName="Ledger"
+        job={{ phase: "working", phaseLabel: "Working", open }}
+        panelOpen
+        onTogglePanel={() => {}}
+      />
+    );
+    const label = () => screen.getByText("Working");
+    const { unmount } = render(header(true));
+    expect(label()).not.toHaveClass("live-tool-shine");
+    unmount();
+    const view = render(inShowcase(header(true)));
+    expect(label()).toHaveClass("live-tool-shine");
+    // Paused until something has seen it on screen (`chat/visible-animation.ts`).
+    expect(label().style.getPropertyValue("--visible-animation-state")).toBe("paused");
+    view.rerender(inShowcase(header(false)));
+    expect(label()).not.toHaveClass("live-tool-shine");
+  });
+
+  it("shows the words a picture types into the composer, and leaves a real one its own", () => {
+    const input = (
+      <ChatInput
+        running={false}
+        error={undefined}
+        onSubmit={() => {}}
+        onCancel={() => {}}
+        models={[]}
+        model="opus"
+        onModelChange={() => {}}
+        effort="high"
+        defaultEffort="high"
+        onEffortChange={() => {}}
+      />
+    );
+    const { unmount } = render(input);
+    expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("");
+    unmount();
+    render(
+      <ShowcaseContext value={{ ...SHOWCASE, composerText: "Build a ledger" }}>
+        {input}
+      </ShowcaseContext>,
+    );
+    expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("Build a ledger");
   });
 });
