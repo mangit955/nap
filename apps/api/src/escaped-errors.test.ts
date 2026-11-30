@@ -77,9 +77,9 @@ function run(command: string, args: string[], logLevel: string): Run {
  * default stream (what shipped before) the record is lost, and without its leading newline it is
  * glued to the cut-off line: on Linux under Bun 1.3.13, five runs of five and three of three. A
  * narrower break, the fatal stream alone turned asynchronous, is caught on macOS but only in some
- * Linux runs: a stream opened at the crash has no backlog to queue behind, so its write usually
- * lands anyway. Only `bash` can hold a pipe back like this, so the fixture's stderr goes through
- * a file and its exit status comes back on stderr.
+ * Linux runs: pino still flushes the record, and only sometimes does the queued newline land after
+ * it. `bash` holds the pipe back here, so the fixture's stderr goes through a file and its exit
+ * status comes back on stderr.
  */
 const BACKED_UP_PIPE = `
 err=$(mktemp)

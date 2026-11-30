@@ -42,21 +42,25 @@ export type FatalLog = (fields: object, message: string) => void;
 
 /**
  * How long that line may wait on a full stdout. Past it the line is dropped and the process exits
- * anyway: a crashed process left hanging on a log reader is worse than a missing line.
+ * anyway: a crashed process left hanging on a log reader is worse than a missing line. It holds
+ * only while stdout is non-blocking, which Bun makes it on the first `process.stdout` write; a
+ * process that dies before logging anything blocks in `writeSync` instead.
  */
 const FATAL_WRITE_BUDGET_MS = 5_000;
 
 /**
  * A logger for the one line a process writes on its way out, redacted like every other.
  *
- * Not `createLogger`'s stream. pino's default destination is asynchronous — a sonic-boom left at
- * its async default, or `process.stdout` itself — so it queues a write it cannot finish yet, and a
- * process that exits straight after loses the line whenever the pipe to the log collector is
- * backed up. This one writes with `fs.writeSync`, retrying a full pipe until the budget runs out.
+ * Not `createLogger`'s stream. Under Bun, pino's default destination is `process.stdout`, which
+ * queues a write it cannot finish yet, so a process that exits straight after loses the line
+ * whenever the pipe to the log collector is backed up. This one writes with `fs.writeSync`,
+ * retrying a full pipe until the budget runs out.
  *
  * It starts with a newline: the other stream may have stopped part way through a line, and a
  * collector reading one JSON object per line would otherwise get this record glued to its tail.
- * An empty line is what that costs when nothing was cut off.
+ * An empty line is what that costs when nothing was cut off. The newline is why the stream must be
+ * `sync`: pino flushes an asynchronous sonic-boom after a `fatal` record, but the newline is a
+ * separate write, and left queued it lands after the record instead of before it.
  *
  * At `fatal` rather than `error`, because `LOG_LEVEL=fatal` is a setting operators may use and
  * the reason a process died is the line it must still show. `silent` still means nothing at all.
