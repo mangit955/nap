@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { GitHubConnections } from "./connections.tsx";
+import { loadRepositoryList, rememberedRepositoryList } from "./repository-list.ts";
 
 const installation = {
   installationId: 42,
@@ -104,6 +105,12 @@ describe("GitHub connections", () => {
   });
 
   it("reports a failed disconnect and returns focus to the disclosure after retry", async () => {
+    // The repository picker remembers its last list; a disconnect must not leave one to open on.
+    await loadRepositoryList(
+      async () => Response.json({ configured: true, installations: [] }),
+      "owner",
+      "",
+    );
     let status = "active";
     let allowDisconnect = false;
     const fetchJson = vi.fn(async (_url: string, init?: RequestInit) => {
@@ -127,6 +134,7 @@ describe("GitHub connections", () => {
     disconnect.focus();
     fireEvent.click(disconnect);
     await screen.findByText("Disconnected");
+    expect(rememberedRepositoryList("owner", "")).toBeUndefined();
     expect(summary).toHaveFocus();
     expect(screen.queryByRole("button", { name: "Disconnect" })).toBeNull();
     expect(screen.getByRole("button", { name: "Reconnect" })).toBeVisible();

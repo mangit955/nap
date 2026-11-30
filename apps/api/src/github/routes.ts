@@ -115,22 +115,27 @@ export function registerGitHubRoutes(
     const installations = await deps.store.listInstallations(c.get("userId"));
     const app = deps.app;
     if (app !== null) {
-      for (const installation of installations
-        .filter((entry) => entry.status !== "disconnected")
-        .slice(0, 20)) {
-        const current = await app.installation(installation.installationId);
-        if (
-          current.ok &&
-          current.value.id === installation.installationId &&
-          current.value.app_id === app.config.appId
-        )
-          await deps.store.setInstallationStatus(
-            installation.installationId,
-            current.value.suspended_at === null ? "active" : "suspended",
-          );
-        else if (!current.ok && current.status === 404)
-          await deps.store.setInstallationStatus(installation.installationId, "removed");
-      }
+      // Side by side rather than in turn: the repository picker waits on this before it can ask
+      // for any repositories, and each check is its own GitHub round trip.
+      await Promise.all(
+        installations
+          .filter((entry) => entry.status !== "disconnected")
+          .slice(0, 20)
+          .map(async (installation) => {
+            const current = await app.installation(installation.installationId);
+            if (
+              current.ok &&
+              current.value.id === installation.installationId &&
+              current.value.app_id === app.config.appId
+            )
+              await deps.store.setInstallationStatus(
+                installation.installationId,
+                current.value.suspended_at === null ? "active" : "suspended",
+              );
+            else if (!current.ok && current.status === 404)
+              await deps.store.setInstallationStatus(installation.installationId, "removed");
+          }),
+      );
     }
     return c.json({
       configured: deps.app !== null,
@@ -170,7 +175,7 @@ export function registerGitHubRoutes(
     if (update.success && c.req.query("state") === undefined) {
       const installationId = update.data.installation_id;
       if ((await deps.store.installation(c.get("userId"), installationId)) !== null)
-        deps.app.invalidate(installationId);
+        deps.integration.invalidate(installationId);
       return c.redirect(`${deps.webOrigin}/settings/connections/github`);
     }
     const input = z
@@ -214,7 +219,7 @@ export function registerGitHubRoutes(
       accountType: installation.account.type,
       status: "active",
     });
-    if (bound) deps.app.invalidate(installation.id);
+    if (bound) deps.integration.invalidate(installation.id);
     return c.redirect(returnUrl(pending.draftId, bound ? "connected" : "error"));
   });
   router.delete("/github/installations/:installationId", async (c) => {
@@ -222,7 +227,7 @@ export function registerGitHubRoutes(
     if (!parsed.success) return c.json({ error: "Invalid connection." }, 400);
     const disconnected = await deps.store.disconnect(c.get("userId"), parsed.data);
     if (!disconnected) return c.json({ error: "No such connection." }, 404);
-    deps.app?.invalidate(parsed.data);
+    deps.integration.invalidate(parsed.data);
     return c.json({ disconnected: true });
   });
   router.get("/github/installations/:installationId/repositories", async (c) => {

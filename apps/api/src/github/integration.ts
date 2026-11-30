@@ -51,10 +51,44 @@ export type GitHubIntegrationDeps = {
   snapshots: SnapshotStore;
   events: EventStore;
   bus: EventBus;
+  /** The clock the repository listing's memory runs on; tests replace it. */
+  now?: () => number;
 };
 
+/**
+ * How long one user's writable repositories on one installation are remembered. The listing costs
+ * one GitHub call per repository, and the picker asks for it every time it opens. A listing only
+ * offers repositories: importing one, and every later push, checks access again (`authorize`), so
+ * a revocation shows in the list at most this late and is enforced at once everywhere else.
+ */
+export const REPOSITORY_LIST_TTL_MS = 120_000;
+/** Bounds how many listings a process serving many users keeps; the oldest goes first. */
+const REPOSITORY_LIST_LIMIT = 1_000;
+
 export class GitHubIntegration implements RepositoryWorkspace {
+  readonly #listings = new Map<string, { expiresAt: number; value: GitHubRepository[] }>();
+  /** Bumped by `invalidate`, so a listing that was in flight across it is not remembered. */
+  readonly #generations = new Map<number, number>();
+
   constructor(readonly deps: GitHubIntegrationDeps) {}
+
+  #now() {
+    return this.deps.now?.() ?? Date.now();
+  }
+
+  /**
+   * Forgets what this process remembers about an installation — its tokens and its users'
+   * repository listings — after its access changed. The routes call it for a new selection, a
+   * rebind and a disconnect, in the API process that serves listings. Webhooks are processed by
+   * the reaper, so a change made on github.com alone reaches the API's listings only when they
+   * expire, within `REPOSITORY_LIST_TTL_MS`; so does any other API instance.
+   */
+  invalidate(installationId: number): void {
+    this.deps.app?.invalidate(installationId);
+    this.#generations.set(installationId, (this.#generations.get(installationId) ?? 0) + 1);
+    for (const key of this.#listings.keys())
+      if (key.startsWith(`${installationId}:`)) this.#listings.delete(key);
+  }
 
   async installation(userId: string, id: number): Promise<GitHubResult<GitHubInstallation>> {
     const local = await this.deps.store.installation(userId, id);
@@ -141,16 +175,45 @@ export class GitHubIntegration implements RepositoryWorkspace {
     userId: string,
     installationId: number,
   ): Promise<GitHubResult<GitHubRepository[]>> {
+    // Checked on every call, remembered or not: a disconnected or suspended installation, or
+    // another user's, never sees a listing from before.
     const installation = await this.installation(userId, installationId);
     if (!installation.ok || this.deps.app === null)
       return installation.ok ? denied() : installation;
-    const all = await this.deps.app.repositories(installationId);
-    if (!all.ok) return all;
-    const permissions = await this.deps.app.permissions(
+    // The GitHub account is part of the key: a rebind to another account must not inherit the
+    // first account's listing.
+    const key = `${installationId}:${userId}:${installation.value.githubUserId}`;
+    const remembered = this.#listings.get(key);
+    if (remembered !== undefined && remembered.expiresAt > this.#now())
+      return { ok: true, value: remembered.value };
+    this.#listings.delete(key);
+    const generation = this.#generations.get(installationId);
+    const listed = await this.#writableRepositories(
+      this.deps.app,
       installationId,
-      all.value,
-      installation.value.githubLogin,
+      installation.value,
     );
+    if (listed.ok && this.#generations.get(installationId) === generation) {
+      this.#listings.set(key, {
+        expiresAt: this.#now() + REPOSITORY_LIST_TTL_MS,
+        value: listed.value,
+      });
+      for (const oldest of this.#listings.keys()) {
+        if (this.#listings.size <= REPOSITORY_LIST_LIMIT) break;
+        this.#listings.delete(oldest);
+      }
+    }
+    return listed;
+  }
+
+  async #writableRepositories(
+    app: GitHubApp,
+    installationId: number,
+    installation: GitHubInstallation,
+  ): Promise<GitHubResult<GitHubRepository[]>> {
+    const all = await app.repositories(installationId);
+    if (!all.ok) return all;
+    const permissions = await app.permissions(installationId, all.value, installation.githubLogin);
     if (!permissions.ok) return permissions;
     return {
       ok: true,
@@ -159,7 +222,7 @@ export class GitHubIntegration implements RepositoryWorkspace {
         return (
           permission !== null &&
           permission !== undefined &&
-          permission.user.id === installation.value.githubUserId &&
+          permission.user.id === installation.githubUserId &&
           ["admin", "write", "maintain"].includes(permission.permission)
         );
       }),

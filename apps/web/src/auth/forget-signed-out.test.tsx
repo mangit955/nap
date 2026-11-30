@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { accountKey } from "../account/account-cache.ts";
+import { loadRepositoryList, rememberedRepositoryList } from "../github/repository-list.ts";
 import { forgetAllLogs, recallLog, rememberLog } from "../hooks/remembered-logs.ts";
 import type { ComposerDraftStore } from "../projects/composer-draft.ts";
 import { knownProject, rememberProjects } from "../projects/known-projects.ts";
@@ -53,9 +54,16 @@ describe("forgetting the person who signed out", () => {
       },
     ]);
 
+    await loadRepositoryList(
+      async () => Response.json({ configured: true, installations: [] }),
+      "owner",
+      "",
+    );
+
     await forgetSignedOut("owner", drafts().store);
 
     expect(accountKey.snapshot()).toEqual({ value: undefined, loaded: false });
+    expect(rememberedRepositoryList("owner", "")).toBeUndefined();
     expect(knownProject("3e0fbc41-6f5d-4a8e-ab9c-4d5e6f708192")).toBeUndefined();
   });
 

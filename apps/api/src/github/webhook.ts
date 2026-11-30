@@ -174,7 +174,7 @@ export class GitHubEventProcessor {
   async #refreshInstallation(installationId: number): Promise<string | undefined> {
     const { store, app } = this.integration.deps;
     if (app === null) return undefined;
-    app.invalidate(installationId);
+    this.integration.invalidate(installationId);
     const remote = await app.installation(installationId);
     if (remote.ok) {
       await store.setInstallationStatus(

@@ -11,7 +11,8 @@ import { type ModelOption, sendableModel } from "../chat/model-options.ts";
 import { handOffStartedPrompt } from "../chat/started-prompt.ts";
 import { useMediaAttachments } from "../chat/use-media-attachments.ts";
 import type { FetchJson } from "../files/use-project-files.ts";
-import { type RepositoryChoice, RepositoryPicker } from "../github/repository-picker.tsx";
+import { type RepositoryChoice, warmRepositoryList } from "../github/repository-list.ts";
+import { RepositoryPicker } from "../github/repository-picker.tsx";
 import { GITHUB_API_URL } from "../github/request.ts";
 import {
   type ComposerDraft,
@@ -37,6 +38,7 @@ export function NewSessionComposer({
   defaultEffort,
   onAddKey,
   fetchJson = credentialedFetch,
+  githubFetchJson = credentialedFetch,
   onSourceChange,
   settingsRequest = 0,
 }: {
@@ -48,6 +50,8 @@ export function NewSessionComposer({
   defaultEffort?: Effort | undefined;
   onAddKey: () => void;
   fetchJson?: FetchJson;
+  /** Lists the repositories the picker offers; apart from `fetchJson`, which starts sessions. */
+  githubFetchJson?: FetchJson;
   /** The repository the draft will start from, for the thread details card beside it. */
   onSourceChange?: ((source: DraftSource | null) => void) | undefined;
   /** Bumped to open the source settings, where the card hands anything it would edit. */
@@ -67,6 +71,11 @@ export function NewSessionComposer({
   const composer = useRef<HTMLFieldSetElement>(null);
   const store = useRef(new ComposerDraftStore());
   const pointer = `nap.composer.${ownerId}`;
+  // Fetched before anyone asks, so the repository picker opens on a list rather than a wait: the
+  // listing checks write access on every repository, which takes seconds. See `repository-list.ts`.
+  useEffect(() => {
+    warmRepositoryList(githubFetchJson, ownerId, GITHUB_API_URL);
+  }, [githubFetchJson, ownerId]);
   const writes = useRef(new Map<string, { blank: boolean; tail: Promise<void> | undefined }>());
   const persistenceFor = useCallback((value: Pick<ComposerDraft, "ownerId" | "id">) => {
     const key = `${value.ownerId}.${value.id}`;
@@ -544,7 +553,8 @@ export function NewSessionComposer({
       picker={
         picker && (
           <RepositoryPicker
-            fetchJson={fetchJson}
+            ownerId={ownerId}
+            fetchJson={githubFetchJson}
             selected={source ?? undefined}
             onSelect={select}
             onClose={closePicker}

@@ -1,27 +1,17 @@
 "use client";
 
-import { SIGN_IN_REQUIRED } from "@nap/shared/api-error";
-import {
-  GitHubConnectionsSchema,
-  GitHubRepositoriesSchema,
-  type GitHubRepository,
-} from "@nap/shared/github-protocol";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { credentialedFetch } from "../api/credentialed-fetch.ts";
 import type { FetchJson } from "../files/use-project-files.ts";
 import { BUTTON, PRIMARY_BUTTON } from "../settings/settings-ui.tsx";
 import { ArrowLeftIcon } from "../ui/icons.tsx";
-import { GITHUB_API_URL, githubRequest } from "./request.ts";
+import { type RepositoryChoice, useRepositoryList } from "./repository-list.ts";
+import { GITHUB_API_URL } from "./request.ts";
 
-export type RepositoryChoice = { installationId: number; repository: GitHubRepository };
-type ListState =
-  | { kind: "loading" }
-  /** A guest session, which the server refuses outright: nothing here can be retried. */
-  | { kind: "guest" }
-  | { kind: "disconnected" }
-  | { kind: "loaded"; choices: RepositoryChoice[]; errors: string[] };
+const choiceKey = (choice: RepositoryChoice) => `${choice.installationId}/${choice.repository.id}`;
 
 export function RepositoryPicker({
+  ownerId,
   onSelect,
   onClose,
   onConnect,
@@ -29,6 +19,8 @@ export function RepositoryPicker({
   fetchJson = credentialedFetch,
   baseUrl = GITHUB_API_URL,
 }: {
+  /** Whose list this is: the last one fetched for them shows at once while a fresh one loads. */
+  ownerId: string;
   onSelect: (choice: RepositoryChoice) => void;
   onClose: () => void;
   onConnect: () => void;
@@ -36,58 +28,17 @@ export function RepositoryPicker({
   fetchJson?: FetchJson;
   baseUrl?: string;
 }) {
-  const [state, setState] = useState<ListState>({ kind: "loading" });
+  const { list, retry } = useRepositoryList(fetchJson, ownerId, baseUrl);
+  const state = list ?? { kind: "loading" as const };
   const [query, setQuery] = useState("");
-  const [highlight, setHighlight] = useState(0);
-  const [attempt, setAttempt] = useState(0);
+  // The highlighted repository by identity, not position: a background refresh can insert rows
+  // above it, and Enter must still pick the row the person sees highlighted. Undefined only until
+  // the first row is pinned below; a highlighted repository the refresh removed leaves nothing
+  // for Enter to pick.
+  const [highlight, setHighlight] = useState<string>();
   const root = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
-  const load = useCallback(async (): Promise<ListState> => {
-    const connection = await githubRequest(
-      fetchJson,
-      `${baseUrl}/github/connections`,
-      GitHubConnectionsSchema,
-    );
-    if (!connection.ok)
-      return connection.code === SIGN_IN_REQUIRED
-        ? { kind: "guest" }
-        : { kind: "loaded", choices: [], errors: [connection.error] };
-    const installations = connection.value.installations.filter((item) => item.status === "active");
-    if (!installations.length) return { kind: "disconnected" };
-    const choices: RepositoryChoice[] = [];
-    const errors: string[] = [];
-    // The installation endpoint traverses GitHub pagination and checks the connected user's
-    // write permission. Read every installation, including ones without any imported projects.
-    for (const installation of installations) {
-      const result = await githubRequest(
-        fetchJson,
-        `${baseUrl}/github/installations/${installation.installationId}/repositories`,
-        GitHubRepositoriesSchema,
-      );
-      if (result.ok)
-        choices.push(
-          ...result.value.repositories.map((repository) => ({
-            installationId: installation.installationId,
-            repository,
-          })),
-        );
-      else errors.push(`${installation.accountLogin}: ${result.error}`);
-    }
-    choices.sort((a, b) => a.repository.fullName.localeCompare(b.repository.fullName));
-    return { kind: "loaded", choices, errors };
-  }, [fetchJson, baseUrl]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: attempt explicitly retries the same load.
-  useEffect(() => {
-    let cancelled = false;
-    setState({ kind: "loading" });
-    void load().then((next) => {
-      if (!cancelled) setState(next);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [load, attempt]);
   useEffect(() => {
     input.current?.focus();
   }, []);
@@ -104,7 +55,18 @@ export function RepositoryPicker({
           item.repository.fullName.toLowerCase().includes(query.trim().toLowerCase()),
         )
       : [];
-  const current = choices.length ? Math.min(highlight, choices.length - 1) : -1;
+  const first = choices[0] === undefined ? undefined : choiceKey(choices[0]);
+  // The row highlighted by default is pinned once shown, so a refresh that inserts a row above it
+  // does not move it.
+  useEffect(() => {
+    if (highlight === undefined && first !== undefined) setHighlight(first);
+  }, [highlight, first]);
+  const current =
+    highlight === undefined
+      ? choices.length
+        ? 0
+        : -1
+      : choices.findIndex((choice) => choiceKey(choice) === highlight);
   return (
     // biome-ignore lint/a11y/useSemanticElements: a popover, not a form section; a fieldset brings its own border and form semantics
     <div
@@ -142,7 +104,7 @@ export function RepositoryPicker({
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
-            setHighlight(0);
+            setHighlight(undefined);
           }}
           onKeyDown={(event) => {
             // Tab leaves the list rather than moving through it — except forward for a guest, whose
@@ -150,10 +112,14 @@ export function RepositoryPicker({
             if (event.key === "Tab" && (state.kind !== "guest" || event.shiftKey)) onClose();
             if (event.key === "ArrowDown" || event.key === "ArrowUp") {
               event.preventDefault();
+              // With no row highlighted (a refresh removed it), Down goes to the first, Up to the last.
+              const from =
+                current < 0 ? (event.key === "ArrowDown" ? -1 : choices.length) : current;
               const next = choices.length
-                ? (current + (event.key === "ArrowDown" ? 1 : -1) + choices.length) % choices.length
+                ? (from + (event.key === "ArrowDown" ? 1 : -1) + choices.length) % choices.length
                 : 0;
-              setHighlight(next);
+              const choice = choices[next];
+              if (choice) setHighlight(choiceKey(choice));
               document.getElementById(`${listId}-${next}`)?.scrollIntoView?.({ block: "nearest" });
             }
             if (event.key === "Enter") {
@@ -175,7 +141,7 @@ export function RepositoryPicker({
         >
           {choices.map((choice, index) => (
             <button
-              key={`${choice.installationId}-${choice.repository.id}`}
+              key={choiceKey(choice)}
               id={`${listId}-${index}`}
               type="button"
               role="option"
@@ -187,7 +153,7 @@ export function RepositoryPicker({
               }
               title={`${choice.repository.fullName}${choice.repository.private ? " · Private" : ""}`}
               data-highlighted={current === index}
-              onMouseEnter={() => setHighlight(index)}
+              onMouseEnter={() => setHighlight(choiceKey(choice))}
               onClick={() => onSelect(choice)}
               className="repository-option"
             >
@@ -253,11 +219,7 @@ export function RepositoryPicker({
                 Manage access in Settings → Connections
               </button>
               {state.errors.length > 0 && (
-                <button
-                  type="button"
-                  className="repository-retry"
-                  onClick={() => setAttempt(attempt + 1)}
-                >
+                <button type="button" className="repository-retry" onClick={retry}>
                   Retry
                 </button>
               )}
