@@ -17,6 +17,14 @@ import { Toaster } from "../ui/toast.tsx";
 import { Tooltip, TooltipProvider } from "../ui/tooltip.tsx";
 import { useDocumentScrollLock } from "../ui/use-document-scroll-lock.ts";
 
+const NARROWEST = 208;
+const WIDEST = 420;
+
+/** The widest the sidebar may be drawn in a window this wide, leaving 400px for the rest. */
+function widestFor(windowWidth: number): number {
+  return Math.max(NARROWEST, Math.min(WIDEST, windowWidth - 400));
+}
+
 export function Dashboard({
   sidebar,
   hero,
@@ -43,12 +51,14 @@ export function Dashboard({
   useDocumentScrollLock();
   const [collapsed, setCollapsed] = useState(false);
   const [sidebarMotion, setSidebarMotion] = useState(false);
-  const [width, setWidth] = useState(256);
+  // The width the reader chose, kept apart from the width drawn: a window too narrow for it
+  // draws less, and widening again gives the choice back.
+  const [chosen, setChosen] = useState(256);
+  const [widest, setWidest] = useState(420);
+  const width = Math.min(chosen, widest);
   const resize = useCallback((next: number) => {
-    const value = Math.round(
-      Math.max(208, Math.min(Math.max(208, Math.min(420, window.innerWidth - 400)), next)),
-    );
-    setWidth(value);
+    const value = Math.round(Math.max(NARROWEST, Math.min(widestFor(window.innerWidth), next)));
+    setChosen(value);
     try {
       localStorage.setItem("nap.sidebar.width", String(value));
     } catch {
@@ -58,17 +68,19 @@ export function Dashboard({
   useEffect(() => {
     try {
       const saved = Number(localStorage.getItem("nap.sidebar.width"));
-      if (saved > 0 && Number.isFinite(saved)) resize(saved);
+      if (saved > 0 && Number.isFinite(saved))
+        setChosen(Math.round(Math.max(NARROWEST, Math.min(WIDEST, saved))));
       setCollapsed(localStorage.getItem("nap.sidebar.collapsed") === "true");
     } catch {
       /* Storage is optional for layout. */
     }
-  }, [resize]);
+  }, []);
   useEffect(() => {
-    const clamp = () => resize(width);
-    window.addEventListener("resize", clamp);
-    return () => window.removeEventListener("resize", clamp);
-  }, [resize, width]);
+    const measure = () => setWidest(widestFor(window.innerWidth));
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
   const frameStyle: CSSProperties & { "--sidebar-width": string } = {
     "--sidebar-width": `${width}px`,
   };
@@ -293,9 +305,9 @@ export function Dashboard({
                     event.preventDefault();
                     resize(
                       event.key === "Home"
-                        ? 208
+                        ? NARROWEST
                         : event.key === "End"
-                          ? 420
+                          ? WIDEST
                           : width + (event.key === "ArrowLeft" ? -16 : 16),
                     );
                   }
