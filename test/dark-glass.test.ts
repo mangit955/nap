@@ -56,13 +56,12 @@ describe("dark glass", () => {
     expect(roots.some((selectors) => selectors.includes(":root"))).toBe(true);
   });
 
-  it("tints the details card with the sidebar's colour, glass or opaque, so both side panels match", () => {
+  it("paints the conversation with the sidebar's colour, so the canvas and sidebar match", () => {
     const panel = readFileSync(join(webSource, "workspace/right-panel.css"), "utf8");
-    const card = panel.match(/\n\.t3-thread-details-card\s*\{([^}]*)\}/)?.[1] ?? "";
-    expect(card).toMatch(/--glass-tint:\s*color-mix\(in srgb, var\(--color-sidebar\) 72%/);
-    const globals = readFileSync(join(webSource, "app/globals.css"), "utf8");
-    const opaque = globals.match(/\.composer-surface\.t3-thread-details-card\s*\{([^}]*)\}/)?.[1];
-    expect(opaque).toMatch(/background:\s*var\(--color-sidebar\)/);
+    const chat = panel.match(
+      /\.t3-chat-column > \[aria-labelledby="chat-heading"\]\s*\{([^}]*)\}/,
+    )?.[1];
+    expect(chat).toMatch(/background:\s*var\(--color-sidebar\)/);
   });
 
   it("never puts a ringed shadow beside a rim or a border, so a surface has one edge, as in T3 Code", () => {

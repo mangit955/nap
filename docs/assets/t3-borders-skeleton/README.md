@@ -17,5 +17,3 @@ The values come from the stylesheet shipped inside T3 Code's desktop app: `dropd
 `--contrast-foreground` at 10%, the composer outline white at 5% with a 3% highlight, `--border`
 `#ffffff14`, `dialog-glass` that border with `inset 0 1px #ffffff0a`, and the skeleton
 `bg-muted-foreground/15` with a 2.4s `steps(4, end)` pulse to 55%.
-
-- `04-details-card-sidebar-colour.png`: the details card tinted with the sidebar's colour, sampled (1,1,2) beside the sidebar's (0,0,0).

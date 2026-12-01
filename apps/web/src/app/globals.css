@@ -1912,10 +1912,6 @@ details[open] > .nap-float {
   .surface-glass {
     background: var(--color-surface);
   }
-  /* The details card keeps the sidebar's colour when it goes opaque (see right-panel.css). */
-  .composer-surface.t3-thread-details-card {
-    background: var(--color-sidebar);
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .nap-float,
