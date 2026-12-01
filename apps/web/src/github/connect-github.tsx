@@ -11,7 +11,7 @@ export function ConnectGitHub() {
     <main className="flex min-h-dvh items-center justify-center bg-surface px-4 py-16 text-ink">
       <section
         aria-labelledby="connect-github-title"
-        className="nap-pop w-full max-w-md rounded-2xl border border-edge bg-panel shadow-raised"
+        className="nap-pop w-full max-w-md rounded-2xl border border-edge bg-panel shadow-raised-drop"
       >
         <div className="flex items-start gap-4 px-6 pt-6 pb-5">
           <span

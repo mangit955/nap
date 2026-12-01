@@ -97,6 +97,12 @@
   --shadow-hairline: inset 0 0 0 1px #ffffff0f;
   --shadow-card: 0 1px 2px #00000059, 0 0 0 1px #ffffff0a;
   --shadow-raised: 0 12px 32px -8px #000000b8, 0 0 0 1px #ffffff14;
+  /*
+   * The same depth without the ring. A surface that draws its own rim takes these: the ring in the
+   * shadows above sat 1px outside the rim and doubled it into a 2px edge, where T3 Code has one.
+   */
+  --shadow-card-drop: 0 1px 2px #00000059;
+  --shadow-raised-drop: 0 12px 32px -8px #000000b8;
 
   --font-sans:
     ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
@@ -747,50 +753,47 @@ body {
 }
 
 /*
- * A block waiting to be content: a soft fill with a band travelling across it.
+ * A block waiting to be content: T3 Code's skeleton. A quiet fill, the muted ink at 15%, and one
+ * slow pulse for the whole placeholder rather than a band sweeping each block.
  *
- * Separate from the shimmers above, because `live-tool-shine` is `background-clip: text` — it
- * lights up glyphs and paints nothing at all on an empty element, which is exactly what a
- * skeleton is.
+ * The pulse steps instead of gliding (four steps down to 55%, a hold, four steps back): a smooth
+ * fade on a dozen blocks reads as the page flickering, a stepped one as something ticking over.
+ * It is set on the group (`.nap-skeleton-group`), so every block dims together and the blocks
+ * cannot drift out of phase with each other.
  *
  * The fill is barely there on purpose. A placeholder with real contrast reads as content that
- * arrived broken; one this quiet reads as a space something is about to occupy. The band is the
- * only part with any brightness, and it is what says *loading* rather than *empty*.
+ * arrived broken; one this quiet reads as a space something is about to occupy.
+ * Adapted from T3 Code (MIT — see apps/web/THIRD_PARTY_NOTICES.md).
  */
 .nap-skeleton {
   display: block;
-  background-color: color-mix(in oklab, var(--color-ink) 7%, transparent);
-  background-image: linear-gradient(
-    90deg,
-    transparent 20%,
-    color-mix(in oklab, var(--color-ink) 9%, transparent) 50%,
-    transparent 80%
-  );
-  background-size: 200% 100%;
-  background-repeat: no-repeat;
-  animation: nap-skeleton-sweep 1.6s linear infinite;
+  background-color: color-mix(in srgb, var(--color-muted) 15%, transparent);
 }
-
-/*
- * Right to left in source terms, left to right on screen: percentage background positions are
- * resolved against the *difference* between the image and its box, so with the image at twice
- * the width they run backwards. Checked by eye, not by reasoning.
- */
-@keyframes nap-skeleton-sweep {
-  from {
-    background-position: 150% 0;
+.nap-skeleton-group {
+  animation: nap-skeleton-pulse 2.4s infinite;
+}
+@keyframes nap-skeleton-pulse {
+  0%,
+  42% {
+    opacity: 1;
+    animation-timing-function: steps(4, end);
+  }
+  50%,
+  92% {
+    opacity: 0.55;
+    animation-timing-function: steps(4, end);
   }
   to {
-    background-position: -50% 0;
+    opacity: 1;
   }
 }
 
 /*
- * Still a placeholder, just not a moving one. The fill alone still says "something goes here",
+ * Still a placeholder, just not a pulsing one. The fill alone still says "something goes here",
  * which is the whole job; it simply stops saying it over and over.
  */
 @media (prefers-reduced-motion: reduce) {
-  .nap-skeleton {
+  .nap-skeleton-group {
     animation: none;
   }
 }
@@ -1534,14 +1537,30 @@ body {
    */
   --glass-filter: blur(40px) saturate(2) brightness(0.55);
   --glass-tint: color-mix(in srgb, var(--color-panel) 72%, transparent);
-  /* Apple's lit edge: a catch-light along the top over an even hairline. */
-  --glass-rim:
-    inset 0 1px 0 0 color-mix(in srgb, var(--color-ink) 14%, transparent),
-    inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 7%, transparent);
-  /* Solid raised surfaces get the same edge, quieter. */
-  --surface-rim:
-    inset 0 1px 0 0 color-mix(in srgb, var(--color-ink) 5%, transparent),
-    inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 6%, transparent);
+  /*
+   * The edges are T3 Code's, not Apple's: an even hairline, with a faint line along the top only
+   * where T3 Code draws one (the composer and dialogs). Apple's catch-light over a heavy blur read
+   * as a bright second border on every surface. Each rim is drawn inset, so it costs no layout,
+   * and is mixed from white, as T3's are, rather than from our slightly grey ink; the menus' is
+   * mixed from T3's root foreground. Adapted from T3 Code (MIT — see apps/web/THIRD_PARTY_NOTICES.md).
+   */
+  /*
+   * Menus, popovers and toasts: T3's `dropdown-glass` border, its root dark foreground (neutral-100,
+   * which a popup portalled to the body takes) at 10%.
+   */
+  --glass-rim: inset 0 0 0 1px color-mix(in srgb, #f5f5f5 10%, transparent);
+  /* The composer: T3's composer outline, white at 5%, with its 3% highlight along the top. */
+  --composer-rim:
+    inset 0 1px 0 0 color-mix(in srgb, white 3%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, white 5%, transparent);
+  /* A control floating over content: T3's glass button, 60% of the 8% border, so 4.8%. */
+  --float-rim: inset 0 0 0 1px color-mix(in srgb, white 4.8%, transparent);
+  /* Cards: T3's `--border`, white at 8%. */
+  --surface-rim: inset 0 0 0 1px color-mix(in srgb, white 8%, transparent);
+  /* Dialogs: T3's `dialog-glass`, the cards' border with a 4% line along the top. */
+  --dialog-rim:
+    inset 0 1px 0 0 color-mix(in srgb, white 4%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, white 8%, transparent);
 }
 @property --dashboard-sidebar-open {
   syntax: "<number>";
@@ -1650,7 +1669,7 @@ body {
   background: var(--glass-tint);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
-  box-shadow: var(--glass-rim), var(--shadow-card);
+  box-shadow: var(--composer-rim), var(--shadow-card-drop);
   pointer-events: none;
 }
 .workspace-composer {
@@ -1732,16 +1751,16 @@ body {
   }
 }
 /*
- * Menus and popovers. Every glass surface takes the one recipe declared with the palette
- * (`--glass-filter`, `--glass-tint`, `--glass-rim`); what differs between them is only the shadow
- * under the rim, by elevation. The fallbacks below go opaque wherever blur is missing.
+ * Menus and popovers. Every glass surface shares the blur and the fill declared with the palette
+ * (`--glass-filter`, `--glass-tint`); the rim is chosen by kind of surface (`--glass-rim` is the
+ * menus') and the shadow by elevation. The fallbacks below go opaque wherever blur is missing.
  */
 .composer-surface {
   border: 1px solid transparent;
   background: var(--glass-tint);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
-  box-shadow: var(--glass-rim), var(--shadow-raised);
+  box-shadow: var(--glass-rim), var(--shadow-raised-drop);
 }
 /*
  * T3 Code's `surface-glass`, for a control that floats over content rather than opening from
@@ -1753,13 +1772,13 @@ body {
   background: var(--glass-tint);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
-  box-shadow: var(--glass-rim), var(--shadow-card);
+  box-shadow: var(--float-rim), var(--shadow-card-drop);
 }
 /*
  * T3 Code's `dialog-glass` and `dialog-backdrop`: a modal is the page's surface under glass, not
  * an opaque card, so the work behind it stays faintly present; and the room behind is dimmed to
- * 64% and softened by 4px rather than blacked out. The inset line along the top is the light
- * catching the panel's edge.
+ * 64% and softened by 4px rather than blacked out. Its edge is T3's: the cards' hairline with a
+ * faint line along the top.
  * Adapted from T3 Code (MIT — see apps/web/THIRD_PARTY_NOTICES.md).
  *
  * `::backdrop` reads custom properties from its dialog in current browsers; the fallback colour is
@@ -1770,7 +1789,7 @@ body {
   background: var(--glass-tint);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
-  box-shadow: var(--glass-rim), var(--shadow-raised);
+  box-shadow: var(--dialog-rim), var(--shadow-raised-drop);
 }
 .dialog-glass::backdrop {
   -webkit-backdrop-filter: blur(4px);
@@ -1863,7 +1882,7 @@ details[open] > .nap-float {
 }
 /*
  * A solid raised surface — a transcript card, the user's bubble, the thread details card — gets
- * the glass's lit edge, quieter, so on the near-black canvas an edge separates it rather than a
+ * T3 Code's hairline border, so on the near-black canvas an edge separates it rather than a
  * lighter fill.
  */
 .surface-rim,
@@ -1976,7 +1995,7 @@ details[open] > .nap-float {
   background: var(--glass-tint);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
-  box-shadow: var(--glass-rim), var(--shadow-card);
+  box-shadow: var(--composer-rim), var(--shadow-card-drop);
 }
 .workspace-composer[data-resting="true"] .composer-model-controls button {
   height: 24px;
@@ -2426,7 +2445,7 @@ details[open] > .nap-float {
   border: 1px solid var(--color-edge);
   border-radius: 6px;
   background: var(--color-field);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-card-drop);
   color: var(--color-ink-2);
   font-size: 11px;
 }
@@ -2491,14 +2510,14 @@ details[open] > .nap-float {
   aspect-ratio: 4 / 3;
   max-height: 100%;
   border: 1px solid var(--color-edge);
-  box-shadow: var(--shadow-raised);
+  box-shadow: var(--shadow-raised-drop);
   background: var(--color-surface);
   overflow: visible;
 }
 .computer-frame[data-driving] {
   border-color: var(--color-accent);
   box-shadow:
-    var(--shadow-raised),
+    var(--shadow-raised-drop),
     0 0 0 1px var(--color-accent);
 }
 .computer-frame[data-driving] .ai-lights-layer {
@@ -2559,7 +2578,7 @@ details[open] > .nap-float {
   border: 1px solid var(--color-edge);
   border-radius: 14px;
   background: var(--color-panel);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-card-drop);
   text-align: center;
   color: var(--color-muted);
   font-size: 13px;
@@ -2572,7 +2591,7 @@ details[open] > .nap-float {
   border-radius: 14px;
   background: var(--color-panel);
   box-shadow:
-    var(--shadow-card),
+    var(--shadow-card-drop),
     inset 0 1px rgb(255 255 255 / 3%);
 }
 .computer-controls input {
@@ -2653,7 +2672,7 @@ details[open] > .nap-float {
   border: 1px solid var(--color-edge);
   border-radius: 8px;
   background: var(--color-panel);
-  box-shadow: var(--shadow-raised);
+  box-shadow: var(--shadow-raised-drop);
   color: var(--color-ink);
   font-size: 12px;
   pointer-events: none;
@@ -2690,7 +2709,7 @@ details[open] > .nap-float {
     border-color: transparent;
     background: var(--glass-tint);
     backdrop-filter: var(--glass-filter);
-    box-shadow: var(--glass-rim), var(--shadow-card);
+    box-shadow: var(--float-rim), var(--shadow-card-drop);
   }
 }
 @supports not (backdrop-filter: blur(1px)) {
@@ -2744,7 +2763,7 @@ details[open] > .nap-float {
   background: var(--glass-tint);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
-  box-shadow: var(--glass-rim), var(--shadow-card);
+  box-shadow: var(--surface-rim), var(--shadow-card-drop);
   color: var(--color-ink);
   overflow-wrap: anywhere;
 }

@@ -29,6 +29,7 @@ import { AlertIcon, CopyIcon } from "../ui/icons.tsx";
 import { ShowcaseContext } from "../ui/showcase.ts";
 import { type PlanActions, PlanCard, ProposedPlanCard, QuestionCard } from "./agent-cards.tsx";
 import { ChangedFilesCard } from "./changed-files-card.tsx";
+import { CHAT_LANE } from "./chat-lane.ts";
 import { ChatMarkdown, ProjectFiles } from "./chat-markdown.tsx";
 import { CompactionRow } from "./compaction-row.tsx";
 import { OutputBlock } from "./output-block.tsx";
@@ -239,7 +240,7 @@ export function ChatTranscript({
         role="log"
         aria-label="Transcript"
         data-chat-lane=""
-        className="mx-auto flex max-w-[46rem] flex-col px-5 py-6"
+        className={`${CHAT_LANE} flex flex-col py-6`}
       >
         {segments.flatMap(({ id, fold, content }) => {
           if (fold === undefined) return content;

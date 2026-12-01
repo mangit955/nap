@@ -17,6 +17,7 @@ import { useApiKey } from "../account/use-api-key.ts";
 import { NapMark } from "../brand/nap-mark.tsx";
 import type { PlanActions } from "../chat/agent-cards.tsx";
 import { ChatInput } from "../chat/chat-input.tsx";
+import { CHAT_LANE } from "../chat/chat-lane.ts";
 import { ChatTranscript, type RetryHandler } from "../chat/chat-transcript.tsx";
 import { ContextControl } from "../chat/context-control.tsx";
 import {
@@ -272,7 +273,7 @@ export function ChatPane({
             )}
 
             {workingOutside && (
-              <div className="mx-auto max-w-[46rem] px-5 pb-4">
+              <div className={`${CHAT_LANE} pb-4`}>
                 <WorkingRow startedAt={startedAt} />
               </div>
             )}
@@ -394,7 +395,7 @@ function earliest(...readings: (number | string | undefined)[]): string | undefi
  */
 function PendingMessage({ text }: { text: string }) {
   return (
-    <div className="mx-auto flex max-w-[46rem] justify-end px-5 pb-4" data-chat-lane="">
+    <div className={`${CHAT_LANE} flex justify-end pb-4`} data-chat-lane="">
       <div className="chat-user-message whitespace-pre-wrap" data-turn-prompt={PENDING_PROMPT}>
         <span className="sr-only">You: </span>
         {text}
@@ -410,7 +411,7 @@ function PendingMessage({ text }: { text: string }) {
  */
 function PendingSteer({ text }: { text: string }) {
   return (
-    <div className="mx-auto max-w-[46rem] px-5 pb-4">
+    <div className={`${CHAT_LANE} pb-4`}>
       <fieldset
         aria-label="Sent while the agent worked"
         className="m-0 flex min-w-0 flex-col items-end gap-1 border-0 p-0"

@@ -54,8 +54,9 @@
 .t3-panel-body[hidden] {
   display: none;
 }
+/* The conversation sits on the sidebar's black, so the canvas reads as one surface. */
 .t3-chat-column > [aria-labelledby="chat-heading"] {
-  background: #0a0a0a;
+  background: var(--color-sidebar);
 }
 .t3-chat-column > section {
   min-height: 0;
@@ -359,7 +360,7 @@
   border-radius: 18px;
 }
 /*
- * The inline card is a solid raised surface, so it takes the quiet rim rather than the glass's. It
+ * The inline card is a solid raised surface, so it takes the cards' rim rather than the menus'. It
  * also wears `.composer-surface`, whose glass rim and raised shadow come later in the cascade (this
  * file is imported at the top of globals.css), so the parent class is what lets this rule win.
  */
@@ -367,7 +368,7 @@
   box-shadow: var(--surface-rim);
 }
 .t3-thread-details[data-presentation="popover"] .t3-thread-details-card {
-  box-shadow: var(--surface-rim), var(--shadow-raised);
+  box-shadow: var(--surface-rim), var(--shadow-raised-drop);
 }
 /*
  * The conversation keeps its lane clear of an inline card: the lane is centred until its right edge

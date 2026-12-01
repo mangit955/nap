@@ -925,7 +925,7 @@ function BulkBar({
     <div
       role="toolbar"
       aria-label="Selected sessions"
-      className="sticky top-0 z-10 mb-1 flex items-center gap-0.5 rounded-md border border-edge bg-field px-2 py-1 text-xs shadow-card"
+      className="sticky top-0 z-10 mb-1 flex items-center gap-0.5 rounded-md border border-edge bg-field px-2 py-1 text-xs shadow-card-drop"
     >
       <span className="flex-1 text-ink-2" aria-live="polite">
         {count} selected

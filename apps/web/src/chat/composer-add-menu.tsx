@@ -1,5 +1,6 @@
 "use client";
 
+import { FolderGit2, ImagePlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { CONTROL_CLASS } from "./composer-controls.tsx";
 import { MEDIA_ACCEPT } from "./use-media-attachments.ts";
@@ -114,7 +115,8 @@ export function ComposerAddMenu({
             trigger.current?.focus();
           }}
         >
-          <span aria-hidden="true">▧</span> Upload media
+          <ImagePlus aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+          Upload media
         </button>
         <button
           type="button"
@@ -124,7 +126,8 @@ export function ComposerAddMenu({
             onRepositories();
           }}
         >
-          <span aria-hidden="true">@</span> Repositories
+          <FolderGit2 aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+          Repositories
         </button>
       </div>
     </div>

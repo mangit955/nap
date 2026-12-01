@@ -2,7 +2,7 @@
  * The product's surfaces take their colours and their glass from tokens, in one place.
  *
  * The dashboard and the workspace declare their palette and one glass recipe (`--glass-filter`,
- * `--glass-tint`, `--glass-rim`) in token blocks in `globals.css` and `right-panel.css`. Before
+ * `--glass-tint`, with a rim token per kind of surface) in token blocks in `globals.css` and `right-panel.css`. Before
  * that, nine declarations each carried their own copy of `blur(16px) saturate(1.08)` and their own
  * fill, so a change to the glass meant finding all nine, and the recording viewer had already
  * drifted to a hard-coded `#0009` behind it. These checks read the source, since jsdom loads no
@@ -54,6 +54,39 @@ describe("dark glass", () => {
         .map((selector) => selector.trim()),
     );
     expect(roots.some((selectors) => selectors.includes(":root"))).toBe(true);
+  });
+
+  it("paints the conversation with the sidebar's colour, so the canvas and sidebar match", () => {
+    const panel = readFileSync(join(webSource, "workspace/right-panel.css"), "utf8");
+    const chat = panel.match(
+      /\.t3-chat-column > \[aria-labelledby="chat-heading"\]\s*\{([^}]*)\}/,
+    )?.[1];
+    expect(chat).toMatch(/background:\s*var\(--color-sidebar\)/);
+  });
+
+  it("never puts a ringed shadow beside a rim or a border, so a surface has one edge, as in T3 Code", () => {
+    // `--shadow-card` and `--shadow-raised` end in a 1px ring. Beside a rim or a 1px border it sat
+    // just outside that edge and doubled it into a 2px one; such a surface takes the `-drop`
+    // shadows instead. The ring is kept only where it is the element's sole edge.
+    const ringed = /--shadow-(card|raised)\)/;
+    const css = productFiles(webSource, /\.css$/).flatMap((path) =>
+      [...readFileSync(path, "utf8").matchAll(/([^{};/]+)\{([^{}]*)\}/g)]
+        .filter(([, , body = ""]) => {
+          const shadow = body.match(/box-shadow:([^;]+);/)?.[1] ?? "";
+          const edged = /-rim\)/.test(shadow) || /border(-color)?:\s*(1px|var\()/.test(body);
+          return ringed.test(shadow) && edged;
+        })
+        .map(([, selector = ""]) => `${file(path)}: ${selector.trim()}`),
+    );
+    const classes = productFiles(webSource, /\.tsx$/).flatMap((path) =>
+      [...readFileSync(path, "utf8").matchAll(/["'`]([^"'`]*)["'`]/g)]
+        .map((match) => match[1] ?? "")
+        .filter(
+          (value) => /\bborder\b/.test(value) && /\bshadow-(card|raised)(?![\w-])/.test(value),
+        )
+        .map((value) => `${file(path)}: ${value}`),
+    );
+    expect([...css, ...classes]).toEqual([]);
   });
 
   it("names no colour by hex in a component (a .tsx or a CSS module)", () => {

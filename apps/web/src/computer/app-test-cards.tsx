@@ -4,6 +4,7 @@ import { appTestTarget } from "@nap/shared/app-testing";
 import type { StoredEvent } from "@nap/shared/ports/event-store";
 import { MonitorPlay, Play } from "lucide-react";
 import { use, useId } from "react";
+import { CHAT_LANE } from "../chat/chat-lane.ts";
 import type { TurnSubmission } from "../chat/use-turn-submission.ts";
 import { type AppTestState, appTestRepairPrompt } from "./app-test-state.ts";
 import { ComputerNavigation } from "./navigation.tsx";
@@ -46,7 +47,7 @@ export function AppTestCards({
         ? "Testing the app…"
         : null;
   return (
-    <div className="mx-auto max-w-[46rem] px-5 pb-4">
+    <div className={`${CHAT_LANE} pb-4`}>
       {/*
         One line in the changed-files card's style: an offer, not a result. It keeps one shape in
         every state. The sentence says why a test cannot run, and the button stays in place,
