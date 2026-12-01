@@ -56,6 +56,15 @@ describe("dark glass", () => {
     expect(roots.some((selectors) => selectors.includes(":root"))).toBe(true);
   });
 
+  it("tints the details card with the sidebar's colour, glass or opaque, so both side panels match", () => {
+    const panel = readFileSync(join(webSource, "workspace/right-panel.css"), "utf8");
+    const card = panel.match(/\n\.t3-thread-details-card\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(card).toMatch(/--glass-tint:\s*color-mix\(in srgb, var\(--color-sidebar\) 72%/);
+    const globals = readFileSync(join(webSource, "app/globals.css"), "utf8");
+    const opaque = globals.match(/\.composer-surface\.t3-thread-details-card\s*\{([^}]*)\}/)?.[1];
+    expect(opaque).toMatch(/background:\s*var\(--color-sidebar\)/);
+  });
+
   it("never puts a ringed shadow beside a rim or a border, so a surface has one edge, as in T3 Code", () => {
     // `--shadow-card` and `--shadow-raised` end in a 1px ring. Beside a rim or a 1px border it sat
     // just outside that edge and doubled it into a 2px one; such a surface takes the `-drop`

@@ -353,7 +353,12 @@
   background: transparent;
   color: inherit;
 }
+/*
+ * The card is tinted with the sidebar's colour rather than the menus' panel grey, so the two panels
+ * that flank the conversation read as one material; the blur and rim stay the glass recipe's.
+ */
 .t3-thread-details-card {
+  --glass-tint: color-mix(in srgb, var(--color-sidebar) 72%, transparent);
   min-height: 0;
   overflow-y: auto;
   border-radius: 18px;
