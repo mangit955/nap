@@ -12,6 +12,9 @@ final rims: each glass surface has a single T3 hairline and no ring from its sha
 - [`03-skeleton.png`](03-skeleton.png): the transcript's placeholder, held on screen by adding
   1.5 s of network latency through Chrome DevTools. Its box measured x 380–1116, the 736px
   conversation lane; the details card, once drawn, sits at x 1148–1428, so the two cannot overlap.
+- [`04-chat-sidebar-black.png`](04-chat-sidebar-black.png): taken at `22a0e621`. The conversation
+  on the sidebar's black: sampled, the sidebar, the header and the chat area are all `(0,0,0)`,
+  where the chat area was `(10,10,10)`. The details card keeps its own glass, unchanged.
 
 The values come from the stylesheet shipped inside T3 Code's desktop app: `dropdown-glass` border
 `--contrast-foreground` at 10%, the composer outline white at 5% with a 3% highlight, `--border`
