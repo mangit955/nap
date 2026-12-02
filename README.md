@@ -105,6 +105,7 @@ recorded the test, for one to two cents of model spend. The
   **checkpoint**, nap's last known-good state.
 - **Bounded repair.** A failed check opens another turn with the real failure output in its
   context. The repair budget has a hard limit, so a broken project cannot loop forever.
+
 ### Tests the app like a person would
 
 - **A desktop with Chrome.** On a model that can read images, the agent gets a desktop pointed at
@@ -140,7 +141,7 @@ recorded the test, for one to two cents of model spend. The
   procedure. Skills are listed every turn and loaded only when needed.
 - **Images and media.** Attach screenshots or mockups to a prompt.
 
-### Picks the model, keeps the cost honest
+### Picks the model, on your key
 
 - **Model lines, not model IDs.** Choose a family (OpenAI, Anthropic or Meta lines through
   [OpenRouter](https://openrouter.ai)) and an effort level. Each turn runs that line's newest
@@ -168,8 +169,8 @@ recorded the test, for one to two cents of model spend. The
 ### A workspace built for many sessions
 
 - **An inbox for agents.** Pin, snooze, settle, archive, filter and drag sessions between
-  sections. Finished sessions settle themselves after a while, and come back when new work
-  arrives. A session that finishes out of sight raises a notice and keeps an unread dot.
+  sections. Turn on auto-settle and finished sessions settle after a set number of days or when
+  their pull request merges; a settled session comes back when new work arrives. A session that finishes out of sight raises a notice and keeps an unread dot.
 - **⌘K command palette**, a turn minimap down the chat's edge for jumping between turns, and
   model-written session titles.
 
@@ -263,7 +264,7 @@ nap is three processes built from one image, plus a Next.js web app:
 |---|---|---|
 | API | `apps/api/src/index.ts` | HTTP, WebSockets, auth, admission |
 | Worker | `apps/api/src/worker.ts` | Claims queued turns and runs the agent |
-| Reaper | `apps/api/src/reaper.ts` | Exactly one: puts idle projects away, reconciles capacity, closes orphaned turns, settles old sessions |
+| Reaper | `apps/api/src/reaper.ts` | Exactly one: puts idle projects away, reconciles capacity, closes orphaned turns, auto-settles sessions for owners who turned it on |
 | Web | `apps/web` | The Next.js interface |
 
 The public deployment runs the three processes on [Render](https://render.com) and the web app on
