@@ -1,251 +1,361 @@
-# nap
+<div align="center">
 
-**Give a coding agent a task. Step away. Come back to a verified commit, with evidence behind it.**
+<a href="https://nap-tawny.vercel.app">
+  <img src="apps/web/src/app/icon.svg" alt="nap" width="72" height="72">
+</a>
 
-nap is an open-source cloud coding agent. You describe a change in chat, for a new app or for a
-GitHub repository you connect. An agent works on it in its own isolated cloud machine, with files, a
-terminal and a desktop whose browser it can see and click. nap runs the project's own checks before
-it calls the work verified, can test the running app and record what the agent saw, and opens a
-pull request for a connected repository.
+<h1>nap</h1>
 
-Use nap as a hosted app, a local runtime, or a reference implementation for long-running
-coding-agent systems.
+<p><strong>Describe an app. Then go take a nap.</strong></p>
 
-A model saying "done" is a claim. A passing checkpoint is evidence.
+<p>
+  The open-source cloud coding agent that hands back a <em>verified</em> commit,<br>
+  not a claim that it's done.
+</p>
 
-[![CI](https://github.com/mangit955/nap/actions/workflows/ci.yml/badge.svg)](https://github.com/mangit955/nap/actions/workflows/ci.yml)
-[![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/mangit955/badge.svg)](https://hub.xerj.org/contributors/mangit955)
+<p>
+  <a href="https://nap-tawny.vercel.app"><strong>Try it</strong></a> ·
+  <a href="https://nap-tawny.vercel.app/replay/reading-list">Watch a session</a> ·
+  <a href="https://nap-tawny.vercel.app/docs">Docs</a> ·
+  <a href="https://nap-tawny.vercel.app/docs/architecture">Architecture</a> ·
+  <a href="docs/adr">Decisions</a>
+</p>
 
-[Live demo](https://nap-tawny.vercel.app) · [Docs](https://nap-tawny.vercel.app/docs) ·
-[Architecture](https://nap-tawny.vercel.app/docs/architecture)
+<p>
+  <a href="https://github.com/mangit955/nap/actions/workflows/ci.yml"><img src="https://github.com/mangit955/nap/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/TypeScript-strict-3178c6.svg" alt="TypeScript strict">
+  <img src="https://img.shields.io/badge/runtime-Bun-f9f1e1.svg" alt="Bun">
+  <a href="https://hub.xerj.org/contributors/mangit955"><img src="https://hub.xerj.org/contributors/mangit955/badge.svg" alt="XERJ Corpus Hub contributor"></a>
+</p>
+
+<img src="docs/assets/landing-cloud-agent/desktop-hero.png" alt="The nap landing page: the headline 'Describe an app. Then go take a nap.' above the workspace, with a session list on the left, a chat that finished a four-step plan in the middle, and the app it built beside the diff on the right" width="900">
+
+</div>
+
+---
+
+You describe a change in chat, for a brand-new app or for a GitHub repository you connect. An agent
+works on it in **its own cloud machine**, with files, a terminal and a desktop whose browser it can
+see and click. Before it calls the work done, nap **runs the project's own checks**, fixes what
+fails, has **a second model review** the change, can **test the running app and record the video**,
+and opens **a draft pull request**.
+
+Close the tab while it works. The job runs on a server-side queue, not in your browser, and the
+session is waiting when you come back.
+
+> A model saying "done" is a claim. A passing checkpoint is evidence.
+
+## Table of contents
+
+- [See it work](#see-it-work)
+- [Features](#features)
+- [How it works](#how-it-works)
+- [Quickstart](#quickstart)
+- [Run the full app locally](#run-the-full-app-locally)
+- [Self-hosting](#self-hosting)
+- [Evidence, with scope](#evidence-with-scope)
+- [Architecture](#architecture)
+- [Repository map](#repository-map)
+- [What nap does not do yet](#what-nap-does-not-do-yet)
+- [Contributing](#contributing)
+- [License](#license)
+
+## See it work
 
 ![A prompt for a finance dashboard, the agent reading files and running the project's checks, the verdict "Verified successfully with both npm run typecheck and npm run build", and the app it built](docs/demo.gif)
 
-The GIF is a 22-second cut from a real two-minute session. It shows the prompt, sandbox tool calls,
-project checks, verification, and the resulting app. The [full session is on the docs page](https://nap-tawny.vercel.app/docs).
+A 22-second cut of a real two-minute session: the prompt, the agent's tool calls in its sandbox,
+the project's checks, the verdict and the app it built. The
+[full session is on the docs page](https://nap-tawny.vercel.app/docs).
 
-Without an account, you can [watch a recorded session](https://nap-tawny.vercel.app/replay/reading-list)
-play back in nap's own workspace, ending in the app it built; nothing runs while you watch, so it
+**No account needed.** [Watch a recorded session](https://nap-tawny.vercel.app/replay/reading-list)
+play back inside nap's own workspace, ending in the app it built. Nothing runs while you watch, so it
 costs nothing.
 
-**On a real repository.** The live deployment took one task for a public GitHub repository and
-returned [a reviewed draft pull request](https://github.com/mangit955/tab-split/pull/1). It ran
-the project's checks, had a separate review pass check the change, then tested the running app in
-its own browser and recorded the test, for one to two cents of model spend. The
-[write-up](docs/napbench-production-loop.md) has the run, the two bugs it found, and its limits.
+**On a real repository.** Production nap took one task for a public GitHub repository and returned
+[a reviewed draft pull request](https://github.com/mangit955/tab-split/pull/1). It ran the project's
+checks, had a separate model review the change, then tested the running app in its own browser and
+recorded the test, for about a cent of model spend. The
+[write-up](docs/napbench-production-loop.md) covers the run, the two bugs it found and its limits.
 
-## What nap does
+## Features
 
-- **Builds in an isolated workspace.** The agent reads and edits files in an E2B sandbox. A Vite
-  server exposes the project through a live preview while the turn runs.
-- **Keeps work after the browser goes away.** The API admits a turn to a durable Postgres queue. A
-  worker executes it, so closing a tab or deploying the API does not cancel the work.
-- **Streams from a durable event log.** Events are appended before they are published. A reconnect
-  asks for everything after its last sequence number, so it can catch up without duplicates or gaps.
-- **Separates commits from checkpoints.** Every file-changing turn creates a commit. Only a commit
-  that passes the discovered checks becomes a checkpoint, which is nap's last known-good state.
-- **Repairs bounded failures.** A failed check opens another turn with the failure in its context.
-  The repair budget has a hard limit.
-- **Works on your repositories.** Connect a GitHub repository and each job works on its own branch.
-  Before a job whose checks pass becomes a draft pull request, a second model reviews it by running
-  commands, and a problem it proves sends the agent back. What the review of the published commit
-  noted without proving is in the description of the draft it opens. Review feedback you approve
-  on the pull request starts the next job.
-- **Tests the app like a user would.** On a model that can read images, the agent gets a desktop
-  with Chrome on the project's dev server. "Test the app" states each expectation before acting,
-  records a video, and offers a fix when something fails. It never starts the fix on its own.
-- **Puts idle projects away.** nap stores the Git repository and destroys the idle sandbox. Opening
-  the project later shows its last snapshot and costs nothing. It starts again when you send a
-  message or press Resume.
+### Builds in a machine of its own
 
-## How a prompt becomes a verified project
+- **An isolated cloud sandbox per project.** The agent reads, edits, patches and runs commands in an
+  [E2B](https://e2b.dev) sandbox, never on the server. Long-running commands run as background
+  shells it can read, type into and stop.
+- **A live preview while it works.** The project's dev server is exposed in the workspace's right
+  panel beside a file viewer and a diff of every change, so you watch the app take shape.
+- **New apps or existing code.** Start from a blank project or from a GitHub repository; either
+  way the agent installs, runs and serves it in the same machine.
+
+### Verifies instead of trusting
+
+- **Commits and checkpoints are different things.** Every turn that changes files makes a commit.
+  Only a commit that passes the project's discovered checks (typecheck, tests, build) becomes a
+  **checkpoint**, nap's last known-good state.
+- **Bounded repair.** A failed check opens another turn with the real failure output in its
+  context. The repair budget has a hard limit, so a broken project cannot loop forever.
+- **A reviewer that has to prove it.** After the checks pass, a second model reviews the work
+  against what you asked by running commands. A problem it *proves* sends the agent back; what it
+  only suspects is written into the pull request for you to judge.
+
+### Tests the app like a person would
+
+- **A desktop with Chrome.** On a model that can read images, the agent gets a desktop pointed at
+  the project's dev server, and can see and click the real app.
+- **"Test the app."** One click states each expectation before acting, drives the app, and returns
+  pass or fail per expectation with **a video recording** you can scrub through. When something
+  fails, it offers a fix and waits for you to say yes.
+
+<img src="docs/assets/dark-glass/test-cards-after.png" alt="Two test-result cards for a tip calculator, one with three passed expectations and one with a failed expectation and a Fix it button, each beside a video thumbnail of the recorded test" width="760">
+
+### Works on your GitHub repositories
+
+- **Connect a repo, get a pull request.** Install the GitHub App, pick a repository from the
+  composer, and each job works on its own `nap/<job-id>` branch. A job whose checks pass becomes a
+  **draft pull request** with the reviewer's notes in its description.
+- **Review feedback starts the next job.** Feedback you approve on the pull request goes back to
+  the agent as the next task.
+- **Per-repository settings.** Branch, setup and preview commands, and whether to publish a draft
+  pull request.
+
+### Steer it, plan with it, teach it
+
+- **Plan mode.** Ask for a plan instead of a build. The agent may read and search but not write,
+  and ends on a proposed plan. Your next message approves or changes it.
+- **Steering.** Send a message while a turn is running and it joins that turn at its next step,
+  without cancelling the work in flight.
+- **Questions.** When the agent is genuinely blocked, it ends its turn on a multiple-choice question
+  instead of guessing.
+- **Repository skills.** A folder in your project holding a `SKILL.md` teaches the agent a
+  procedure. Skills are listed every turn and loaded only when needed.
+- **Images and media.** Attach screenshots or mockups to a prompt.
+
+### Picks the model, keeps the cost honest
+
+- **Model lines, not model IDs.** Choose a family (OpenAI, Anthropic or Meta lines through
+  [OpenRouter](https://openrouter.ai)) and an effort level. Each turn runs that line's newest
+  version that passes nap's capability checks, so new releases arrive without a deploy.
+- **Bring your own key.** Add your own OpenRouter key in Settings. Self-hosters can also point nap
+  at Anthropic directly or at a local model through [Ollama](https://ollama.com) for $0 runs.
+- **A cheaper sidekick.** A smaller helper model can condense searches and long output so the lead
+  model spends its tokens on decisions.
+- **Usage you can see.** Every session counts the tokens its turns spent, review included.
+
+### Keeps working when you don't
+
+- **Durable jobs.** A turn is admitted to a Postgres queue and executed by a separate worker.
+  Closing the tab, losing Wi-Fi or redeploying the API does not cancel the work.
+- **Gap-free live streaming.** Events are appended to a log before they are published. A reconnect
+  asks for everything after its last sequence number, so the transcript never duplicates or skips.
+- **Long sessions stay coherent.** Older conversation is compacted into a summary, while what it
+  replaced stays searchable in the sandbox.
+- **Idle projects are put away.** nap snapshots the repository and destroys the idle sandbox.
+  Opening the project later shows its last state and starts nothing; it wakes when you send a
+  message or press Resume, without reinstalling dependencies.
+
+### A workspace built for many sessions
+
+- **An inbox for agents.** Pin, snooze, settle, archive, filter and drag sessions between
+  sections. A session that finishes out of sight raises a notice and keeps an unread dot.
+- **⌘K command palette**, a turn minimap down the chat's edge for jumping between turns, and
+  model-written session titles.
+
+## How it works
 
 ```text
-prompt
-  ↓
-durable job → worker → agent in sandbox → commit
-                                      ↓
-                              project checks
-                                ↙       ↘
-                           pass          fail
-                            ↓              ↓
-                       checkpoint    bounded repair turn
+            prompt
+              │
+              ▼
+  API ──► durable job (Postgres queue) ──► worker ──► agent in sandbox ──► commit
+                                                                             │
+                                                                     project checks
+                                                                    ┌────────┴────────┐
+                                                                  pass               fail
+                                                                    │                  │
+                                                              reviewer runs      bounded repair
+                                                              commands           turn, with the
+                                                                    │            failure output
+                                                         ┌──────────┴─────────┐
+                                                  proves a problem      nothing proven
+                                                         │                    │
+                                                  back to the agent      checkpoint ──► draft PR
 ```
 
-The job and its transcript come from the same append-only event log. That gives nap one answer to
-what happened, what was verified, and where to continue. The full event model, job lifecycle, and
-verification rules are in the [technical docs](https://nap-tawny.vercel.app/docs/verification).
+The job and its transcript come from **one append-only event log**, so there is one answer to what
+happened, what was verified and where to continue. The event model, job lifecycle and verification
+rules are in the [technical docs](https://nap-tawny.vercel.app/docs/verification).
 
-## Evidence, with scope
+## Quickstart
 
-These are historical measurements, not a promise about every deployment. The load test used fake
-model and sandbox providers, so it measured nap's queue, event log, workers, and WebSocket path. The
-real-model measurements tested the verification path and did not establish a model-score improvement.
-
-| Result | Measurement |
-|---|---:|
-| Concurrent turns in the latest cluster run | **100** |
-| Turns completed in that run | **2,422** |
-| Job, turn, and verification completion | **100%** |
-| Sequence gaps, duplicate events, WebSocket failures | **0** |
-| Event delivery at 100 concurrent turns | **20 ms p95** |
-| Fast local suite at this revision | **7,266 passing tests in 480 files** |
-
-The latest cluster run included 231 mid-turn reconnects. It ran on 24 August 2026 after an earlier
-run on 23 August. Read the [cluster report](docs/scaling-cluster.md) and the [single-process baseline](docs/scaling-baseline.md)
-for the test profile, caveats, and comparison.
-
-The verification measurements covered 12 real runs and cost $0.15 in total. They found and fixed a
-real verifier blind spot, but the sample was too small to support a claim about score improvement.
-See the [first measurement](docs/napbench-verification-measurement.md) and the
-[re-measurement](docs/napbench-luna-remeasurement.md).
-
-On 25 locked Terminal-Bench 2.1 tasks with `gpt-6-luna`, of the times nap first said it was done, 15
-in 24 ended false without the reviewer and 5 in 29 with it, mostly because the reviewer sent the
-false ones back. When nap said "done" the hidden tests agreed about three times in four, up from
-three in eight. The pass rate did not measurably move (24% across two baselines, 29% across three
-runs with the reviewer, inside the noise). See the
-[baseline](docs/napbench-terminal-bench-baseline.md) and the
-[reviewer measurement](docs/napbench-terminal-bench-reviewer.md).
-
-Run `bun run test:fast` to reproduce the local-suite result. The cluster numbers use fake model and
-sandbox providers. They describe the deployment path, not production model or sandbox capacity.
-
-## Try it without credentials
-
-The runtime has fakes for external services, so you can exercise the core loop locally without
-Docker, API keys, network access, or spend.
+No accounts, API keys, Docker or network needed: the runtime ships with fakes for every external
+service, so the core loop runs locally for free.
 
 ```bash
+git clone https://github.com/mangit955/nap.git && cd nap
 bun install
-bun run test:fast
-bun run harness "build a todo list"
-bun run ws:smoke
+bun run harness "build a todo list"   # one complete turn against a fake model and sandbox
+bun run ws:smoke                      # drives the WebSocket path over a real socket
+bun run test:fast                     # unit, type and web suites, no Docker
 ```
 
-The harness prints the event stream for one complete turn. The smoke test drives the WebSocket path
-over a real socket. `test:fast` runs the unit, type, and web suites without Postgres.
+The harness prints the event stream for a whole turn: tool calls, the commit, the checks and the
+verdict.
+
+To see the real web app on the same fakes, with Docker running:
+
+```bash
+bun run verify-nap:up                 # the real web app on a fake model and sandbox, $0
+bun run computer:local                # the whole app on a local Docker desktop, scripted model, $0
+```
 
 ## Run the full app locally
 
-You need [Bun](https://bun.sh), Docker, an [E2B](https://e2b.dev) key, a model-provider key, and a
-Cloudflare R2 bucket for snapshot storage.
+You need [Bun](https://bun.sh), Docker, an [E2B](https://e2b.dev) key, an
+[OpenRouter](https://openrouter.ai) key (or another provider, see `.env.example`) and a Cloudflare
+R2 bucket for snapshots.
 
 ```bash
 bun install
 docker compose -f infra/docker-compose.yml up -d
-cp apps/api/.env.example apps/api/.env
+cp apps/api/.env.example apps/api/.env   # fill in the required values; each one is documented
 ```
 
-Fill in the required values in `apps/api/.env`. For a local worker setup, also set:
+For a local worker setup, also set `NAP_EVENT_BUS=postgres`. The API validates its configuration at
+startup, and production refuses configurations that would make sign-in depend on third-party
+cookies ([why](docs/DEPLOY.md#one-site-for-both-halves)).
 
-```dotenv
-NAP_EVENT_BUS=postgres
-```
-
-The example file documents each variable. The API validates its configuration at startup, including
-the database, model provider, authentication, key encryption, and snapshot storage settings.
-Production also rejects configurations that would make sign-in depend on third-party cookies.
-See the [deployment requirements](docs/DEPLOY.md#one-site-for-both-halves).
-
-Start the processes in separate terminals:
+Start each process in its own terminal:
 
 ```bash
 bun run db:migrate
-bun run dev          # web: http://localhost:3000, API: http://localhost:3001
-bun run dev:worker   # claims queued turns and runs them
-# bun run dev:reaper # optional locally; puts idle projects away
+bun run dev          # web on http://localhost:3000, API on http://localhost:3001
+bun run dev:worker   # claims queued turns and runs them; required for a turn to execute
+bun run dev:reaper   # optional locally; puts idle projects away
 ```
 
-Open [http://localhost:3000](http://localhost:3000), describe the app you want, and watch the agent
-work. The worker is required for a turn to execute. The reaper is optional in development.
+Open [localhost:3000](http://localhost:3000), describe an app and watch it work.
 
-Every real turn uses a model call and a sandbox. Use the fake harness for a free local run. Use
-`--real` only when you intend to spend money:
+> [!WARNING]
+> Every real turn calls a model and starts a sandbox, and both cost money. Use the fake harness for
+> free runs, and `bun run harness --real "<prompt>"` only when you mean to spend.
 
-```bash
-bun run harness --real "build a todo list"
-```
+## Self-hosting
 
-## Run the checks
+nap is three processes built from one image, plus a Next.js web app:
 
-```bash
-bun run test:fast       # unit, type, and web suites; no Docker
-bun run test            # all TypeScript suites; the db suite needs Docker
-bun run typecheck       # workspace and root TypeScript checks
-bun run lint            # Biome
-bun run build           # production builds
-```
+| Process | Command | Job |
+|---|---|---|
+| API | `apps/api/src/index.ts` | HTTP, WebSockets, auth, admission |
+| Worker | `apps/api/src/worker.ts` | Claims queued turns and runs the agent |
+| Reaper | `apps/api/src/reaper.ts` | Exactly one: puts idle projects away, reconciles capacity, closes orphaned turns |
+| Web | `apps/web` | The Next.js interface |
 
-The Python benchmark harness has its own gates:
+The public deployment runs the three processes on [Render](https://render.com) and the web app on
+[Vercel](https://vercel.com), with Postgres, E2B and R2. [`docs/DEPLOY.md`](docs/DEPLOY.md) walks
+through a first deployment, the environment, OAuth callbacks, the GitHub App, and what each process
+scales and drains on.
 
-```bash
-bun run lint:py
-bun run test:py
-```
+## Evidence, with scope
 
-Use `bun run test`, not `bun test`. Bun treats `test` as its own built-in command and skips the
-repository's Vitest project configuration.
+These are historical measurements, not a promise about every deployment. Each links to its full
+report, including what it did not show.
 
-## Repository map
+| Result | Measurement |
+|---|---:|
+| Concurrent turns in the latest cluster load test | **100** |
+| Turns completed in that run | **2,422** |
+| Job, turn and verification completion | **100%** |
+| Sequence gaps, duplicate events, WebSocket failures | **0** |
+| Event delivery at 100 concurrent turns | **20 ms p95** |
+| False "done" claims on Terminal-Bench 2.1, without → with the reviewer | **15 in 24 → 5 in 29** |
+| Fast local suite (`bun run test:fast`) at this revision | **7,645 passing tests in 504 files** |
 
-| Path | Role |
-|---|---|
-| [`apps/web`](apps/web) | Next.js interface: chat, transcript, and live preview |
-| [`apps/api`](apps/api) | Hono API, WebSocket streaming, authentication, admission, worker, and reaper processes |
-| [`apps/verify-nap`](apps/verify-nap) | Developer tool that drives a real Chrome against a local nap to prove a UI change |
-| [`packages/runtime`](packages/runtime) | Turn lifecycle, jobs, commits, verification, checkpoints, and continuation |
-| [`packages/agent`](packages/agent) | Model loop, its sandbox-backed tools, and the helpers it can hand a search to |
-| [`packages/context`](packages/context) | Prompt assembly, token budgets, and truncation |
-| [`packages/sandbox`](packages/sandbox) | Sandbox, filesystem, command, and preview ports plus the E2B adapter |
-| [`packages/db`](packages/db) and [`packages/storage`](packages/storage) | Postgres event data and Git bundle snapshots in R2 |
-| [`packages/verify`](packages/verify) | Project checks |
-| [`harbor`](harbor) | Python adapter that runs nap's agent on Terminal-Bench under Harbor |
-| [`infra/k8s`](infra/k8s) | Kubernetes manifests and proof/load-test environments |
+- **Load.** The cluster run (24 August 2026, with 231 mid-turn reconnects) used fake model and
+  sandbox providers, so it measured nap's queue, event log, workers and WebSocket path, not model or
+  sandbox capacity. See the [cluster report](docs/scaling-cluster.md) and the
+  [single-process baseline](docs/scaling-baseline.md).
+- **The reviewer.** On 25 locked Terminal-Bench 2.1 tasks, when nap said "done" the hidden tests
+  agreed about three times in four with the reviewer, up from three in eight without it. The pass
+  rate did not measurably move (24% across two baselines, 29% across three runs with the reviewer,
+  inside the noise). See the [baseline](docs/napbench-terminal-bench-baseline.md) and the
+  [reviewer measurement](docs/napbench-terminal-bench-reviewer.md); how it is measured is in
+  [`harbor/README.md`](harbor/README.md).
+- **Verification.** Twelve real runs for $0.15 in total found and fixed a real verifier blind spot,
+  but were too few to claim a score improvement. See the
+  [first measurement](docs/napbench-verification-measurement.md) and the
+  [re-measurement](docs/napbench-luna-remeasurement.md).
 
-## Architecture in one picture
+## Architecture
 
 ```text
 Browser
    │ HTTP + WebSocket
    ▼
 API process ──► Postgres queue ──► Worker process ──► Runtime ──► E2B sandbox
-   ▲                  │                  │               │
-   └──── event log ◄──┴──────────────────┴───────────────┘
+   ▲                  │                  │               │        (files, terminal,
+   └──── event log ◄──┴──────────────────┴───────────────┘         desktop + Chrome)
 
-Reaper process: snapshots idle projects, reconciles capacity, and closes orphaned turns.
+Reaper process: snapshots idle projects to R2, reconciles capacity, closes orphaned turns.
 ```
 
-The API serves and admits work. The worker executes turns. The reaper handles cleanup. They share
-one composition but have separate responsibilities, which lets a deployment scale and drain them
-independently. The [architecture docs](https://nap-tawny.vercel.app/docs/architecture) explain the
-package boundaries and invariants. The [ADRs](docs/adr) explain decisions that are expensive to
-reverse.
+The API admits work, the worker executes it and the reaper cleans up. They share one composition
+but scale and drain independently. Dependencies point one way, `runtime` → its components →
+`shared`, and a test enforces it. The [architecture docs](https://nap-tawny.vercel.app/docs/architecture)
+explain the boundaries and invariants; the [ADRs](docs/adr) record the decisions that are
+expensive to reverse.
 
-## Current scope
+**Built with** TypeScript, [Bun](https://bun.sh), [Hono](https://hono.dev),
+[Next.js](https://nextjs.org) with React Compiler, Postgres, [E2B](https://e2b.dev),
+[OpenRouter](https://openrouter.ai), Cloudflare R2, Zod, Vitest and Biome.
 
-The durable job loop, worker queue, verification and repair, checkpoints, project continuation,
-and the multi-process deployment are implemented. nap is still deliberately focused:
+## Repository map
 
-- No multi-agent orchestration.
-- No built-in billing.
-- No Monaco editor or terminal in the web app.
-- User sandboxes still run through E2B rather than Kubernetes pods.
-- Long-term memory is an interface with a no-op implementation.
+| Path | Role |
+|---|---|
+| [`apps/web`](apps/web) | Next.js interface: dashboard, chat, preview, files, diffs, recordings, and the public docs |
+| [`apps/api`](apps/api) | Hono API, WebSocket streaming, auth, GitHub, admission, and the worker and reaper processes |
+| [`apps/verify-nap`](apps/verify-nap) | Drives a real Chrome against a local nap to prove a UI change |
+| [`packages/runtime`](packages/runtime) | Turn lifecycle, jobs, commits, verification, review, checkpoints and continuation |
+| [`packages/agent`](packages/agent) | The model loop, its sandbox-backed tools, model lines, plan mode, skills and helpers |
+| [`packages/context`](packages/context) | Prompt assembly, token budgets, truncation and compaction |
+| [`packages/sandbox`](packages/sandbox) | Sandbox, filesystem, command, preview and desktop ports, plus the E2B adapter |
+| [`packages/capture`](packages/capture) | Page screenshots from a headless Chrome |
+| [`packages/db`](packages/db) | Postgres schema, event store, queue and migrations |
+| [`packages/storage`](packages/storage) | Snapshots and dependency archives in R2 |
+| [`packages/verify`](packages/verify) | Discovering and running a project's checks |
+| [`packages/shared`](packages/shared) | Event contract, schemas, pricing and model lines shared by everything |
+| [`harbor`](harbor) | Python adapter that runs nap's agent on Terminal-Bench under Harbor |
+| [`infra`](infra) | Local Docker services, and the frozen Kubernetes manifests |
 
-Those boundaries have extension points in the code. See the [full docs](https://nap-tawny.vercel.app/docs),
-[`docs/DEPLOY.md`](docs/DEPLOY.md), and [`harbor/README.md`](harbor/README.md) for operational and
-benchmark details.
+## What nap does not do yet
 
-## Read next
+nap is deliberately focused. These have extension points in the code but are not built:
 
-- [How nap works](https://nap-tawny.vercel.app/docs) for the event model, jobs, verification, sandboxes, and scale.
-- [`harbor/README.md`](harbor/README.md) for running and scoring nap's agent on Terminal-Bench.
-- [`docs/scaling-design.md`](docs/scaling-design.md) for queue semantics, leases, and load-test invariants.
-- [`docs/DEPLOY.md`](docs/DEPLOY.md) for deployment topology and environment variables.
-- [`docs/gotchas/`](docs/gotchas/README.md) for constraints that have caused real failures, one file per area.
-- [`AGENTS.md`](AGENTS.md) for repository commands and contribution conventions.
-- [`SECURITY.md`](SECURITY.md) to report a vulnerability.
+- No editor or terminal for *you* in the web app. You read files and diffs; the agent edits.
+- No multi-agent orchestration beyond the helper model a turn can hand one task to.
+- No built-in billing. On the hosted app, turns run on your own model key.
+- User sandboxes run on E2B, not on your own Kubernetes pods.
+- Long-term memory across projects is an interface with a no-op implementation.
+
+## Contributing
+
+Issues and pull requests are welcome. Start with [`AGENTS.md`](AGENTS.md): it maps the repository,
+lists the everyday commands and states what "done" means here. Before opening a pull request:
+
+```bash
+bun run test        # every TypeScript suite; the db suite needs Docker
+bun run typecheck
+bun run lint        # Biome; `bun run format` writes
+```
+
+Use `bun run test`, never `bun test`: the bare form runs Bun's own runner and skips the Vitest
+projects. [`docs/gotchas/`](docs/gotchas/README.md) records the constraints that have caused real
+failures, one file per area; read the one for the code you are touching. To report a vulnerability,
+see [`SECURITY.md`](SECURITY.md).
 
 ## License
 
