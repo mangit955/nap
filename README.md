@@ -37,9 +37,9 @@
 
 You describe a change in chat, for a brand-new app or for a GitHub repository you connect. An agent
 works on it in **its own cloud machine**, with files, a terminal and a desktop whose browser it can
-see and click. Before it calls the work done, nap **runs the project's own checks**, fixes what
-fails, has **a second model review** the change, can **test the running app and record the video**,
-and opens **a draft pull request**.
+see and click. Before it calls the work done, nap **runs the project's own checks** and fixes what
+fails. It can **test the running app and record the video**, and on a connected repository it has
+**a second model review** the change and opens **a draft pull request**.
 
 Close the tab while it works. The job runs on a server-side queue, not in your browser, and the
 session is waiting when you come back.
@@ -76,7 +76,7 @@ costs nothing.
 **On a real repository.** Production nap took one task for a public GitHub repository and returned
 [a reviewed draft pull request](https://github.com/mangit955/tab-split/pull/1). It ran the project's
 checks, had a separate model review the change, then tested the running app in its own browser and
-recorded the test, for about a cent of model spend. The
+recorded the test, for one to two cents of model spend. The
 [write-up](docs/napbench-production-loop.md) covers the run, the two bugs it found and its limits.
 
 ## Features
@@ -88,8 +88,8 @@ recorded the test, for about a cent of model spend. The
   shells it can read, type into and stop.
 - **A live preview while it works.** The project's dev server is exposed in the workspace's right
   panel beside a file viewer and a diff of every change, so you watch the app take shape.
-- **New apps or existing code.** Start from a blank project or from a GitHub repository; either
-  way the agent installs, runs and serves it in the same machine.
+- **New apps or existing code.** Start from a blank project or from a GitHub repository; the agent
+  installs and runs it in the same machine, and serves a preview when the project has one.
 
 ### Verifies instead of trusting
 
@@ -98,10 +98,6 @@ recorded the test, for about a cent of model spend. The
   **checkpoint**, nap's last known-good state.
 - **Bounded repair.** A failed check opens another turn with the real failure output in its
   context. The repair budget has a hard limit, so a broken project cannot loop forever.
-- **A reviewer that has to prove it.** After the checks pass, a second model reviews the work
-  against what you asked by running commands. A problem it *proves* sends the agent back; what it
-  only suspects is written into the pull request for you to judge.
-
 ### Tests the app like a person would
 
 - **A desktop with Chrome.** On a model that can read images, the agent gets a desktop pointed at
@@ -115,10 +111,13 @@ recorded the test, for about a cent of model spend. The
 ### Works on your GitHub repositories
 
 - **Connect a repo, get a pull request.** Install the GitHub App, pick a repository from the
-  composer, and each job works on its own `nap/<job-id>` branch. A job whose checks pass becomes a
-  **draft pull request** with the reviewer's notes in its description.
-- **Review feedback starts the next job.** Feedback you approve on the pull request goes back to
-  the agent as the next task.
+  composer, and each job works on its own `nap/<job-id>` branch. A verified job can be published as
+  a **draft pull request**, automatically if you chose that for the repository.
+- **A reviewer that has to prove it.** After the checks pass, a second model reviews the work
+  against what you asked by running commands. A problem it *proves* sends the agent back; what it
+  only suspects is written into the pull request's description for you to judge.
+- **The pull request talks back.** Failed CI checks and `/nap <instruction>` comments from you
+  become feedback, and the one you approve starts the next job.
 - **Per-repository settings.** Branch, setup and preview commands, and whether to publish a draft
   pull request.
 
@@ -139,11 +138,13 @@ recorded the test, for about a cent of model spend. The
 - **Model lines, not model IDs.** Choose a family (OpenAI, Anthropic or Meta lines through
   [OpenRouter](https://openrouter.ai)) and an effort level. Each turn runs that line's newest
   version that passes nap's capability checks, so new releases arrive without a deploy.
-- **Bring your own key.** Add your own OpenRouter key in Settings. Self-hosters can also point nap
-  at Anthropic directly or at a local model through [Ollama](https://ollama.com) for $0 runs.
-- **A cheaper sidekick.** A smaller helper model can condense searches and long output so the lead
-  model spends its tokens on decisions.
-- **Usage you can see.** Every session counts the tokens its turns spent, review included.
+- **Bring your own key.** Add your own OpenRouter or Anthropic key in Settings. Self-hosters can
+  also point the deployment's own turns at a local model through [Ollama](https://ollama.com) for
+  $0 runs.
+- **Helpers.** On a repository, a turn can hand one self-contained task, such as a wide search, to
+  a helper loop with its own context, and keep its own context for the decisions.
+- **A context meter.** The composer shows how full the model's context is, and `/compact`
+  summarises on demand.
 
 ### Keeps working when you don't
 
@@ -155,34 +156,38 @@ recorded the test, for about a cent of model spend. The
   replaced stays searchable in the sandbox.
 - **Idle projects are put away.** nap snapshots the repository and destroys the idle sandbox.
   Opening the project later shows its last state and starts nothing; it wakes when you send a
-  message or press Resume, without reinstalling dependencies.
+  message or press Resume, reusing an exact-match dependency archive instead of a fresh install.
 
 ### A workspace built for many sessions
 
 - **An inbox for agents.** Pin, snooze, settle, archive, filter and drag sessions between
-  sections. A session that finishes out of sight raises a notice and keeps an unread dot.
+  sections. Finished sessions settle themselves after a while, and come back when new work
+  arrives. A session that finishes out of sight raises a notice and keeps an unread dot.
 - **⌘K command palette**, a turn minimap down the chat's edge for jumping between turns, and
   model-written session titles.
 
 ## How it works
 
 ```text
-            prompt
-              │
-              ▼
-  API ──► durable job (Postgres queue) ──► worker ──► agent in sandbox ──► commit
+prompt ──► API ──► durable job (Postgres queue) ──► worker
+                                                      │
+                                                      ▼
+                         ┌──────────────────► agent in sandbox ──► commit
+                         │                                           │
+                  bounded repair turn,                         project checks
+                  with the failure output                     ┌──────┴──────┐
+                         └──────────────────────────────── fail            pass
                                                                              │
-                                                                     project checks
-                                                                    ┌────────┴────────┐
-                                                                  pass               fail
-                                                                    │                  │
-                                                              reviewer runs      bounded repair
-                                                              commands           turn, with the
-                                                                    │            failure output
-                                                         ┌──────────┴─────────┐
-                                                  proves a problem      nothing proven
-                                                         │                    │
-                                                  back to the agent      checkpoint ──► draft PR
+                                                   ┌─────────────────────────┴─────┐
+                                                new app                   connected repository
+                                                   │                               │
+                                                   ▼                     reviewer runs commands
+                                              checkpoint                  ┌────────┴────────┐
+                                                                   proves a problem   nothing proven
+                                                                          │                 │
+                                                                  back to the agent    checkpoint
+                                                                                            │
+                                                                                         draft PR
 ```
 
 The job and its transcript come from **one append-only event log**, so there is one answer to what
@@ -251,7 +256,7 @@ nap is three processes built from one image, plus a Next.js web app:
 |---|---|---|
 | API | `apps/api/src/index.ts` | HTTP, WebSockets, auth, admission |
 | Worker | `apps/api/src/worker.ts` | Claims queued turns and runs the agent |
-| Reaper | `apps/api/src/reaper.ts` | Exactly one: puts idle projects away, reconciles capacity, closes orphaned turns |
+| Reaper | `apps/api/src/reaper.ts` | Exactly one: puts idle projects away, reconciles capacity, closes orphaned turns, settles old sessions |
 | Web | `apps/web` | The Next.js interface |
 
 The public deployment runs the three processes on [Render](https://render.com) and the web app on
@@ -269,9 +274,9 @@ report, including what it did not show.
 | Concurrent turns in the latest cluster load test | **100** |
 | Turns completed in that run | **2,422** |
 | Job, turn and verification completion | **100%** |
-| Sequence gaps, duplicate events, WebSocket failures | **0** |
+| Sequence gaps and duplicate events | **0** |
 | Event delivery at 100 concurrent turns | **20 ms p95** |
-| False "done" claims on Terminal-Bench 2.1, without → with the reviewer | **15 in 24 → 5 in 29** |
+| False final "done" claims on Terminal-Bench 2.1, without → with the reviewer | **15 in 24 → 5 in 19** |
 | Fast local suite (`bun run test:fast`) at this revision | **7,645 passing tests in 504 files** |
 
 - **Load.** The cluster run (24 August 2026, with 231 mid-turn reconnects) used fake model and
@@ -320,12 +325,12 @@ expensive to reverse.
 | [`apps/api`](apps/api) | Hono API, WebSocket streaming, auth, GitHub, admission, and the worker and reaper processes |
 | [`apps/verify-nap`](apps/verify-nap) | Drives a real Chrome against a local nap to prove a UI change |
 | [`packages/runtime`](packages/runtime) | Turn lifecycle, jobs, commits, verification, review, checkpoints and continuation |
-| [`packages/agent`](packages/agent) | The model loop, its sandbox-backed tools, model lines, plan mode, skills and helpers |
+| [`packages/agent`](packages/agent) | The model loop, its sandbox-backed tools, plan mode, skills and helpers |
 | [`packages/context`](packages/context) | Prompt assembly, token budgets, truncation and compaction |
 | [`packages/sandbox`](packages/sandbox) | Sandbox, filesystem, command, preview and desktop ports, plus the E2B adapter |
 | [`packages/capture`](packages/capture) | Page screenshots from a headless Chrome |
 | [`packages/db`](packages/db) | Postgres schema, event store, queue and migrations |
-| [`packages/storage`](packages/storage) | Snapshots and dependency archives in R2 |
+| [`packages/storage`](packages/storage) | R2 storage: snapshots, dependency archives, screenshots and recordings |
 | [`packages/verify`](packages/verify) | Discovering and running a project's checks |
 | [`packages/shared`](packages/shared) | Event contract, schemas, pricing and model lines shared by everything |
 | [`harbor`](harbor) | Python adapter that runs nap's agent on Terminal-Bench under Harbor |
