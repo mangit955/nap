@@ -63,18 +63,12 @@ session is waiting when you come back.
 
 ## See it work
 
-<a href="docs/assets/launch-film/nap-launch-film.mp4">
+<a href="https://cdn.jsdelivr.net/gh/mangit955/nap@main/docs/assets/launch-film/nap-launch-film.mp4">
   <img src="docs/assets/launch-film/poster.jpg" alt="The nap launch film's end card, 'Step away. Come back to a verified commit.', with a play button. Click to watch the 31-second film with voiceover" width="760">
 </a>
 
 **The 31-second launch film**, with voiceover: describe a change, nap works in its own machine, runs
 your checks, and you review what it did.
-
-![A prompt for a finance dashboard, the agent reading files and running the project's checks, the verdict "Verified successfully with both npm run typecheck and npm run build", and the app it built](docs/demo.gif)
-
-A 22-second cut of a real two-minute session: the prompt, the agent's tool calls in its sandbox,
-the project's checks, the verdict and the app it built. The
-[full session is on the docs page](https://nap-tawny.vercel.app/docs).
 
 **No account needed.** [Watch a recorded session](https://nap-tawny.vercel.app/replay/reading-list)
 play back inside nap's own workspace, ending in the app it built. Nothing runs while you watch, so it
