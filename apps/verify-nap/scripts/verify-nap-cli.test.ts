@@ -230,26 +230,40 @@ describe("parseCommand: ready and diff", () => {
     });
     expect(parseCommand(["diff", "a.png"]).ok).toBe(false);
     expect(parseCommand(["diff", "a.png", "b.png", "--tolerance", "300"]).ok).toBe(false);
+    expect(parseCommand(["diff", "a.png", "b.png", "--tolerance="]).ok).toBe(false);
+    expect(parseCommand(["diff", "a.png", "b.png", "--tolerance", "1.5"]).ok).toBe(false);
   });
 });
 
 describe("readiness", () => {
   it("is ready once exactly one run is live", () => {
-    expect(readiness([{ directory: "a", state: "live" }])).toEqual({
+    expect(readiness([{ directory: "a", state: "live" }], false)).toEqual({
       state: "ready",
       directory: "a",
     });
   });
 
   it("keeps waiting while a fixture is still starting", () => {
-    expect(readiness([{ directory: "a", state: "starting" }])).toEqual({ state: "waiting" });
+    expect(readiness([{ directory: "a", state: "starting" }], false)).toEqual({ state: "waiting" });
   });
 
-  it("fails at once when nothing is starting, instead of waiting out the timeout", () => {
-    const none = readiness([]);
+  it("waits for a second fixture starting beside a live one, not reporting the old one", () => {
+    const found = [
+      { directory: "old", state: "live" as const },
+      { directory: "new", state: "starting" as const },
+    ];
+    expect(readiness(found, false)).toEqual({ state: "waiting" });
+  });
+
+  it("waits through the grace period, when verify-nap:up has not written its run directory yet", () => {
+    expect(readiness([], true)).toEqual({ state: "waiting" });
+  });
+
+  it("fails once the grace period is over and nothing is starting", () => {
+    const none = readiness([], false);
     expect(none.state).toBe("failed");
     expect(none.state === "failed" && none.error).toContain("verify-nap:up");
-    expect(readiness([{ directory: "dead", state: "stale" }]).state).toBe("failed");
+    expect(readiness([{ directory: "dead", state: "stale" }], false).state).toBe("failed");
   });
 });
 

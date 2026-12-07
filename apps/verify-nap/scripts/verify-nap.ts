@@ -390,18 +390,22 @@ async function diffCommand(command: Extract<Command, { kind: "diff" }>) {
   console.log(`diff image: ${out}`);
 }
 
+/** Long enough for `verify-nap:up` to load and write its run directory. */
+const READY_GRACE_MS = 15_000;
+
 /**
  * `ready`: waits for a starting fixture, then runs the doctor's checks on it. With `--run`, only
  * that run directory is looked at.
  */
 async function waitUntilReady(explicit: string | undefined, timeoutMs: number) {
   const named = explicit ?? process.env.VERIFY_NAP_RUN;
-  const deadline = Date.now() + timeoutMs;
+  const started = Date.now();
+  const deadline = started + timeoutMs;
   for (;;) {
     const found = (await findRuns()).filter(
       (run) => named === undefined || run.directory === resolve(named),
     );
-    const state = readiness(found);
+    const state = readiness(found, Date.now() - started < READY_GRACE_MS);
     if (state.state === "failed") throw new Error(state.error);
     if (state.state === "ready") return doctor(await readRun(state.directory));
     if (Date.now() >= deadline)

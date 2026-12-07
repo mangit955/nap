@@ -103,13 +103,19 @@ export type Readiness =
 
 /**
  * Whether a fixture can be driven yet. A fixture takes one to three minutes to start; `ready`
- * blocks on this instead of an agent sleeping and guessing. With nothing starting there is
- * nothing to wait for, so it fails at once rather than at the timeout.
+ * blocks on this instead of an agent sleeping and guessing.
+ *
+ * Any run still starting is waited for, even beside a live one: a second fixture started with
+ * `--port` is the one the caller means, and reporting the old one ready would be wrong. With
+ * nothing starting there is nothing to wait for — except during `inGrace`, the first seconds,
+ * because `verify-nap:up` writes its run directory only after loading and checking its ports, and
+ * an agent starts `ready` right after it.
  */
-export function readiness(found: readonly FoundRun[]): Readiness {
+export function readiness(found: readonly FoundRun[], inGrace: boolean): Readiness {
+  if (found.some((run) => run.state === "starting")) return { state: "waiting" };
   const chosen = chooseRun(found, "doctor");
   if (chosen.ok) return { state: "ready", directory: chosen.value };
-  if (found.some((run) => run.state === "starting")) return { state: "waiting" };
+  if (inGrace && !found.some((run) => run.state === "live")) return { state: "waiting" };
   return { state: "failed", error: chosen.error };
 }
 
@@ -281,8 +287,9 @@ export function parseCommand(args: readonly string[]): Result<Command, string> {
       const [before, after] = bare;
       if (before === undefined || after === undefined)
         return { ok: false, error: "diff needs two images: diff <before.png> <after.png>" };
-      const tolerance = Number(values.get("tolerance") ?? 0);
-      if (!Number.isInteger(tolerance) || tolerance < 0 || tolerance > 255)
+      const raw = values.get("tolerance") ?? "0";
+      const tolerance = Number(raw);
+      if (!/^\d+$/.test(raw) || tolerance > 255)
         return { ok: false, error: "--tolerance is a whole number from 0 to 255" };
       return {
         ok: true,

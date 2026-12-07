@@ -3,7 +3,7 @@
 // changed) and links the env files. One command for an agent to run first, in place of reading
 // the `.t3/` markers by hand. Without it, commands run in a fresh worktree before setup finished,
 // or after `git checkout` moved to a commit with a different lockfile, failed on a missing
-// `node_modules` — 149 times across the agent threads audited in #412.
+// `node_modules` — the most common failure in the agent threads audited when this was written.
 //
 // It runs before `bun install`, so it may import Node built-ins and the setup script only.
 import { spawnSync } from "node:child_process";
@@ -35,18 +35,23 @@ export async function waitForSetup(
 
 async function main(): Promise<void> {
   const checkout = resolve(import.meta.dirname, "..");
-  const waited = await waitForSetup(join(checkout, MARKER_DIR));
-  if (waited === "timeout") {
-    process.stderr.write("A worktree setup has run for over 10 minutes; see .t3/ and its PID.\n");
-    process.exit(1);
+  const markerDir = join(checkout, MARKER_DIR);
+  // T3 starts its own setup without waiting, so it can claim the marker between our look and our
+  // run; ours then refuses as "already running". That is a reason to wait again, not a failure.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if ((await waitForSetup(markerDir)) === "timeout") {
+      process.stderr.write("A worktree setup has run for over 10 minutes; see .t3/ and its PID.\n");
+      process.exit(1);
+    }
+    // Whatever the last setup left, run it once more: it is idempotent, quick when nothing
+    // changed, and the only way to catch a lockfile that changed since it ran.
+    const setup = spawnSync(process.execPath, [join(checkout, "scripts", "setup-worktree.ts")], {
+      cwd: checkout,
+      stdio: "inherit",
+    });
+    if (setup.status === 0 || liveSetupPid(markerDir) === null) process.exit(setup.status ?? 1);
   }
-  // Whatever the last setup left, run it once more: it is idempotent, quick when nothing
-  // changed, and the only way to catch a lockfile that changed since it ran.
-  const setup = spawnSync(process.execPath, [join(checkout, "scripts", "setup-worktree.ts")], {
-    cwd: checkout,
-    stdio: "inherit",
-  });
-  process.exit(setup.status ?? 1);
+  process.exit(1);
 }
 
 if (import.meta.main) await main();
