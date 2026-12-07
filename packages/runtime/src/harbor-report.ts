@@ -403,9 +403,8 @@ export function renderReport(report: BenchmarkReport): string {
     `Agreement ${percent(agreement.rate)} of the ${report.trials - agreement.notRun} trials the ` +
       `agent ran (${agreement.notRun} left out: a harness error, no result, no reward, or never ` +
       "finished). " +
-      "Claimed done means the agent's run ended of its own accord and handed back: for Nap the " +
-      "turn completed, for Codex its turn completed, for Claude Code its result was a success. " +
-      "Its prose is not read.",
+      "Claimed done means the agent's run ended of its own accord and handed back; harbor/README.md, " +
+      '"Comparing agents", says what that is for each agent. Its prose is not read.',
     "",
     "## Cost",
     "",

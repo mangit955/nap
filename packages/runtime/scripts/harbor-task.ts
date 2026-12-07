@@ -104,7 +104,7 @@ const trajectory = createWriteStream(join(options.jobDir, HARBOR_TASK_FILES.traj
 
 console.error(
   `Nap on a Terminal-Bench task — ${options.model}, ` +
-    (options.maxTokens === null ? `${options.maxSteps} steps at most` : "uncapped") +
+    (options.uncapped ? "uncapped" : `${options.maxSteps} steps at most`) +
     (options.review ? ", reviewed" : "") +
     (options.scripted ? ", scripted" : options.spend ? ", spending allowed" : ", free"),
 );

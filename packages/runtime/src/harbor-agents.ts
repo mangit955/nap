@@ -48,15 +48,8 @@ export const HarborAgentResultSchema = z.looseObject({
   n_input_tokens: z.number().nullish(),
   n_cache_tokens: z.number().nullish(),
   n_output_tokens: z.number().nullish(),
-  cost_usd: z.number().nullish(),
 });
 export type HarborAgentResult = z.infer<typeof HarborAgentResultSchema>;
-
-/** What each Harbor adapter tees the agent's stdout to, inside the trial's `agent/`. */
-export const AGENT_LOG_FILES = {
-  codex: "codex.txt",
-  "claude-code": "claude-code.txt",
-} as const;
 
 export function napRun(nap: TaskTurnResult): AgentRun {
   const reason = nap.failure?.reason;
@@ -90,7 +83,7 @@ export function readAgentRun(
   model: string,
   trialDir: string,
   harbor: HarborAgentResult | null,
-  durationMs: number | null = null,
+  durationMs: number | null,
 ): AgentRun | null {
   if (agent === "nap") {
     const nap = TaskTurnResultSchema.safeParse(
@@ -98,15 +91,15 @@ export function readAgentRun(
     );
     return nap.success ? napRun(nap.data) : null;
   }
-  if (agent !== "codex" && agent !== "claude-code") return null;
-  const log = join(trialDir, "agent", AGENT_LOG_FILES[agent]);
-  if (!existsSync(log)) return null;
-  const events = readEvents(log);
-  const ending = agent === "codex" ? codexEnding(events) : claudeCodeEnding(events);
+  // `hasOwn`, as a name from a file must not reach `toString` and the like.
+  const adapter = Object.hasOwn(HARBOR_AGENTS, agent) ? HARBOR_AGENTS[agent] : undefined;
+  if (adapter === undefined) return null;
+  const path = join(trialDir, "agent", adapter.log);
+  if (!existsSync(path)) return null;
   return {
     agent,
     model: model.replace(/^openrouter\//, ""),
-    ...ending,
+    ...adapter.ending(readEvents(path)),
     usage: harborUsage(harbor),
     steps: null,
     requests: null,
@@ -115,13 +108,14 @@ export function readAgentRun(
 }
 
 type Ending = Pick<AgentRun, "claimedDone" | "stop">;
+type AgentEvents = readonly Record<string, unknown>[];
 
 /**
  * `codex exec` runs exactly one turn and ends it with `turn.completed` when the model stops
  * calling tools and answers, `turn.failed` when it cannot go on. Harbor killing it on the task's
  * timeout leaves neither. The last ending counts, in case a retried turn wrote both.
  */
-function codexEnding(events: readonly Record<string, unknown>[]): Ending {
+function codexEnding(events: AgentEvents): Ending {
   const endings = events.filter((e) => e.type === "turn.completed" || e.type === "turn.failed");
   return { claimedDone: endings.at(-1)?.type === "turn.completed", stop: null };
 }
@@ -131,13 +125,23 @@ function codexEnding(events: readonly Record<string, unknown>[]): Ending {
  * stopped and answered, `error_max_turns` at its turn limit, `error_during_execution` otherwise.
  * `is_error` is also set on a `success` the API cut short, which is not a claim either.
  */
-function claudeCodeEnding(events: readonly Record<string, unknown>[]): Ending {
+function claudeCodeEnding(events: AgentEvents): Ending {
   const result = events.filter((e) => e.type === "result").at(-1);
   return {
     claimedDone: result?.subtype === "success" && result.is_error !== true,
     stop: result?.subtype === "error_max_turns" ? "step_budget" : null,
   };
 }
+
+/**
+ * Each of Harbor's own adapters this can read: the file the adapter tees the agent's stdout to,
+ * inside the trial's `agent/`, and how that log says the run ended. Reading another adapter is one
+ * entry here, a row in harbor/README.md's table, and an option in the Benchmark workflow.
+ */
+const HARBOR_AGENTS: Record<string, { log: string; ending: (events: AgentEvents) => Ending }> = {
+  codex: { log: "codex.txt", ending: codexEnding },
+  "claude-code": { log: "claude-code.txt", ending: claudeCodeEnding },
+};
 
 /** Harbor's counts as Nap's `TokenUsage`: both count the whole prompt, cached part included. */
 function harborUsage(harbor: HarborAgentResult | null): TokenUsage | null {

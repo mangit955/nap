@@ -49,6 +49,8 @@ export type HarborTaskOptions = {
   maxSteps: number;
   /** The agent's billed-token budget for the turn; `null` keeps the product's default. */
   maxTokens: number | null;
+  /** Both caps lifted, so the task's own timeout is the only limit. */
+  uncapped: boolean;
   spend: boolean;
   /**
    * Run on a scripted model instead of OpenRouter: no key, no network, no spend. It proves the
@@ -126,6 +128,7 @@ export function parseHarborTaskArgs(argv: readonly string[]): Result<HarborTaskO
       model: scripted ? SCRIPTED_MODEL : model,
       maxSteps,
       maxTokens: uncapped ? HARBOR_TASK_DEFAULTS.uncapped : null,
+      uncapped,
       spend,
       scripted,
       review,

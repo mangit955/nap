@@ -20,6 +20,7 @@ describe("parseHarborTaskArgs", () => {
         model: "vendor/m:free",
         maxSteps: HARBOR_TASK_DEFAULTS.maxSteps,
         maxTokens: null,
+        uncapped: false,
         spend: false,
         scripted: false,
         review: false,
@@ -32,7 +33,11 @@ describe("parseHarborTaskArgs", () => {
     // the limit, one no other harness has (harbor/README.md, "Comparing agents").
     expect(parseHarborTaskArgs(["--job-dir=/j", "--model=a/b:free", "--uncapped"])).toMatchObject({
       ok: true,
-      value: { maxSteps: HARBOR_TASK_DEFAULTS.uncapped, maxTokens: HARBOR_TASK_DEFAULTS.uncapped },
+      value: {
+        maxSteps: HARBOR_TASK_DEFAULTS.uncapped,
+        maxTokens: HARBOR_TASK_DEFAULTS.uncapped,
+        uncapped: true,
+      },
     });
   });
 

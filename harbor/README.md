@@ -164,7 +164,12 @@ never anything read from its prose:
 | Codex | `codex exec`'s one turn ended `turn.completed`, not `turn.failed`, and was not cut off | `agent/codex.txt`, its `--json` events |
 | Claude Code | the session's `result` event is a `success` with no `is_error` | `agent/claude-code.txt`, its `stream-json` events |
 
-Harbor killing an agent on the task's timeout leaves no ending, which is no claim.
+Harbor killing an agent on the task's timeout leaves no ending, which is no claim. Pass rate and
+done-precision mean the same for every agent; the failures-by-kind breakdown does not quite: Nap
+files a model it could not reach as its own kind, while a Codex turn that failed on, say, a 429
+is filed as stopping for another reason, since its log does not say why in a form worth parsing.
+Reading another of Harbor's adapters is one entry in `HARBOR_AGENTS` there, a row here, and an
+option in the workflow.
 
 **What each agent cost.** Tokens come from Nap's own count for Nap and from the trial's
 `result.json` (`agent_result`, which Harbor's adapter fills in from the agent's log) for the

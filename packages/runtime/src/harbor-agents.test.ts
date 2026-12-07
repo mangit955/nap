@@ -52,9 +52,9 @@ describe("napRun", () => {
 describe("readAgentRun for Nap", () => {
   it("reads nap-result.json, and nothing when it does not parse", () => {
     const dir = trialDir({ "nap-result.json": JSON.stringify(nap) });
-    expect(readAgentRun("nap", "openai/gpt-6-luna", dir, harborUsage)).toEqual(napRun(nap));
+    expect(readAgentRun("nap", "openai/gpt-6-luna", dir, harborUsage, null)).toEqual(napRun(nap));
     const broken = trialDir({ "nap-result.json": "{not json" });
-    expect(readAgentRun("nap", "openai/gpt-6-luna", broken, harborUsage)).toBeNull();
+    expect(readAgentRun("nap", "openai/gpt-6-luna", broken, harborUsage, null)).toBeNull();
   });
 });
 
@@ -70,7 +70,7 @@ describe("readAgentRun for Codex", () => {
         { type: "turn.completed", usage: { input_tokens: 1, output_tokens: 1 } },
       ),
     });
-    expect(readAgentRun("codex", model, dir, harborUsage)).toEqual({
+    expect(readAgentRun("codex", model, dir, harborUsage, null)).toEqual({
       agent: "codex",
       model: "openai/gpt-6-luna",
       claimedDone: true,
@@ -90,15 +90,15 @@ describe("readAgentRun for Codex", () => {
         { type: "turn.failed", error: { message: "429" } },
       ),
     });
-    expect(readAgentRun("codex", model, failed, harborUsage)?.claimedDone).toBe(false);
+    expect(readAgentRun("codex", model, failed, harborUsage, null)?.claimedDone).toBe(false);
     // Harbor's timeout kills codex mid-turn: no ending is written at all.
     const cut = trialDir({ "codex.txt": lines({ type: "turn.started" }) });
-    expect(readAgentRun("codex", model, cut, harborUsage)?.claimedDone).toBe(false);
+    expect(readAgentRun("codex", model, cut, harborUsage, null)?.claimedDone).toBe(false);
     // The last ending is the run's: a completed turn followed by a failed one did not hand back.
     const then = trialDir({
       "codex.txt": lines({ type: "turn.completed" }, { type: "turn.failed", error: {} }),
     });
-    expect(readAgentRun("codex", model, then, harborUsage)?.claimedDone).toBe(false);
+    expect(readAgentRun("codex", model, then, harborUsage, null)?.claimedDone).toBe(false);
   });
 
   it("takes the agent's wall time from Harbor's timing, as codex keeps none", () => {
@@ -110,18 +110,18 @@ describe("readAgentRun for Codex", () => {
     const dir = trialDir({
       "codex.txt": `Reading prompt from stdin...\n${lines({ type: "turn.completed" })}`,
     });
-    expect(readAgentRun("codex", model, dir, harborUsage)?.claimedDone).toBe(true);
+    expect(readAgentRun("codex", model, dir, harborUsage, null)?.claimedDone).toBe(true);
   });
 
   it("is no run at all when codex left no log, so the report counts it as no result", () => {
-    expect(readAgentRun("codex", model, trialDir({}), harborUsage)).toBeNull();
+    expect(readAgentRun("codex", model, trialDir({}), harborUsage, null)).toBeNull();
   });
 
   it("leaves usage unknown when Harbor recorded no tokens, rather than reading it as zero", () => {
     const dir = trialDir({ "codex.txt": lines({ type: "turn.completed" }) });
-    expect(readAgentRun("codex", model, dir, null)?.usage).toBeNull();
+    expect(readAgentRun("codex", model, dir, null, null)?.usage).toBeNull();
     expect(
-      readAgentRun("codex", model, dir, { ...harborUsage, n_input_tokens: null })?.usage,
+      readAgentRun("codex", model, dir, { ...harborUsage, n_input_tokens: null }, null)?.usage,
     ).toBeNull();
   });
 });
@@ -140,7 +140,7 @@ describe("readAgentRun for Claude Code", () => {
     const dir = trialDir({
       "claude-code.txt": lines({ type: "system", subtype: "init" }, result("success", false)),
     });
-    expect(readAgentRun("claude-code", model, dir, harborUsage)).toMatchObject({
+    expect(readAgentRun("claude-code", model, dir, harborUsage, null)).toMatchObject({
       agent: "claude-code",
       model: "openai/gpt-6-luna",
       claimedDone: true,
@@ -151,16 +151,18 @@ describe("readAgentRun for Claude Code", () => {
 
   it("does not claim done on an error result or a missing one", () => {
     const errored = trialDir({ "claude-code.txt": lines(result("error_during_execution", true)) });
-    expect(readAgentRun("claude-code", model, errored, harborUsage)?.claimedDone).toBe(false);
+    expect(readAgentRun("claude-code", model, errored, harborUsage, null)?.claimedDone).toBe(false);
     const apiError = trialDir({ "claude-code.txt": lines(result("success", true)) });
-    expect(readAgentRun("claude-code", model, apiError, harborUsage)?.claimedDone).toBe(false);
+    expect(readAgentRun("claude-code", model, apiError, harborUsage, null)?.claimedDone).toBe(
+      false,
+    );
     const cut = trialDir({ "claude-code.txt": lines({ type: "system", subtype: "init" }) });
-    expect(readAgentRun("claude-code", model, cut, harborUsage)?.claimedDone).toBe(false);
+    expect(readAgentRun("claude-code", model, cut, harborUsage, null)?.claimedDone).toBe(false);
   });
 
   it("files a turn limit as the step budget", () => {
     const dir = trialDir({ "claude-code.txt": lines(result("error_max_turns", true)) });
-    expect(readAgentRun("claude-code", model, dir, harborUsage)).toMatchObject({
+    expect(readAgentRun("claude-code", model, dir, harborUsage, null)).toMatchObject({
       claimedDone: false,
       stop: "step_budget",
     });
@@ -170,6 +172,7 @@ describe("readAgentRun for Claude Code", () => {
 describe("readAgentRun for an agent it does not know", () => {
   it("reads nothing, rather than guessing what its log means", () => {
     const dir = trialDir({ "codex.txt": lines({ type: "turn.completed" }) });
-    expect(readAgentRun("terminus-2", "openai/gpt-6-luna", dir, harborUsage)).toBeNull();
+    expect(readAgentRun("terminus-2", "openai/gpt-6-luna", dir, harborUsage, null)).toBeNull();
+    expect(readAgentRun("toString", "openai/gpt-6-luna", dir, harborUsage, null)).toBeNull();
   });
 });
