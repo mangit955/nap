@@ -34,9 +34,10 @@ export type AgentRun = {
   stop: "step_budget" | "model_unavailable" | null;
   /** `null` when the agent's adapter recorded no token counts. */
   usage: TokenUsage | null;
-  /** The agent's model calls, where the agent counts them itself. */
+  /** The agent's model calls and HTTP requests, where the agent counts them itself. */
   steps: number | null;
   requests: number | null;
+  /** The agent's own wall time for Nap; Harbor's timing of the agent's run for the others. */
   durationMs: number | null;
   /** Nap's reviewer, for a run with one (ADR-0036). */
   reviews?: TaskTurnResult["reviews"];
@@ -81,13 +82,15 @@ export function napRun(nap: TaskTurnResult): AgentRun {
  * The agent's run in a trial directory, or `null` when it left nothing this can read, or is an
  * agent this does not know how to read.
  *
- * `model` is the model Harbor was given for the trial; `harbor` is the trial's `agent_result`.
+ * `model` is the model Harbor was given for the trial; `harbor` is the trial's `agent_result`, and
+ * `durationMs` how long Harbor timed the agent's run, used for an agent that does not time itself.
  */
 export function readAgentRun(
   agent: string,
   model: string,
   trialDir: string,
   harbor: HarborAgentResult | null,
+  durationMs: number | null = null,
 ): AgentRun | null {
   if (agent === "nap") {
     const nap = TaskTurnResultSchema.safeParse(
@@ -107,7 +110,7 @@ export function readAgentRun(
     usage: harborUsage(harbor),
     steps: null,
     requests: null,
-    durationMs: null,
+    durationMs,
   };
 }
 

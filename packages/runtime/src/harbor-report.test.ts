@@ -171,7 +171,9 @@ describe("summarise", () => {
     expect(other.cost.priced).toBe(3);
     expect(other.cost.usd).toBeCloseTo((estimateCost(MODEL, usage)?.usd ?? Number.NaN) * 3, 5);
     expect(other.rows.find((row) => row.task === "a")).toMatchObject({ steps: null });
+    expect(other).toMatchObject({ steps: null, requests: null });
     expect(renderReport(other)).toContain("Agent: codex");
+    expect(renderReport(other)).toContain("Steps and model requests not counted by this agent");
   });
 
   it("prices what Nap counted, and says how many trials it could not price", () => {
@@ -315,6 +317,10 @@ describe("readJob", () => {
         model_info: { name: "openai/gpt-6-luna", provider: "openrouter" },
       },
       agent_result: { n_input_tokens: 5_000, n_cache_tokens: 4_000, n_output_tokens: 300 },
+      agent_execution: {
+        started_at: "2026-12-07T06:37:52.494608Z",
+        finished_at: "2026-12-07T06:40:39.972108Z",
+      },
     });
     write(join(job, "regex-log__c", "agent", "codex.txt"), '{"type":"turn.completed"}\n');
     // A nap-result.json in a Codex trial is not Codex's: only the agent Harbor named is read.
@@ -325,6 +331,7 @@ describe("readJob", () => {
       model: "openai/gpt-6-luna",
       claimedDone: true,
       usage: { inputTokens: 5_000, cacheReadTokens: 4_000, outputTokens: 300 },
+      durationMs: 167_478,
     });
   });
 

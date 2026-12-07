@@ -101,6 +101,11 @@ describe("readAgentRun for Codex", () => {
     expect(readAgentRun("codex", model, then, harborUsage)?.claimedDone).toBe(false);
   });
 
+  it("takes the agent's wall time from Harbor's timing, as codex keeps none", () => {
+    const dir = trialDir({ "codex.txt": lines({ type: "turn.completed" }) });
+    expect(readAgentRun("codex", model, dir, harborUsage, 167_000)?.durationMs).toBe(167_000);
+  });
+
   it("reads past lines that are not JSON, which codex's stderr is teed among", () => {
     const dir = trialDir({
       "codex.txt": `Reading prompt from stdin...\n${lines({ type: "turn.completed" })}`,

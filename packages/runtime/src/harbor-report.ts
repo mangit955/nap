@@ -129,9 +129,12 @@ export type BenchmarkReport = {
     priceTableVersion: string;
   };
   usage: TokenUsage;
-  requests: number;
-  /** The agent's steps. A reviewer's are under `review`, never here. */
-  steps: number;
+  requests: number | null;
+  /**
+   * The agent's steps, and its model requests below; `null` when no trial's agent counted them,
+   * which only Nap does. A reviewer's steps are under `review`, never here.
+   */
+  steps: number | null;
   /**
    * What the reviewer did, when the run had one (ADR-0036); `null` for a run without, such as the
    * baseline. Its tokens and cost are already inside `usage` and `cost`, and are its share of them.
@@ -284,12 +287,18 @@ export function summarise(
       (total, result) => (result.usage === null ? total : addUsage(total, result.usage)),
       { inputTokens: 0, outputTokens: 0 },
     ),
-    requests: results.reduce((total, result) => total + (result.requests ?? 0), 0),
-    steps: results.reduce((total, result) => total + (result.steps ?? 0), 0),
+    requests: sumCounted(results.map((result) => result.requests)),
+    steps: sumCounted(results.map((result) => result.steps)),
     review: reviewSummary(sorted),
     failures,
     rows: rows.map(({ ran: _ran, ...row }) => row),
   };
+}
+
+/** The sum of what was counted, or `null` when nothing was, so "not counted" never reads as zero. */
+function sumCounted(counts: readonly (number | null)[]): number | null {
+  const counted = counts.filter((count) => count !== null);
+  return counted.length === 0 ? null : counted.reduce((total, count) => total + count, 0);
 }
 
 /** The reviewer's share of a run, or `null` when no trial in it had a reviewer. */
@@ -410,7 +419,8 @@ export function renderReport(report: BenchmarkReport): string {
       `priced by one table, ${cost.priceTableVersion}, a \`:free\` model at $0: an estimate, not a ` +
       "bill, and never the adapter's own dollar figure.",
     "",
-    `${report.steps} steps, ${report.requests} model requests, ${report.usage.inputTokens} input ` +
+    `${report.steps === null ? "Steps and model requests not counted by this agent" : `${report.steps} steps, ${report.requests ?? 0} model requests`}, ` +
+      `${report.usage.inputTokens} input ` +
       `(${report.usage.cacheReadTokens ?? 0} from cache) and ${report.usage.outputTokens} output tokens.`,
     "",
     ...(report.review === null ? [] : renderReview(report.review)),
@@ -458,7 +468,19 @@ const HarborTrialSchema = z.looseObject({
     })
     .nullish(),
   agent_result: HarborAgentResultSchema.nullish(),
+  agent_execution: z
+    .looseObject({ started_at: z.string().nullish(), finished_at: z.string().nullish() })
+    .nullish(),
 });
+
+/** How long Harbor timed the agent's run, or `null` when it did not record both ends. */
+function harborDuration(
+  timing: z.infer<typeof HarborTrialSchema>["agent_execution"],
+): number | null {
+  const start = Date.parse(timing?.started_at ?? "");
+  const end = Date.parse(timing?.finished_at ?? "");
+  return Number.isNaN(start) || Number.isNaN(end) ? null : end - start;
+}
 
 /** The part of a job's `config.json` that names the datasets it ran. */
 const HarborJobConfigSchema = z.looseObject({
@@ -502,6 +524,7 @@ export function readJob(jobDir: string): JobRecord {
       agent?.model_info?.name ?? "",
       dir,
       usage ?? null,
+      harborDuration(harbor.data.agent_execution),
     );
     trials.push({
       task: harbor.data.task_name,
