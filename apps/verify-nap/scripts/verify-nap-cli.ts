@@ -53,8 +53,11 @@ export type StartedFile = z.infer<typeof StartedFileSchema>;
 /** The fixture's own command line names this, which is how a reused pid is told apart. */
 export const FIXTURE_MARKER = "apps/api/scripts/verify-nap.ts";
 
-/** A run directory as the driver found it. `live` is up and ours; `stale` died without cleaning. */
-export type FoundRun = { directory: string; state: "live" | "stale" };
+/**
+ * A run directory as the driver found it. `live` is up and ours; `starting` is ours but has not
+ * written its run file yet; `stale` died without cleaning up.
+ */
+export type FoundRun = { directory: string; state: "live" | "starting" | "stale" };
 
 /**
  * Which run a command acts on when none was named. Never a guess between two: with a second run
@@ -72,6 +75,11 @@ export function chooseRun(
   if (usable.length === 1 && usable[0] !== undefined)
     return { ok: true, value: usable[0].directory };
   if (usable.length === 0) {
+    if (found.some((run) => run.state === "starting"))
+      return {
+        ok: false,
+        error: "A verify-nap fixture is still starting. Wait for it: bun run verify-nap ready",
+      };
     const hint =
       stale.length > 0
         ? ` ${stale.length} stopped without cleanup; run: bun run verify-nap stop`
@@ -85,6 +93,30 @@ export function chooseRun(
     ok: false,
     error: `${usable.length} verify-nap runs match; pass --run=<one of>:\n${usable.map((run) => `  ${run.directory}`).join("\n")}`,
   };
+}
+
+/** Where `verify-nap ready` stands on one look at the run directories. */
+export type Readiness =
+  | { state: "ready"; directory: string }
+  | { state: "waiting" }
+  | { state: "failed"; error: string };
+
+/**
+ * Whether a fixture can be driven yet. A fixture takes one to three minutes to start; `ready`
+ * blocks on this instead of an agent sleeping and guessing.
+ *
+ * Any run still starting is waited for, even beside a live one: a second fixture started with
+ * `--port` is the one the caller means, and reporting the old one ready would be wrong. With
+ * nothing starting there is nothing to wait for — except during `inGrace`, the first seconds,
+ * because `verify-nap:up` writes its run directory only after loading and checking its ports, and
+ * an agent starts `ready` right after it.
+ */
+export function readiness(found: readonly FoundRun[], inGrace: boolean): Readiness {
+  if (found.some((run) => run.state === "starting")) return { state: "waiting" };
+  const chosen = chooseRun(found, "doctor");
+  if (chosen.ok) return { state: "ready", directory: chosen.value };
+  if (inGrace && !found.some((run) => run.state === "live")) return { state: "waiting" };
+  return { state: "failed", error: chosen.error };
 }
 
 /**
@@ -135,6 +167,10 @@ export type Target = RoleTarget | ({ text: string } & InFrame);
 
 export type Command =
   | { kind: "doctor" }
+  /** Blocks until a starting fixture can be driven, then runs the doctor's checks. */
+  | { kind: "ready"; timeoutMs: number }
+  /** Compares two screenshots; needs no fixture. `tolerance` is per channel, 0–255. */
+  | { kind: "diff"; before: string; after: string; tolerance: number; out: string | undefined }
   | { kind: "stop" }
   | { kind: "url" }
   | { kind: "signin" }
@@ -151,6 +187,8 @@ export type Command =
   | { kind: "resize"; width: number; height: number };
 
 const DEFAULT_WAIT_MS = 30_000;
+/** Past a cold start's three minutes, with room for a slow first compile. */
+const DEFAULT_READY_MS = 300_000;
 
 /** Flags that take a value. The next argument is the value even when it starts with `--`. */
 const VALUE_FLAGS = new Set([
@@ -165,6 +203,8 @@ const VALUE_FLAGS = new Set([
   "timeout",
   "label",
   "frame",
+  "tolerance",
+  "out",
 ]);
 const BOOLEAN_FLAGS = new Set(["loose", "full", "right"]);
 
@@ -237,6 +277,25 @@ export function parseCommand(args: readonly string[]): Result<Command, string> {
     case "url":
     case "signin":
       return { ok: true, value: { kind: name } };
+    case "ready": {
+      const timeoutMs = Number(values.get("timeout") ?? DEFAULT_READY_MS);
+      if (!Number.isFinite(timeoutMs) || timeoutMs <= 0)
+        return { ok: false, error: "--timeout is a positive number of milliseconds" };
+      return { ok: true, value: { kind: "ready", timeoutMs } };
+    }
+    case "diff": {
+      const [before, after] = bare;
+      if (before === undefined || after === undefined)
+        return { ok: false, error: "diff needs two images: diff <before.png> <after.png>" };
+      const raw = values.get("tolerance") ?? "0";
+      const tolerance = Number(raw);
+      if (!/^\d+$/.test(raw) || tolerance > 255)
+        return { ok: false, error: "--tolerance is a whole number from 0 to 255" };
+      return {
+        ok: true,
+        value: { kind: "diff", before, after, tolerance, out: values.get("out") },
+      };
+    }
     case "goto": {
       const path = bare[0];
       if (path === undefined || !path.startsWith("/"))
@@ -310,7 +369,7 @@ export function parseCommand(args: readonly string[]): Result<Command, string> {
     default:
       return {
         ok: false,
-        error: `unknown command "${name ?? ""}"; one of: doctor, signin, goto, click, hover, fill, press, wait, snapshot, shot, resize, url, stop`,
+        error: `unknown command "${name ?? ""}"; one of: ready, doctor, diff, signin, goto, click, hover, fill, press, wait, snapshot, shot, resize, url, stop`,
       };
   }
 }

@@ -30,6 +30,9 @@ bun run test:integration [<file>...]  # needs something external. Run it before 
                           # selected tests ran and passed. Most of it is real E2B + real model
                           # calls and costs money — but not all: the browser suites need only a
                           # Chrome at NAP_CHROME_PATH and skip without one.
+bun run ready             # waits for a worktree setup still running, then runs it once more (quick
+                          # when nothing changed) so node_modules matches this commit's lockfile. Run
+                          # it first in a fresh worktree or after checking out another commit. Free
 bun scripts/setup-worktree.ts     # sets up a git worktree: bun install, then symlinks the main
                           # checkout's env files in; writes .t3/setup-{running,done,failed}. T3 Code
                           # runs it on worktree creation (t3.json). Free; safe to rerun anywhere
@@ -61,8 +64,12 @@ bun run verify-nap:up     # the real web app, API, Postgres and queue on a scrip
                           # needs Docker and Chrome. --port=<base> runs a second beside it;
                           # --production serves a `next build` instead of `next dev` (minutes slower
                           # to start; the only way to time navigation, which prefetches only in production)
+bun run verify-nap ready  # blocks until a starting fixture answers, then runs doctor; fails at once when
+                          # none is starting. Use it instead of sleeping on the 1–3 minute first start
 bun run verify-nap <cmd>  # drives that Chrome by role and accessible name, and saves screenshots as
                           # evidence: doctor, signin, click, fill, wait, shot, stop… See .agents/skills/verify-nap
+bun run verify-nap diff <before.png> <after.png>  # changed pixels, their bounding box, and a
+                          # <after>.diff.png with the change in red. Needs no fixture; free
 bun run verify-nap:frame-check  # on that run, after signin: dashboard ↔ project moves keep one sidebar node,
                           # no frame loading state and no session-list read; a sidebar pushState moves
                           # the router, back/forward/reload follow. Run it when `next` is bumped
@@ -128,6 +135,18 @@ bun run dev:reaper        # the third: sweeps idle projects, reconciles capacity
                           # nothing; exactly one, ever. It
                           # refuses to boot on the wrong settings for the reason the worker does
 ```
+
+## Tools on the machine
+
+Beyond `bun`, Docker, `gh` and `uv`, these help and are installed on the main Mac
+(`brew install ast-grep hyperfine libpq`, `npm i -g vercel`). Nothing in the repo requires them,
+so a machine without one only loses the shortcut:
+
+- `ast-grep` (`sg`) — search and rewrite by syntax tree, for a refactor or a guard that `rg` would
+  match too loosely.
+- `hyperfine` — the same command on base and head, timed with warm-ups, for a performance claim.
+- `psql` — a shell on the `verify-nap` or `bun run dev` Postgres.
+- `vercel` and `render` — production logs and deploys. Read only, unless the user says otherwise.
 
 ## The Python under `harbor/`
 
