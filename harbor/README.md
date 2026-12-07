@@ -17,6 +17,7 @@ harbor/
 │   ├── channel.py   # answers the agent's commands with environment.exec; standard library only
 │   ├── trial.py     # the entrypoint's command line and its result file; standard library only
 │   ├── agent.py     # the BaseAgent — starts the entrypoint and relays its channel
+│   ├── others.py    # Harbor's Codex and Claude Code adapters, minus a Node install they never use
 │   └── task_sets.py # prints a locked task set as Harbor's -i flags (dev, test, compare)
 ├── task-sets/       # the locked Terminal-Bench task sets
 └── tests/           # pytest, runnable with no evaluation framework installed
@@ -125,8 +126,8 @@ log, to keep the log readable; both are public, as the repository is. A workflow
 
 ### Comparing agents
 
-Harbor ships adapters for other agents, and two of them, **Codex CLI** (`-a codex`) and **Claude
-Code** (`-a claude-code`), can run on the same OpenRouter model Nap does. So a comparison holds the
+Harbor ships adapters for other agents, and two of them, **Codex CLI** (`-a codex`, run here as `nap_harbor.others:CodexAgent`) and **Claude
+Code** (`-a claude-code`, as `ClaudeCodeAgent`), can run on the same OpenRouter model Nap does. So a comparison holds the
 model and the tasks fixed and varies only the harness. Its rules: one model for every agent
 (`openai/gpt-6-luna` so far) at one reasoning effort (`medium`, what Nap's calls send; Codex sends
 none unless given `--ak reasoning_effort=medium`), the compare set run once each, and **no cap on
@@ -141,7 +142,7 @@ each agent's report, and the two compared:
 # Locally: Harbor's adapters take the model routed by name, and read OPENROUTER_API_KEY.
 uv run --directory harbor --extra harbor harbor run -d terminal-bench/terminal-bench-2-1 \
   $(uv run --directory harbor python -m nap_harbor.task_sets compare) \
-  -a codex -m openrouter/openai/gpt-6-luna --ak reasoning_effort=medium \
+  -a nap_harbor.others:CodexAgent -m openrouter/openai/gpt-6-luna --ak reasoning_effort=medium \
   -n 4 -o <jobs> --job-name codex-compare
 NAP_HARBOR_FLAGS="--spend --uncapped" uv run --directory harbor --extra harbor harbor run \
   -d terminal-bench/terminal-bench-2-1 $(uv run --directory harbor python -m nap_harbor.task_sets compare) \
@@ -193,6 +194,15 @@ is read: Claude Code priced a run on a `:free` model at $0.28 in the wiring chec
 Harbor's `agent_result` has no field for cache writes, so they are read from the trial's
 `agent/trajectory.json`, where each adapter totals them. Only Nap counts its steps and requests;
 the others' are left blank rather than guessed at.
+
+**Their installs.** Each runs as a subclass in `nap_harbor/others.py` (`CodexAgent`,
+`ClaudeCodeAgent`; `name()` still `codex` and `claude-code`). Harbor's adapters ask the image's
+package manager for `nodejs` and `npm` and then, on glibc, never use them: Codex installs Node
+through nvm, Claude Code a native binary. On images with a stale apt index (`qemu-startup`,
+`qemu-alpine-ssh`) that request answered 404, the agent never started, and the trial counted as
+its harness error. The subclasses ask for the packaged Node only on musl, where it is used;
+`tests/test_others.py` drives each install against a fake machine and fails when Harbor's own
+adapter stops asking for it, at which point the subclasses can go.
 
 Running the others locally: Harbor installs Node into each task's image first, which under amd64
 emulation can outrun its six-minute setup limit (`--agent-setup-timeout-multiplier 5`; the

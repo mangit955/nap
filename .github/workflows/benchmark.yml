@@ -124,10 +124,14 @@ jobs:
           # through OpenRouter by name, and read the same OPENROUTER_API_KEY. They are given the
           # reasoning effort Nap's calls use (HARBOR_TASK_DEFAULTS.effort): Codex otherwise sends
           # none, and one model means one effort too.
+          # The others run as nap_harbor/others.py's subclasses of Harbor's adapters, which skip
+          # a packaged Node they never use on glibc and that a stale apt index can fail to fetch.
           if [[ "$AGENT" == nap ]]; then
             agent=(-a nap_harbor.agent:NapAgent -m "$MODEL")
+          elif [[ "$AGENT" == codex ]]; then
+            agent=(-a nap_harbor.others:CodexAgent -m "openrouter/$MODEL" --ak reasoning_effort=medium)
           else
-            agent=(-a "$AGENT" -m "openrouter/$MODEL" --ak reasoning_effort=medium)
+            agent=(-a nap_harbor.others:ClaudeCodeAgent -m "openrouter/$MODEL" --ak reasoning_effort=medium)
           fi
           if [[ "$SCRIPTED" != true && -z "$OPENROUTER_API_KEY" ]]; then
             echo "::error::the BENCHMARK_OPENROUTER_API_KEY secret is not set"; exit 1
