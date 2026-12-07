@@ -1,7 +1,8 @@
 """Every agent's setup repairs a retired Debian's apt before it installs anything.
 
-Skips without Harbor. Drives each adapter's whole ``install`` against a fake task machine, so the
-repair is shown to come before the first apt command, which is what makes it count.
+Skips without Harbor. Drives each adapter's whole ``setup`` against a fake task machine, so the
+repair is shown to come before the first apt command, which is what makes it count, and to run
+when Harbor skips the install too.
 """
 
 from __future__ import annotations
@@ -39,19 +40,31 @@ class FakeMachine:
         return ExecResult(return_code=0, stdout="")
 
 
-@pytest.mark.parametrize(
-    ("adapter", "name"), [(CodexAgent, "codex"), (ClaudeCodeAgent, "claude-code")]
-)
+ADAPTERS = [(CodexAgent, "codex"), (ClaudeCodeAgent, "claude-code")]
+
+
+@pytest.mark.parametrize(("adapter", "name"), ADAPTERS)
 def test_the_others_repair_before_their_first_apt_command(adapter, name, tmp_path: Path):
     machine = FakeMachine()
     agent = adapter(logs_dir=tmp_path, model_name="openrouter/openai/gpt-6-luna")
 
-    asyncio.run(agent.install(machine))
+    asyncio.run(agent.setup(machine))
 
     first_apt = next(i for i, c in enumerate(machine.commands) if "apt-get install" in c)
     assert repair_command() in machine.commands[:first_apt]
     # What the reports read the agent's logs by.
     assert agent.to_agent_info().name == name
+
+
+@pytest.mark.parametrize(("adapter", "name"), ADAPTERS)
+def test_the_others_repair_when_the_install_is_skipped(adapter, name, tmp_path: Path):
+    machine = FakeMachine()
+    agent = adapter(logs_dir=tmp_path, model_name="openrouter/openai/gpt-6-luna", skip_install=True)
+
+    asyncio.run(agent.setup(machine))
+
+    assert repair_command() in machine.commands
+    assert not any("apt-get install" in c for c in machine.commands)
 
 
 def test_naps_setup_repairs_too(tmp_path: Path):

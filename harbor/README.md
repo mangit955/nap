@@ -127,9 +127,10 @@ log, to keep the log readable; both are public, as the repository is. A workflow
 
 ### Comparing agents
 
-Harbor ships adapters for other agents, and two of them, **Codex CLI** (`-a codex`) and **Claude
-Code** (`-a claude-code`), can run on the same OpenRouter model Nap does. So a comparison holds the
-model and the tasks fixed and varies only the harness. Its rules: one model for every agent
+Harbor ships adapters for other agents, and two of them, **Codex CLI** and **Claude Code** (run
+here as `nap_harbor.others:CodexAgent` and `ClaudeCodeAgent`; see "A retired Debian" below), can
+run on the same OpenRouter model Nap does. So a comparison holds the model and the tasks fixed
+and varies only the harness. Its rules: one model for every agent
 (`openai/gpt-6-luna` so far) at one reasoning effort (`medium`, what Nap's calls send; Codex sends
 none unless given `--ak reasoning_effort=medium`), the compare set run once each, and **no cap on
 steps for anyone**, the task's own timeout the only limit. Codex's adapter has no turn limit, so a
@@ -196,16 +197,15 @@ Harbor's `agent_result` has no field for cache writes, so they are read from the
 `agent/trajectory.json`, where each adapter totals them. Only Nap counts its steps and requests;
 the others' are left blank rather than guessed at.
 
-**A retired Debian.** `qemu-startup` and `qemu-alpine-ssh` (both in the dev set) are built on
-`debian:bullseye-slim`, whose security suite deb.debian.org still indexes but no longer serves:
-every package with a security update, `curl` among them, answers 404. Harbor's Codex and Claude
-Code adapters install `curl` and Node with apt, so the agent never started; each task's verifier
-installs `curl` with apt to fetch its test runner, so it scored 0 for every agent. Every agent's
-setup therefore first runs `nap_harbor/apt.py`, which on a retired release points that suite at
-archive.debian.org and leaves any other image alone. The others run as subclasses of Harbor's in
-`nap_harbor/others.py` (`-a nap_harbor.others:CodexAgent`, `ClaudeCodeAgent`; `name()` is still
-`codex` and `claude-code`). A dev-set score from before this change has both tasks at 0 for any
-agent, whatever it did.
+**A retired Debian.** `qemu-startup` and `qemu-alpine-ssh` (both in the dev set, none in compare)
+are built on `debian:bullseye-slim`, whose security packages deb.debian.org no longer serves.
+Unrepaired, the other agents' installs fail there, and each task's verifier cannot fetch its test
+runner, so the task scores 0 for any agent that leaves apt as it found it. Every agent's setup
+therefore runs `nap_harbor/apt.py` first, which says what it rewrites and when it will need
+extending. Run the others as `nap_harbor.others:CodexAgent` and `ClaudeCodeAgent`, never bare
+`-a codex`, or the two tasks fail for them alone. One difference stays: Harbor installs `curl`
+and apt's Node into the others' machines, which brings `gcc`, `make` and `git` with it, and Nap's
+machine has none of that unless the image does; the verifier runs in the same machine.
 
 Running the others locally: Harbor installs Node into each task's image first, which under amd64
 emulation can outrun its six-minute setup limit (`--agent-setup-timeout-multiplier 5`; the

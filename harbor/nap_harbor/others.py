@@ -1,8 +1,9 @@
-"""Harbor's Codex CLI and Claude Code adapters, run on a task machine whose apt works.
+"""Harbor's Codex CLI and Claude Code adapters, set up on a task machine whose apt works.
 
-Each install starts with ``nap_harbor/apt.py``'s repair, as Nap's agent's setup does, and is
-otherwise Harbor's own. ``name()`` is still ``codex`` and ``claude-code``, which is what the
-reports read.
+Each ``setup`` starts with ``nap_harbor/apt.py``'s repair, as Nap's agent's does, and is otherwise
+Harbor's own. It is ``setup`` rather than ``install`` because Harbor skips ``install`` under
+``skip_install``, and the repair is for the verifier as much as for the install. ``name()`` is
+still ``codex`` and ``claude-code``, which is what the reports read.
 """
 
 from __future__ import annotations
@@ -15,16 +16,16 @@ from nap_harbor.apt import repair_retired_debian
 
 
 class CodexAgent(Codex):
-    """Harbor's ``codex`` adapter, installed after the apt repair."""
+    """Harbor's ``codex`` adapter, set up after the apt repair."""
 
-    async def install(self, environment: BaseEnvironment) -> None:
+    async def setup(self, environment: BaseEnvironment) -> None:
         await repair_retired_debian(environment)
-        await super().install(environment)
+        await super().setup(environment)
 
 
 class ClaudeCodeAgent(ClaudeCode):
-    """Harbor's ``claude-code`` adapter, installed after the apt repair."""
+    """Harbor's ``claude-code`` adapter, set up after the apt repair."""
 
-    async def install(self, environment: BaseEnvironment) -> None:
+    async def setup(self, environment: BaseEnvironment) -> None:
         await repair_retired_debian(environment)
-        await super().install(environment)
+        await super().setup(environment)

@@ -130,7 +130,11 @@ jobs:
           if [[ "$AGENT" == nap ]]; then
             agent=(-a nap_harbor.agent:NapAgent -m "$MODEL")
           else
-            [[ "$AGENT" == codex ]] && class=CodexAgent || class=ClaudeCodeAgent
+            case "$AGENT" in
+              codex) class=CodexAgent ;;
+              claude-code) class=ClaudeCodeAgent ;;
+              *) echo "::error::no Harbor class for agent $AGENT"; exit 1 ;;
+            esac
             agent=(-a "nap_harbor.others:$class" -m "openrouter/$MODEL" --ak reasoning_effort=medium)
           fi
           if [[ "$SCRIPTED" != true && -z "$OPENROUTER_API_KEY" ]]; then

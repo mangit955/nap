@@ -12,7 +12,10 @@ apt on those images, so both broke:
   with ``curl``, so it scored 0 for every agent, Nap included, whatever the agent had done.
 
 Every agent's setup runs this first (``agent.py`` for Nap's, ``others.py`` for the rest), so the
-machines stay alike across agents and the verifier works for all of them. Standard library only,
+machines stay alike across agents and the verifier works for all of them. Only the security suite
+moves: bullseye's main and updates suites are still served by deb.debian.org, and
+archive.debian.org's copy of them is older. When Debian drops those too, as it did buster's,
+``apt-get update`` will fail again and they will need repointing as well. Standard library only,
 so the suite can run it without Harbor.
 """
 

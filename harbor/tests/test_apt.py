@@ -1,4 +1,8 @@
-"""The retired-Debian apt repair, run by bash against a fake ``/etc``. Needs no Harbor."""
+"""The retired-Debian apt repair, run by ``sh`` against a fake ``/etc``. Needs no Harbor.
+
+``sh``, not bash: Harbor runs commands with ``sh -c``, which is dash on Debian, so a bash-only
+construct here would pass on bash and fail in every task machine.
+"""
 
 from __future__ import annotations
 
@@ -28,7 +32,7 @@ def machine(root: Path, codename: str, sources: dict[str, str]) -> Path:
 
 def repair(root: Path) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["bash", "-c", repair_command(str(root))], capture_output=True, text=True, check=False
+        ["sh", "-c", repair_command(str(root))], capture_output=True, text=True, check=False
     )
 
 
@@ -78,6 +82,18 @@ def test_a_live_release_is_left_alone(tmp_path: Path, codename: str):
 def test_a_machine_without_apt_or_os_release_is_left_alone(tmp_path: Path):
     assert repair(tmp_path).returncode == 0
     assert list(tmp_path.iterdir()) == []
+
+
+def test_a_source_it_cannot_rewrite_fails_the_command(tmp_path: Path):
+    root = machine(tmp_path, "bullseye", {"etc/apt/sources.list": BULLSEYE_LIST})
+    (root / "etc/apt/sources.list.d/z.list").write_text(BULLSEYE_LIST)
+    # sed writes its backup and its output beside the file, so a read-only directory stops it;
+    # the loop must not carry on to the next file and exit 0.
+    (root / "etc/apt").chmod(0o555)
+    try:
+        assert repair(root).returncode != 0
+    finally:
+        (root / "etc/apt").chmod(0o755)
 
 
 @dataclass
