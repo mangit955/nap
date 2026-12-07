@@ -23,6 +23,7 @@ function job(agent: string, ...tasks: string[]): TrialRecord[] {
     trial: `${spec.slice(0, -1)}__x`,
     reward: spec.endsWith("+") ? 1 : 0,
     exception: null,
+    model: "openai/gpt-6-luna",
     run: run(agent),
   }));
 }
@@ -62,12 +63,20 @@ describe("comparePaired", () => {
   it("counts a trial that never finished or hit a harness error as a failure, as the report does", () => {
     const a = job("nap", "a+", "b+");
     const b: TrialRecord[] = [
-      { task: "terminal-bench/a", trial: null, reward: null, exception: null, run: null },
+      {
+        task: "terminal-bench/a",
+        trial: null,
+        reward: null,
+        exception: null,
+        model: null,
+        run: null,
+      },
       {
         task: "terminal-bench/b",
         trial: "b__x",
         reward: null,
         exception: "RuntimeError",
+        model: "openai/gpt-6-luna",
         run: null,
       },
     ];
@@ -83,6 +92,15 @@ describe("comparePaired", () => {
     }));
     const result = comparePaired(job("nap", "a+"), other);
     expect(result.ok ? "" : result.error).toContain("same model");
+    // A side whose agent left nothing readable still has the model Harbor recorded for it, so a
+    // job on the wrong model cannot pass as a side that merely failed everything.
+    const unread = job("codex", "a-").map((trial) => ({
+      ...trial,
+      model: "openai/gpt-6-terra",
+      run: null,
+    }));
+    const blind = comparePaired(job("nap", "a+"), unread);
+    expect(blind.ok ? "" : blind.error).toContain("same model");
   });
 
   it("refuses a job where an agent ran out of steps, since no agent here has a cap", () => {
@@ -90,7 +108,7 @@ describe("comparePaired", () => {
     const first = capped[0];
     if (first?.run) first.run = { ...first.run, claimedDone: false, stop: "step_budget" };
     const result = comparePaired(capped, job("codex", "a+", "b+"));
-    expect(result.ok ? "" : result.error).toContain("terminal-bench/a");
+    expect(result.ok ? "" : result.error).toContain("nap ran out of steps on terminal-bench/a");
     expect(result.ok ? "" : result.error).toContain("--uncapped");
   });
 

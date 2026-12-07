@@ -37,6 +37,11 @@ export type TrialRecord = {
   reward: number | null;
   /** The exception Harbor recorded for the trial, by type, or `null`. */
   exception: string | null;
+  /**
+   * The model Harbor recorded giving the agent, or `null` for a trial that never finished or a
+   * job too old to say. Known even when the agent left nothing readable.
+   */
+  model: string | null;
   /** What the agent left, or `null` when it left nothing readable. */
   run: AgentRun | null;
 };
@@ -530,6 +535,7 @@ export function readJob(jobDir: string): JobRecord {
       trial: harbor.data.trial_name,
       reward: harbor.data.verifier_result?.rewards?.reward ?? null,
       exception: harbor.data.exception_info?.exception_type ?? null,
+      model: agent?.model_info?.name ?? null,
       run,
     });
   }
@@ -542,7 +548,7 @@ export function readJob(jobDir: string): JobRecord {
   for (const trial of trials) unmatched.set(trial.task, (unmatched.get(trial.task) ?? 0) - 1);
   for (const [task, missing] of unmatched)
     for (let n = 0; n < missing; n += 1)
-      trials.push({ task, trial: null, reward: null, exception: null, run: null });
+      trials.push({ task, trial: null, reward: null, exception: null, model: null, run: null });
   const named = datasets.flatMap((dataset) =>
     dataset.name ? [dataset.ref ? `${dataset.name}@${dataset.ref}` : dataset.name] : [],
   );

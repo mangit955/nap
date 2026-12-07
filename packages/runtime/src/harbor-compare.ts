@@ -73,7 +73,14 @@ function oneTrialATask(
  * stopped by a step cap, which no other harness here has (harbor/README.md, "Comparing agents").
  */
 function comparable(a: readonly TrialRecord[], b: readonly TrialRecord[]): Result<void, string> {
-  const models = new Set([...a, ...b].flatMap((trial) => (trial.run ? [trial.run.model] : [])));
+  // The agent's own record first (a scripted Nap run names its scripted model), Harbor's when the
+  // agent left nothing readable, so a side that failed every trial is still checked.
+  const models = new Set(
+    [...a, ...b].flatMap((trial) => {
+      const model = trial.run?.model ?? trial.model?.replace(/^openrouter\//, "");
+      return model ? [model] : [];
+    }),
+  );
   if (models.size > 1)
     return {
       ok: false,
@@ -84,8 +91,9 @@ function comparable(a: readonly TrialRecord[], b: readonly TrialRecord[]): Resul
     return {
       ok: false,
       error:
-        `${capped.map((trial) => trial.task).join(", ")} ran out of steps; run Nap with ` +
-        "--uncapped (the workflow's uncapped input) so the task's timeout is every agent's limit",
+        `${capped.map((trial) => `${trial.run?.agent} ran out of steps on ${trial.task}`).join(", ")}; ` +
+        "no agent may be capped here: run Nap with --uncapped (the workflow's uncapped input), and " +
+        "Claude Code with no --max-turns or CLAUDE_CODE_MAX_TURNS",
     };
   return { ok: true, value: undefined };
 }

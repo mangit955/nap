@@ -41,6 +41,7 @@ function trial({
     trial: "regex-log__abc",
     reward: 1,
     exception: null,
+    model: MODEL,
     run: result === null ? null : napRun(result),
     ...overrides,
   };
@@ -291,6 +292,7 @@ describe("readJob", () => {
         trial: "fix-git__x",
         reward: null,
         exception: "RuntimeError",
+        model: null,
         run: null,
       },
       {
@@ -298,6 +300,7 @@ describe("readJob", () => {
         trial: "regex-log__abc",
         reward: 1,
         exception: null,
+        model: null,
         run: napRun(nap()),
       },
     ]);

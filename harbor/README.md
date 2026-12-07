@@ -133,7 +133,8 @@ none unless given `--ak reasoning_effort=medium`), the compare set run once each
 steps for anyone**, the task's own timeout the only limit. Codex's adapter has no turn limit, so a
 shared cap is impossible; `--uncapped` lifts both of Nap's caps, the step cap and the agent's
 billed-token budget (the second would otherwise become a limit no other agent has). One limit is
-left unequal: Nap asks for at most 8,192 output tokens a call, Claude Code 32,000, Codex none. Then
+left unequal: Nap asks for at most 8,192 output tokens a call, where Claude Code's own default
+is 32,000 (its `result` event says so) and Harbor's Codex adapter sets none. Then
 each agent's report, and the two compared:
 
 ```bash
@@ -158,7 +159,8 @@ tasks only one of them passed, and the exact McNemar test on that split. Pairing
 tasks enough: the tasks both pass or both fail say nothing about the difference, and two separate
 intervals ten points either side would hide one a few points wide. It refuses what would break
 the comparison's rules: a task run more than once in either job (no single answer to pair), two
-jobs on different models, and a trial that ran out of steps (a capped run). A harness error or an
+jobs on different models (by the model Harbor recorded, so a side whose agent left nothing
+readable is still checked), and a trial that ran out of steps (a capped run). A harness error or an
 unfinished trial is a failure, as in each report, and is not rerun; the table counts them per
 agent, since the others' install step is where a harness error is likeliest.
 
