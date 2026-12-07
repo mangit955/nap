@@ -37,7 +37,8 @@
     "format": "biome check --write .",
     "prepare": "lefthook install",
     "ready": "bun scripts/ensure-ready.ts",
-    "pr-assets": "bun scripts/pr-assets.ts"
+    "pr-assets": "bun scripts/pr-assets.ts",
+    "gotchas": "bun scripts/gotchas.ts"
   },
   "devDependencies": {
     "@babel/core": "7.29.0",
