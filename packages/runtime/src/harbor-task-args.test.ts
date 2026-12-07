@@ -19,10 +19,20 @@ describe("parseHarborTaskArgs", () => {
         jobDir: "/jobs/t1/agent",
         model: "vendor/m:free",
         maxSteps: HARBOR_TASK_DEFAULTS.maxSteps,
+        maxTokens: null,
         spend: false,
         scripted: false,
         review: false,
       },
+    });
+  });
+
+  it("lifts both of the agent's caps with --uncapped, leaving the task's timeout the only limit", () => {
+    // The step cap alone is not enough: the agent's own billed-token budget would then become
+    // the limit, one no other harness has (harbor/README.md, "Comparing agents").
+    expect(parseHarborTaskArgs(["--job-dir=/j", "--model=a/b:free", "--uncapped"])).toMatchObject({
+      ok: true,
+      value: { maxSteps: HARBOR_TASK_DEFAULTS.uncapped, maxTokens: HARBOR_TASK_DEFAULTS.uncapped },
     });
   });
 
@@ -55,6 +65,7 @@ describe("parseHarborTaskArgs", () => {
     [["--model=v/m:free"], "--job-dir is required"],
     [["--job-dir=/j"], "--model is required"],
     [["--job-dir=/j", "--model=v/m:free", "--max-steps=0"], "max-steps"],
+    [["--job-dir=/j", "--model=v/m:free", "--uncapped", "--max-steps=5"], "not both"],
     [["--job-dir=/j", "--model=v/m:free", "--max-stpes=5"], "unknown flag"],
     [["--job-dir=/j", "--model=v/m:free", "stray"], "unexpected argument"],
   ])("refuses %j", (argv, message) => {

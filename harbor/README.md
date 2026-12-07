@@ -17,7 +17,7 @@ harbor/
 │   ├── channel.py   # answers the agent's commands with environment.exec; standard library only
 │   ├── trial.py     # the entrypoint's command line and its result file; standard library only
 │   ├── agent.py     # the BaseAgent — starts the entrypoint and relays its channel
-│   └── task_sets.py # prints a locked task set as Harbor's -i flags
+│   └── task_sets.py # prints a locked task set as Harbor's -i flags (dev, test, compare)
 ├── task-sets/       # the locked Terminal-Bench task sets
 └── tests/           # pytest, runnable with no evaluation framework installed
 ```
@@ -69,10 +69,11 @@ relative path is not). The file tools have no such check. ADR-0035 records why i
 ### Scoring a task set
 
 A score comes from a **locked task set**, never from tasks picked by hand. `task-sets/` holds the
-dataset's 89 task ids and two sets drawn from them by `nap_harbor/task_sets.py` with a fixed seed:
-**test** (25 tasks), which reported numbers come from and which nothing is ever tuned against, and
-**dev** (10 tasks, disjoint from test), where a change is tried first. `tests/test_task_sets.py`
-redraws both and fails on a hand edit; a different draw is a new set and a new baseline.
+dataset's 89 task ids and three sets drawn from them by `nap_harbor/task_sets.py` with a fixed seed:
+**test** (25 tasks), which reported numbers come from and which nothing is ever tuned against,
+**dev** (10 tasks, disjoint from test), where a change is tried first, and **compare** (the 79
+tasks outside dev, test included), for scoring agents side by side. `tests/test_task_sets.py`
+redraws all three and fails on a hand edit; a different draw is a new set and a new baseline.
 
 ```bash
 uv run --directory harbor python -m nap_harbor.task_sets dev   # Harbor's -i flags for a set
@@ -88,13 +89,15 @@ The report (`packages/runtime/src/harbor-report.ts`) gives:
   trial the job never finished counted as a failure, and its 95% Wilson interval. At 25 tasks
   that interval spans up to about 37 points (7 of 25 is 14% to 48%), so one run cannot tell
   apart two agents a few points apart.
-- **Claimed done against the hidden tests**: a two-by-two of Nap's claim and the reward, over the
-  trials Nap ran and the tests judged; a harness error, a missing result, a missing reward or an
-  unfinished trial is left out and counted beside it. The claim is the turn's ending:
-  `completed` means the agent stopped and handed back, which Nap shows as done. Its prose is not
-  read, so a turn that completes by saying it failed still counts as a claim.
-- **Cost** from Nap's own token counts priced by `@nap/shared/pricing`, a `:free` model at $0: an
-  estimate, not a bill.
+- **Claimed done against the hidden tests**: a two-by-two of the agent's claim and the reward,
+  over the trials it ran and the tests judged; a harness error, a missing result, a missing reward
+  or an unfinished trial is left out and counted beside it. The claim is the run's ending: for Nap,
+  `completed` means the agent stopped and handed back, which Nap shows as done ("Comparing agents"
+  says what it is for the others). Its prose is not read, so a run that ends by saying it failed
+  still counts as a claim. **Done-precision**, of the claims the share the tests agreed with, comes
+  with its 95% Wilson interval.
+- **Cost** from the agent's token counts priced by `@nap/shared/pricing`, a `:free` model at $0:
+  an estimate, not a bill.
 - **Failures by kind**: Harbor's timeout, a harness error, a trial that never finished, the step
   budget, the model unreachable, a claim of done the tests refuted, and the rest.
 - **Review**, for a run with `--review` only: how many claims were reviewed and sent back, how
@@ -113,11 +116,69 @@ checks the wiring end to end and nothing about the agent; its report says so.
 
 **On GitHub.** The `Benchmark` workflow (`.github/workflows/benchmark.yml`) does the same on a
 free x86 runner, where the task images run natively. It is manual only (Actions, Benchmark, Run
-workflow) and takes the set, the model, `spend`, the concurrency, `scripted` and `review`. It reads the key
+workflow) and takes the set, the agent (`nap`, `codex` or `claude-code`), the model, `spend`, the
+concurrency, and for Nap `scripted`, `review` and `uncapped`. It reads the key
 from the repository secret `BENCHMARK_OPENROUTER_API_KEY`, refuses a paid model without `spend`,
 holds a free model to two trials at once (its quota is about 20 requests a minute), and uploads
 the job directory with the report as an artifact. Harbor's output goes there rather than into the
 log, to keep the log readable; both are public, as the repository is. A workflow can be dispatched only once it is on the default branch.
+
+### Comparing agents
+
+Harbor ships adapters for other agents, and two of them, **Codex CLI** (`-a codex`) and **Claude
+Code** (`-a claude-code`), can run on the same OpenRouter model Nap does. So a comparison holds the
+model and the tasks fixed and varies only the harness. Its rules: one model for every agent
+(`openai/gpt-6-luna` so far), the compare set run once each, and **no cap for anyone**, the task's
+own timeout the only limit. Codex's adapter has no turn limit, so a shared cap is impossible;
+`--uncapped` lifts both of Nap's caps, the step cap and the agent's billed-token budget (the second
+would otherwise become a limit no other agent has). Then each agent's report, and the two compared:
+
+```bash
+# Locally: Harbor's adapters take the model routed by name, and read OPENROUTER_API_KEY.
+uv run --directory harbor --extra harbor harbor run -d terminal-bench/terminal-bench-2-1 \
+  $(uv run --directory harbor python -m nap_harbor.task_sets compare) \
+  -a codex -m openrouter/openai/gpt-6-luna -n 4 -o <jobs> --job-name codex-compare
+NAP_HARBOR_FLAGS="--spend --uncapped" uv run --directory harbor --extra harbor harbor run \
+  -d terminal-bench/terminal-bench-2-1 $(uv run --directory harbor python -m nap_harbor.task_sets compare) \
+  -a nap_harbor.agent:NapAgent -m openai/gpt-6-luna -n 4 -o <jobs> --job-name nap-compare
+bun run packages/runtime/scripts/harbor-report.ts <jobs>/codex-compare     # and nap-compare
+bun run packages/runtime/scripts/harbor-compare.ts <jobs>/nap-compare <jobs>/codex-compare <out>
+```
+
+On GitHub, run the `Benchmark` workflow once per agent with `set` compare, the same `model`, and
+`uncapped` on for Nap; download both artifacts (`gh run download <run-id>`), then run
+`harbor-compare.ts` on the two job directories. It writes `comparison.md` and `comparison.json`:
+each agent's pass rate and done-precision with their intervals and its cost a trial, then the
+tasks only one of them passed, and the exact McNemar test on that split. Pairing is what makes 79
+tasks enough: the tasks both pass or both fail say nothing about the difference, and two separate
+intervals ten points either side would hide one a few points wide. A task run more than once in
+either job is refused, since it has no single answer to pair.
+
+**What each agent's claim of done is** (`packages/runtime/src/harbor-agents.ts`). Always the run
+ending of its own accord and handing back, the moment its user would be shown it as finished,
+never anything read from its prose:
+
+| Agent | Claimed done when | Read from |
+|---|---|---|
+| Nap | the turn's status is `completed` | `agent/nap-result.json` |
+| Codex | `codex exec`'s one turn ended `turn.completed`, not `turn.failed`, and was not cut off | `agent/codex.txt`, its `--json` events |
+| Claude Code | the session's `result` event is a `success` with no `is_error` | `agent/claude-code.txt`, its `stream-json` events |
+
+Harbor killing an agent on the task's timeout leaves no ending, which is no claim.
+
+**What each agent cost.** Tokens come from Nap's own count for Nap and from the trial's
+`result.json` (`agent_result`, which Harbor's adapter fills in from the agent's log) for the
+others, and every agent's tokens are priced by the same table. Neither adapter's own dollar figure
+is read: Claude Code prices by Anthropic's list whatever model served it, and the Codex adapter
+leaves the cost empty for a model LiteLLM has no price for. Only Nap counts its steps and requests;
+the others' are left blank rather than guessed at.
+
+Running the others locally: Harbor installs Node into each task's image first, which under amd64
+emulation can outrun its six-minute setup limit (`--agent-setup-timeout-multiplier 5`; the
+workflow passes 3). A shell with `AWS_BEARER_TOKEN_BEDROCK` set makes the Claude Code adapter
+refuse OpenRouter; unset it for the run. The workflow's job is capped at six hours, and a run with
+no cap on the agents can need more: a trial it never finished counts as a failure and the report
+says so in its headline.
 
 ## Gates
 

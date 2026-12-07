@@ -103,7 +103,8 @@ const instruction = readFileSync(join(options.jobDir, HARBOR_TASK_FILES.instruct
 const trajectory = createWriteStream(join(options.jobDir, HARBOR_TASK_FILES.trajectory));
 
 console.error(
-  `Nap on a Terminal-Bench task — ${options.model}, ${options.maxSteps} steps at most` +
+  `Nap on a Terminal-Bench task — ${options.model}, ` +
+    (options.maxTokens === null ? `${options.maxSteps} steps at most` : "uncapped") +
     (options.review ? ", reviewed" : "") +
     (options.scripted ? ", scripted" : options.spend ? ", spending allowed" : ", free"),
 );
@@ -127,7 +128,14 @@ const result = await runTaskTurn({
         }),
   requests: http?.requests ?? (() => 0),
   signal: stopped.signal,
-  agentFor: (provider, maxSteps) => new NapAgentService({ provider, budget: { maxSteps } }),
+  agentFor: (provider, maxSteps) =>
+    new NapAgentService({
+      provider,
+      budget: {
+        maxSteps,
+        ...(options.maxTokens === null ? {} : { maxTokens: options.maxTokens }),
+      },
+    }),
   maxSteps: options.maxSteps,
   ...(options.review
     ? {

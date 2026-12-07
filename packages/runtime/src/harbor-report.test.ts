@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { estimateCost } from "@nap/shared/pricing";
 import { describe, expect, it } from "vitest";
+import { napRun } from "./harbor-agents.ts";
 import {
   failureKind,
   readJob,
@@ -30,13 +31,17 @@ function nap(overrides: Partial<TaskTurnResult> = {}): TaskTurnResult {
   };
 }
 
-function trial(overrides: Partial<TrialRecord> = {}): TrialRecord {
+/** A trial of Nap's agent; `nap` stands for the result its entrypoint wrote, `null` for none. */
+function trial({
+  nap: result = nap(),
+  ...overrides
+}: Partial<TrialRecord> & { nap?: TaskTurnResult | null } = {}): TrialRecord {
   return {
     task: "terminal-bench/regex-log",
     trial: "regex-log__abc",
     reward: 1,
     exception: null,
-    nap: nap(),
+    run: result === null ? null : napRun(result),
     ...overrides,
   };
 }
@@ -66,7 +71,7 @@ describe("wilsonInterval", () => {
 });
 
 describe("failureKind", () => {
-  it.each<[string, Partial<TrialRecord>, ReturnType<typeof failureKind>]>([
+  it.each<[string, Parameters<typeof trial>[0], ReturnType<typeof failureKind>]>([
     ["a pass", {}, null],
     [
       "Harbor's own timeout, whatever Nap wrote",
@@ -122,7 +127,51 @@ describe("summarise", () => {
       unclaimedFailed: 1,
       rate: 2 / 3,
       notRun: 2,
+      precision: { rate: 1 / 2, ...wilsonInterval(1, 2) },
     });
+  });
+
+  it("gives done-precision over the claims only, and none when nothing was claimed", () => {
+    // Two claims, one right: the trial that stopped at its step budget is no claim to be wrong.
+    expect(report.agreement.precision?.rate).toBe(0.5);
+    const none = summarise([trial({ reward: 0, nap: failedOn("budget_exceeded") })]);
+    expect(none.agreement.precision).toBeNull();
+    expect(renderReport(none)).toContain("no claims of done to judge");
+  });
+
+  it("reads another agent's trials the same way, priced from Harbor's token counts", () => {
+    const usage = { inputTokens: 100_000, outputTokens: 5_000, cacheReadTokens: 80_000 };
+    const codex = (claimedDone: boolean) => ({
+      agent: "codex",
+      model: MODEL,
+      claimedDone,
+      stop: null,
+      usage,
+      steps: null,
+      requests: null,
+      durationMs: null,
+    });
+    const other = summarise([
+      trial({ task: "a", run: codex(true) }),
+      trial({ task: "b", reward: 0, run: codex(true) }),
+      trial({ task: "c", reward: 0, run: codex(false) }),
+      trial({ task: "d", run: { ...codex(true), usage: null } }),
+    ]);
+    expect(other.agents).toEqual(["codex"]);
+    expect(other.agreement).toMatchObject({
+      claimedPassed: 2,
+      claimedFailed: 1,
+      unclaimedFailed: 1,
+    });
+    expect(other.failures).toEqual({
+      claimed_done_tests_failed: ["b"],
+      turn_failed: ["c"],
+    });
+    // d's adapter recorded no tokens: unpriced, not free.
+    expect(other.cost.priced).toBe(3);
+    expect(other.cost.usd).toBeCloseTo((estimateCost(MODEL, usage)?.usd ?? Number.NaN) * 3, 5);
+    expect(other.rows.find((row) => row.task === "a")).toMatchObject({ steps: null });
+    expect(renderReport(other)).toContain("Agent: codex");
   });
 
   it("prices what Nap counted, and says how many trials it could not price", () => {
@@ -186,6 +235,7 @@ describe("renderReport", () => {
     expect(text).toContain("1 of 2 passed (50.0%)");
     expect(text).toContain("95% interval");
     expect(text).toContain("Claimed done");
+    expect(text).toContain("**Done-precision 50.0%** (1 of 2 claims of done passed)");
     expect(text).toContain("| terminal-bench/b |");
     expect(text).not.toContain("Incomplete");
   });
@@ -239,23 +289,50 @@ describe("readJob", () => {
         trial: "fix-git__x",
         reward: null,
         exception: "RuntimeError",
-        nap: null,
+        run: null,
       },
       {
         task: "terminal-bench/regex-log",
         trial: "regex-log__abc",
         reward: 1,
         exception: null,
-        nap: nap(),
+        run: napRun(nap()),
       },
     ]);
+  });
+
+  it("reads another agent's trial by the name Harbor recorded, with Harbor's token counts", () => {
+    const job = mkdtempSync(join(tmpdir(), "harbor-job-"));
+    // As Harbor 0.26 wrote it for the Codex adapter on OpenRouter.
+    write(join(job, "regex-log__c", "result.json"), {
+      task_name: "terminal-bench/regex-log",
+      trial_name: "regex-log__c",
+      verifier_result: { rewards: { reward: 0.0 } },
+      exception_info: null,
+      agent_info: {
+        name: "codex",
+        version: "unknown",
+        model_info: { name: "openai/gpt-6-luna", provider: "openrouter" },
+      },
+      agent_result: { n_input_tokens: 5_000, n_cache_tokens: 4_000, n_output_tokens: 300 },
+    });
+    write(join(job, "regex-log__c", "agent", "codex.txt"), '{"type":"turn.completed"}\n');
+    // A nap-result.json in a Codex trial is not Codex's: only the agent Harbor named is read.
+    write(join(job, "regex-log__c", "agent", "nap-result.json"), nap({ status: "failed" }));
+
+    expect(readJob(job).trials[0]?.run).toMatchObject({
+      agent: "codex",
+      model: "openai/gpt-6-luna",
+      claimedDone: true,
+      usage: { inputTokens: 5_000, cacheReadTokens: 4_000, outputTokens: 300 },
+    });
   });
 
   it("treats a Nap result that does not parse as no result, not as a crash", () => {
     const job = mkdtempSync(join(tmpdir(), "harbor-job-"));
     write(join(job, "t__1", "result.json"), { task_name: "terminal-bench/t", trial_name: "t__1" });
     write(join(job, "t__1", "agent", "nap-result.json"), "{not json");
-    expect(readJob(job).trials[0]?.nap).toBeNull();
+    expect(readJob(job).trials[0]?.run).toBeNull();
   });
 
   it("adds a record for each trial the lock planned with no finished trial, and names the dataset", () => {

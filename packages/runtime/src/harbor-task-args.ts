@@ -16,6 +16,12 @@ export const HARBOR_TASK_DEFAULTS = {
    * requests: each step is at least one, and up to three when the provider retries it.
    */
   maxSteps: 20,
+  /**
+   * What `--uncapped` sets both the step cap and the agent's billed-token budget to: more than a
+   * task's timeout leaves room to spend, so the timeout is the only limit. For scoring Nap beside
+   * another harness, none of which caps itself here (harbor/README.md, "Comparing agents").
+   */
+  uncapped: 1_000_000_000,
   maxOutputTokens: 8_192,
   effort: "medium",
 } as const;
@@ -41,6 +47,8 @@ export type HarborTaskOptions = {
   jobDir: string;
   model: string;
   maxSteps: number;
+  /** The agent's billed-token budget for the turn; `null` keeps the product's default. */
+  maxTokens: number | null;
   spend: boolean;
   /**
    * Run on a scripted model instead of OpenRouter: no key, no network, no spend. It proves the
@@ -56,6 +64,7 @@ export const HARBOR_TASK_USAGE = [
   "Usage: bun run packages/runtime/scripts/harbor-task.ts --job-dir=<dir> --model=<id> [options]",
   "",
   `  --max-steps=<n>   Model calls allowed in the turn (default ${HARBOR_TASK_DEFAULTS.maxSteps}); each is up to 3 requests`,
+  "  --uncapped        No step cap and no token budget: the task's own timeout is the only limit",
   "  --spend           Allow a model that is not free (an OpenRouter id without `:free`)",
   `  --scripted        Ignore --model and run a scripted model, recorded as ${SCRIPTED_MODEL}: free, no key`,
   "  --review          Have Nap's reviewer check the work when the agent claims done (ADR-0036)",
@@ -64,7 +73,15 @@ export const HARBOR_TASK_USAGE = [
 ].join("\n");
 
 export function parseHarborTaskArgs(argv: readonly string[]): Result<HarborTaskOptions, string> {
-  const known = new Set(["job-dir", "model", "max-steps", "spend", "scripted", "review"]);
+  const known = new Set([
+    "job-dir",
+    "model",
+    "max-steps",
+    "uncapped",
+    "spend",
+    "scripted",
+    "review",
+  ]);
   const flags = new Map<string, string>();
   for (const arg of argv) {
     if (!arg.startsWith("--")) return { ok: false, error: `unexpected argument ${arg}` };
@@ -90,13 +107,28 @@ export function parseHarborTaskArgs(argv: readonly string[]): Result<HarborTaskO
       error: `${model} is not a free model; pass --spend to run it, which costs money`,
     };
 
+  const uncapped = flags.get("uncapped") === "true";
   const rawSteps = flags.get("max-steps");
-  const maxSteps = rawSteps === undefined ? HARBOR_TASK_DEFAULTS.maxSteps : Number(rawSteps);
+  if (uncapped && rawSteps !== undefined)
+    return { ok: false, error: "--uncapped or --max-steps, not both" };
+  const maxSteps = uncapped
+    ? HARBOR_TASK_DEFAULTS.uncapped
+    : rawSteps === undefined
+      ? HARBOR_TASK_DEFAULTS.maxSteps
+      : Number(rawSteps);
   if (!Number.isSafeInteger(maxSteps) || maxSteps <= 0)
     return { ok: false, error: `max-steps must be a positive whole number, got "${rawSteps}"` };
 
   return {
     ok: true,
-    value: { jobDir, model: scripted ? SCRIPTED_MODEL : model, maxSteps, spend, scripted, review },
+    value: {
+      jobDir,
+      model: scripted ? SCRIPTED_MODEL : model,
+      maxSteps,
+      maxTokens: uncapped ? HARBOR_TASK_DEFAULTS.uncapped : null,
+      spend,
+      scripted,
+      review,
+    },
   };
 }

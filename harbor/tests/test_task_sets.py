@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 
 from nap_harbor.task_sets import (
+    COMPARE_SIZE,
     DEV_SIZE,
     POPULATION_FILE,
     SEED,
@@ -45,6 +46,18 @@ def test_the_sets_are_the_planned_sizes_and_disjoint():
     assert set(test).isdisjoint(dev)
 
 
+def test_the_compare_set_is_every_task_outside_dev():
+    population = read_ids(POPULATION_FILE)
+    compare = read_ids(SET_FILES["compare"])
+    dev = read_ids(SET_FILES["dev"])
+    assert len(compare) == COMPARE_SIZE == len(population) - DEV_SIZE == 79
+    assert len(set(compare)) == len(compare)
+    assert set(compare).isdisjoint(dev)
+    assert set(compare) | set(dev) == set(population)
+    # It holds the test set, so nothing about how test was drawn is undone by drawing this one.
+    assert set(read_ids(SET_FILES["test"])) <= set(compare)
+
+
 def test_every_task_is_a_namespaced_id_from_the_dataset():
     population = read_ids(POPULATION_FILE)
     assert len(population) == 89
@@ -73,4 +86,6 @@ def test_a_set_becomes_harbor_include_flags(capsys):
     assert main(["dev"]) == 0
     printed = capsys.readouterr().out.split()
     assert printed[0::2] == ["-i"] * DEV_SIZE
+    assert main(["compare"]) == 0
+    assert capsys.readouterr().out.split()[0::2] == ["-i"] * COMPARE_SIZE
     assert main(["nope"]) == 2

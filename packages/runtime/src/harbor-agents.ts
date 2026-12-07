@@ -1,0 +1,176 @@
+/**
+ * What one agent did in one Harbor trial, read the same way whichever agent it was, so the
+ * benchmark report can put Nap beside another harness on the same model.
+ *
+ * Each agent states its own ending in its own log, and that is where its **claim of done** comes
+ * from: the moment the agent stopped of its own accord and handed back, which is what its user
+ * would be shown as finished. Nothing reads any agent's prose, for any agent, so a run that hands
+ * back saying it failed still counts as a claim. harbor/README.md, "Comparing agents", says why
+ * each agent's claim is what it is.
+ *
+ * **Tokens** come from one place per agent. Nap counts its own (`nap-result.json`); every other
+ * agent's are what Harbor's own adapter for it recorded in the trial's `result.json`. Neither
+ * adapter's dollar figure is read: Claude Code prices tokens by Anthropic's list whatever model
+ * served them, and Codex's adapter has no price for most OpenRouter ids. The report prices every
+ * agent's tokens by one table instead, so the cost comparison is the tokens' comparison.
+ */
+
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { TokenUsage } from "@nap/shared/usage";
+import { z } from "zod";
+import { HARBOR_TASK_FILES } from "./harbor-task-args.ts";
+import { type TaskTurnResult, TaskTurnResultSchema } from "./task-turn.ts";
+
+/** One agent's trial, reduced to what the report compares. */
+export type AgentRun = {
+  /** Harbor's name for the agent: `nap`, `codex`, `claude-code`. */
+  agent: string;
+  /** The model as OpenRouter names it, without Harbor's `openrouter/` routing prefix. */
+  model: string;
+  /** The agent stopped of its own accord and handed back. */
+  claimedDone: boolean;
+  /** A reason it stopped without claiming that the report files on its own. */
+  stop: "step_budget" | "model_unavailable" | null;
+  /** `null` when the agent's adapter recorded no token counts. */
+  usage: TokenUsage | null;
+  /** The agent's model calls, where the agent counts them itself. */
+  steps: number | null;
+  requests: number | null;
+  durationMs: number | null;
+  /** Nap's reviewer, for a run with one (ADR-0036). */
+  reviews?: TaskTurnResult["reviews"];
+};
+
+/** The token fields of Harbor's `AgentContext`, as `result.json`'s `agent_result` holds them. */
+export const HarborAgentResultSchema = z.looseObject({
+  n_input_tokens: z.number().nullish(),
+  n_cache_tokens: z.number().nullish(),
+  n_output_tokens: z.number().nullish(),
+  cost_usd: z.number().nullish(),
+});
+export type HarborAgentResult = z.infer<typeof HarborAgentResultSchema>;
+
+/** What each Harbor adapter tees the agent's stdout to, inside the trial's `agent/`. */
+export const AGENT_LOG_FILES = {
+  codex: "codex.txt",
+  "claude-code": "claude-code.txt",
+} as const;
+
+export function napRun(nap: TaskTurnResult): AgentRun {
+  const reason = nap.failure?.reason;
+  return {
+    agent: "nap",
+    model: nap.model,
+    claimedDone: nap.status === "completed",
+    stop:
+      reason === "budget_exceeded"
+        ? "step_budget"
+        : reason === "model_unavailable"
+          ? "model_unavailable"
+          : null,
+    usage: nap.usage,
+    steps: nap.steps,
+    requests: nap.requests,
+    durationMs: nap.durationMs,
+    ...(nap.reviews === undefined ? {} : { reviews: nap.reviews }),
+  };
+}
+
+/**
+ * The agent's run in a trial directory, or `null` when it left nothing this can read, or is an
+ * agent this does not know how to read.
+ *
+ * `model` is the model Harbor was given for the trial; `harbor` is the trial's `agent_result`.
+ */
+export function readAgentRun(
+  agent: string,
+  model: string,
+  trialDir: string,
+  harbor: HarborAgentResult | null,
+): AgentRun | null {
+  if (agent === "nap") {
+    const nap = TaskTurnResultSchema.safeParse(
+      readJson(join(trialDir, "agent", HARBOR_TASK_FILES.result)),
+    );
+    return nap.success ? napRun(nap.data) : null;
+  }
+  if (agent !== "codex" && agent !== "claude-code") return null;
+  const log = join(trialDir, "agent", AGENT_LOG_FILES[agent]);
+  if (!existsSync(log)) return null;
+  const events = readEvents(log);
+  const ending = agent === "codex" ? codexEnding(events) : claudeCodeEnding(events);
+  return {
+    agent,
+    model: model.replace(/^openrouter\//, ""),
+    ...ending,
+    usage: harborUsage(harbor),
+    steps: null,
+    requests: null,
+    durationMs: null,
+  };
+}
+
+type Ending = Pick<AgentRun, "claimedDone" | "stop">;
+
+/**
+ * `codex exec` runs exactly one turn and ends it with `turn.completed` when the model stops
+ * calling tools and answers, `turn.failed` when it cannot go on. Harbor killing it on the task's
+ * timeout leaves neither. The last ending counts, in case a retried turn wrote both.
+ */
+function codexEnding(events: readonly Record<string, unknown>[]): Ending {
+  const endings = events.filter((e) => e.type === "turn.completed" || e.type === "turn.failed");
+  return { claimedDone: endings.at(-1)?.type === "turn.completed", stop: null };
+}
+
+/**
+ * Claude Code's `--print` session ends with one `result` event: subtype `success` when the model
+ * stopped and answered, `error_max_turns` at its turn limit, `error_during_execution` otherwise.
+ * `is_error` is also set on a `success` the API cut short, which is not a claim either.
+ */
+function claudeCodeEnding(events: readonly Record<string, unknown>[]): Ending {
+  const result = events.filter((e) => e.type === "result").at(-1);
+  return {
+    claimedDone: result?.subtype === "success" && result.is_error !== true,
+    stop: result?.subtype === "error_max_turns" ? "step_budget" : null,
+  };
+}
+
+/** Harbor's counts as Nap's `TokenUsage`: both count the whole prompt, cached part included. */
+function harborUsage(harbor: HarborAgentResult | null): TokenUsage | null {
+  if (harbor == null || harbor.n_input_tokens == null || harbor.n_output_tokens == null)
+    return null;
+  return {
+    inputTokens: harbor.n_input_tokens,
+    outputTokens: harbor.n_output_tokens,
+    ...(harbor.n_cache_tokens ? { cacheReadTokens: harbor.n_cache_tokens } : {}),
+  };
+}
+
+/** Each line that is a JSON object; an adapter tees the agent's stderr in among them. */
+function readEvents(path: string): Record<string, unknown>[] {
+  return readFileSync(path, "utf8")
+    .split("\n")
+    .flatMap((line) => {
+      const parsed = parseJson(line);
+      return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+        ? [parsed as Record<string, unknown>]
+        : [];
+    });
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+function readJson(path: string): unknown {
+  try {
+    return parseJson(readFileSync(path, "utf8"));
+  } catch {
+    return undefined;
+  }
+}
