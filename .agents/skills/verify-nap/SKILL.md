@@ -129,8 +129,8 @@ Proof standards:
   it, the steer waiting, and the steer read, not just the last screen.
 - Check the side effect from a second view. A file the turn wrote should appear in the Files tab
   and open with its contents; a settled session should move under **Settled**.
-- Put the screenshots in the PR. To attach them, copy the PNGs into `docs/assets/<topic>/` (as
-  `docs/assets/computer-use/` does) or upload them to the PR. Don't commit `.scratch/`.
+- Put the screenshots in the PR: `bun run pr-assets <topic> <png>...` prints image links to paste
+  into the body. Don't commit them under `docs/`, and don't commit `.scratch/`.
 - Say which entry point you drove. A feature file that lists three entry points is not proven by
   driving one of them.
 

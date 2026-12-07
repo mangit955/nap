@@ -1,0 +1,20 @@
+# Kept out of ripgrep searches (and so out of coding agents' Grep), because they match nearly every
+# symbol and concept name without being where it is defined or decided. They stay in git; search
+# them on purpose with `rg --no-ignore-dot <pattern> <path>`.
+
+# Screenshots and raw run logs kept as proof for past changes.
+docs/assets/
+docs/research/
+docs/evidence/
+docs/verification/
+
+# Frozen records of v1, NapBench and the load ramp.
+PROGRESS.md
+docs/PLAN.md
+docs/NAPBENCH.md
+docs/scaling-*.md
+docs/napbench-*.json
+
+# Generated: every migration's full schema snapshot, and the lockfile.
+packages/db/drizzle/meta/
+bun.lock

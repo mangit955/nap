@@ -27,6 +27,10 @@ them, nor a task spec — link to it instead.
 | `apps/web/src/docs/` | What the public is told about how it works (`/docs`) | Before changing a mechanism a reader was promised |
 | `docs/PLAN.md`, `PROGRESS.md` | What v1 was and where it got to. Frozen | When touching something v1 built |
 
+**Searches skip the archive.** `.rgignore` keeps proof folders, frozen records and generated files
+out of `rg` and Grep; `rg --no-ignore-dot` reaches them. PR screenshots go to a `pr-assets/<topic>`
+branch (`bun run pr-assets`), never under `docs/`.
+
 **`README.md` and `/docs` divide one subject.** The README states *consequences* and links onward;
 `apps/web/src/docs/` states *mechanisms*, and mechanism numbers (the repair bound, the ceilings)
 live only there. A funded run's headline figures live in `docs/napbench-*.md`
