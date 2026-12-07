@@ -72,6 +72,9 @@ bun run verify-nap <cmd>  # drives that Chrome by role and accessible name, and 
                           # evidence: doctor, signin, click, fill, wait, shot, stop… See .agents/skills/verify-nap
 bun run verify-nap diff <before.png> <after.png>  # changed pixels, their bounding box, and a
                           # <after>.diff.png with the change in red. Needs no fixture; free
+bun run pr-assets <topic> <file>...  # pushes screenshots or recordings to a `pr-assets/<topic>` branch
+                          # (no history shared with main) and prints Markdown image links pinned
+                          # to that commit, for a PR body. Never commit proof under docs/. Free
 bun run verify-nap:frame-check  # on that run, after signin: dashboard ↔ project moves keep one sidebar node,
                           # no frame loading state and no session-list read; a sidebar pushState moves
                           # the router, back/forward/reload follow. Run it when `next` is bumped
