@@ -8,11 +8,10 @@ docs/research/
 docs/evidence/
 docs/verification/
 
-# Frozen records of v1, NapBench and the load ramp.
+# Frozen logs: v1's task-by-task progress, and the retired NapBench. Not docs/PLAN.md or
+# docs/scaling-*.md, which live code still cites as the design it follows.
 PROGRESS.md
-docs/PLAN.md
 docs/NAPBENCH.md
-docs/scaling-*.md
 docs/napbench-*.json
 
 # Generated: every migration's full schema snapshot, and the lockfile.
