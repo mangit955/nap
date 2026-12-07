@@ -4,13 +4,15 @@ A score is only comparable with another on the same tasks, and only honest if no
 tasks after seeing how the agent did on them. So the sets are drawn once, by a seeded shuffle of
 the whole dataset, and committed before any scored run: **test** is what a reported number comes
 from and is never tuned against; **dev** is what a change is tried on first. The two are disjoint.
+**compare** is every task outside dev, run once each, for scoring Nap beside another agent: three
+runs of the 25 test tasks are not three independent samples, and 79 different tasks are.
 
 ``tests/test_task_sets.py`` pins the seed below and a hash of the population as literals, and
 redraws both sets and fails if a committed list differs, so a list edited by hand, a seed changed
 to get a friendlier draw, or a population edited and redrawn is caught. Changing either on
 purpose means a new set and a new baseline, never a quiet edit.
 
-Standard library only. ``python -m nap_harbor.task_sets <dev|test>`` prints Harbor's ``-i`` flags
+Standard library only. ``python -m nap_harbor.task_sets <dev|test|compare>`` prints Harbor's ``-i`` flags
 for a set, which is how the benchmark workflow passes it.
 """
 
@@ -24,12 +26,15 @@ from pathlib import Path
 SEED = 20261117
 TEST_SIZE = 25
 DEV_SIZE = 10
+#: Every task of the 89 but the dev set's.
+COMPARE_SIZE = 79
 
 TASK_SETS_DIR = Path(__file__).resolve().parents[1] / "task-sets"
 POPULATION_FILE = TASK_SETS_DIR / "terminal-bench-2-1.txt"
 SET_FILES = {
     "test": TASK_SETS_DIR / "terminal-bench-test.txt",
     "dev": TASK_SETS_DIR / "terminal-bench-dev.txt",
+    "compare": TASK_SETS_DIR / "terminal-bench-compare.txt",
 }
 
 
@@ -40,15 +45,18 @@ def read_ids(path: Path) -> list[str]:
 
 
 def draw(population: list[str], seed: int = SEED) -> dict[str, list[str]]:
-    """Test first, then dev from what is left, from one shuffle of the sorted population.
+    """Test first, then dev from what is left, from one shuffle of the sorted population; compare
+    is that shuffle without dev, so it holds test and leaves the first two draws as they were.
 
     Sorted first so the draw depends on which tasks exist, not on the order a listing gave them.
     """
     shuffled = sorted(population)
     random.Random(seed).shuffle(shuffled)
+    dev_end = TEST_SIZE + DEV_SIZE
     return {
         "test": shuffled[:TEST_SIZE],
-        "dev": shuffled[TEST_SIZE : TEST_SIZE + DEV_SIZE],
+        "dev": shuffled[TEST_SIZE:dev_end],
+        "compare": shuffled[:TEST_SIZE] + shuffled[dev_end:],
     }
 
 
@@ -74,7 +82,7 @@ def main(argv: list[str]) -> int:
         for name, ids in draw(read_ids(POPULATION_FILE)).items():
             SET_FILES[name].write_text(render(name, ids))
         return 0
-    print("usage: python -m nap_harbor.task_sets <dev|test> | --write", file=sys.stderr)
+    print("usage: python -m nap_harbor.task_sets <dev|test|compare> | --write", file=sys.stderr)
     return 2
 
 

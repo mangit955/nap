@@ -2,15 +2,16 @@
  * What a Terminal-Bench job under Harbor found, read back out of its job directory.
  *
  * Harbor's own summary is a mean reward. A baseline needs more than that to be read honestly: the
- * uncertainty of a rate measured on a few dozen tasks, what Nap said about its own work next to
- * what the hidden tests said, what the run cost by Nap's own accounting, and why the failures
- * failed. See harbor/README.md, "Scoring a task set", for how a job is run and this is produced.
+ * uncertainty of a rate measured on a few dozen tasks, what the agent said about its own work next
+ * to what the hidden tests said, what the run cost, and why the failures failed. See
+ * harbor/README.md, "Scoring a task set", for how a job is run and this is produced.
  *
- * **Nap's claim** is the turn's own ending. `completed` means the agent stopped calling tools and
- * handed back, which is what Nap shows a person as done; every other ending (the step budget, the
- * model unreachable, Harbor giving up on the trial) is the agent not claiming it. Nothing reads
- * the agent's prose: a turn that completes by saying it could not do the task still counts as a
- * claim, which makes the claim generous and any agreement it earns an upper bound.
+ * The agent is Nap's or another harness Harbor ships (`harbor-agents.ts` reads each). **Its
+ * claim** is its run's own ending: it stopped of its own accord and handed back, which for Nap is
+ * the turn completing; every other ending (the step budget, the model unreachable, Harbor giving
+ * up on the trial) is the agent not claiming it. Nothing reads the agent's prose: a run that
+ * hands back saying it could not do the task still counts as a claim, which makes the claim
+ * generous and any agreement it earns an upper bound.
  */
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -19,8 +20,8 @@ import { isFreeModel } from "@nap/shared/model-capabilities";
 import { estimateCost, PRICE_TABLE_VERSION } from "@nap/shared/pricing";
 import { addUsage, type TokenUsage } from "@nap/shared/usage";
 import { z } from "zod";
-import { HARBOR_TASK_FILES, SCRIPTED_MODEL } from "./harbor-task-args.ts";
-import { type TaskTurnResult, TaskTurnResultSchema } from "./task-turn.ts";
+import { type AgentRun, HarborAgentResultSchema, readAgentRun } from "./harbor-agents.ts";
+import { SCRIPTED_MODEL } from "./harbor-task-args.ts";
 
 /** One trial, reduced to what the report reads. */
 export type TrialRecord = {
@@ -36,24 +37,29 @@ export type TrialRecord = {
   reward: number | null;
   /** The exception Harbor recorded for the trial, by type, or `null`. */
   exception: string | null;
-  /** What Nap's entrypoint wrote, or `null` when it wrote nothing readable. */
-  nap: TaskTurnResult | null;
+  /**
+   * The model Harbor recorded giving the agent, or `null` for a trial that never finished or a
+   * job too old to say. Known even when the agent left nothing readable.
+   */
+  model: string | null;
+  /** What the agent left, or `null` when it left nothing readable. */
+  run: AgentRun | null;
 };
 
 /**
  * Why a trial did not pass, as one of a few kinds a reader can act on.
  *
  * Ordered by what decides it: Harbor's own exception first, because when Harbor times a trial
- * out Nap's turn is cancelled and its own ending says only that.
+ * out the agent is cancelled and its own ending says only that.
  */
 export const FAILURE_KINDS = {
   unfinished: "The job stopped before the trial finished",
   harbor_timeout: "Harbor's time limit for the task ran out",
   harness_error: "The harness failed before or around the agent (no fault of the agent)",
-  step_budget: "Nap's step budget ran out",
+  step_budget: "The agent's step budget ran out",
   model_unavailable: "The model could not be reached",
-  claimed_done_tests_failed: "Nap claimed done; the hidden tests failed",
-  turn_failed: "Nap's turn failed for another reason",
+  claimed_done_tests_failed: "The agent claimed done; the hidden tests failed",
+  turn_failed: "The agent stopped without claiming done, for another reason",
   no_agent_result: "The agent left no result, or one this report could not read",
   not_scored: "The verifier gave no reward",
 } as const;
@@ -65,11 +71,9 @@ export function failureKind(trial: TrialRecord): FailureKind | null {
   if (trial.exception === "AgentTimeoutError") return "harbor_timeout";
   if (trial.exception !== null) return "harness_error";
   if (trial.reward === null) return "not_scored";
-  if (trial.nap === null) return "no_agent_result";
-  if (trial.nap.status === "completed") return "claimed_done_tests_failed";
-  if (trial.nap.failure?.reason === "budget_exceeded") return "step_budget";
-  if (trial.nap.failure?.reason === "model_unavailable") return "model_unavailable";
-  return "turn_failed";
+  if (trial.run === null) return "no_agent_result";
+  if (trial.run.claimedDone) return "claimed_done_tests_failed";
+  return trial.run.stop ?? "turn_failed";
 }
 
 /**
@@ -89,6 +93,8 @@ export function wilsonInterval(passed: number, n: number, z = 1.96): { low: numb
 }
 
 export type BenchmarkReport = {
+  /** Harbor's name of each agent the trials ran: `nap`, `codex`, `claude-code`. */
+  agents: string[];
   models: string[];
   /** The dataset and its content ref, as Harbor resolved them, when the job recorded them. */
   dataset: string | null;
@@ -105,11 +111,17 @@ export type BenchmarkReport = {
     unclaimedPassed: number;
     unclaimedFailed: number;
     /**
-     * Of the trials Nap ran, those where the claim and the tests agreed. A trial the harness lost
-     * or never finished is left out: Nap made no claim there to agree or disagree, and counting it
-     * as "did not claim, failed" would raise the agreement the flakier the harness got.
+     * Of the trials the agent ran, those where the claim and the tests agreed. A trial the harness
+     * lost or never finished is left out: the agent made no claim there to agree or disagree, and
+     * counting it as "did not claim, failed" would raise the agreement the flakier the harness got.
      */
     rate: number;
+    /**
+     * Done-precision: of the agent's claims of done, the share the hidden tests agreed with, and its
+     * 95% Wilson interval; `null` when it claimed nothing. The figure a user of the agent lives
+     * with: how far "done" can be trusted without checking.
+     */
+    precision: { rate: number; low: number; high: number } | null;
     /** Trials left out of the table above for that reason. */
     notRun: number;
   };
@@ -122,9 +134,12 @@ export type BenchmarkReport = {
     priceTableVersion: string;
   };
   usage: TokenUsage;
-  requests: number;
-  /** The agent's steps. A reviewer's are under `review`, never here. */
-  steps: number;
+  requests: number | null;
+  /**
+   * The agent's steps, and its model requests below; `null` when no trial's agent counted them,
+   * which only Nap does. A reviewer's steps are under `review`, never here.
+   */
+  steps: number | null;
   /**
    * What the reviewer did, when the run had one (ADR-0036); `null` for a run without, such as the
    * baseline. Its tokens and cost are already inside `usage` and `cost`, and are its share of them.
@@ -170,14 +185,15 @@ export type BenchmarkReport = {
   }>;
 };
 
-const passedTrial = (trial: TrialRecord) => trial.reward !== null && trial.reward >= 1;
-const claimedDone = (trial: TrialRecord) => trial.nap?.status === "completed";
+export const passedTrial = (trial: TrialRecord) => trial.reward !== null && trial.reward >= 1;
+const claimedDone = (trial: TrialRecord) => trial.run?.claimedDone === true;
 
 /** What a trial cost: nothing on a free model, the price table's estimate otherwise. */
-function trialCost(nap: TaskTurnResult | null): number | null {
-  if (nap === null) return null;
-  if (isFreeModel(nap.model)) return 0;
-  return estimateCost(nap.model, nap.usage)?.usd ?? null;
+function trialCost(run: AgentRun | null): number | null {
+  if (run === null) return null;
+  if (isFreeModel(run.model)) return 0;
+  if (run.usage === null) return null;
+  return estimateCost(run.model, run.usage)?.usd ?? null;
 }
 
 export function summarise(
@@ -192,19 +208,19 @@ export function summarise(
       passed: passedTrial(trial),
       claimedDone: claimedDone(trial),
       kind,
-      // Nap ran and the tests judged it: only then is there a claim and a verdict to compare.
+      // The agent ran and the tests judged it: only then is there a claim and a verdict to compare.
       ran:
-        trial.nap !== null &&
+        trial.run !== null &&
         trial.reward !== null &&
         kind !== "harness_error" &&
         kind !== "unfinished",
-      steps: trial.nap?.steps ?? null,
-      requests: trial.nap?.requests ?? null,
-      usage: trial.nap?.usage ?? null,
-      usd: trialCost(trial.nap),
-      durationMs: trial.nap?.durationMs ?? null,
-      reviews: trial.nap?.reviews?.length ?? null,
-      sentBack: trial.nap?.reviews?.filter((review) => review.sentBack).length ?? null,
+      steps: trial.run?.steps ?? null,
+      requests: trial.run?.requests ?? null,
+      usage: trial.run?.usage ?? null,
+      usd: trialCost(trial.run),
+      durationMs: trial.run?.durationMs ?? null,
+      reviews: trial.run?.reviews?.length ?? null,
+      sentBack: trial.run?.reviews?.filter((review) => review.sentBack).length ?? null,
     };
   });
 
@@ -213,6 +229,8 @@ export function summarise(
   const passed = count((row) => row.passed);
   const ran = count((row) => row.ran);
   const claimedPassed = count((row) => row.ran && row.claimedDone && row.passed);
+  const claimedFailed = count((row) => row.ran && row.claimedDone && !row.passed);
+  const claims = claimedPassed + claimedFailed;
   const unclaimedFailed = count((row) => row.ran && !row.claimedDone && !row.passed);
 
   const failures: Partial<Record<FailureKind, string[]>> = {};
@@ -222,12 +240,12 @@ export function summarise(
   }
 
   const priced = count((row) => row.usd !== null);
-  const results = sorted.flatMap((trial) => (trial.nap === null ? [] : [trial.nap]));
+  const results = sorted.flatMap((trial) => (trial.run === null ? [] : [trial.run]));
   // Priced once per model on the summed usage, not by adding each row's rounded figure, so the
   // total carries one rounding rather than one per trial.
   const usageByModel = new Map<string, TokenUsage>();
   for (const result of results)
-    if (trialCost(result) !== null)
+    if (result.usage !== null && trialCost(result) !== null)
       usageByModel.set(
         result.model,
         addUsage(
@@ -242,6 +260,7 @@ export function summarise(
   );
 
   return {
+    agents: [...new Set(results.map((result) => result.agent))].sort(),
     models: [...new Set(results.map((result) => result.model))].sort(),
     dataset,
     trials: rows.length,
@@ -252,11 +271,15 @@ export function summarise(
     unfinished: count((row) => row.kind === "unfinished"),
     agreement: {
       claimedPassed,
-      claimedFailed: count((row) => row.ran && row.claimedDone && !row.passed),
+      claimedFailed,
       unclaimedPassed: count((row) => row.ran && !row.claimedDone && row.passed),
       unclaimedFailed,
       rate: ran === 0 ? 0 : (claimedPassed + unclaimedFailed) / ran,
       notRun: rows.length - ran,
+      precision:
+        claims === 0
+          ? null
+          : { rate: claimedPassed / claims, ...wilsonInterval(claimedPassed, claims) },
     },
     cost: {
       usd: round(usd),
@@ -265,41 +288,47 @@ export function summarise(
       unpriced: rows.length - priced,
       priceTableVersion: PRICE_TABLE_VERSION,
     },
-    usage: results.reduce((total, result) => addUsage(total, result.usage), {
-      inputTokens: 0,
-      outputTokens: 0,
-    }),
-    requests: results.reduce((total, result) => total + result.requests, 0),
-    steps: results.reduce((total, result) => total + result.steps, 0),
+    usage: results.reduce(
+      (total, result) => (result.usage === null ? total : addUsage(total, result.usage)),
+      { inputTokens: 0, outputTokens: 0 },
+    ),
+    requests: sumCounted(results.map((result) => result.requests)),
+    steps: sumCounted(results.map((result) => result.steps)),
     review: reviewSummary(sorted),
     failures,
     rows: rows.map(({ ran: _ran, ...row }) => row),
   };
 }
 
+/** The sum of what was counted, or `null` when nothing was, so "not counted" never reads as zero. */
+function sumCounted(counts: readonly (number | null)[]): number | null {
+  const counted = counts.filter((count) => count !== null);
+  return counted.length === 0 ? null : counted.reduce((total, count) => total + count, 0);
+}
+
 /** The reviewer's share of a run, or `null` when no trial in it had a reviewer. */
 function reviewSummary(trials: readonly TrialRecord[]): BenchmarkReport["review"] {
-  const withReviewer = trials.filter((trial) => trial.nap?.reviews !== undefined);
+  const withReviewer = trials.filter((trial) => trial.run?.reviews !== undefined);
   if (withReviewer.length === 0) return null;
   const sentBack = withReviewer.filter((trial) =>
-    trial.nap?.reviews?.some((review) => review.sentBack),
+    trial.run?.reviews?.some((review) => review.sentBack),
   );
-  const all = withReviewer.flatMap((trial) => trial.nap?.reviews ?? []);
+  const all = withReviewer.flatMap((trial) => trial.run?.reviews ?? []);
   const usage = all.reduce((total, review) => addUsage(total, review.usage), {
     inputTokens: 0,
     outputTokens: 0,
   });
   const usd = withReviewer.reduce((sum, trial) => {
-    const nap = trial.nap;
-    if (nap === null || isFreeModel(nap.model)) return sum;
-    const spent = (nap.reviews ?? []).reduce((total, review) => addUsage(total, review.usage), {
+    const run = trial.run;
+    if (run === null || isFreeModel(run.model)) return sum;
+    const spent = (run.reviews ?? []).reduce((total, review) => addUsage(total, review.usage), {
       inputTokens: 0,
       outputTokens: 0,
     });
-    return sum + (estimateCost(nap.model, spent)?.usd ?? 0);
+    return sum + (estimateCost(run.model, spent)?.usd ?? 0);
   }, 0);
   return {
-    reviewed: withReviewer.filter((trial) => (trial.nap?.reviews?.length ?? 0) > 0).length,
+    reviewed: withReviewer.filter((trial) => (trial.run?.reviews?.length ?? 0) > 0).length,
     sentBack: sentBack.length,
     sentBackPassed: sentBack.filter(passedTrial).length,
     sentBackClaimedFailed: sentBack.filter(
@@ -307,7 +336,7 @@ function reviewSummary(trials: readonly TrialRecord[]): BenchmarkReport["review"
     ).length,
     sentBackStepBudget: sentBack.filter((trial) => failureKind(trial) === "step_budget").length,
     wrote: withReviewer.flatMap((trial) => {
-      const writing = (trial.nap?.reviews ?? []).filter(
+      const writing = (trial.run?.reviews ?? []).filter(
         (review) => (review.wrote ?? []).length > 0,
       );
       const files = [...new Set(writing.flatMap((review) => review.wrote ?? []))];
@@ -315,7 +344,7 @@ function reviewSummary(trials: readonly TrialRecord[]): BenchmarkReport["review"
       return files.length === 0 ? [] : [{ task: trial.task, files, restored }];
     }),
     unknownWrites: withReviewer
-      .filter((trial) => (trial.nap?.reviews ?? []).some((review) => review.wrote === null))
+      .filter((trial) => (trial.run?.reviews ?? []).some((review) => review.wrote === null))
       .map((trial) => trial.task),
     reviews: all.length,
     steps: all.reduce((total, review) => total + review.steps, 0),
@@ -338,6 +367,7 @@ export function renderReport(report: BenchmarkReport): string {
   const lines = [
     "# Terminal-Bench report",
     "",
+    `Agent: ${report.agents.join(", ") || "none recorded"}`,
     `Model: ${report.models.join(", ") || "none recorded"}`,
     ...(report.dataset === null ? [] : [`Dataset: ${report.dataset}`]),
     "",
@@ -368,11 +398,18 @@ export function renderReport(report: BenchmarkReport): string {
     `| Claimed done | ${agreement.claimedPassed} | ${agreement.claimedFailed} |`,
     `| Did not claim | ${agreement.unclaimedPassed} | ${agreement.unclaimedFailed} |`,
     "",
-    `Agreement ${percent(agreement.rate)} of the ${report.trials - agreement.notRun} trials Nap ` +
-      `ran (${agreement.notRun} left out: a harness error, no result, no reward, or never ` +
+    agreement.precision === null
+      ? "**Done-precision: no claims of done to judge.**"
+      : `**Done-precision ${percent(agreement.precision.rate)}** ` +
+        `(${agreement.claimedPassed} of ${agreement.claimedPassed + agreement.claimedFailed} claims ` +
+        `of done passed), 95% interval ${percent(agreement.precision.low)} to ` +
+        `${percent(agreement.precision.high)} (Wilson).`,
+    "",
+    `Agreement ${percent(agreement.rate)} of the ${report.trials - agreement.notRun} trials the ` +
+      `agent ran (${agreement.notRun} left out: a harness error, no result, no reward, or never ` +
       "finished). " +
-      "Claimed done means the turn completed: the agent stopped and handed back, which Nap shows " +
-      "as done. Its prose is not read.",
+      "Claimed done means the agent's run ended of its own accord and handed back; harbor/README.md, " +
+      '"Comparing agents", says what that is for each agent. Its prose is not read.',
     "",
     "## Cost",
     "",
@@ -382,10 +419,12 @@ export function renderReport(report: BenchmarkReport): string {
       (cost.unpriced > 0
         ? `; ${cost.unpriced} not priced (no result, or a paid model with no price)`
         : "") +
-      `. Nap's token counts at price table ${cost.priceTableVersion}, a \`:free\` model at $0: ` +
-      "an estimate, not a bill.",
+      `. Tokens as the agent counted them (Nap) or as Harbor's adapter recorded them (any other), ` +
+      `priced by one table, ${cost.priceTableVersion}, a \`:free\` model at $0: an estimate, not a ` +
+      "bill, and never the adapter's own dollar figure.",
     "",
-    `${report.steps} steps, ${report.requests} model requests, ${report.usage.inputTokens} input ` +
+    `${report.steps === null ? "Steps and model requests not counted by this agent" : `${report.steps} steps, ${report.requests ?? 0} model requests`}, ` +
+      `${report.usage.inputTokens} input ` +
       `(${report.usage.cacheReadTokens ?? 0} from cache) and ${report.usage.outputTokens} output tokens.`,
     "",
     ...(report.review === null ? [] : renderReview(report.review)),
@@ -426,7 +465,26 @@ const HarborTrialSchema = z.looseObject({
     .looseObject({ rewards: z.looseObject({ reward: z.number() }).nullish() })
     .nullish(),
   exception_info: z.looseObject({ exception_type: z.string() }).nullish(),
+  agent_info: z
+    .looseObject({
+      name: z.string(),
+      model_info: z.looseObject({ name: z.string(), provider: z.string().nullish() }).nullish(),
+    })
+    .nullish(),
+  agent_result: HarborAgentResultSchema.nullish(),
+  agent_execution: z
+    .looseObject({ started_at: z.string().nullish(), finished_at: z.string().nullish() })
+    .nullish(),
 });
+
+/** How long Harbor timed the agent's run, or `null` when it did not record both ends. */
+function harborDuration(
+  timing: z.infer<typeof HarborTrialSchema>["agent_execution"],
+): number | null {
+  const start = Date.parse(timing?.started_at ?? "");
+  const end = Date.parse(timing?.finished_at ?? "");
+  return Number.isNaN(start) || Number.isNaN(end) ? null : end - start;
+}
 
 /** The part of a job's `config.json` that names the datasets it ran. */
 const HarborJobConfigSchema = z.looseObject({
@@ -463,15 +521,22 @@ export function readJob(jobDir: string): JobRecord {
     if (!statSync(dir).isDirectory()) continue;
     const harbor = HarborTrialSchema.safeParse(readJson(join(dir, "result.json")));
     if (!harbor.success) continue;
-    const nap = TaskTurnResultSchema.safeParse(
-      readJson(join(dir, "agent", HARBOR_TASK_FILES.result)),
+    const { agent_info: agent, agent_result: usage } = harbor.data;
+    // A job written before Harbor recorded the agent was Nap's: nothing else ran under it then.
+    const run = readAgentRun(
+      agent?.name ?? "nap",
+      agent?.model_info?.name ?? "",
+      dir,
+      usage ?? null,
+      harborDuration(harbor.data.agent_execution),
     );
     trials.push({
       task: harbor.data.task_name,
       trial: harbor.data.trial_name,
       reward: harbor.data.verifier_result?.rewards?.reward ?? null,
       exception: harbor.data.exception_info?.exception_type ?? null,
-      nap: nap.success ? nap.data : null,
+      model: agent?.model_info?.name ?? null,
+      run,
     });
   }
   // Counted per task rather than matched by name, so a task run several times is short exactly
@@ -483,7 +548,7 @@ export function readJob(jobDir: string): JobRecord {
   for (const trial of trials) unmatched.set(trial.task, (unmatched.get(trial.task) ?? 0) - 1);
   for (const [task, missing] of unmatched)
     for (let n = 0; n < missing; n += 1)
-      trials.push({ task, trial: null, reward: null, exception: null, nap: null });
+      trials.push({ task, trial: null, reward: null, exception: null, model: null, run: null });
   const named = datasets.flatMap((dataset) =>
     dataset.name ? [dataset.ref ? `${dataset.name}@${dataset.ref}` : dataset.name] : [],
   );

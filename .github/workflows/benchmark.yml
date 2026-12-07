@@ -1,16 +1,22 @@
 name: Benchmark
 
-# Runs one locked Terminal-Bench task set against Nap's agent and uploads the report. Manual only:
-# a run can spend money, and nothing about a push says it should. harbor/README.md, "Scoring a task
-# set", says what each input does and what a run leaves behind.
+# Runs one locked Terminal-Bench task set against one agent, Nap's or another harness Harbor
+# ships, and uploads the report. Manual only: a run can spend money, and nothing about a push says
+# it should. harbor/README.md, "Scoring a task set" and "Comparing agents", says what each input
+# does and what a run leaves behind.
 on:
   workflow_dispatch:
     inputs:
       set:
-        description: "Locked task set (harbor/task-sets): dev to try a change, test for a reported score"
+        description: "Locked task set (harbor/task-sets): dev to try a change, test for a reported score, compare (79 tasks) to score agents side by side"
         type: choice
-        options: [dev, test]
+        options: [dev, test, compare]
         default: dev
+      agent:
+        description: "Whose agent: Nap's, or Harbor's adapter for Codex CLI or Claude Code, on the same OpenRouter model"
+        type: choice
+        options: [nap, codex, claude-code]
+        default: nap
       model:
         description: "OpenRouter model id. Anything without :free costs money and needs spend"
         type: string
@@ -28,7 +34,11 @@ on:
         type: boolean
         default: false
       review:
-        description: "Have Nap's reviewer check each claim of done (ADR-0036). Off is the baseline"
+        description: "Have Nap's reviewer check each claim of done (ADR-0036). Off is the baseline. Nap only"
+        type: boolean
+        default: false
+      uncapped:
+        description: "No step cap and no token budget for Nap, the task's timeout the only limit, as for every other agent here. On for a comparison. Nap only"
         type: boolean
         default: false
 
@@ -46,12 +56,14 @@ jobs:
     timeout-minutes: 360
     env:
       SET: ${{ inputs.set }}
+      AGENT: ${{ inputs.agent }}
       MODEL: ${{ inputs.model }}
       SPEND: ${{ inputs.spend }}
       CONCURRENCY: ${{ inputs.concurrency }}
       SCRIPTED: ${{ inputs.scripted }}
       REVIEW: ${{ inputs.review }}
-      JOB_NAME: ${{ inputs.set }}${{ inputs.review && '-review' || '' }}-${{ github.run_id }}
+      UNCAPPED: ${{ inputs.uncapped }}
+      JOB_NAME: ${{ inputs.agent }}-${{ inputs.set }}${{ inputs.review && '-review' || '' }}${{ inputs.uncapped && '-uncapped' || '' }}-${{ github.run_id }}
     steps:
       # Inputs arrive as environment variables, never spliced into a script, and are checked
       # before anything is installed: a model that costs money without spend set would otherwise
@@ -70,6 +82,15 @@ jobs:
           fi
           if [[ "$SCRIPTED" != true && "$free" == true && "$CONCURRENCY" -gt 2 ]]; then
             echo "::error::a free model is held to concurrency 2 by its quota of about 20 requests a minute"; exit 1
+          fi
+          # Scripted, review and uncapped are flags of Nap's entrypoint; Harbor's other adapters
+          # would ignore them, and a run that silently ignored one would be scored as if it had not.
+          if [[ "$AGENT" != nap && ( "$SCRIPTED" == true || "$REVIEW" == true || "$UNCAPPED" == true ) ]]; then
+            echo "::error::scripted, review and uncapped are for Nap's agent only"; exit 1
+          fi
+          # The compare set is for scoring agents side by side, none of which has a cap here.
+          if [[ "$SET" == compare && "$AGENT" == nap && "$SCRIPTED" != true && "$UNCAPPED" != true ]]; then
+            echo "::error::the compare set runs Nap uncapped, as every other agent is: set uncapped"; exit 1
           fi
 
       - uses: actions/checkout@v7
@@ -98,6 +119,16 @@ jobs:
           flags=""
           if [[ "$SCRIPTED" == true ]]; then flags="--scripted"; elif [[ "$SPEND" == true ]]; then flags="--spend"; fi
           if [[ "$REVIEW" == true ]]; then flags="$flags --review"; fi
+          if [[ "$UNCAPPED" == true ]]; then flags="$flags --uncapped"; fi
+          # Nap's agent takes the OpenRouter id itself; Harbor's own adapters take it routed
+          # through OpenRouter by name, and read the same OPENROUTER_API_KEY. They are given the
+          # reasoning effort Nap's calls use (HARBOR_TASK_DEFAULTS.effort): Codex otherwise sends
+          # none, and one model means one effort too.
+          if [[ "$AGENT" == nap ]]; then
+            agent=(-a nap_harbor.agent:NapAgent -m "$MODEL")
+          else
+            agent=(-a "$AGENT" -m "openrouter/$MODEL" --ak reasoning_effort=medium)
+          fi
           if [[ "$SCRIPTED" != true && -z "$OPENROUTER_API_KEY" ]]; then
             echo "::error::the BENCHMARK_OPENROUTER_API_KEY secret is not set"; exit 1
           fi
@@ -110,9 +141,12 @@ jobs:
             echo "::error::could not read the $SET task set"; exit 1
           fi
           mkdir -p "$RUNNER_TEMP/jobs"
+          # Codex and Claude Code install Node into each task's image before they start, which can
+          # outrun Harbor's six-minute setup limit. Setup is not the agent's time: the task's own
+          # timeout, the one limit every agent shares, is left as it is.
           NAP_HARBOR_FLAGS="$flags" uv run --directory harbor --extra harbor harbor run \
             -d terminal-bench/terminal-bench-2-1 "${include[@]}" \
-            -a nap_harbor.agent:NapAgent -m "$MODEL" \
+            "${agent[@]}" --agent-setup-timeout-multiplier 3 \
             -n "$CONCURRENCY" -o "$RUNNER_TEMP/jobs" --job-name "$JOB_NAME" -q -y \
             > "$RUNNER_TEMP/jobs/harbor.log" 2>&1 || status=$?
           echo "harbor exited ${status:-0}"
