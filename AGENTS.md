@@ -59,9 +59,9 @@ bun run test:integration  # real services; most of it costs money — when to ru
 **A T3 Code worktree sets itself up** in the background: `t3.json` runs `scripts/setup-worktree.ts`,
 which installs, then symlinks the main checkout's env files in. Setup is running while
 `kill -0 "$(cat .t3/setup-running)"` succeeds: poll that, and run no `bun install` of your own.
-`.t3/setup-done` means ready; `.t3/setup-failed` holds the error tail — fix it and run
-`bun scripts/setup-worktree.ts`, as you also do when there is no marker (setup never ran) or the
-marker's PID is dead. Never edit an env file that is a symlink: it is the main checkout's.
+`bun run ready` does that wait for you, and re-runs setup when it never ran, failed, or a
+checkout changed the lockfile — run it first in any worktree. Never edit an env file that is a
+symlink: it is the main checkout's.
 
 **Always `bun run test`, never `bun test`** — the bare form runs Bun's own runner over Vitest
 files. Anything that spends money (`--real`, `test:integration`) needs the user's approval first.
@@ -134,9 +134,11 @@ V1's task list is frozen in `docs/PLAN.md` §4 and `PROGRESS.md`. Work since is 
 (`docs/agents/issue-tracker.md`).
 
 **Starting:** `git status` and `git log --oneline -10`; run the frontier query (the map's open
-children with no open blocker and no assignee, first in map order); `bun run test` must be green
-before new work; read the gotchas for the area; claim the issue
-(`gh issue edit <n> --add-assignee @me`) as the session's first write.
+children with no open blocker and no assignee, first in map order); main's last CI run must be
+green (`gh run list --branch main --limit 1`) — CI runs the full suite, so a local `bun run test`
+here repeats it; read the gotchas for the area; claim the issue
+(`gh issue edit <n> --add-assignee @me`) as the session's first write. While working, run
+`bun run check:changed`; run `bun run test` once, before the PR.
 
 **Finishing:** `bun run test` and `bun run typecheck` pass; commit `feat(<scope>): <summary>` with
 its tests — no task IDs in subjects, `Closes #<n>` in the body; close the issue with a comment on

@@ -26,6 +26,8 @@ bun run verify-nap:up --production     # next build + next start: for timing nav
 
 Run it in the background, because it stays up until you stop it or its `--ttl-minutes` pass. It is ready when it prints
 `verify-nap ready` followed by the run file, which is also written to `.scratch/verify-nap-<id>/run.json`.
+To wait for that, run `bun run verify-nap ready` in the foreground: it returns once the fixture
+answers and its doctor checks pass, and fails at once when no fixture is starting. Don't sleep.
 The first start takes 1 to 3 minutes: it pulls up Postgres, runs a seed turn, copies the web app and
 waits for Next's first compile.
 
@@ -110,6 +112,15 @@ order:
 
 Screenshots hide Next's dev-mode badge, which is not part of the app.
 
+To show what a change moved, and that nothing else did, compare two screenshots of the same size:
+
+```bash
+bun run verify-nap diff <before.png> <after.png>   # --tolerance=<0-255> ignores rendering noise
+```
+
+It prints how many pixels changed and the box that holds them, and writes `<after>.diff.png` with
+the change in red over a faded copy of the page. A box far from the area you changed is a finding.
+
 Proof standards:
 
 - Go through the user's path: sign in, click and type. Don't write to the database and don't call
@@ -152,6 +163,7 @@ forget stops itself after `--ttl-minutes`.
 - `apps/verify-nap/scripts/verify-nap.ts` is the driver. It lives in `apps/verify-nap` because
   `test/architecture.ts` keeps `playwright-core` there, out of anything that ships.
 - `apps/verify-nap/scripts/verify-nap-cli.ts` holds the command grammar and the run-file schema.
+- `apps/verify-nap/scripts/image-diff.ts` compares two screenshots' pixels for `diff`.
 
 ## Keeping the map true
 

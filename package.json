@@ -35,7 +35,8 @@
     "lint:py": "uvx ruff@0.9.10 check harbor && uvx ruff@0.9.10 format --check harbor",
     "test:py": "uv run --directory harbor --with pytest pytest -q",
     "format": "biome check --write .",
-    "prepare": "lefthook install"
+    "prepare": "lefthook install",
+    "ready": "bun scripts/ensure-ready.ts"
   },
   "devDependencies": {
     "@babel/core": "7.29.0",

@@ -4,6 +4,7 @@ import {
   evidenceName,
   parseCommand,
   RunFileSchema,
+  readiness,
   ViewportSchema,
 } from "./verify-nap-cli.ts";
 
@@ -192,11 +193,63 @@ describe("chooseRun", () => {
     expect(!chosen.ok && chosen.error).toContain("b");
   });
 
+  it("says a fixture is still starting, rather than that none is running", () => {
+    const chosen = chooseRun([{ directory: "a", state: "starting" }], "click");
+    expect(!chosen.ok && chosen.error).toContain("verify-nap ready");
+  });
+
   it("lets only stop reach a run that died without cleaning up", () => {
     const found = [{ directory: "dead", state: "stale" as const }];
     expect(chooseRun(found, "stop")).toEqual({ ok: true, value: "dead" });
     const click = chooseRun(found, "click");
     expect(!click.ok && click.error).toContain("stop");
+  });
+});
+
+describe("parseCommand: ready and diff", () => {
+  it("reads ready with a default timeout, and a timeout given in milliseconds", () => {
+    expect(parseCommand(["ready"])).toEqual({
+      ok: true,
+      value: { kind: "ready", timeoutMs: 300_000 },
+    });
+    expect(parseCommand(["ready", "--timeout", "5000"])).toEqual({
+      ok: true,
+      value: { kind: "ready", timeoutMs: 5000 },
+    });
+    expect(parseCommand(["ready", "--timeout", "soon"]).ok).toBe(false);
+  });
+
+  it("reads diff with two images, a tolerance and an output path", () => {
+    expect(parseCommand(["diff", "a.png", "b.png"])).toEqual({
+      ok: true,
+      value: { kind: "diff", before: "a.png", after: "b.png", tolerance: 0, out: undefined },
+    });
+    expect(parseCommand(["diff", "a.png", "b.png", "--tolerance", "8", "--out", "d.png"])).toEqual({
+      ok: true,
+      value: { kind: "diff", before: "a.png", after: "b.png", tolerance: 8, out: "d.png" },
+    });
+    expect(parseCommand(["diff", "a.png"]).ok).toBe(false);
+    expect(parseCommand(["diff", "a.png", "b.png", "--tolerance", "300"]).ok).toBe(false);
+  });
+});
+
+describe("readiness", () => {
+  it("is ready once exactly one run is live", () => {
+    expect(readiness([{ directory: "a", state: "live" }])).toEqual({
+      state: "ready",
+      directory: "a",
+    });
+  });
+
+  it("keeps waiting while a fixture is still starting", () => {
+    expect(readiness([{ directory: "a", state: "starting" }])).toEqual({ state: "waiting" });
+  });
+
+  it("fails at once when nothing is starting, instead of waiting out the timeout", () => {
+    const none = readiness([]);
+    expect(none.state).toBe("failed");
+    expect(none.state === "failed" && none.error).toContain("verify-nap:up");
+    expect(readiness([{ directory: "dead", state: "stale" }]).state).toBe("failed");
   });
 });
 

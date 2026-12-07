@@ -11,25 +11,29 @@
  */
 import { execFileSync } from "node:child_process";
 import { readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { ModelListSchema } from "@nap/shared/models-protocol";
 import { chromium, type FrameLocator, type Locator, type Page } from "playwright-core";
+import sharp from "sharp";
 import {
   alive,
   exists,
   findRunDirectory,
+  findRuns,
   hydrated,
   ours,
   readRun,
   readStarted,
 } from "./fixture-run.ts";
+import { diffImages, type Rgba } from "./image-diff.ts";
 import {
   type Command,
   evidenceName,
   FIXTURE_MARKER,
   parseCommand,
   type RunFile,
+  readiness,
   type Target,
   ViewportSchema,
 } from "./verify-nap-cli.ts";
@@ -356,7 +360,53 @@ async function act(page: Page, run: RunFile, command: Command) {
       return;
     case "doctor":
     case "stop":
+    case "ready":
+    case "diff":
       throw new Error(`${command.kind} does not use the browser`);
+  }
+}
+
+async function decode(path: string): Promise<Rgba> {
+  const { data, info } = await sharp(path)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  return { width: info.width, height: info.height, data: new Uint8Array(data) };
+}
+
+/** `diff`: prints what changed between two screenshots and writes an image showing where. */
+async function diffCommand(command: Extract<Command, { kind: "diff" }>) {
+  const [before, after] = await Promise.all([decode(command.before), decode(command.after)]);
+  const result = diffImages(before, after, command.tolerance);
+  if (!result.ok) throw new Error(result.error);
+  const { changed, total, box, diff } = result.value;
+  const out = command.out ?? command.after.replace(/(\.png)?$/i, ".diff.png");
+  await sharp(Buffer.from(diff), { raw: { width: after.width, height: after.height, channels: 4 } })
+    .png()
+    .toFile(out);
+  const share = ((100 * changed) / total).toFixed(3);
+  console.log(`changed: ${changed} of ${total} pixels (${share}%)`);
+  console.log(box === null ? "box: none" : `box: x=${box.x} y=${box.y} ${box.width}×${box.height}`);
+  console.log(`diff image: ${out}`);
+}
+
+/**
+ * `ready`: waits for a starting fixture, then runs the doctor's checks on it. With `--run`, only
+ * that run directory is looked at.
+ */
+async function waitUntilReady(explicit: string | undefined, timeoutMs: number) {
+  const named = explicit ?? process.env.VERIFY_NAP_RUN;
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const found = (await findRuns()).filter(
+      (run) => named === undefined || run.directory === resolve(named),
+    );
+    const state = readiness(found);
+    if (state.state === "failed") throw new Error(state.error);
+    if (state.state === "ready") return doctor(await readRun(state.directory));
+    if (Date.now() >= deadline)
+      throw new Error(`No fixture became ready within ${Math.round(timeoutMs / 1000)}s.`);
+    await sleep(2_000);
   }
 }
 
@@ -369,6 +419,11 @@ async function main() {
     process.exit(2);
   }
   const command = parsed.value;
+  if (command.kind === "diff") return diffCommand(command);
+  if (command.kind === "ready")
+    process.exit(
+      (await waitUntilReady(runFlag?.slice("--run=".length), command.timeoutMs)) ? 0 : 1,
+    );
   const directory = await findRunDirectory(runFlag?.slice("--run=".length), command.kind);
   if (command.kind === "stop") return stopRun(directory);
   const run = await readRun(directory);

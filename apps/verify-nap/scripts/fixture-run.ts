@@ -71,7 +71,7 @@ export async function readStarted(directory: string) {
   }
 }
 
-/** Every run directory that has not been cleaned up, as live (fixture up) or stale (it died). */
+/** Every run directory that has not been cleaned up: live, still starting, or stale (it died). */
 export async function findRuns(): Promise<FoundRun[]> {
   const scratch = join(repositoryRoot, ".scratch");
   const found: FoundRun[] = [];
@@ -82,9 +82,9 @@ export async function findRuns(): Promise<FoundRun[]> {
     const started = await readStarted(directory);
     if (started === null) continue;
     const up = ours(started.pid, FIXTURE_MARKER);
-    // A fixture still starting has no run.json yet and cannot be driven; leave it alone.
-    if (up && !(await exists(join(directory, "run.json")))) continue;
-    found.push({ directory, state: up ? "live" : "stale" });
+    // A fixture still starting has no run.json yet and cannot be driven; `ready` waits for it.
+    const ready = up && (await exists(join(directory, "run.json")));
+    found.push({ directory, state: ready ? "live" : up ? "starting" : "stale" });
   }
   return found;
 }
