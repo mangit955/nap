@@ -128,16 +128,20 @@ log, to keep the log readable; both are public, as the repository is. A workflow
 Harbor ships adapters for other agents, and two of them, **Codex CLI** (`-a codex`) and **Claude
 Code** (`-a claude-code`), can run on the same OpenRouter model Nap does. So a comparison holds the
 model and the tasks fixed and varies only the harness. Its rules: one model for every agent
-(`openai/gpt-6-luna` so far), the compare set run once each, and **no cap for anyone**, the task's
-own timeout the only limit. Codex's adapter has no turn limit, so a shared cap is impossible;
-`--uncapped` lifts both of Nap's caps, the step cap and the agent's billed-token budget (the second
-would otherwise become a limit no other agent has). Then each agent's report, and the two compared:
+(`openai/gpt-6-luna` so far) at one reasoning effort (`medium`, what Nap's calls send; Codex sends
+none unless given `--ak reasoning_effort=medium`), the compare set run once each, and **no cap on
+steps for anyone**, the task's own timeout the only limit. Codex's adapter has no turn limit, so a
+shared cap is impossible; `--uncapped` lifts both of Nap's caps, the step cap and the agent's
+billed-token budget (the second would otherwise become a limit no other agent has). One limit is
+left unequal: Nap asks for at most 8,192 output tokens a call, Claude Code 32,000, Codex none. Then
+each agent's report, and the two compared:
 
 ```bash
 # Locally: Harbor's adapters take the model routed by name, and read OPENROUTER_API_KEY.
 uv run --directory harbor --extra harbor harbor run -d terminal-bench/terminal-bench-2-1 \
   $(uv run --directory harbor python -m nap_harbor.task_sets compare) \
-  -a codex -m openrouter/openai/gpt-6-luna -n 4 -o <jobs> --job-name codex-compare
+  -a codex -m openrouter/openai/gpt-6-luna --ak reasoning_effort=medium \
+  -n 4 -o <jobs> --job-name codex-compare
 NAP_HARBOR_FLAGS="--spend --uncapped" uv run --directory harbor --extra harbor harbor run \
   -d terminal-bench/terminal-bench-2-1 $(uv run --directory harbor python -m nap_harbor.task_sets compare) \
   -a nap_harbor.agent:NapAgent -m openai/gpt-6-luna -n 4 -o <jobs> --job-name nap-compare
@@ -146,13 +150,21 @@ bun run packages/runtime/scripts/harbor-compare.ts <jobs>/nap-compare <jobs>/cod
 ```
 
 On GitHub, run the `Benchmark` workflow once per agent with `set` compare, the same `model`, and
-`uncapped` on for Nap; download both artifacts (`gh run download <run-id>`), then run
+`uncapped` on for Nap (the workflow refuses the compare set for Nap without it, and passes the
+effort to the others itself); download both artifacts (`gh run download <run-id>`), then run
 `harbor-compare.ts` on the two job directories. It writes `comparison.md` and `comparison.json`:
 each agent's pass rate and done-precision with their intervals and its cost a trial, then the
 tasks only one of them passed, and the exact McNemar test on that split. Pairing is what makes 79
 tasks enough: the tasks both pass or both fail say nothing about the difference, and two separate
-intervals ten points either side would hide one a few points wide. A task run more than once in
-either job is refused, since it has no single answer to pair.
+intervals ten points either side would hide one a few points wide. It refuses what would break
+the comparison's rules: a task run more than once in either job (no single answer to pair), two
+jobs on different models, and a trial that ran out of steps (a capped run). A harness error or an
+unfinished trial is a failure, as in each report, and is not rerun; the table counts them per
+agent, since the others' install step is where a harness error is likeliest.
+
+The compare set holds the 25 test tasks, which Nap's earlier write-ups ran and studied
+(`docs/napbench-terminal-bench-*.md`); nothing in Nap was tuned on them, but a write-up of a
+comparison should say so.
 
 **What each agent's claim of done is** (`packages/runtime/src/harbor-agents.ts`). Always the run
 ending of its own accord and handing back, the moment its user would be shown it as finished,
@@ -174,8 +186,10 @@ option in the workflow.
 **What each agent cost.** Tokens come from Nap's own count for Nap and from the trial's
 `result.json` (`agent_result`, which Harbor's adapter fills in from the agent's log) for the
 others, and every agent's tokens are priced by the same table. Neither adapter's own dollar figure
-is read: Claude Code prices by Anthropic's list whatever model served it, and the Codex adapter
-leaves the cost empty for a model LiteLLM has no price for. Only Nap counts its steps and requests;
+is read: Claude Code priced a run on a `:free` model at $0.28 in the wiring check (its cost basis
+"unknown"), and the Codex adapter leaves the cost empty for a model LiteLLM has no price for.
+Harbor's `agent_result` has no field for cache writes, so they are read from the trial's
+`agent/trajectory.json`, where each adapter totals them. Only Nap counts its steps and requests;
 the others' are left blank rather than guessed at.
 
 Running the others locally: Harbor installs Node into each task's image first, which under amd64

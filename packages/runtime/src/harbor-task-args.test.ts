@@ -97,6 +97,16 @@ describe("agreement with harbor/nap_harbor", () => {
     ).not.toThrow();
   });
 
+  it("has the workflow give every other agent the reasoning effort Nap's model calls use", () => {
+    // One model for every agent means one effort too: Codex sends none unless told, and the
+    // provider's default is then whatever it is.
+    const workflow = readFileSync(
+      join(import.meta.dirname, "..", "..", "..", ".github", "workflows", "benchmark.yml"),
+      "utf8",
+    );
+    expect(workflow).toContain(`--ak reasoning_effort=${HARBOR_TASK_DEFAULTS.effort}`);
+  });
+
   it("writes a result the Python half's example matches", () => {
     const example: unknown = JSON.parse(readFileSync(join(HARBOR, "result-example.json"), "utf8"));
     expect(TaskTurnResultSchema.safeParse(example).success).toBe(true);

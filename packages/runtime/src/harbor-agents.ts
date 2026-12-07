@@ -100,7 +100,7 @@ export function readAgentRun(
     agent,
     model: model.replace(/^openrouter\//, ""),
     ...adapter.ending(readEvents(path)),
-    usage: harborUsage(harbor),
+    usage: harborUsage(harbor, readCacheWrites(trialDir)),
     steps: null,
     requests: null,
     durationMs,
@@ -143,15 +143,46 @@ const HARBOR_AGENTS: Record<string, { log: string; ending: (events: AgentEvents)
   "claude-code": { log: "claude-code.txt", ending: claudeCodeEnding },
 };
 
-/** Harbor's counts as Nap's `TokenUsage`: both count the whole prompt, cached part included. */
-function harborUsage(harbor: HarborAgentResult | null): TokenUsage | null {
-  if (harbor == null || harbor.n_input_tokens == null || harbor.n_output_tokens == null)
-    return null;
+/**
+ * Harbor's counts as Nap's `TokenUsage`: both count the whole prompt, cached part included.
+ *
+ * `null` for no counts, and for all zeros, which Claude Code's adapter writes when no step carried
+ * usage: a trial that ran costs something, and pricing it at nothing would flatter the agent.
+ * Cache writes, which `agent_result` has no field for, come from the trajectory; a split that
+ * claims more cached than the whole prompt is dropped, leaving it priced as plain input.
+ */
+function harborUsage(harbor: HarborAgentResult | null, cacheWrites: number): TokenUsage | null {
+  const input = harbor?.n_input_tokens;
+  const output = harbor?.n_output_tokens;
+  if (input == null || output == null || input + output === 0) return null;
+  const reads = harbor?.n_cache_tokens ?? 0;
   return {
-    inputTokens: harbor.n_input_tokens,
-    outputTokens: harbor.n_output_tokens,
-    ...(harbor.n_cache_tokens ? { cacheReadTokens: harbor.n_cache_tokens } : {}),
+    inputTokens: input,
+    outputTokens: output,
+    ...(reads > 0 ? { cacheReadTokens: reads } : {}),
+    ...(cacheWrites > 0 && reads + cacheWrites <= input ? { cacheWriteTokens: cacheWrites } : {}),
   };
+}
+
+/** The part of Harbor's `trajectory.json` (ATIF) where its adapters total cache writes. */
+const TrajectoryCacheWritesSchema = z.looseObject({
+  final_metrics: z.looseObject({
+    extra: z
+      .looseObject({
+        total_cache_write_input_tokens: z.number().nullish(),
+        total_cache_creation_input_tokens: z.number().nullish(),
+      })
+      .nullish(),
+  }),
+});
+
+/** Codex's adapter names them one way and Claude Code's another; 0 when neither is there. */
+function readCacheWrites(trialDir: string): number {
+  const parsed = TrajectoryCacheWritesSchema.safeParse(
+    readJson(join(trialDir, "agent", "trajectory.json")),
+  );
+  const extra = parsed.success ? parsed.data.final_metrics.extra : null;
+  return extra?.total_cache_write_input_tokens ?? extra?.total_cache_creation_input_tokens ?? 0;
 }
 
 /** Each line that is a JSON object; an adapter tees the agent's stderr in among them. */

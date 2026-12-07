@@ -3,10 +3,10 @@ import type { AgentRun } from "./harbor-agents.ts";
 import { comparePaired, exactMcNemar, renderComparison } from "./harbor-compare.ts";
 import type { TrialRecord } from "./harbor-report.ts";
 
-function run(agent: string, claimedDone = true): AgentRun {
+function run(agent: string, claimedDone = true, model = "openai/gpt-6-luna"): AgentRun {
   return {
     agent,
-    model: "openai/gpt-6-luna",
+    model,
     claimedDone,
     stop: null,
     usage: { inputTokens: 1_000, outputTokens: 100 },
@@ -76,6 +76,24 @@ describe("comparePaired", () => {
     expect(result.value.onlyA).toEqual(["terminal-bench/a", "terminal-bench/b"]);
   });
 
+  it("refuses two jobs on different models, which would compare models, not harnesses", () => {
+    const other = job("codex", "a+").map((trial) => ({
+      ...trial,
+      run: run("codex", true, "openai/gpt-6-terra"),
+    }));
+    const result = comparePaired(job("nap", "a+"), other);
+    expect(result.ok ? "" : result.error).toContain("same model");
+  });
+
+  it("refuses a job where an agent ran out of steps, since no agent here has a cap", () => {
+    const capped = job("nap", "a-", "b+");
+    const first = capped[0];
+    if (first?.run) first.run = { ...first.run, claimedDone: false, stop: "step_budget" };
+    const result = comparePaired(capped, job("codex", "a+", "b+"));
+    expect(result.ok ? "" : result.error).toContain("terminal-bench/a");
+    expect(result.ok ? "" : result.error).toContain("--uncapped");
+  });
+
   it("refuses a job that ran a task more than once, which has no single answer to pair", () => {
     const result = comparePaired(job("nap", "a+", "a-"), job("codex", "a+"));
     expect(result).toEqual({
@@ -92,6 +110,7 @@ describe("renderComparison", () => {
     if (!result.ok) throw new Error(result.error);
     const text = renderComparison(result.value);
     expect(text).toContain("| nap | openai/gpt-6-luna | 2 of 3 (66.7%)");
+    expect(text).toContain("| 0 and 0 |");
     expect(text).toContain("| codex | openai/gpt-6-luna | 1 of 3 (33.3%)");
     expect(text).toContain("Passed by nap only (1): terminal-bench/b");
     expect(text).toContain("Passed by codex only (0): none");

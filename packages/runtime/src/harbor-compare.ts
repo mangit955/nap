@@ -68,6 +68,28 @@ function oneTrialATask(
   return { ok: true, value: tasks };
 }
 
+/**
+ * The comparison's own rules, checked rather than trusted: one model on both sides, and no agent
+ * stopped by a step cap, which no other harness here has (harbor/README.md, "Comparing agents").
+ */
+function comparable(a: readonly TrialRecord[], b: readonly TrialRecord[]): Result<void, string> {
+  const models = new Set([...a, ...b].flatMap((trial) => (trial.run ? [trial.run.model] : [])));
+  if (models.size > 1)
+    return {
+      ok: false,
+      error: `the two jobs ran on ${[...models].sort().join(" and ")}; a comparison of harnesses needs the same model`,
+    };
+  const capped = [...a, ...b].filter((trial) => trial.run?.stop === "step_budget");
+  if (capped.length > 0)
+    return {
+      ok: false,
+      error:
+        `${capped.map((trial) => trial.task).join(", ")} ran out of steps; run Nap with ` +
+        "--uncapped (the workflow's uncapped input) so the task's timeout is every agent's limit",
+    };
+  return { ok: true, value: undefined };
+}
+
 function side(trials: readonly TrialRecord[]): ComparisonSide {
   const report = summarise(trials);
   return { label: report.agents.join(", ") || "?", report };
@@ -85,6 +107,8 @@ export function comparePaired(
   if (!left.ok) return left;
   const right = oneTrialATask(b, "second");
   if (!right.ok) return right;
+  const fair = comparable(a, b);
+  if (!fair.ok) return fair;
 
   const pairs: Array<{ task: string; a: boolean; b: boolean }> = [];
   for (const [task, trial] of left.value) {
@@ -130,7 +154,7 @@ function headline({ label, report }: ComparisonSide): string {
   return (
     `| ${label} | ${report.models.join(", ") || "?"} | ${report.passed} of ${report.trials} ` +
     `(${percent(report.passRate)}) | ${percent(interval.low)} to ${percent(interval.high)} | ` +
-    `${precision} | ${usd} (${cost.priced} priced) |`
+    `${precision} | ${usd} (${cost.priced} priced) | ${report.harnessErrors} and ${report.unfinished} |`
   );
 }
 
@@ -139,14 +163,16 @@ export function renderComparison(comparison: PairedComparison): string {
   return [
     "# Terminal-Bench: two agents compared",
     "",
-    "| Agent | Model | Passed | 95% interval | Done-precision, 95% interval | Cost a trial |",
-    "|---|---|---|---|---|---|",
+    "| Agent | Model | Passed | 95% interval | Done-precision, 95% interval | Cost a trial | Harness errors and unfinished |",
+    "|---|---|---|---|---|---|---|",
     headline(a),
     headline(b),
     "",
     "Intervals are Wilson's. Done-precision is, of the agent's claims of done, the share the " +
       "hidden tests agreed with. Cost is each agent's tokens priced by one table, never an " +
-      "adapter's own dollar figure. Each job's `report.md` has the rest.",
+      "adapter's own dollar figure. A harness error or an unfinished trial counts as a failure, " +
+      "here as in each report, and is not rerun: the last column says how many there were. " +
+      "Each job's `report.md` has the rest.",
     "",
     "## Task by task",
     "",

@@ -123,6 +123,40 @@ describe("readAgentRun for Codex", () => {
     expect(
       readAgentRun("codex", model, dir, { ...harborUsage, n_input_tokens: null }, null)?.usage,
     ).toBeNull();
+    // Claude Code's adapter writes zeros, not nothing, when no step carried usage: unpriced too.
+    const zeros = { n_input_tokens: 0, n_cache_tokens: 0, n_output_tokens: 0 };
+    expect(readAgentRun("codex", model, dir, zeros, null)?.usage).toBeNull();
+  });
+
+  it("takes cache writes from Harbor's trajectory, where its adapters keep them", () => {
+    // `agent_result` has no field for them, so without this they would be priced as plain input.
+    for (const [agent, log, key] of [
+      ["codex", "codex.txt", "total_cache_write_input_tokens"],
+      ["claude-code", "claude-code.txt", "total_cache_creation_input_tokens"],
+    ] as const) {
+      const dir = trialDir({
+        [log]: lines({ type: "turn.completed" }, { type: "result", subtype: "success" }),
+        "trajectory.json": JSON.stringify({ final_metrics: { extra: { [key]: 5_000 } } }),
+      });
+      expect(readAgentRun(agent, model, dir, harborUsage, null)?.usage).toEqual({
+        inputTokens: 120_000,
+        cacheReadTokens: 90_000,
+        cacheWriteTokens: 5_000,
+        outputTokens: 4_000,
+      });
+    }
+    // More cached than the whole prompt cannot be right: the split is dropped, not the tokens.
+    const odd = trialDir({
+      "codex.txt": lines({ type: "turn.completed" }),
+      "trajectory.json": JSON.stringify({
+        final_metrics: { extra: { total_cache_write_input_tokens: 50_000 } },
+      }),
+    });
+    expect(readAgentRun("codex", model, odd, harborUsage, null)?.usage).toEqual({
+      inputTokens: 120_000,
+      cacheReadTokens: 90_000,
+      outputTokens: 4_000,
+    });
   });
 });
 
