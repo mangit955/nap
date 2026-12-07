@@ -58,6 +58,8 @@ bun run computer:reliability       # "Test the app" against three correct apps, 
                           # --e2b[=<template>] runs each test on a real E2B machine (needs
                           # --allow-spend --max-spend=<usd>); summary.json's `timing` gives the medians that
                           # docs/computer-use.md quotes
+bun run gotchas <area> [<n|word>...]  # lists docs/gotchas/<area>.md's rules, numbered; with
+                          # numbers or words, prints those bullets in full. Free
 bun run ws:smoke          # drives /ws over a real Bun socket — fakes, free, no database
 bun run verify-nap:up     # the real web app, API, Postgres and queue on a scripted model, an in-memory
                           # sandbox and a headless Chrome, for driving a UI change like a user — free;

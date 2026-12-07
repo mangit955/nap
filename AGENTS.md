@@ -16,7 +16,7 @@ them, nor a task spec — link to it instead.
 | `docs/architecture.md` | Layout, dependency rules, which component owns what | Before adding code to a component |
 | `docs/commands.md` | Every script: what it needs and what it costs | Before running anything beyond the everyday commands below |
 | `docs/testing.md` | How the suites are split, what a test may assert | Before adding a suite or a test file kind |
-| `docs/gotchas/` | *Why* the code is shaped this way — one file per area | The file for whatever you are about to touch (table below) |
+| `docs/gotchas/` | *Why* the code is shaped this way — one file per area | `bun run gotchas <area>` before touching it (table below) |
 | `CONTEXT.md` | What things are called — one concept, one name | Before naming a concept in code, a test or an issue |
 | `docs/adr/` | What was decided and why — choices expensive to reverse | The ADRs touching whatever you are about to change |
 | `docs/DEPLOY.md` | How it is deployed (Render + Vercel), what each process scales and drains on | Before touching anything that runs in production |
@@ -114,7 +114,9 @@ Full detail, and the component ownership table, in `docs/architecture.md`.
 
 ## Gotchas
 
-Read the file for the area you are about to touch — nothing loads them for you.
+For the area you are about to touch, list its rules with `bun run gotchas <area>` (the file's
+name: `web`, `api`…), then read the ones that touch your change in full with
+`bun run gotchas <area> <n|word>...`. Nothing loads them for you.
 
 | Touching… | Read |
 |---|---|
@@ -136,7 +138,7 @@ V1's task list is frozen in `docs/PLAN.md` §4 and `PROGRESS.md`. Work since is 
 **Starting:** `git status` and `git log --oneline -10`; run the frontier query (the map's open
 children with no open blocker and no assignee, first in map order); main's last CI run must be
 green (`gh run list --branch main --limit 1`) — CI runs the full suite, so a local `bun run test`
-here repeats it; read the gotchas for the area; claim the issue
+here repeats it; list the gotchas for the area; claim the issue
 (`gh issue edit <n> --add-assignee @me`) as the session's first write. While working, run
 `bun run check:changed`; run `bun run test` once, before the PR.
 
