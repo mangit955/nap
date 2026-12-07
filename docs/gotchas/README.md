@@ -1,7 +1,9 @@
 # Gotchas
 
 Learned the hard way; don't rediscover them. One file per area, because most of them do not apply
-to most sessions: read the file for whatever you are about to touch, not all of them.
+to most sessions. `bun run gotchas <area>` lists a file's rules; `bun run gotchas <area> <n|word>...`
+prints the bullets that touch your change. Every bullet opens with a bold one-line rule, which is
+what that index lists (`test/gotchas.test.ts`).
 
 | Touching… | Read |
 |---|---|

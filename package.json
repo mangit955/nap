@@ -36,7 +36,8 @@
     "test:py": "uv run --directory harbor --with pytest pytest -q",
     "format": "biome check --write .",
     "prepare": "lefthook install",
-    "ready": "bun scripts/ensure-ready.ts"
+    "ready": "bun scripts/ensure-ready.ts",
+    "gotchas": "bun scripts/gotchas.ts"
   },
   "devDependencies": {
     "@babel/core": "7.29.0",
