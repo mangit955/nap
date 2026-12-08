@@ -88,6 +88,10 @@ export const TurnFailureReasonSchema = z.enum([
 ]);
 export type TurnFailureReason = z.infer<typeof TurnFailureReasonSchema>;
 
+/** The limits a turn can run out of. See `turn.failed`'s `budget`. */
+export const TurnBudgetKindSchema = z.enum(["steps", "tokens", "context"]);
+export type TurnBudgetKind = z.infer<typeof TurnBudgetKindSchema>;
+
 /**
  * How a job ended. Four ways, and the log says which rather than leaving it to be inferred.
  *
@@ -413,7 +417,17 @@ export const NapEventSchema = z.discriminatedUnion("type", [
      */
     awaiting: z.literal("plan_approval").optional(),
   }),
-  event("turn.failed", { reason: TurnFailureReasonSchema, message: z.string() }),
+  event("turn.failed", {
+    reason: TurnFailureReasonSchema,
+    message: z.string(),
+    /**
+     * Which limit a `budget_exceeded` hit: the turn's steps, its tokens, or a context that stayed
+     * full after compaction. They call for different answers, and a benchmark report counts a
+     * step cap against the harness but a full context against the agent. Optional, because a turn
+     * written before it does not say, and no fact about those rows would choose for them.
+     */
+    budget: TurnBudgetKindSchema.optional(),
+  }),
   /**
    * Something the system did that the user should know about, said in its own voice.
    *

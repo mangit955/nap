@@ -276,7 +276,11 @@ describe("each model's usage is charged at that model's weights", () => {
       expect(payloadOf("turn.failed")).toBeUndefined();
       expect(payloadOf("turn.completed")).toBeDefined();
     } else
-      expect(payloadOf("turn.failed")).toEqual({ reason: "budget_exceeded", message: failure });
+      expect(payloadOf("turn.failed")).toEqual({
+        reason: "budget_exceeded",
+        budget: "tokens",
+        message: failure,
+      });
   });
 
   it("charges what a fallback model answers at the fallback's weights, not the refusing model's", async () => {
@@ -290,6 +294,7 @@ describe("each model's usage is charged at that model's weights", () => {
 
     expect(payloadOf("turn.failed")).toEqual({
       reason: "budget_exceeded",
+      budget: "tokens",
       message: "token budget exceeded: 1100 billed tokens spent, limit 1050",
     });
   });

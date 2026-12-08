@@ -49,7 +49,12 @@ import type { TurnHook } from "./hooks/hook.ts";
 import { PlanMode } from "./hooks/plan-mode.ts";
 import { PlanTracking } from "./hooks/plan-tracking.ts";
 import { Steering } from "./hooks/steering.ts";
-import { TurnBudget, type TurnBudgetOptions, weightsOf } from "./safety/budget.ts";
+import {
+  TurnBudget,
+  type TurnBudgetOptions,
+  type TurnFailure,
+  weightsOf,
+} from "./safety/budget.ts";
 import { appendText, SubagentPool } from "./subagents.ts";
 import type { ToolDefinition } from "./tools/definitions.ts";
 import { runsConcurrently } from "./tools/definitions.ts";
@@ -290,20 +295,23 @@ class Turn {
         (this.#turn.contextWindowTokens !== undefined &&
           input + this.#headroom() >= this.#turn.contextWindowTokens)
       )
-        return this.#fail(
-          "budget_exceeded",
-          "The context is full. Compaction could not make enough room while preserving your instructions.",
-        );
+        return this.#failWith({
+          reason: "budget_exceeded",
+          budget: "context",
+          message:
+            "The context is full. Compaction could not make enough room while preserving your instructions.",
+        });
       // The input priced as if none of it came from the cache: what the request costs when the
       // cache has expired, which is the case this check is for.
       if (
         this.#request.context.budgetTokens !== undefined &&
         input > (this.#helpers?.availableTokens() ?? this.#budget.remaining().tokens)
       )
-        return this.#fail(
-          "budget_exceeded",
-          "The remaining turn budget cannot cover the next model request.",
-        );
+        return this.#failWith({
+          reason: "budget_exceeded",
+          budget: "tokens",
+          message: "The remaining turn budget cannot cover the next model request.",
+        });
       this.#budget.recordStep();
       const stepBudget = this.#budget.check();
       if (!stepBudget.ok) return this.#failWith(stepBudget.failure);
@@ -349,10 +357,11 @@ class Turn {
               weightsOf(this.#turn),
             );
       if (maxOutputTokens !== undefined && maxOutputTokens < 1)
-        return this.#fail(
-          "budget_exceeded",
-          "The unpromised turn budget cannot cover the next model request.",
-        );
+        return this.#failWith({
+          reason: "budget_exceeded",
+          budget: "tokens",
+          message: "The unpromised turn budget cannot cover the next model request.",
+        });
 
       // The provider receives the signal too, but a proxy or upstream stream can take a while
       // to honour it. Racing here ends our turn immediately, preventing further tool calls or
@@ -963,11 +972,12 @@ class Turn {
     return this.#request.signal?.aborted === true;
   }
 
-  #fail(reason: TurnFailureReason, message: string): Promise<void> {
+  /** A budget failure goes through `#failWith`, which makes it say which limit it hit. */
+  #fail(reason: Exclude<TurnFailureReason, "budget_exceeded">, message: string): Promise<void> {
     return this.#failWith({ reason, message });
   }
 
-  async #failWith(failure: Payload<"turn.failed">): Promise<void> {
+  async #failWith(failure: TurnFailure): Promise<void> {
     await this.#helpers?.settle();
     this.#emit({ type: "turn.failed", payload: failure });
   }
@@ -979,6 +989,7 @@ class Turn {
       sandboxId: this.#request.sandboxId,
       sandbox: this.#request.sandbox,
       testMode: this.#request.promptSource === "test",
+      machine: this.#request.machine,
       planning: this.#request.mode === "plan",
       offered: this.#offered,
       ledger: this.#ledger,

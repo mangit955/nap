@@ -592,6 +592,11 @@ which is the model's claim of done (see **Turn**). Set against the hidden tests'
 how often Nap's own "done" can be believed. Nothing reads the agent's prose, so a turn that
 completes by saying it failed still counts as a claim.
 
+**Task machine** — the machine a public benchmark built for one task, which Nap's agent runs in and
+the hidden tests judge afterwards. Not a **Sandbox**: nobody's project lives there and nothing of
+it is kept, so a turn there (`machine: "task"`) may install packages and write anywhere, and its
+command guard refuses only what would end the machine.
+
 ## Load-generation glossary
 
 The vocabulary of the load harness. Kept separate because it describes something *driving* the

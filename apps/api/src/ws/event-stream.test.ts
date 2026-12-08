@@ -953,3 +953,61 @@ describe("the usage cache split", () => {
     expect(socket.events.map(usageOf)).toStrictEqual([plain, null]);
   });
 });
+
+// turn.failed frame from before a failure said which budget it hit.
+const OldTurnFailedFrame = z.strictObject({
+  type: z.literal("event"),
+  event: z.strictObject({
+    type: z.literal("turn.failed"),
+    sessionId: z.uuid(),
+    turnId: z.uuid(),
+    seq: z.int().nonnegative(),
+    createdAt: z.iso.datetime(),
+    payload: z.strictObject({ reason: z.string(), message: z.string() }),
+  }),
+});
+
+it.each([false, true])(
+  "sends turn.failed's budget over replay and live only when asked, turnBudget=%s",
+  async (turnBudget) => {
+    const store = new InMemoryEventStore();
+    const bus = new InMemoryEventBus();
+    const failed: PendingEvent = {
+      sessionId: SESSION,
+      turnId: TURN,
+      createdAt: "2026-12-08T00:00:00.000Z",
+      type: "turn.failed",
+      payload: { reason: "budget_exceeded", message: "The context is full.", budget: "context" },
+    };
+    await store.append(failed);
+    const socket = new FakeSocket();
+    const stream = openEventStream({
+      store,
+      bus,
+      sessionId: SESSION,
+      afterSeq: 0,
+      socket,
+      ...(turnBudget ? { turnBudget: true } : {}),
+    });
+    try {
+      await stream.ready;
+      bus.publish(await store.append(failed));
+      const frames = socket.sent.map((raw) => JSON.parse(raw)).filter((f) => f.type === "event");
+      expect(frames).toHaveLength(2);
+      for (const frame of frames) {
+        // An old tab drops a frame it cannot parse, and a dropped turn.failed is a turn that
+        // never ends on its screen.
+        expect(OldTurnFailedFrame.safeParse(frame).success).toBe(!turnBudget);
+        expect(frame.event.payload.budget).toBe(turnBudget ? "context" : undefined);
+      }
+      // What is stored keeps it either way.
+      const durable = await store.readFrom(SESSION, 0);
+      expect(durable.map((event) => event.type === "turn.failed" && event.payload.budget)).toEqual([
+        "context",
+        "context",
+      ]);
+    } finally {
+      stream.onClose();
+    }
+  },
+);

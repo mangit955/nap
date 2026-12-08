@@ -9,6 +9,7 @@
 import type { z } from "zod";
 import type { ReviewFindingSchema } from "../events.ts";
 import type { Effort } from "../model-lines.ts";
+import type { TurnMachine } from "./agent-service.ts";
 import type { ModelCredentials, TokenUsage } from "./llm-provider.ts";
 import type { SandboxManager } from "./sandbox-manager.ts";
 
@@ -65,6 +66,8 @@ export type ReviewRequest = {
   /** The turn's account: the review is billed to whoever pays for the turn. */
   credentials?: ModelCredentials | undefined;
   signal?: AbortSignal | undefined;
+  /** Whose machine the review's commands run on, as for the turn it reviews. Absent is `sandbox`. */
+  machine?: TurnMachine | undefined;
 };
 
 /**

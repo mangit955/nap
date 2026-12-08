@@ -48,7 +48,7 @@ export async function runCommand(
       output:
         "Commands are not available in plan mode. Use read_file, list_files, glob and search_files to investigate before proposing a plan.",
     };
-  const verdict = inspectCommand(args.command);
+  const verdict = inspectCommand(args.command, ctx.machine ?? "sandbox");
   if (!verdict.allowed) return { ok: false, output: verdict.message };
 
   if (args.background === true) {
@@ -244,7 +244,7 @@ export async function shellInput(
   ctx: ToolContext,
 ): Promise<ToolOutcome> {
   // What is typed into a shell prompt is a command, so it answers to the same guard.
-  const verdict = inspectCommand(args.text);
+  const verdict = inspectCommand(args.text, ctx.machine ?? "sandbox");
   if (!verdict.allowed) return { ok: false, output: verdict.message };
   const executed = await ctx.sandbox.exec(
     ctx.sandboxId,

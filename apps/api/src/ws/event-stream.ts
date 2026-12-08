@@ -55,6 +55,12 @@ export type EventStreamOptions = {
    * sent only to a socket that asked for it. See `docs/DEPLOY.md`, "Usage cache split rollout".
    */
   usageCacheSplit?: boolean;
+  /**
+   * Old open tabs parse `turn.failed` as exactly `{ reason, message }` and drop a frame with
+   * `budget`, which would leave the turn showing as running. Sent only to a socket that asked for
+   * it. See `docs/DEPLOY.md`, "Turn budget rollout".
+   */
+  turnBudget?: boolean;
   socket: StreamSocket;
   heartbeat?: HeartbeatOptions;
   /** The client says somebody is looking. Throttling and recording it are the caller's. */
@@ -107,6 +113,7 @@ export function openEventStream(options: EventStreamOptions): EventStream {
       outgoing = { ...outgoing, payload };
     }
     if (!options.usageCacheSplit) outgoing = withoutCacheSplit(outgoing);
+    if (!options.turnBudget) outgoing = withoutTurnBudget(outgoing);
     send({ type: "event", event: outgoing });
   };
 
@@ -170,6 +177,13 @@ export function openEventStream(options: EventStreamOptions): EventStream {
       else if (frame.value.type === "viewing") options.onViewing?.();
     },
   };
+}
+
+/** The event as a reader from before `turn.failed` named its budget parses it. */
+function withoutTurnBudget(event: StoredEvent): StoredEvent {
+  if (event.type !== "turn.failed" || event.payload.budget === undefined) return event;
+  const { budget: _budget, ...payload } = event.payload;
+  return { ...event, payload };
 }
 
 /** The event as a reader from before the cache split parses it: usage with only its two totals. */

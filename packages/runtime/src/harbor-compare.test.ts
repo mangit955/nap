@@ -115,6 +115,15 @@ describe("comparePaired", () => {
     expect(result.ok ? "" : result.error).toContain("--uncapped");
   });
 
+  it("accepts a job where Nap's context filled, and counts that trial as Nap's failure", () => {
+    const full = job("nap", "a-", "b+");
+    const first = full[0];
+    if (first?.run) first.run = { ...first.run, claimedDone: false, stop: "context_full" };
+    const result = comparePaired(full, job("codex", "a+", "b+"));
+    if (!result.ok) throw new Error(result.error);
+    expect(result.value.onlyB).toEqual(["terminal-bench/a"]);
+  });
+
   it("counts a pass the published answer reached as a failure in the pairs and lists it", () => {
     const leak = { file: "agent/codex.txt", match: "marginlab.ai/explorers/x" };
     const codex = job("codex", "a+", "b+").map((trial) =>

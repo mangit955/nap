@@ -30,8 +30,12 @@ export type AgentRun = {
   model: string;
   /** The agent stopped of its own accord and handed back. */
   claimedDone: boolean;
-  /** A reason it stopped without claiming that the report files on its own. */
-  stop: "step_budget" | "model_unavailable" | null;
+  /**
+   * A reason it stopped without claiming that the report files on its own. `context_full` is
+   * Nap's context staying full after compaction: the agent's own failure, where `step_budget` is a
+   * cap the harness imposed.
+   */
+  stop: "step_budget" | "context_full" | "model_unavailable" | null;
   /** `null` when the agent's adapter recorded no token counts. */
   usage: TokenUsage | null;
   /** The agent's model calls and HTTP requests, where the agent counts them itself. */
@@ -51,18 +55,24 @@ export const HarborAgentResultSchema = z.looseObject({
 });
 export type HarborAgentResult = z.infer<typeof HarborAgentResultSchema>;
 
+/**
+ * Nap's `budget_exceeded` covers three limits, told apart by the turn's `budget`: a step cap and a
+ * token budget are caps the harness set, which a comparison refuses; a full context is the agent
+ * failing at its job, which counts against it like any other failure. A result written before
+ * `budget` was recorded cannot say, and reads as a cap, which is what it meant then.
+ */
+function napStop(failure: TaskTurnResult["failure"]): AgentRun["stop"] {
+  if (failure?.reason === "model_unavailable") return "model_unavailable";
+  if (failure?.reason !== "budget_exceeded") return null;
+  return failure.budget === "context" ? "context_full" : "step_budget";
+}
+
 export function napRun(nap: TaskTurnResult): AgentRun {
-  const reason = nap.failure?.reason;
   return {
     agent: "nap",
     model: nap.model,
     claimedDone: nap.status === "completed",
-    stop:
-      reason === "budget_exceeded"
-        ? "step_budget"
-        : reason === "model_unavailable"
-          ? "model_unavailable"
-          : null,
+    stop: napStop(nap.failure),
     usage: nap.usage,
     steps: nap.steps,
     requests: nap.requests,

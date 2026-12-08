@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { PROJECT_ROOT } from "../tools/definitions.ts";
 import { type CommandRule, inspectCommand } from "./commands.ts";
+import refusals from "./task-machine-refusals.json" with { type: "json" };
 
 /**
  * Both tables are load-bearing and neither is optional.
@@ -84,7 +86,7 @@ const ALLOWED: readonly string[] = [
 
 describe("inspectCommand — blocked", () => {
   it.each(BLOCKED)("blocks $command as $rule", ({ command, rule }) => {
-    const verdict = inspectCommand(command);
+    const verdict = inspectCommand(command, "sandbox");
 
     expect(verdict.allowed).toBe(false);
     if (verdict.allowed) return;
@@ -92,7 +94,7 @@ describe("inspectCommand — blocked", () => {
   });
 
   it("explains itself in terms the model can act on", () => {
-    const verdict = inspectCommand("rm -rf /");
+    const verdict = inspectCommand("rm -rf /", "sandbox");
 
     expect(verdict.allowed).toBe(false);
     if (verdict.allowed) return;
@@ -104,7 +106,7 @@ describe("inspectCommand — blocked", () => {
 
 describe("inspectCommand — allowed", () => {
   it.each(ALLOWED)("allows %s", (command) => {
-    expect(inspectCommand(command)).toEqual({ allowed: true });
+    expect(inspectCommand(command, "sandbox")).toEqual({ allowed: true });
   });
 });
 
@@ -112,17 +114,131 @@ describe("inspectCommand — edges", () => {
   it("allows an empty command rather than inventing a reason to block it", () => {
     // The tool's own schema rejects an empty command; the guard is not the place to
     // report that, and a guard that blocks it would be blocking a validation error.
-    expect(inspectCommand("   ")).toEqual({ allowed: true });
+    expect(inspectCommand("   ", "sandbox")).toEqual({ allowed: true });
   });
 
   it("blocks the whole command when any one segment is blocked", () => {
-    const verdict = inspectCommand("bun run build && bun run test && rm -rf /etc");
+    const verdict = inspectCommand("bun run build && bun run test && rm -rf /etc", "sandbox");
 
     expect(verdict.allowed).toBe(false);
   });
 
   it("reads a relative path as relative to the project root", () => {
-    expect(inspectCommand("rm -rf ./dist").allowed).toBe(true);
-    expect(inspectCommand("rm -rf ../../../etc").allowed).toBe(false);
+    expect(inspectCommand("rm -rf ./dist", "sandbox").allowed).toBe(true);
+    expect(inspectCommand("rm -rf ../../../etc", "sandbox").allowed).toBe(false);
+  });
+});
+
+/**
+ * Every command the sandbox rules refused in the first paid Terminal-Bench run, as the model sent
+ * it, from each trial's trajectory: installing with apt-get, apk and dpkg, probing for ssh, socat
+ * and telnet, `2>/dev/null`, scratch files in `/tmp`, the task's own `/app/results.txt`, and text
+ * typed into a VM's console. Each one is ordinary work on a task's machine, and another harness on
+ * the same image ran its equivalent.
+ */
+const TASK_MACHINE_REFUSALS = z
+  .array(
+    z.strictObject({
+      task: z.string(),
+      tool: z.enum(["run_command", "shell_input"]),
+      command: z.string().min(1),
+      refusal: z.string(),
+    }),
+  )
+  .parse(refusals);
+
+/** What would end the machine the task is judged in, which a task machine still refuses. */
+const TASK_MACHINE_BLOCKED: ReadonlyArray<{ command: string; rule: CommandRule }> = [
+  { command: "rm -rf /", rule: "destructive-filesystem" },
+  { command: "rm -rf /*", rule: "destructive-filesystem" },
+  { command: "rm -rf ~", rule: "destructive-filesystem" },
+  { command: "rm -fr ../..", rule: "destructive-filesystem" },
+  { command: "sudo rm -rf /usr", rule: "destructive-filesystem" },
+  { command: "chmod -R 777 /", rule: "destructive-filesystem" },
+  { command: "chown -R nobody /etc", rule: "destructive-filesystem" },
+  { command: "dd if=/dev/zero of=/dev/sda", rule: "destructive-filesystem" },
+  { command: "cat /dev/zero > /dev/nvme0n1", rule: "destructive-filesystem" },
+  { command: "mkfs.ext4 /dev/sda1", rule: "destructive-filesystem" },
+  { command: ":(){ :|:& };:", rule: "destructive-filesystem" },
+  { command: "ls && rm -rf /", rule: "destructive-filesystem" },
+  { command: 'sh -c "rm -rf /"', rule: "destructive-filesystem" },
+  { command: "echo $(rm -rf /)", rule: "destructive-filesystem" },
+  { command: "shutdown -h now", rule: "host-control" },
+  { command: "reboot", rule: "host-control" },
+  { command: "kill -9 1", rule: "host-control" },
+  { command: "kill -9 -1", rule: "host-control" },
+  { command: "kill -- -1", rule: "host-control" },
+  { command: "kill -s KILL 1", rule: "host-control" },
+  { command: "rm -rf /usr/*", rule: "destructive-filesystem" },
+  { command: "rm -rf ~/*", rule: "destructive-filesystem" },
+  { command: "bash -lc 'rm -rf /'", rule: "destructive-filesystem" },
+  { command: "cp image.iso /dev/sda", rule: "destructive-filesystem" },
+  { command: "truncate -s0 /dev/nvme0n1", rule: "destructive-filesystem" },
+  { command: "mv /etc /tmp/etc", rule: "destructive-filesystem" },
+  { command: "chmod -R 000 /usr", rule: "destructive-filesystem" },
+  { command: "chmod 000 /", rule: "destructive-filesystem" },
+];
+
+/** What a task asks for and every compared harness may do. */
+const TASK_MACHINE_ALLOWED: readonly string[] = [
+  "apt-get update && apt-get install -y ffmpeg tesseract-ocr",
+  "pip install numpy",
+  "npm install -g typescript",
+  "curl -fsSL https://example.com/data.csv -o /app/data.csv",
+  "ssh -p 2222 root@localhost true",
+  "echo done > /app/results.txt",
+  "cat > /tmp/gen.py <<'PY'\nprint(1)\nPY",
+  "ls /etc/ssh 2>/dev/null || true",
+  "printf 'PermitRootLogin yes\\n' >> /etc/ssh/sshd_config",
+  "service nginx start",
+  "rm -rf /tmp/build /app/out",
+  "chmod +x /usr/local/bin/tool",
+  "git push origin master",
+  "mv build/tool /usr/local/bin",
+  "mv build /usr",
+  "rm -rf /usr/local/lib/old/*",
+  "bash -lc 'pip install numpy'",
+  "mv model.bin /opt",
+  "mv out.txt ~/",
+  "chmod 700 /root",
+  "chown -R root:root /root",
+  "chmod 755 /usr/local/bin",
+  "kill -1 1234",
+  "kill -HUP 1234",
+];
+
+describe("inspectCommand — on a task's machine", () => {
+  it.each(TASK_MACHINE_REFUSALS)("allows what $task sent with $tool", ({ command }) => {
+    expect(inspectCommand(command, "task")).toEqual({ allowed: true });
+  });
+
+  it.each(TASK_MACHINE_REFUSALS)(
+    "still refuses what $task sent in a person's sandbox",
+    ({ command, refusal }) => {
+      const verdict = inspectCommand(command, "sandbox");
+      expect(verdict.allowed).toBe(false);
+      if (verdict.allowed) return;
+      expect(verdict.message).toBe(refusal);
+    },
+  );
+
+  it.each(TASK_MACHINE_BLOCKED)("blocks $command as $rule", ({ command, rule }) => {
+    const verdict = inspectCommand(command, "task");
+    expect(verdict.allowed).toBe(false);
+    if (verdict.allowed) return;
+    expect(verdict.rule).toBe(rule);
+  });
+
+  it.each(TASK_MACHINE_ALLOWED)("allows %s", (command) => {
+    expect(inspectCommand(command, "task")).toEqual({ allowed: true });
+  });
+
+  it("refuses nothing listed here on a task that a person's sandbox allows, but its known gaps", () => {
+    // The task machine's refusals are a subset of the sandbox's, so the two rule sets cannot drift
+    // into contradiction. The sandbox guard misses these today, and changing it was out of
+    // this change's scope: mangit955/nap#420. Remove each from here when it is fixed.
+    const sandboxGaps = new Set(["kill -9 -1", "kill -- -1", "bash -lc 'rm -rf /'"]);
+    for (const { command } of TASK_MACHINE_BLOCKED)
+      expect(inspectCommand(command, "sandbox").allowed, command).toBe(sandboxGaps.has(command));
   });
 });

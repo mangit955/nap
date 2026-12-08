@@ -177,6 +177,7 @@ export class NapReviewer implements Reviewer {
             turnId: "review",
             sandboxId: request.sandboxId,
             sandbox: request.sandbox,
+            machine: request.machine,
             signal,
             offered,
             ledger,

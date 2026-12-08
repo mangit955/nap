@@ -16,6 +16,7 @@ describe("parseStreamQuery", () => {
       afterSeq: 12,
       repairOwnership: false,
       usageCacheSplit: false,
+      turnBudget: false,
     });
   });
 
@@ -76,4 +77,14 @@ it("sends usage's cache split only to a client that names version 1 of it", () =
   });
   expect(query(`?sessionId=${id}`)).toMatchObject({ ok: true, value: { usageCacheSplit: false } });
   expect(query(`?sessionId=${id}&usageCacheSplit=true`).ok).toBe(false);
+});
+
+it("sends turn.failed's budget only to a client that names version 1 of it", () => {
+  const id = "0b7f8f1e-3c2a-4d5b-9e6f-1a2b3c4d5e6f";
+  expect(query(`?sessionId=${id}&turnBudget=1`)).toMatchObject({
+    ok: true,
+    value: { turnBudget: true },
+  });
+  expect(query(`?sessionId=${id}`)).toMatchObject({ ok: true, value: { turnBudget: false } });
+  expect(query(`?sessionId=${id}&turnBudget=true`).ok).toBe(false);
 });

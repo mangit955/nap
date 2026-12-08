@@ -83,7 +83,7 @@ import {
 } from "./acquire-sandbox.ts";
 import { type AppTestRecordingClock, withAppTestRecording } from "./app-test-recording.ts";
 import { AppTestRun } from "./app-test-run.ts";
-import { contextCompactor } from "./compaction.ts";
+import { COMPACTION_FALLBACK_BUDGET_TOKENS, contextCompactor } from "./compaction.ts";
 import { compactionHistoryFile } from "./compaction-history.ts";
 import { closingForNewJob, continuationFor } from "./continue-job.ts";
 import { EventSink } from "./event-sink.ts";
@@ -1610,7 +1610,7 @@ export class SingleAgentRuntime implements Runtime {
           ...(options.manualCompaction === undefined
             ? {}
             : { startedId: options.manualCompaction.id }),
-          budgetTokens: context.budgetTokens ?? 80_000,
+          budgetTokens: context.budgetTokens ?? COMPACTION_FALLBACK_BUDGET_TOKENS,
           history: compactionHistory,
           read: async () => {
             await sink.drain();
