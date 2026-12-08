@@ -45,7 +45,7 @@ uv run --directory harbor --extra harbor harbor run \
   Nap's reviewer check each claim of done (ADR-0036; the workflow's `review` input). A step is one
   model call, and a call the provider retries after a throttle or a failure is several requests, so
   a free model's quota, counted in requests, can go faster than the steps do. A reviewer's calls
-  are requests too, on top of the agent's steps.
+  are requests too, on top of the agent's steps. `--time-limit` is passed for you: see below.
 - Needs Docker, `bun install` done, and `OPENROUTER_API_KEY` in `apps/api/.env`.
 
 For each trial, Harbor writes `<job>/<trial>/verifier/reward.txt` (1 or 0, from the task's hidden
@@ -56,7 +56,7 @@ tests) and `<trial>/result.json`, whose `agent_result.metadata` carries Nap's ou
 |---|---|
 | `instruction.md` | The Python agent: the task's instruction, read by the entrypoint |
 | `trajectory.jsonl` | The entrypoint: every event of the turn, one per line |
-| `nap-result.json` | The entrypoint: outcome, model requests and steps, token usage, wall time, and with `--review` each review (what it proved, its steps and tokens, whether it sent the agent back, and the files its commands wrote) |
+| `nap-result.json` | The entrypoint: outcome, model requests and steps, token usage, wall time, the time limit the agent was told, and with `--review` each review (what it proved, its steps and tokens, whether it sent the agent back, and the files its commands wrote) |
 | `nap.log` | The entrypoint's stderr: the turn as it ran, one event per line |
 
 If Harbor gives up on a trial (its timeout, or an interrupt), the Python agent closes the
@@ -69,6 +69,25 @@ sandbox (ADR-0035, as amended). Its command guard runs with `machine: "task"`: i
 refuses what would end the machine (wiping `/` or a system directory, `dd`, `mkfs`, a fork bomb,
 shutting down). Its prompt says the machine and the request are the task owner's, and to keep
 going until the task's stated requirements are met. A long turn compacts as a product turn does.
+
+It is told how long it has. Harbor 0.26 tells only its own oracle agent the timeout, so
+`agent.py` reads it from the trial running it (`harbor_time_limit`: the `timeout_sec` that
+`Trial._run_agent_phase` hands `asyncio.wait_for`, which is the task's own limit after any
+`--agent-timeout`, cap and multiplier) and passes it as `--time-limit`. The task prompt then says
+how long the task has and the UTC time it ends, and a review is stopped, or not started, a minute
+before then, so what its commands wrote is put back before Harbor stops the trial.
+`tests/test_harbor_trial.py` runs a whole trial through `harbor trials start` and fails if the
+number Nap records is not the one Harbor set. A Harbor without `Trial._run_agent_phase` fails at
+import; one that no longer calls it from the agent's task logs a warning and tells Nap nothing.
+Harbor is pinned below 0.27. A review's commands are bounded inside the machine to end when the
+review must stop, since stopping a review only stops Nap waiting, and the restore waits out their
+kill grace first.
+
+It does not look up the task's answer. The prompt says not to look for the task's tests, solution
+or answer online, and the guard refuses any command that names where the benchmark is published,
+or names the benchmark and reaches the network, or installs or runs a package of the benchmark's
+name (its `tb` CLI downloads tasks); see "Published answers" below. The rest of the internet stays
+open.
 
 ### Scoring a task set
 
@@ -140,7 +159,15 @@ steps for anyone**, the task's own timeout the only limit. Codex's adapter has n
 shared cap is impossible; `--uncapped` lifts both of Nap's caps, the step cap and the agent's
 billed-token budget (the second would otherwise become a limit no other agent has). One limit is
 left unequal: Nap asks for at most 8,192 output tokens a call, where Claude Code's own default
-is 32,000 (its `result` event says so) and Harbor's Codex adapter sets none. Then
+is 32,000 (its `result` event says so) and Harbor's Codex adapter sets none. Two more differ, both
+in Nap's harness rather than its limits: Nap is told the task's time limit, which Harbor tells no
+other agent, and Nap runs **with its reviewer** (`--review`), because that is Nap as it ships
+(ADR-0036). The reviewer adds no limit the others lack. Its model calls are Nap's: its tokens are
+in Nap's usage and priced into Nap's cost a trial, never in the agent's steps. It reviews at most
+twice a trial, each review at most ten model calls of its own; uncapped, a sent-back agent's fix
+round has no step cap and no token budget either, so the task's timeout is still the only limit on
+the agent. After two reviews the agent's claim stands as it would without any. What the review
+does cost Nap is time from that same timeout and requests from the same key. Then
 each agent's report, and the two compared:
 
 ```bash
@@ -149,7 +176,7 @@ uv run --directory harbor --extra harbor harbor run -d terminal-bench/terminal-b
   $(uv run --directory harbor python -m nap_harbor.task_sets compare) \
   -a nap_harbor.others:CodexAgent -m openrouter/openai/gpt-6-luna --ak reasoning_effort=medium \
   -n 4 -o <jobs> --job-name codex-compare
-NAP_HARBOR_FLAGS="--spend --uncapped" uv run --directory harbor --extra harbor harbor run \
+NAP_HARBOR_FLAGS="--spend --uncapped --review" uv run --directory harbor --extra harbor harbor run \
   -d terminal-bench/terminal-bench-2-1 $(uv run --directory harbor python -m nap_harbor.task_sets compare) \
   -a nap_harbor.agent:NapAgent -m openai/gpt-6-luna -n 4 -o <jobs> --job-name nap-compare
 bun run packages/runtime/scripts/harbor-report.ts <jobs>/codex-compare     # and nap-compare
@@ -157,8 +184,8 @@ bun run packages/runtime/scripts/harbor-compare.ts <jobs>/nap-compare <jobs>/cod
 ```
 
 On GitHub, run the `Benchmark` workflow once per agent with `set` compare, the same `model`, and
-`uncapped` on for Nap (the workflow refuses the compare set for Nap without it, and passes the
-effort to the others itself); download both artifacts (`gh run download <run-id>`), then run
+`uncapped` and `review` on for Nap (the workflow refuses the compare set for Nap without either,
+and passes the effort to the others itself); download both artifacts (`gh run download <run-id>`), then run
 `harbor-compare.ts` on the two job directories. It writes `comparison.md` and `comparison.json`:
 each agent's pass rate and done-precision with their intervals and its cost a trial, then the
 tasks only one of them passed, and the exact McNemar test on that split. Pairing is what makes 79
@@ -181,8 +208,17 @@ stated. Two things stand against that:
   `--ak` says. For Codex that is `-c web_search=disabled` and `web_search = "disabled"` in its
   `config.toml`, which takes `web__run` out of its `exec` tool (checked on Codex CLI 0.174.0 by
   capturing the request it sends); for Claude Code, `--disallowedTools WebSearch,WebFetch`, which
-  takes both tools out of its request (checked on 2.1.337). Nap has no web tool. Any agent can
-  still fetch with `curl` or `python requests`.
+  takes both tools out of its request (checked on 2.1.337). Nap has no web tool, and on a task's
+  machine its command guard refuses any command that names an answer source below anywhere in its
+  text, or names the benchmark and reaches the network (a URL, `git clone`, `curl`, `gh`,
+  `harbor download`, a Hugging Face download), or has `pip`, `uv`, `uvx`, `pipx`, `conda` or
+  `python -m pip` install or run a package of the benchmark's name: a `python` heredoc is caught like a `curl`. The
+  name alone is allowed, because tasks carry it as data (a canary line, a git author, a query a
+  task asks to embed) (`@nap/shared/published-answers`, one list for the guard and the scan).
+  An uncapped Nap trial once cloned `harbor-framework/terminal-bench-2` and read the task's
+  `solve.sh`; that run's lookups are replayed in `packages/agent/src/safety/commands.test.ts`. The
+  other agents can still fetch with `curl` or `python requests`, and a lookup Nap wraps in a
+  script it wrote first gets past its guard: the scan below is what catches both.
 - *Flagged:* both scripts scan every file a trial's agent left in `agent/`, for any agent, for an
   answer source: the task repositories (`harbor-framework/terminal-bench*`,
   `laude-institute/terminal-bench*`, by any host), `tbench.ai`, `marginlab.ai/explorers`, or the
@@ -197,7 +233,9 @@ stated. Two things stand against that:
   other agent's honest result on that task, and rather than refusing the comparison, because one
   leak would then throw away a paid run. A mention counts even when a search returned it unasked
   (the answer was in the agent's context either way), and even when the model names the task as a
-  Terminal-Bench one from memory, with nothing fetched. Read the listed match before quoting the
+  Terminal-Bench one from memory, with nothing fetched, and when Nap's guard refused the fetch:
+  the scan reads every agent's files alike and cannot tell a refused fetch from one that worked in
+  another agent's log. Read the listed match before quoting the
   result; a task whose own instruction names the benchmark would flag every agent alike.
 
 The compare set holds the 25 test tasks, which Nap's earlier write-ups ran and studied

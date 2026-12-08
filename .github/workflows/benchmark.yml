@@ -34,7 +34,7 @@ on:
         type: boolean
         default: false
       review:
-        description: "Have Nap's reviewer check each claim of done (ADR-0036). Off is the baseline. Nap only"
+        description: "Have Nap's reviewer check each claim of done (ADR-0036). Off is the baseline; on for a comparison. Nap only"
         type: boolean
         default: false
       uncapped:
@@ -91,6 +91,12 @@ jobs:
           # The compare set is for scoring agents side by side, none of which has a cap here.
           if [[ "$SET" == compare && "$AGENT" == nap && "$SCRIPTED" != true && "$UNCAPPED" != true ]]; then
             echo "::error::the compare set runs Nap uncapped, as every other agent is: set uncapped"; exit 1
+          fi
+          # And reviewed: the reviewer is part of Nap's harness as shipped (ADR-0036), and a
+          # comparison quotes Nap as it is. Its calls are priced into Nap's cost, and it adds no
+          # limit the other agents lack (harbor/README.md, "Comparing agents").
+          if [[ "$SET" == compare && "$AGENT" == nap && "$SCRIPTED" != true && "$REVIEW" != true ]]; then
+            echo "::error::the compare set runs Nap with its reviewer, as it ships: set review"; exit 1
           fi
 
       - uses: actions/checkout@v7

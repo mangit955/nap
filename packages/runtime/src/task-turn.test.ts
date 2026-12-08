@@ -12,9 +12,15 @@ import type { NapEvent } from "@nap/shared/events";
 import { PROJECT_ROOT_PATH } from "@nap/shared/files-protocol";
 import type { AgentTurnRequest } from "@nap/shared/ports/agent-service";
 import type { LLMProvider, LLMRequest } from "@nap/shared/ports/llm-provider";
-import { MAX_REVIEW_ROUNDS, type ReviewRequest } from "@nap/shared/ports/reviewer";
+import { MAX_REVIEW_ROUNDS, type Reviewer, type ReviewRequest } from "@nap/shared/ports/reviewer";
 import { describe, expect, it } from "vitest";
-import { linkWorkspaceCommand, runTaskTurn, TaskTurnResultSchema } from "./task-turn.ts";
+import { REVIEW_COMMAND_KILL_GRACE_MS } from "./task-review-guard.ts";
+import {
+  linkWorkspaceCommand,
+  REVIEW_STOPS_BEFORE_DEADLINE_MS,
+  runTaskTurn,
+  TaskTurnResultSchema,
+} from "./task-turn.ts";
 
 const MODEL = "vendor/model:free";
 
@@ -50,7 +56,14 @@ async function run(
   turn: ScriptedTurn | ScriptedTurn[],
   box = sandbox(),
   maxSteps = 10,
-  extra: { signal?: AbortSignal; onComplete?: () => void; review?: boolean } = {},
+  extra: {
+    signal?: AbortSignal;
+    onComplete?: () => void;
+    review?: boolean | ((metered: LLMProvider) => Reviewer);
+    timeLimitSeconds?: number;
+    clock?: () => number;
+    sleep?: (ms: number) => Promise<void>;
+  } = {},
 ) {
   // One script per `startTurn`: the agent's round, then the review's, then the next round's.
   const provider = new ScriptedLLMProvider(isTurns(turn) ? turn : [turn]);
@@ -86,13 +99,17 @@ async function run(
           reviewerFor: (metered: LLMProvider) =>
             new NapReviewer({ provider: metered, prompts: REVIEW_PROMPTS }),
         }
-      : {}),
+      : typeof extra.review === "function"
+        ? { reviewerFor: extra.review }
+        : {}),
+    ...(extra.timeLimitSeconds === undefined ? {} : { timeLimitSeconds: extra.timeLimitSeconds }),
     requests: () => http,
     ...(extra.signal === undefined ? {} : { signal: extra.signal }),
     instruction: "Save your regex in /app/regex.txt",
     model: MODEL,
     onEvent: (event) => events.push(event),
-    clock: () => (now += 500),
+    clock: extra.clock ?? (() => (now += 500)),
+    ...(extra.sleep === undefined ? {} : { sleep: extra.sleep }),
   });
   return { result, events, provider, box };
 }
@@ -280,6 +297,169 @@ describe("runTaskTurn with the reviewer", () => {
     expect(result.reviews).toHaveLength(MAX_REVIEW_ROUNDS);
     expect(result.steps).toBe(2 + MAX_REVIEW_ROUNDS);
     expect(TaskTurnResultSchema.parse(result)).toEqual(result);
+  });
+});
+
+/** Lets a test see each command sent to `box`, and the bound it was sent with, as it goes. */
+function onExec(
+  box: InMemorySandboxManager,
+  see: (command: string, timeoutMs: number | undefined) => void,
+): void {
+  const exec = box.exec.bind(box);
+  box.exec = (sandboxId, command, onOutput, options) => {
+    see(command, options?.timeoutMs);
+    return exec(sandboxId, command, onOutput, options);
+  };
+}
+
+/** A review's result with nothing found, as one that finished or one stopped part way. */
+function reviewEnded(failure: string | null): Awaited<ReturnType<Reviewer["review"]>> {
+  return {
+    status: failure === null ? "completed" : "failed",
+    blocking: [],
+    notes: [],
+    failure,
+    steps: failure === null ? 1 : 0,
+    usage: { inputTokens: 0, outputTokens: 0 },
+  };
+}
+
+describe("a task's time limit", () => {
+  it("tells the agent the limit the harness set, and when it runs out, in every request", async () => {
+    const { result, provider } = await run(SOLVES, sandbox(), 10, {
+      timeLimitSeconds: 1_350,
+      clock: () => Date.parse("2026-12-08T10:00:00Z"),
+    });
+    expect(result.timeLimitSeconds).toBe(1_350);
+    expect(provider.requests).toHaveLength(2);
+    for (const request of provider.requests) {
+      expect(request.systemPrompt.startsWith(TASK_SYSTEM_PROMPT)).toBe(true);
+      expect(request.systemPrompt).toContain("You have 22 minutes 30 seconds for this task");
+      expect(request.systemPrompt).toContain("until 10:22:30 UTC");
+    }
+  });
+
+  it("tells it nothing, and says so, when the harness gave no limit", async () => {
+    const { result, provider } = await run(SOLVES);
+    expect(result.timeLimitSeconds).toBeNull();
+    expect(provider.requests[0]?.systemPrompt).toBe(TASK_SYSTEM_PROMPT);
+  });
+
+  it("starts no review with too little time left to put back what it wrote", async () => {
+    const reviews: ReviewRequest[] = [];
+    const recording = (): Reviewer => ({
+      review: async (request) => {
+        reviews.push(request);
+        throw new Error("no review should start");
+      },
+    });
+    const { result } = await run(SOLVES, sandbox(), 10, {
+      review: recording,
+      timeLimitSeconds: REVIEW_STOPS_BEFORE_DEADLINE_MS / 1_000,
+      clock: () => 0,
+    });
+    expect(reviews).toEqual([]);
+    expect(result).toMatchObject({ status: "completed", reviews: [] });
+  });
+
+  it("stops a review before the deadline, puts back what it wrote, and lets the claim stand", async () => {
+    // Fifty real milliseconds before the review has to stop, on a clock that never moves.
+    const limit = (REVIEW_STOPS_BEFORE_DEADLINE_MS + 50) / 1_000;
+    const box = sandbox()
+      .script(/tar -cf/, { exitCode: 0, stdout: "copied\n" })
+      .script(/ -newer /, { exitCode: 0, stdout: "./out.txt\n" });
+    // What happened, in order: each command the review ran and with what bound, the wait, the restore.
+    const log: string[] = [];
+    onExec(box, (command, timeoutMs) =>
+      log.push(
+        / -newer /.test(command)
+          ? "restore"
+          : command === "./check-regex"
+            ? `review command, bounded to ${timeoutMs}ms`
+            : "other",
+      ),
+    );
+    const waiting = (): Reviewer => ({
+      review: async (request) => {
+        // A command that asks for ten minutes, as a review running the task's program may.
+        await request.sandbox.exec(request.sandboxId, "./check-regex", undefined, {
+          timeoutMs: 600_000,
+        });
+        return new Promise((resolve) => {
+          request.signal?.addEventListener("abort", () =>
+            resolve(reviewEnded("Cancelled before it finished.")),
+          );
+        });
+      },
+    });
+    const { result } = await run(SOLVES, box, 10, {
+      review: waiting,
+      timeLimitSeconds: limit,
+      clock: () => 0,
+      sleep: async (ms) => {
+        log.push(`waited ${ms}ms`);
+      },
+    });
+    expect(result.status).toBe("completed");
+    expect(result.reviews).toEqual([
+      expect.objectContaining({
+        status: "failed",
+        sentBack: false,
+        wrote: ["./out.txt"],
+        restored: true,
+      }),
+    ]);
+    // The command is bounded in the machine to end when the review stops (here, 50ms away, which
+    // the channel's one-second floor raises), and the restore waits until it must have ended.
+    const after = log.slice(log.indexOf("review command, bounded to 1000ms"));
+    expect(after).toEqual([
+      "review command, bounded to 1000ms",
+      `waited ${REVIEW_COMMAND_KILL_GRACE_MS}ms`,
+      "restore",
+    ]);
+  });
+
+  it("bounds a review's commands to the stop it was given, however long the copy before it took", async () => {
+    // A clock that moves only while the task's directory is copied: five seconds of it.
+    let now = 0;
+    const box = sandbox();
+    const bounds: (number | undefined)[] = [];
+    onExec(box, (command, timeoutMs) => {
+      if (/tar -cf/.test(command)) now += 5_000;
+      if (command === "./check-regex") bounds.push(timeoutMs);
+    });
+    const quick = (): Reviewer => ({
+      review: async (request) => {
+        await request.sandbox.exec(request.sandboxId, "./check-regex", undefined, {
+          timeoutMs: 600_000,
+        });
+        return reviewEnded(null);
+      },
+    });
+    // Twenty seconds left for the review when it starts, five of them spent on the copy.
+    await run(SOLVES, box, 10, {
+      review: quick,
+      timeLimitSeconds: (REVIEW_STOPS_BEFORE_DEADLINE_MS + 20_000) / 1_000,
+      clock: () => now,
+    });
+    expect(bounds).toEqual([15_000]);
+  });
+
+  it("bounds nothing and waits for nothing without a time limit", async () => {
+    const box = sandbox();
+    const bounds: (number | undefined)[] = [];
+    onExec(box, (command, timeoutMs) => {
+      if (/check-regex/.test(command)) bounds.push(timeoutMs);
+    });
+    const slept: number[] = [];
+    await run([SOLVES, reviewing(false)], box, 10, {
+      review: true,
+      sleep: async (ms) => {
+        slept.push(ms);
+      },
+    });
+    expect(bounds).toEqual([60_000]);
+    expect(slept).toEqual([]);
   });
 });
 

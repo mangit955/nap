@@ -56,6 +56,14 @@ export type JobContext = {
   plan?: ProposedPlan | undefined;
 };
 
+/** How long a benchmark task has, as the harness that will stop it counts it. */
+export type TaskTimeLimit = {
+  /** The whole limit, from the moment the harness started the agent. */
+  seconds: number;
+  /** When it runs out, as an ISO timestamp. */
+  endsAt: string;
+};
+
 export type ContextRequest = {
   /** Rebuild an active loop without appending its request a second time. */
   continuation?: boolean;
@@ -67,6 +75,11 @@ export type ContextRequest = {
    * whose result is judged by checks the agent never sees (ADR-0035).
    */
   workspace?: "repository" | "task";
+  /**
+   * How long a `task` workspace has before its harness stops the agent, when the harness said.
+   * Ignored for any other workspace, which nothing stops on a clock.
+   */
+  timeLimit?: TaskTimeLimit | undefined;
   /** The message this turn is being built for. */
   userMessage: string;
   /** `plan` builds a plan mode turn's prompt (ADR-0025). Absent is an ordinary turn. */

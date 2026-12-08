@@ -25,6 +25,7 @@
  */
 
 import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { type NapEvent, TurnBudgetKindSchema } from "@nap/shared/events";
 import { PROJECT_ROOT_PATH } from "@nap/shared/files-protocol";
 import type { AgentService } from "@nap/shared/ports/agent-service";
@@ -45,10 +46,27 @@ import { COMPACTION_FALLBACK_BUDGET_TOKENS, contextCompactor } from "./compactio
 import { compactionHistoryFile } from "./compaction-history.ts";
 import { repairPrompt } from "./repair-prompt.ts";
 import { changedFilesOf, renderFinding, reviewCheck } from "./review-round.ts";
-import { afterReview, beforeReview } from "./task-review-guard.ts";
+import {
+  afterReview,
+  beforeReview,
+  boundedBy,
+  REVIEW_COMMAND_KILL_GRACE_MS,
+} from "./task-review-guard.ts";
 
 /** How much of each finding a result keeps. */
 const FINDING_CHARS = 1_000;
+
+/**
+ * How long before a task's time runs out a review is stopped, or not started.
+ *
+ * A review's writes are put back after it (`task-review-guard.ts`), and a harness that stops the
+ * trial mid-review leaves no after: the channel is closed, and whatever the review's commands wrote
+ * is what the hidden tests read. A minute covers the wait for the review's last command to be
+ * killed in the machine (`REVIEW_COMMAND_KILL_GRACE_MS`) and the restore's one command several
+ * times over, and a review cut short sends nothing back, so the agent's claim stands as it would
+ * without one.
+ */
+export const REVIEW_STOPS_BEFORE_DEADLINE_MS = 60_000;
 
 /** One review of the task, as the report reads it. */
 export const TaskReviewSchema = z.strictObject({
@@ -116,6 +134,11 @@ export const TaskTurnResultSchema = z.strictObject({
    * before there was one; empty when one was, but the agent never claimed done.
    */
   reviews: z.array(TaskReviewSchema).optional(),
+  /**
+   * The time limit the harness said the task has, which the agent was told; `null` when it said
+   * none. Absent on results written before the agent could be told.
+   */
+  timeLimitSeconds: z.number().positive().nullable().optional(),
   durationMs: z.int().nonnegative(),
   /** The task's own directory, which the agent's project path was linked to. */
   workdir: z.string().nullable(),
@@ -144,10 +167,17 @@ export type TaskTurnOptions = {
   requests: () => number;
   instruction: string;
   model: string;
+  /**
+   * How long the harness gives the task, counted from its start, which is close enough to this
+   * call's: the agent is told it, and a review is stopped before it runs out. Absent, neither.
+   */
+  timeLimitSeconds?: number;
   /** Every event, numbered in the order it happened. */
   onEvent?: (event: NapEvent) => void;
   signal?: AbortSignal;
   clock?: () => number;
+  /** Waits, for a test to see without waiting. */
+  sleep?: (ms: number) => Promise<void>;
 };
 
 /**
@@ -214,7 +244,19 @@ export function meterProvider(inner: LLMProvider): {
 
 export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnResult> {
   const clock = options.clock ?? Date.now;
+  const sleep = options.sleep ?? ((ms: number) => delay(ms));
   const started = clock();
+  const endsAt =
+    options.timeLimitSeconds === undefined ? undefined : started + options.timeLimitSeconds * 1_000;
+  const timeLimit =
+    options.timeLimitSeconds === undefined || endsAt === undefined
+      ? undefined
+      : { seconds: options.timeLimitSeconds, endsAt: new Date(endsAt).toISOString() };
+  /**
+   * When any review has to stop, a fixed instant; `undefined` without a limit. Fixed, so a review's
+   * abort and the bound on its commands are the same moment however long the copy before it takes.
+   */
+  const reviewStopsAt = endsAt === undefined ? undefined : endsAt - REVIEW_STOPS_BEFORE_DEADLINE_MS;
   const meter = meterProvider(options.provider);
   const reviewMeter = meterProvider(options.provider);
   const reviewer = options.reviewerFor?.(reviewMeter.provider);
@@ -243,6 +285,7 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
     steps: meter.steps(),
     usage: addUsage(meter.usage(), reviewMeter.usage()),
     ...(reviewer === undefined ? {} : { reviews }),
+    timeLimitSeconds: options.timeLimitSeconds ?? null,
     durationMs: Math.max(0, Math.round(clock() - started)),
     workdir,
   });
@@ -294,6 +337,7 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
           sandbox: options.sandbox,
           memory: options.memory,
           workspace: "task",
+          timeLimit,
           ...extra,
         });
       // A round after one that compacted is told where the replaced conversation is, as a
@@ -355,16 +399,26 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
       options.signal?.aborted === true
     )
       break;
+    const timeLeft = reviewStopsAt === undefined ? undefined : reviewStopsAt - clock();
+    if (timeLeft !== undefined && timeLeft <= 0) break;
+    const deadline = timeLeft === undefined ? undefined : AbortSignal.timeout(timeLeft);
+    const signals = [options.signal, deadline].filter((signal) => signal !== undefined);
     const guard = await beforeReview(options.sandbox, sandboxId);
     const review = await reviewer.review({
-      sandbox: options.sandbox,
+      sandbox:
+        reviewStopsAt === undefined
+          ? options.sandbox
+          : boundedBy(options.sandbox, reviewStopsAt, clock),
       sandboxId,
       objective: options.instruction,
       changedFiles: changedFilesOf(events),
       model: options.model,
-      signal: options.signal,
+      signal: signals.length === 0 ? undefined : AbortSignal.any(signals),
       machine: "task",
     });
+    // A review the deadline stopped may have left a command running in the machine, bounded to
+    // end now; the restore waits until it must have, or it could miss the command's last writes.
+    if (deadline?.aborted === true) await sleep(REVIEW_COMMAND_KILL_GRACE_MS);
     const { failure } = reviewCheck(review);
     const { wrote, restored } = await afterReview(options.sandbox, sandboxId, guard);
     reviews.push({

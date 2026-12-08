@@ -24,8 +24,15 @@ describe("parseHarborTaskArgs", () => {
         spend: false,
         scripted: false,
         review: false,
+        timeLimitSeconds: null,
       },
     });
+  });
+
+  it("takes the seconds Harbor gives the trial, as a number", () => {
+    expect(
+      parseHarborTaskArgs(["--job-dir=/j", "--model=a/b:free", "--time-limit=1350.5"]),
+    ).toMatchObject({ ok: true, value: { timeLimitSeconds: 1350.5 } });
   });
 
   it("lifts both of the agent's caps with --uncapped, leaving the task's timeout the only limit", () => {
@@ -73,6 +80,9 @@ describe("parseHarborTaskArgs", () => {
     [["--job-dir=/j", "--model=v/m:free", "--uncapped", "--max-steps=5"], "not both"],
     [["--job-dir=/j", "--model=v/m:free", "--max-stpes=5"], "unknown flag"],
     [["--job-dir=/j", "--model=v/m:free", "stray"], "unexpected argument"],
+    [["--job-dir=/j", "--model=v/m:free", "--time-limit=0"], "time-limit"],
+    [["--job-dir=/j", "--model=v/m:free", "--time-limit"], "time-limit"],
+    [["--job-dir=/j", "--model=v/m:free", "--time-limit=soon"], "time-limit"],
   ])("refuses %j", (argv, message) => {
     const parsed = parseHarborTaskArgs(argv);
     expect(parsed.ok ? "" : parsed.error).toContain(message);
@@ -88,6 +98,10 @@ describe("agreement with harbor/nap_harbor", () => {
 
   it.each(Object.entries(HARBOR_TASK_FILES))("names the %s file the same", (_kind, name) => {
     expect(trial).toContain(`"${name}"`);
+  });
+
+  it("passes Harbor's time limit under the flag the entrypoint reads", () => {
+    expect(trial).toContain('f"--time-limit={');
   });
 
   it("starts the entrypoint that exists", () => {

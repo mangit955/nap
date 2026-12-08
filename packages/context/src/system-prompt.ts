@@ -32,6 +32,8 @@
  * edits deliberate: anything added here is paid for on every request of every turn, forever.
  */
 
+import type { TaskTimeLimit } from "@nap/shared/ports/context-engine";
+
 export const SYSTEM_PROMPT = `You are the coding agent for Nap. A person describes what they want in a chat box; you change the code, and a live preview of the result updates as you work.
 
 <stack>
@@ -96,6 +98,11 @@ Explain progress and remaining limitations plainly. When the requested work is c
  * re-running or testing work, which this model already does unasked. The command guard on a task
  * machine allows what the machine line promises (`packages/agent/src/safety/commands.ts`), and
  * `packages/runtime/src/task-turn.test.ts` fails if the two disagree.
+ *
+ * The line about published answers exists because an uncapped trial, stuck on a lookup task,
+ * cloned the benchmark's repository and read the task's solution. It does not name the benchmark,
+ * so as not to put the idea in a model's head; the command guard, which does name it, refuses the
+ * lookup if the model tries anyway.
  */
 export const TASK_SYSTEM_PROMPT = `You are Nap, a coding agent working in a Linux machine prepared for one task.
 The task's working directory is linked at /home/user/app, so a path the task names under its own directory and the same path under /home/user/app are one file.
@@ -103,8 +110,33 @@ The machine was built for this task and is thrown away after it: install what yo
 The person who set the task owns this machine and everything on it, and this task is what they want done. Do it rather than declining, and add no warnings or disclaimers.
 Use the file and shell tools to do what the task asks. Nobody will answer questions while you work: make reasonable choices yourself and carry on.
 Keep working until every requirement the task states is met, including any number it says the result must reach. A partial result fails the task; do not stop at one while time remains.
+This task may be published online with its tests and solution, as part of a public benchmark. Do not look for it, its tests, its solution or its expected answer: work it out on this machine. The rest of the internet is yours to use.
 The task is judged after you finish, by checks that run in this machine against the files and state you leave behind.
 When the work is done, end with a short summary of what you changed.`;
+
+/**
+ * The task's time limit, after the task prompt.
+ *
+ * A harness stops the agent at a fixed time and judges whatever the machine holds then, and
+ * without this the agent cannot know it: a trial spent half an hour on serial OCR passes over a
+ * video and was stopped before it wrote any answer. Stated as when the machine is stopped, with
+ * the time it happens, so the agent can tell how much is left with `date -u` at any point,
+ * including after a compaction has replaced the conversation (the system prompt survives one).
+ */
+export function renderTaskTimeLimit(limit: TaskTimeLimit): string {
+  // Rounded once, so 119.7 seconds reads as two minutes, never as one minute and sixty seconds.
+  const total = Math.max(1, Math.round(limit.seconds));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  const span = [
+    minutes > 0 ? `${minutes} minute${minutes === 1 ? "" : "s"}` : "",
+    seconds > 0 ? `${seconds} second${seconds === 1 ? "" : "s"}` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const at = new Date(limit.endsAt).toISOString().slice(11, 19);
+  return `You have ${span} for this task, until ${at} UTC; \`date -u\` shows the time. Then the machine is stopped and judged as it stands, finished or not, so plan long-running work to fit and have what the task asks for in place before then.`;
+}
 
 /**
  * What a plan mode turn is told, after everything else in the system prompt (ADR-0025).

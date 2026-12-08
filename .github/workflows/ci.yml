@@ -72,13 +72,15 @@ jobs:
       # what makes `agent.py` — the file coupled to somebody else's classes — reachable by any
       # gate at all. Skipped tests in the first run are expected; see harbor/tests/test_nap_agent.py.
       # The entrypoint test needs no evaluation framework, so it is required in the first run
-      # only, and skips in the second rather than starting a container twice.
+      # only, and skips in the second rather than starting a container twice. The whole-trial test
+      # (tests/test_harbor_trial.py) needs Harbor itself, so it is required in the second.
       - run: uv run --directory harbor --with pytest pytest -q
         env:
           NAP_HARBOR_E2E: required
       - run: uv run --directory harbor --extra harbor --with pytest pytest -q
         env:
           NAP_HARBOR_E2E: skip
+          NAP_HARBOR_TRIAL_E2E: required
 
   production:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
