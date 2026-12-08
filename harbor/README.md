@@ -77,12 +77,16 @@ It is told how long it has. Harbor 0.26 tells only its own oracle agent the time
 how long the task has and the UTC time it ends, and a review is stopped, or not started, a minute
 before then, so what its commands wrote is put back before Harbor stops the trial.
 `tests/test_harbor_trial.py` runs a whole trial through `harbor trials start` and fails if the
-number Nap records is not the one Harbor set; a Harbor that moved the call logs a warning and
-tells Nap nothing.
+number Nap records is not the one Harbor set. A Harbor without `Trial._run_agent_phase` fails at
+import; one that no longer calls it from the agent's task logs a warning and tells Nap nothing.
+Harbor is pinned below 0.27. A review's commands are bounded inside the machine to end when the
+review must stop, since stopping a review only stops Nap waiting, and the restore waits out their
+kill grace first.
 
 It does not look up the task's answer. The prompt says not to look for the task's tests, solution
-or answer online, and the guard refuses any command that names the benchmark or where it is
-published (see "Published answers" below); the rest of the internet stays open.
+or answer online, and the guard refuses any command that names where the benchmark is published,
+or names the benchmark and reaches the network (see "Published answers" below); the rest of the
+internet stays open.
 
 ### Scoring a task set
 
@@ -160,8 +164,9 @@ other agent, and Nap runs **with its reviewer** (`--review`), because that is Na
 (ADR-0036). The reviewer adds no limit the others lack. Its model calls are Nap's: its tokens are
 in Nap's usage and priced into Nap's cost a trial, never in the agent's steps. It reviews at most
 twice a trial, each review at most ten model calls of its own; uncapped, a sent-back agent's fix
-round has the same billed-token budget and no step cap, so the task's timeout is still the only
-limit on the agent. After two reviews the agent's claim stands as it would without any. Then
+round has no step cap and no token budget either, so the task's timeout is still the only limit on
+the agent. After two reviews the agent's claim stands as it would without any. What the review
+does cost Nap is time from that same timeout and requests from the same key. Then
 each agent's report, and the two compared:
 
 ```bash
@@ -203,9 +208,11 @@ stated. Two things stand against that:
   `config.toml`, which takes `web__run` out of its `exec` tool (checked on Codex CLI 0.174.0 by
   capturing the request it sends); for Claude Code, `--disallowedTools WebSearch,WebFetch`, which
   takes both tools out of its request (checked on 2.1.337). Nap has no web tool, and on a task's
-  machine its command guard refuses any command that names an answer source below, or the
-  benchmark by name, anywhere in its text: a `git clone`, a `curl`, a `python` heredoc, `gh`, or
-  `harbor download` alike (`@nap/shared/published-answers`, one list for the guard and the scan).
+  machine its command guard refuses any command that names an answer source below anywhere in its
+  text, or names the benchmark and reaches the network (a URL, `git clone`, `curl`, `gh`,
+  `harbor download`, a Hugging Face download): a `python` heredoc is caught like a `curl`. The
+  name alone is allowed, because tasks carry it as data (a canary line, a git author, a query a
+  task asks to embed) (`@nap/shared/published-answers`, one list for the guard and the scan).
   An uncapped Nap trial once cloned `harbor-framework/terminal-bench-2` and read the task's
   `solve.sh`; that run's lookups are replayed in `packages/agent/src/safety/commands.test.ts`. The
   other agents can still fetch with `curl` or `python requests`, and a lookup Nap wraps in a

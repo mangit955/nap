@@ -114,8 +114,9 @@ Benchmark workflow refuses the compare set for Nap without either. Uncapped, the
 a billion, so a fix round has no step limit and the task's own timeout is the only limit on the
 agent; the reviewer keeps its own caps (`MAX_REVIEW_ROUNDS` reviews of `REVIEW_MAX_STEPS` calls
 each), which bound only the review, never the agent. A review is not started, or is stopped, a
-minute before the task's time runs out, so its writes are put back before the harness stops the
-trial; a review cut short sends nothing back. Its tokens stay in the trial's usage and so in Nap's
+minute before the task's time runs out, its commands bounded inside the machine to end by then,
+so its writes are put back before the harness stops the trial; a review cut short sends nothing
+back. Its tokens stay in the trial's usage and so in Nap's
 priced cost. `harbor/tests/test_harbor_trial.py` runs such a turn end to end through Harbor.
 
 The measure is the pass rate on the same tasks, with false claims of done beside it. Fewer false

@@ -124,8 +124,10 @@ When the work is done, end with a short summary of what you changed.`;
  * including after a compaction has replaced the conversation (the system prompt survives one).
  */
 export function renderTaskTimeLimit(limit: TaskTimeLimit): string {
-  const minutes = Math.floor(limit.seconds / 60);
-  const seconds = Math.round(limit.seconds % 60);
+  // Rounded once, so 119.7 seconds reads as two minutes, never as one minute and sixty seconds.
+  const total = Math.max(1, Math.round(limit.seconds));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
   const span = [
     minutes > 0 ? `${minutes} minute${minutes === 1 ? "" : "s"}` : "",
     seconds > 0 ? `${seconds} second${seconds === 1 ? "" : "s"}` : "",

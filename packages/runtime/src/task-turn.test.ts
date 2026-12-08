@@ -14,6 +14,7 @@ import type { AgentTurnRequest } from "@nap/shared/ports/agent-service";
 import type { LLMProvider, LLMRequest } from "@nap/shared/ports/llm-provider";
 import { MAX_REVIEW_ROUNDS, type Reviewer, type ReviewRequest } from "@nap/shared/ports/reviewer";
 import { describe, expect, it } from "vitest";
+import { REVIEW_COMMAND_KILL_GRACE_MS } from "./task-review-guard.ts";
 import {
   linkWorkspaceCommand,
   REVIEW_STOPS_BEFORE_DEADLINE_MS,
@@ -61,6 +62,7 @@ async function run(
     review?: boolean | ((metered: LLMProvider) => Reviewer);
     timeLimitSeconds?: number;
     clock?: () => number;
+    sleep?: (ms: number) => Promise<void>;
   } = {},
 ) {
   // One script per `startTurn`: the agent's round, then the review's, then the next round's.
@@ -107,6 +109,7 @@ async function run(
     model: MODEL,
     onEvent: (event) => events.push(event),
     clock: extra.clock ?? (() => (now += 500)),
+    ...(extra.sleep === undefined ? {} : { sleep: extra.sleep }),
   });
   return { result, events, provider, box };
 }
@@ -341,9 +344,26 @@ describe("a task's time limit", () => {
     const box = sandbox()
       .script(/tar -cf/, { exitCode: 0, stdout: "copied\n" })
       .script(/ -newer /, { exitCode: 0, stdout: "./out.txt\n" });
+    // What happened, in order: each command the review ran and with what bound, the wait, the restore.
+    const log: string[] = [];
+    const exec = box.exec.bind(box);
+    box.exec = (sandboxId, command, onOutput, options) => {
+      log.push(
+        / -newer /.test(command)
+          ? "restore"
+          : command === "./check-regex"
+            ? `review command, bounded to ${options?.timeoutMs}ms`
+            : "other",
+      );
+      return exec(sandboxId, command, onOutput, options);
+    };
     const waiting = (): Reviewer => ({
-      review: (request) =>
-        new Promise((resolve) => {
+      review: async (request) => {
+        // A command that asks for ten minutes, as a review running the task's program may.
+        await request.sandbox.exec(request.sandboxId, "./check-regex", undefined, {
+          timeoutMs: 600_000,
+        });
+        return new Promise((resolve) => {
           request.signal?.addEventListener("abort", () =>
             resolve({
               status: "failed",
@@ -354,12 +374,16 @@ describe("a task's time limit", () => {
               usage: { inputTokens: 0, outputTokens: 0 },
             }),
           );
-        }),
+        });
+      },
     });
     const { result } = await run(SOLVES, box, 10, {
       review: waiting,
       timeLimitSeconds: limit,
       clock: () => 0,
+      sleep: async (ms) => {
+        log.push(`waited ${ms}ms`);
+      },
     });
     expect(result.status).toBe("completed");
     expect(result.reviews).toEqual([
@@ -370,6 +394,33 @@ describe("a task's time limit", () => {
         restored: true,
       }),
     ]);
+    // The command is bounded in the machine to end when the review stops (here, 50ms away, which
+    // the channel's one-second floor raises), and the restore waits until it must have ended.
+    const after = log.slice(log.indexOf("review command, bounded to 1000ms"));
+    expect(after).toEqual([
+      "review command, bounded to 1000ms",
+      `waited ${REVIEW_COMMAND_KILL_GRACE_MS}ms`,
+      "restore",
+    ]);
+  });
+
+  it("bounds nothing and waits for nothing without a time limit", async () => {
+    const box = sandbox();
+    const bounds: (number | undefined)[] = [];
+    const exec = box.exec.bind(box);
+    box.exec = (sandboxId, command, onOutput, options) => {
+      if (/check-regex/.test(command)) bounds.push(options?.timeoutMs);
+      return exec(sandboxId, command, onOutput, options);
+    };
+    const slept: number[] = [];
+    await run([SOLVES, reviewing(false)], box, 10, {
+      review: true,
+      sleep: async (ms) => {
+        slept.push(ms);
+      },
+    });
+    expect(bounds).toEqual([60_000]);
+    expect(slept).toEqual([]);
   });
 });
 

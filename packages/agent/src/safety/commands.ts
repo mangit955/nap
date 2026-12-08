@@ -36,14 +36,16 @@
  * One thing more is refused there, and only there: **looking up the task's published answer.**
  * Terminal-Bench's tasks are public with their tests and solutions, and an uncapped agent that got
  * stuck once cloned the benchmark's repository and read the solution. The network stays open,
- * since some tasks need it, so what is refused is a command that names the benchmark or where it
- * is published, anywhere in its text rather than at a segment's head: the fetch can be curl, git,
- * a `python` heredoc or `harbor download` alike. The list is `@nap/shared/published-answers`,
+ * since some tasks need it, so what is refused is a command that names where the benchmark is
+ * published, or names the benchmark and reaches the network, anywhere in its text rather than at a
+ * segment's head: the fetch can be curl, git, a `python` heredoc or `harbor download` alike. The
+ * name alone is not enough, because tasks carry it as data: a canary line in their files, a git
+ * author, a query string a task asks to embed. The lists are `@nap/shared/published-answers`,
  * which the report's leak scan also reads, so whatever gets past this is still caught there.
  */
 
 import type { TurnMachine } from "@nap/shared/ports/agent-service";
-import { namePublishedAnswers } from "@nap/shared/published-answers";
+import { benchmarkName, publishedAnswerSource } from "@nap/shared/published-answers";
 import { PROJECT_ROOT } from "../tools/definitions.ts";
 
 export type CommandRule =
@@ -143,6 +145,14 @@ const EGRESS_COMMANDS = new Set([
   "wget",
 ]);
 
+/**
+ * A command that reaches the network: a URL, or a tool whose arguments name what it fetches. Read
+ * only beside the benchmark's name, so it errs wide; `pip install` is left out because a task's
+ * own setup commands use it next to the task's data.
+ */
+const FETCHES =
+  /\b[a-z][a-z0-9+.-]*:\/\/|\bgit@|\bwww\.|(?<![\w-])(?:curl|wget|aria2c|gh|harbor|huggingface-cli|snapshot_download|hf_hub_download|load_dataset|git\s+(?:clone|fetch|pull|ls-remote|archive|submodule)|hf\s+download|pip3?\s+download)(?![\w-])/i;
+
 /** Stopping the machine, which ends the task as surely as it ends a sandbox. */
 const MACHINE_ENDING = new Set(["halt", "init", "poweroff", "reboot", "shutdown"]);
 
@@ -208,7 +218,9 @@ export function inspectCommand(command: string, machine: TurnMachine): CommandVe
     );
   }
   if (machine === "task") {
-    const named = namePublishedAnswers(command);
+    const named =
+      publishedAnswerSource(command) ??
+      (FETCHES.test(command) ? benchmarkName(command) : undefined);
     if (named !== undefined)
       return blocked(
         "published-answers",

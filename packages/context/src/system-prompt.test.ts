@@ -1,5 +1,5 @@
 import type { ContextRequest } from "@nap/shared/ports/context-engine";
-import { namePublishedAnswers } from "@nap/shared/published-answers";
+import { benchmarkName, publishedAnswerSource } from "@nap/shared/published-answers";
 import { describe, expect, it } from "vitest";
 import { NapContextEngine } from "./context-engine.ts";
 import { NoopMemoryProvider } from "./noop-memory-provider.ts";
@@ -252,7 +252,8 @@ describe("the benchmark task prompt", () => {
   it("rules out looking up the task's published answer, without naming where it is", () => {
     expect(TASK_SYSTEM_PROMPT).toMatch(/Do not look for it, its tests, its solution/);
     // Naming the benchmark would be the hint it rules out; the guard names it when it refuses.
-    expect(namePublishedAnswers(TASK_SYSTEM_PROMPT)).toBeUndefined();
+    expect(publishedAnswerSource(TASK_SYSTEM_PROMPT)).toBeUndefined();
+    expect(benchmarkName(TASK_SYSTEM_PROMPT)).toBeUndefined();
   });
 });
 
@@ -268,6 +269,8 @@ describe("renderTaskTimeLimit", () => {
     [61, "1 minute 1 second"],
     [45, "45 seconds"],
     [337.5, "5 minutes 38 seconds"],
+    [119.7, "2 minutes"],
+    [0.2, "1 second"],
   ])("writes %d seconds as %s", (seconds, span) => {
     expect(renderTaskTimeLimit({ seconds, endsAt: "2026-12-08T10:00:00.000Z" })).toContain(
       `You have ${span} for this task`,

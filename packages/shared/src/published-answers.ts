@@ -40,14 +40,19 @@ export function unescapeSlashes(text: string): string {
     .replace(/\\+u002d|%2d/gi, "-");
 }
 
-/**
- * The first thing in `text` that names the benchmark or where its answers are published, or
- * `undefined`. Stricter than the leak scan, which needs the task's own name near the benchmark's:
- * a command on a task's machine has no reason to name the benchmark at all.
- */
-export function namePublishedAnswers(text: string): string | undefined {
+/** The first of the publishers' addresses in `text`, or `undefined`. */
+export function publishedAnswerSource(text: string): string | undefined {
+  return firstMatch(PUBLISHED_ANSWER_SOURCES, text);
+}
+
+/** The benchmark's name as `text` writes it, or `undefined`. */
+export function benchmarkName(text: string): string | undefined {
+  return firstMatch([BENCHMARK_NAME], text);
+}
+
+function firstMatch(sources: readonly string[], text: string): string | undefined {
   const plain = unescapeSlashes(text);
-  for (const source of [...PUBLISHED_ANSWER_SOURCES, BENCHMARK_NAME]) {
+  for (const source of sources) {
     const match = new RegExp(source, "i").exec(plain);
     if (match !== null) return match[0];
   }

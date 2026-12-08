@@ -16,6 +16,7 @@
  * file the agent's own background process wrote then is put back too.
  */
 
+import { DEFAULT_EXEC_TIMEOUT_MS } from "@nap/sandbox/channel-sandbox-manager";
 import { PROJECT_ROOT_PATH } from "@nap/shared/files-protocol";
 import type { SandboxManager } from "@nap/shared/ports/sandbox-manager";
 import { shellQuote } from "@nap/shared/shell";
@@ -25,6 +26,43 @@ export const COPY_LIMIT_KB = 200 * 1024;
 
 /** How many written files a review's record lists. Every one is put back, listed or not. */
 export const WROTE_LIMIT = 20;
+
+/**
+ * How long a review's last command can outlive the moment the review is stopped. Stopping a review
+ * only stops Nap waiting (`exec-channel.ts`); the command itself ends at its own bound inside the
+ * machine, which `boundedBy` sets to that moment, rounded up to a second, with `timeout -k 5` to
+ * kill it if it ignores the first signal. A restore that started sooner could miss its last writes.
+ */
+export const REVIEW_COMMAND_KILL_GRACE_MS = 7_000;
+
+/**
+ * The sandbox as a review sees it when the task has a deadline: every command it runs is bounded
+ * inside the machine to end when the review must stop, so none is still writing when what the
+ * review wrote is put back. Everything else passes through to the real sandbox.
+ */
+export function boundedBy(
+  sandbox: SandboxManager,
+  stopsAt: number,
+  clock: () => number,
+): SandboxManager {
+  const exec: SandboxManager["exec"] = (sandboxId, command, onOutput, options) =>
+    sandbox.exec(sandboxId, command, onOutput, {
+      ...options,
+      timeoutMs: Math.max(
+        1_000,
+        Math.min(options?.timeoutMs ?? DEFAULT_EXEC_TIMEOUT_MS, stopsAt - clock()),
+      ),
+    });
+  // A proxy rather than a copy, so a sandbox class's private state stays reachable: every other
+  // member is the real one, called on the real object.
+  return new Proxy(sandbox, {
+    get(target, key) {
+      if (key === "exec") return exec;
+      const value: unknown = Reflect.get(target, key, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+}
 
 export type ReviewGuardPaths = {
   /** The task's directory, as the agent sees it. */

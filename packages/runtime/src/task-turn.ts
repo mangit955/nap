@@ -45,7 +45,12 @@ import { COMPACTION_FALLBACK_BUDGET_TOKENS, contextCompactor } from "./compactio
 import { compactionHistoryFile } from "./compaction-history.ts";
 import { repairPrompt } from "./repair-prompt.ts";
 import { changedFilesOf, renderFinding, reviewCheck } from "./review-round.ts";
-import { afterReview, beforeReview } from "./task-review-guard.ts";
+import {
+  afterReview,
+  beforeReview,
+  boundedBy,
+  REVIEW_COMMAND_KILL_GRACE_MS,
+} from "./task-review-guard.ts";
 
 /** How much of each finding a result keeps. */
 const FINDING_CHARS = 1_000;
@@ -55,8 +60,10 @@ const FINDING_CHARS = 1_000;
  *
  * A review's writes are put back after it (`task-review-guard.ts`), and a harness that stops the
  * trial mid-review leaves no after: the channel is closed, and whatever the review's commands wrote
- * is what the hidden tests read. A minute is far more than the restore's one command takes, and a
- * review cut short sends nothing back, so the agent's claim stands as it would without one.
+ * is what the hidden tests read. A minute covers the wait for the review's last command to be
+ * killed in the machine (`REVIEW_COMMAND_KILL_GRACE_MS`) and the restore's one command several
+ * times over, and a review cut short sends nothing back, so the agent's claim stands as it would
+ * without one.
  */
 export const REVIEW_STOPS_BEFORE_DEADLINE_MS = 60_000;
 
@@ -168,6 +175,8 @@ export type TaskTurnOptions = {
   onEvent?: (event: NapEvent) => void;
   signal?: AbortSignal;
   clock?: () => number;
+  /** Waits, for a test to see without waiting. */
+  sleep?: (ms: number) => Promise<void>;
 };
 
 /**
@@ -234,6 +243,8 @@ export function meterProvider(inner: LLMProvider): {
 
 export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnResult> {
   const clock = options.clock ?? Date.now;
+  const sleep =
+    options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const started = clock();
   const timeLimit =
     options.timeLimitSeconds === undefined
@@ -391,13 +402,17 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
       break;
     const timeLeft = reviewTimeLeft();
     if (timeLeft !== undefined && timeLeft <= 0) break;
+    const deadline = timeLeft === undefined ? undefined : AbortSignal.timeout(timeLeft);
     const signals = [
       ...(options.signal === undefined ? [] : [options.signal]),
-      ...(timeLeft === undefined ? [] : [AbortSignal.timeout(timeLeft)]),
+      ...(deadline === undefined ? [] : [deadline]),
     ];
     const guard = await beforeReview(options.sandbox, sandboxId);
     const review = await reviewer.review({
-      sandbox: options.sandbox,
+      sandbox:
+        timeLeft === undefined
+          ? options.sandbox
+          : boundedBy(options.sandbox, clock() + timeLeft, clock),
       sandboxId,
       objective: options.instruction,
       changedFiles: changedFilesOf(events),
@@ -405,6 +420,9 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
       signal: signals.length === 0 ? undefined : AbortSignal.any(signals),
       machine: "task",
     });
+    // A review the deadline stopped may have left a command running in the machine, bounded to
+    // end now; the restore waits until it must have, or it could miss the command's last writes.
+    if (deadline?.aborted === true) await sleep(REVIEW_COMMAND_KILL_GRACE_MS);
     const { failure } = reviewCheck(review);
     const { wrote, restored } = await afterReview(options.sandbox, sandboxId, guard);
     reviews.push({

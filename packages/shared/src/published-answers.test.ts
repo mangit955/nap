@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { namePublishedAnswers, unescapeSlashes } from "./published-answers.ts";
+import { benchmarkName, publishedAnswerSource, unescapeSlashes } from "./published-answers.ts";
 
-describe("namePublishedAnswers", () => {
+describe("publishedAnswerSource and benchmarkName", () => {
   it.each([
     [
       "git clone https://github.com/harbor-framework/terminal-bench-2.git",
@@ -18,7 +18,12 @@ describe("namePublishedAnswers", () => {
       "harbor-framework/terminal-bench-2",
     ],
   ])("finds the source in %s", (text, named) => {
-    expect(namePublishedAnswers(text)).toBe(named);
+    expect(publishedAnswerSource(text) ?? benchmarkName(text)).toBe(named);
+  });
+
+  it("tells an address from the bare name", () => {
+    expect(publishedAnswerSource("git log --author=TerminalBench")).toBeUndefined();
+    expect(benchmarkName("git log --author=TerminalBench")).toBe("TerminalBench");
   });
 
   it.each([
@@ -27,7 +32,7 @@ describe("namePublishedAnswers", () => {
     "echo terminal output",
     "pip install mteb",
   ])("finds nothing in %s", (text) => {
-    expect(namePublishedAnswers(text)).toBeUndefined();
+    expect(publishedAnswerSource(text) ?? benchmarkName(text)).toBeUndefined();
   });
 });
 

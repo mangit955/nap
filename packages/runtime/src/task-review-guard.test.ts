@@ -12,7 +12,12 @@ import { InMemorySandboxManager } from "@nap/sandbox/testing/in-memory-sandbox-m
 import type { ExecResult, SandboxError } from "@nap/shared/ports/sandbox-manager";
 import type { Result } from "@nap/shared/result";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { afterReview, beforeReview, type ReviewGuardPaths } from "./task-review-guard.ts";
+import {
+  afterReview,
+  beforeReview,
+  boundedBy,
+  type ReviewGuardPaths,
+} from "./task-review-guard.ts";
 
 const exec = promisify(execFile);
 
@@ -125,5 +130,35 @@ describe("the review guard", () => {
     expect((await git("rev-parse", "HEAD")).stdout.trim()).toBe(head);
     expect((await git("symbolic-ref", "HEAD")).stdout.trim()).toBe("refs/heads/main");
     expect((await git("status", "--porcelain")).stdout).toBe("");
+  });
+});
+
+describe("boundedBy", () => {
+  it("bounds every command to end when the review stops, and passes everything else through", async () => {
+    const inner = new InMemorySandboxManager({
+      defaultExec: () => ({ exitCode: 0, stdout: "" }),
+      seed: { "/home/user/app/a.txt": "kept" },
+    });
+    const asked: (number | undefined)[] = [];
+    const exec = inner.exec.bind(inner);
+    inner.exec = (sandboxId, command, onOutput, options) => {
+      asked.push(options?.timeoutMs);
+      return exec(sandboxId, command, onOutput, options);
+    };
+    const created = await inner.create("p");
+    if (!created.ok) throw new Error("no sandbox");
+    const id = created.value.id;
+    let now = 0;
+    const bounded = boundedBy(inner, 30_000, () => now);
+
+    await bounded.exec(id, "slow", undefined, { timeoutMs: 600_000 });
+    await bounded.exec(id, "quick", undefined, { timeoutMs: 5_000 });
+    await bounded.exec(id, "default");
+    now = 29_900;
+    await bounded.exec(id, "late", undefined, { timeoutMs: 600_000 });
+    // The stop, a shorter bound of its own, the channel's 60s default cut to the stop, and a floor
+    // of a second, which is what the channel can express.
+    expect(asked).toEqual([30_000, 5_000, 30_000, 1_000]);
+    expect(await bounded.readFile(id, "/home/user/app/a.txt")).toEqual({ ok: true, value: "kept" });
   });
 });
