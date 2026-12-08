@@ -70,7 +70,10 @@ export type SubagentPoolOptions = {
   prompts: Record<SubagentProfile, string>;
   rootRules?: boolean;
   budget: TurnBudget;
-  request: Pick<AgentTurnRequest, "sessionId" | "turnId" | "sandboxId" | "sandbox" | "signal">;
+  request: Pick<
+    AgentTurnRequest,
+    "sessionId" | "turnId" | "sandboxId" | "sandbox" | "signal" | "machine"
+  >;
   /** The turn's event sink. Only what a reader of the log needs reaches it. */
   emit: (event: DistributiveOmit<NapEvent, "seq">) => void;
   now: () => string;
@@ -336,6 +339,7 @@ export class SubagentPool implements SubagentRunner {
           turnId: options.request.turnId,
           sandboxId: options.request.sandboxId,
           sandbox: options.request.sandbox,
+          machine: options.request.machine,
           signal,
           offered,
           ledger,

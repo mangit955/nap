@@ -7,7 +7,7 @@
 
 import type { SubagentProfile } from "@nap/shared/agent-plan";
 import type { NapEvent, NapEventOf, ToolName } from "@nap/shared/events";
-import type { AgentTurnRequest } from "@nap/shared/ports/agent-service";
+import type { AgentTurnRequest, TurnMachine } from "@nap/shared/ports/agent-service";
 import type { DistributiveOmit } from "@nap/shared/ports/event-store";
 import type { LLMObservationBlock, LLMToolCall } from "@nap/shared/ports/llm-provider";
 import type { SandboxError, SandboxManager } from "@nap/shared/ports/sandbox-manager";
@@ -43,6 +43,8 @@ export type ToolContext = {
   computer?: AgentTurnRequest["computer"];
   signal?: AbortSignal | undefined;
   testMode?: boolean;
+  /** Whose machine commands run on, which decides the command guard's rules. Absent is `sandbox`. */
+  machine?: TurnMachine | undefined;
   /**
    * A plan mode turn (ADR-0025). Narrows what runs as well as what is offered: commands are refused
    * and helpers may only explore, whatever the toolset happened to include.

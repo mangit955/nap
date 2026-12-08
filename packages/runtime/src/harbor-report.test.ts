@@ -47,8 +47,14 @@ function trial({
   };
 }
 
-const failedOn = (reason: string): TaskTurnResult =>
-  nap({ status: "failed", failure: { reason, message: "…" } });
+const failedOn = (
+  reason: string,
+  budget?: NonNullable<TaskTurnResult["failure"]>["budget"],
+): TaskTurnResult =>
+  nap({
+    status: "failed",
+    failure: { reason, message: "…", ...(budget === undefined ? {} : { budget }) },
+  });
 
 describe("wilsonInterval", () => {
   it("brackets the observed rate and stays inside 0 to 1", () => {
@@ -85,6 +91,11 @@ describe("failureKind", () => {
       "harness_error",
     ],
     ["the step budget", { reward: 0, nap: failedOn("budget_exceeded") }, "step_budget"],
+    [
+      "a context compaction could not empty",
+      { reward: 0, nap: failedOn("budget_exceeded", "context") },
+      "context_full",
+    ],
     [
       "the model unreachable",
       { reward: 0, nap: failedOn("model_unavailable") },

@@ -22,7 +22,20 @@ import type { DesktopAction, SandboxDesktop } from "./sandbox-desktop.ts";
 import type { SandboxManager } from "./sandbox-manager.ts";
 import type { Steer } from "./steer-queue.ts";
 
+/**
+ * Whose machine a turn's commands run on. `sandbox` is a person's project in a Nap sandbox;
+ * `task` is a benchmark task's machine, built by a harness for one task and thrown away after its
+ * checks run, where installing packages and writing anywhere are the job. The command guard's rules
+ * differ between the two (`packages/agent/src/safety/commands.ts`).
+ */
+export type TurnMachine = "sandbox" | "task";
+
 export type AgentTurnRequest = {
+  /**
+   * Absent is `sandbox`, so every product turn keeps the product's guard without saying so. Only
+   * `runTaskTurn` sets `task`, and a test there fails if it stops.
+   */
+  machine?: TurnMachine | undefined;
   compactContext?: import("../compaction.ts").CompactContext;
   operation?: "compact";
   sessionId: string;

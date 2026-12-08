@@ -1,5 +1,6 @@
 import { NapAgentService } from "@nap/agent/agent-service";
 import { NapReviewer } from "@nap/agent/reviewer";
+import { inspectCommand } from "@nap/agent/safety/commands";
 import { ScriptedLLMProvider, type ScriptedTurn } from "@nap/agent/testing/scripted-llm-provider";
 import { NapContextEngine } from "@nap/context/context-engine";
 import { NoopMemoryProvider } from "@nap/context/noop-memory-provider";
@@ -8,7 +9,8 @@ import { TASK_SYSTEM_PROMPT } from "@nap/context/system-prompt";
 import { InMemorySandboxManager } from "@nap/sandbox/testing/in-memory-sandbox-manager";
 import type { NapEvent } from "@nap/shared/events";
 import { PROJECT_ROOT_PATH } from "@nap/shared/files-protocol";
-import type { LLMProvider } from "@nap/shared/ports/llm-provider";
+import type { AgentTurnRequest } from "@nap/shared/ports/agent-service";
+import type { LLMProvider, LLMRequest } from "@nap/shared/ports/llm-provider";
 import { MAX_REVIEW_ROUNDS } from "@nap/shared/ports/reviewer";
 import { describe, expect, it } from "vitest";
 import { linkWorkspaceCommand, runTaskTurn, TaskTurnResultSchema } from "./task-turn.ts";
@@ -290,5 +292,158 @@ describe("what a review wrote", () => {
     const box = sandbox().script(/tar -cf/, { exitCode: 1 });
     const { result } = await run([SOLVES, reviewing(false)], box, 10, { review: true });
     expect(result.reviews?.[0]).toMatchObject({ wrote: null, restored: false });
+  });
+});
+
+describe("a task's machine", () => {
+  it("runs the commands a task needs, which a person's sandbox refuses", async () => {
+    const installs: ScriptedTurn = [
+      {
+        toolCalls: [
+          {
+            id: "apt_1",
+            name: "run_command",
+            input: { command: "apt-get install -y ffmpeg 2>/dev/null && echo ok > /tmp/probe" },
+          },
+        ],
+        usage: { inputTokens: 100, outputTokens: 5 },
+      },
+      { text: "Installed.", usage: { inputTokens: 100, outputTokens: 5 } },
+    ];
+    const { events } = await run(installs);
+    const result = events.find((event) => event.type === "tool.result");
+    expect(result?.type === "tool.result" && result.payload.output).not.toMatch(/Refused/);
+    expect(result?.type === "tool.result" && result.payload.ok).toBe(true);
+  });
+
+  it("lets the agent write everywhere the task prompt says it may", () => {
+    // The prompt promises the machine; the guard decides it. The first paid run had the prompt
+    // calling /app the project while the guard refused /app/results.txt. Every directory the prompt
+    // names, and the task's own directory, must take a write and a mkdir.
+    const named = TASK_SYSTEM_PROMPT.match(/(?<![\w.])\/[a-z][\w/.-]*[\w]/g) ?? [];
+    expect(named).toEqual(expect.arrayContaining([PROJECT_ROOT_PATH, "/tmp"]));
+    for (const directory of [...named, "/app"])
+      for (const command of [`echo x > ${directory}/out.txt`, `mkdir -p ${directory}/work`])
+        expect(inspectCommand(command, "task"), command).toEqual({ allowed: true });
+  });
+});
+
+describe("a long task turn", () => {
+  /** Reads a large file four times, each read 10k tokens, then stops; summarises when asked. */
+  function readingModel(): { provider: LLMProvider; requests: LLMRequest[] } {
+    const requests: LLMRequest[] = [];
+    let reads = 0;
+    return {
+      requests,
+      provider: {
+        startTurn() {
+          let inputTokens = 0;
+          let outputTokens = 0;
+          return {
+            usage: () => ({ inputTokens, outputTokens }),
+            async complete(request) {
+              requests.push(request);
+              const summarizing = request.purpose === "compaction";
+              inputTokens += summarizing ? 100 : 10_000;
+              outputTokens += 10;
+              const toolCalls =
+                summarizing || reads >= 4
+                  ? []
+                  : [
+                      {
+                        id: `read_${++reads}`,
+                        name: "read_file",
+                        input: { path: `${PROJECT_ROOT_PATH}/large.txt` },
+                      },
+                    ];
+              return {
+                type: "message",
+                text: summarizing ? "Read large.txt four times. Carry on with the task." : "",
+                toolCalls,
+                usage: { inputTokens: summarizing ? 100 : 10_000, outputTokens: 10 },
+              };
+            },
+          };
+        },
+      },
+    };
+  }
+
+  it("compacts when its context fills, and carries on to the end of the task", async () => {
+    const { provider, requests } = readingModel();
+    const box = new InMemorySandboxManager({
+      defaultExec: () => ({ exitCode: 0, stdout: "" }),
+      // Many lines rather than one: a read cuts a single line, and each read must be large.
+      seed: { [`${PROJECT_ROOT_PATH}/large.txt`]: "tool-output\n".repeat(2200) },
+    }).script(linkWorkspaceCommand(), { exitCode: 0, stdout: "/app" });
+    const events: NapEvent[] = [];
+    const result = await runTaskTurn({
+      sandbox: box,
+      context: new NapContextEngine({ budgetTokens: 24_000 }),
+      memory: new NoopMemoryProvider(),
+      provider,
+      agentFor: (metered, steps) =>
+        new NapAgentService({ provider: metered, budget: { maxSteps: steps } }),
+      maxSteps: 24,
+      requests: () => requests.length,
+      instruction: "Save your regex in /app/regex.txt",
+      model: MODEL,
+      onEvent: (event) => events.push(event),
+    });
+
+    expect(result.failure).toBeNull();
+    expect(result.status).toBe("completed");
+    const types = events.map((event) => event.type);
+    expect(types).toContain("compaction.completed");
+    // It compacted in the middle of the turn, with reads before it and after it.
+    const compacted = types.indexOf("compaction.completed");
+    expect(types.indexOf("tool.result")).toBeLessThan(compacted);
+    expect(types.lastIndexOf("tool.result")).toBeGreaterThan(compacted);
+    expect(events.filter((event) => event.type === "tool.call")).toHaveLength(4);
+    // The request after compacting still carries the task.
+    const after = requests.filter((request) => request.purpose !== "compaction").at(-1);
+    expect(JSON.stringify(after?.messages)).toContain("Save your regex in /app/regex.txt");
+    expect(events.map((event) => event.seq)).toEqual(events.map((_, index) => index + 1));
+  });
+
+  it("hands every round the task machine's guard and a compactor", async () => {
+    // The two things a Harbor task turn needs and a product turn must not get. Read off the request
+    // itself, so a round built without either fails here rather than in a paid run.
+    const seen: AgentTurnRequest[] = [];
+    const scripted = new ScriptedLLMProvider([SOLVES, reviewing(true), FIXES, reviewing(false)]);
+    await runTaskTurn({
+      sandbox: sandbox(),
+      context: new NapContextEngine(),
+      memory: new NoopMemoryProvider(),
+      provider: scripted,
+      agentFor: (metered, steps) => {
+        const agent = new NapAgentService({ provider: metered, budget: { maxSteps: steps } });
+        return {
+          runTurn: (request) => {
+            seen.push(request);
+            return agent.runTurn(request);
+          },
+        };
+      },
+      reviewerFor: (metered) => {
+        const reviewer = new NapReviewer({ provider: metered, prompts: REVIEW_PROMPTS });
+        return {
+          review: (request) => {
+            expect(request.machine).toBe("task");
+            return reviewer.review(request);
+          },
+        };
+      },
+      maxSteps: 10,
+      requests: () => 0,
+      instruction: "Save your regex in /app/regex.txt",
+      model: MODEL,
+    });
+
+    expect(seen).toHaveLength(2);
+    for (const request of seen) {
+      expect(request.machine).toBe("task");
+      expect(request.compactContext).toBeTypeOf("function");
+    }
   });
 });

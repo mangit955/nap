@@ -23,8 +23,18 @@
  *
  * This is a guard, not a sandbox. The real isolation boundary is the E2B VM; this exists so
  * that a prompt-injected model does not get to use the whole of it.
+ *
+ * **A benchmark task's machine is a different place** (`machine: "task"`). Nobody's project lives
+ * there and nothing of it is kept: the harness built it for one task, judges it by checks that run
+ * inside it, and throws it away. A task asks for exactly what the rules above refuse — install
+ * ffmpeg with apt-get, ssh into a VM, write `/app/results.txt`, keep scratch files in `/tmp` — and
+ * every agent it is compared with may do all of it. So on a task machine only what would end the
+ * machine itself is refused: wiping or re-permissioning `/`, a top-level system directory or the
+ * home directory, writing over a disk, a fork bomb, and stopping the machine. `task-machine-
+ * refusals.json` is every command the sandbox rules refused in a paid run, and must pass there.
  */
 
+import type { TurnMachine } from "@nap/shared/ports/agent-service";
 import { PROJECT_ROOT } from "../tools/definitions.ts";
 
 export type CommandRule =
@@ -123,22 +133,27 @@ const EGRESS_COMMANDS = new Set([
   "wget",
 ]);
 
+/** Stopping the machine, which ends the task as surely as it ends a sandbox. */
+const MACHINE_ENDING = new Set(["halt", "init", "poweroff", "reboot", "shutdown"]);
+
 /** Administering the machine the project happens to be running on. */
 const HOST_COMMANDS = new Set([
-  "halt",
-  "init",
+  ...MACHINE_ENDING,
   "iptables",
   "mount",
   "passwd",
-  "poweroff",
-  "reboot",
   "service",
-  "shutdown",
   "systemctl",
   "umount",
   "useradd",
   "usermod",
 ]);
+
+/** Writes that remove or re-permission what they name, rather than adding to it. */
+const WIPING_COMMANDS = new Set(["chgrp", "chmod", "chown", "mv", "rm", "rmdir", "shred"]);
+
+/** Whole disks, which a redirect can write over as surely as `dd`. */
+const BLOCK_DEVICE = /^\/dev\/(sd|hd|vd|xvd|nvme|mmcblk|disk)/;
 
 /** Commands whose path arguments are things they are about to change. */
 const WRITE_COMMANDS = new Set([
@@ -164,7 +179,11 @@ const WRITE_COMMANDS = new Set([
  */
 const FORK_BOMB = /:\s*\(\s*\)\s*\{[^}]*\|[^}]*&[^}]*\}/;
 
-export function inspectCommand(command: string): CommandVerdict {
+/**
+ * Whether `command` may run on `machine`. The machine is a required argument so that no caller
+ * gets a guard by default: whoever runs a command has to know whose machine it is.
+ */
+export function inspectCommand(command: string, machine: TurnMachine): CommandVerdict {
   if (FORK_BOMB.test(command)) {
     return blocked(
       "destructive-filesystem",
@@ -174,7 +193,7 @@ export function inspectCommand(command: string): CommandVerdict {
   }
 
   for (const segment of splitSegments(command)) {
-    const verdict = inspectSegment(segment);
+    const verdict = machine === "task" ? inspectTaskSegment(segment) : inspectSegment(segment);
     if (!verdict.allowed) return verdict;
   }
 
@@ -195,7 +214,7 @@ function inspectSegment(segment: string): CommandVerdict {
   // A shell invoked with -c is a command in disguise; the string after it is the real one.
   if (SHELLS.has(name)) {
     const script = args[args.indexOf("-c") + 1];
-    if (args.includes("-c") && script !== undefined) return inspectCommand(script);
+    if (args.includes("-c") && script !== undefined) return inspectCommand(script, "sandbox");
   }
 
   if (name === "dd" || name.startsWith("mkfs")) {
@@ -247,6 +266,50 @@ function inspectSegment(segment: string): CommandVerdict {
     : redirects;
 
   return checkPaths(targets, segment);
+}
+
+/** The rules for a benchmark task's machine: only what would end the machine. See the header. */
+function inspectTaskSegment(segment: string): CommandVerdict {
+  const tokens = tokenize(segment);
+  const redirects = redirectTargets(tokens);
+  const words = strip(tokens.filter((token) => !token.op).map((token) => token.value));
+
+  for (const target of redirects) {
+    if (BLOCK_DEVICE.test(resolve(target)))
+      return blocked("destructive-filesystem", `${target} is a whole disk`, segment);
+  }
+
+  const head = words[0];
+  if (head === undefined) return { allowed: true };
+  const name = basename(head);
+  const args = words.slice(1);
+
+  if (SHELLS.has(name)) {
+    const script = args[args.indexOf("-c") + 1];
+    if (args.includes("-c") && script !== undefined) return inspectCommand(script, "task");
+  }
+  if (name === "dd" || name.startsWith("mkfs")) {
+    return blocked("destructive-filesystem", `${name} writes over a whole device`, segment);
+  }
+  if (MACHINE_ENDING.has(name)) {
+    return blocked("host-control", `${name} stops the machine the task is judged in`, segment);
+  }
+  if ((name === "kill" || name === "pkill") && args.includes("1")) {
+    return blocked("host-control", "killing PID 1 stops the machine", segment);
+  }
+  if (WIPING_COMMANDS.has(name)) {
+    for (const arg of args) {
+      if (arg.startsWith("-")) continue;
+      const path = resolve(arg);
+      if (path === HOME || (isSystemPath(path) && path.split("/").filter(Boolean).length <= 1))
+        return blocked(
+          "destructive-filesystem",
+          `${arg} is the whole of the machine or of one of its system directories`,
+          segment,
+        );
+    }
+  }
+  return { allowed: true };
 }
 
 /** Where the rules about *where* a command may act are applied, for any command. */

@@ -25,10 +25,15 @@
  */
 
 import { randomUUID } from "node:crypto";
-import type { NapEvent } from "@nap/shared/events";
+import { DEFAULT_BUDGET_TOKENS } from "@nap/context/context-engine";
+import { type NapEvent, TurnBudgetKindSchema } from "@nap/shared/events";
 import { PROJECT_ROOT_PATH } from "@nap/shared/files-protocol";
 import type { AgentService } from "@nap/shared/ports/agent-service";
-import type { ContextEngine, FailedAttempt } from "@nap/shared/ports/context-engine";
+import type {
+  ContextEngine,
+  ContextRequest,
+  FailedAttempt,
+} from "@nap/shared/ports/context-engine";
 import type { PendingEvent } from "@nap/shared/ports/event-store";
 import type { LLMProvider, LLMTurn } from "@nap/shared/ports/llm-provider";
 import type { MemoryProvider } from "@nap/shared/ports/memory-provider";
@@ -37,6 +42,8 @@ import type { SandboxManager } from "@nap/shared/ports/sandbox-manager";
 import { shellQuote } from "@nap/shared/shell";
 import { addUsage, type TokenUsage, TokenUsageSchema } from "@nap/shared/usage";
 import { z } from "zod";
+import { contextCompactor } from "./compaction.ts";
+import { compactionHistoryFile } from "./compaction-history.ts";
 import { repairPrompt } from "./repair-prompt.ts";
 import { changedFilesOf, renderFinding, reviewCheck } from "./review-round.ts";
 import { afterReview, beforeReview } from "./task-review-guard.ts";
@@ -83,8 +90,17 @@ export type TaskReview = z.infer<typeof TaskReviewSchema>;
  */
 export const TaskTurnResultSchema = z.strictObject({
   status: z.enum(["completed", "failed"]),
-  /** Why it failed, as the turn said. `null` when it completed. */
-  failure: z.strictObject({ reason: z.string(), message: z.string() }).nullable(),
+  /**
+   * Why it failed, as the turn said. `null` when it completed. `budget` says which limit a
+   * `budget_exceeded` hit, absent on results written before it was recorded.
+   */
+  failure: z
+    .strictObject({
+      reason: z.string(),
+      message: z.string(),
+      budget: TurnBudgetKindSchema.optional(),
+    })
+    .nullable(),
   model: z.string().min(1),
   /**
    * HTTP requests sent to the model, every retry included: what a free model's daily quota
@@ -197,6 +213,15 @@ export function meterProvider(inner: LLMProvider): {
   };
 }
 
+function failureOf({
+  status: _,
+  ...failure
+}: { status: "failed" } & NonNullable<TaskTurnResult["failure"]>): NonNullable<
+  TaskTurnResult["failure"]
+> {
+  return failure;
+}
+
 export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnResult> {
   const clock = options.clock ?? Date.now;
   const started = clock();
@@ -207,7 +232,8 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
   const sessionId = randomUUID();
   const events: NapEvent[] = [];
   let seq = 0;
-  let ending: { status: "completed" } | { status: "failed"; reason: string; message: string } = {
+  type Failure = NonNullable<TaskTurnResult["failure"]>;
+  let ending: { status: "completed" } | ({ status: "failed" } & Failure) = {
     status: "failed",
     reason: "internal",
     message: "The turn ended without saying how.",
@@ -215,15 +241,14 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
   const emit = (event: PendingEvent) => {
     seq += 1;
     if (event.type === "turn.completed") ending = { status: "completed" };
-    if (event.type === "turn.failed")
-      ending = { status: "failed", reason: event.payload.reason, message: event.payload.message };
+    if (event.type === "turn.failed") ending = { status: "failed", ...event.payload };
     const numbered = { ...event, seq } as NapEvent;
     events.push(numbered);
     options.onEvent?.(numbered);
   };
   const result = (workdir: string | null): TaskTurnResult => ({
     status: ending.status,
-    failure: ending.status === "failed" ? { reason: ending.reason, message: ending.message } : null,
+    failure: ending.status === "failed" ? failureOf(ending) : null,
     model: options.model,
     requests: options.requests(),
     steps: meter.steps(),
@@ -265,19 +290,24 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
       payload: { text: prompt },
     });
     try {
-      const context = await options.context.build({
-        sessionId,
-        sandboxId,
-        userMessage: prompt,
-        model: options.model,
-        history,
-        ...(attempts.length === 0
+      const job =
+        attempts.length === 0
           ? {}
-          : { job: { objective: options.instruction, attempts: [...attempts] } }),
-        sandbox: options.sandbox,
-        memory: options.memory,
-        workspace: "task",
-      });
+          : { job: { objective: options.instruction, attempts: [...attempts] } };
+      const build = (history: NapEvent[], extra: Partial<ContextRequest> = {}) =>
+        options.context.build({
+          sessionId,
+          sandboxId,
+          userMessage: prompt,
+          model: options.model,
+          history,
+          ...job,
+          sandbox: options.sandbox,
+          memory: options.memory,
+          workspace: "task",
+          ...extra,
+        });
+      const context = await build(history);
       await agent.runTurn({
         sessionId,
         turnId,
@@ -286,6 +316,25 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
         sandbox: options.sandbox,
         model: options.model,
         onEvent: emit,
+        machine: "task",
+        // A task turn runs long, and without this a full context ends it, however much time the
+        // task has left. The product's compactor, on this trial's own log: the events are in
+        // memory and numbered as they happen, so there is nothing to wait for and nothing to read
+        // back but the array.
+        compactContext: contextCompactor({
+          budgetTokens: context.budgetTokens ?? DEFAULT_BUDGET_TOKENS,
+          history: compactionHistoryFile({ sandbox: options.sandbox, sandboxId, sessionId }),
+          read: async () => [...events],
+          drain: async () => {},
+          emit: (event) =>
+            emit({
+              ...event,
+              sessionId,
+              turnId,
+              createdAt: new Date(clock()).toISOString(),
+            } as PendingEvent),
+          rebuild: (history, historyFile) => build(history, { continuation: true, historyFile }),
+        }),
         ...(attempts.length === 0 ? {} : { promptSource: "verification" as const }),
         ...(options.signal === undefined ? {} : { signal: options.signal }),
       });
@@ -312,6 +361,7 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
       changedFiles: changedFilesOf(events),
       model: options.model,
       signal: options.signal,
+      machine: "task",
     });
     const { failure } = reviewCheck(review);
     const { wrote, restored } = await afterReview(options.sandbox, sandboxId, guard);

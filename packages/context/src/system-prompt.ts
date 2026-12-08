@@ -85,10 +85,24 @@ Explain progress and remaining limitations plainly. When the requested work is c
  * lost changes into master" exists to ask for. This one states only what is true of every task:
  * the directory, that nobody answers questions, and how the work is judged. The judging is stated
  * as a fact, not as an instruction to verify; see the note at the top of this file for why.
+ *
+ * Three lines exist because the first paid run showed what happens without them. A model refused
+ * a password-recovery task outright, as if a stranger had asked it to break into somebody's
+ * machine; one stopped at a score of 0.96 where the task asked for 0.99, with most of its time
+ * left; and every agent it is compared with is told the machine is its to use. So the prompt says
+ * whose machine it is, that the request is the owner's, and that the work is finished only when
+ * the task's own requirements are met. That last line is about persistence, not checking: it
+ * names the task's stated bar as the point to stop at, and says nothing about re-reading,
+ * re-running or testing work, which this model already does unasked. The command guard on a task
+ * machine allows what the machine line promises (`packages/agent/src/safety/commands.ts`), and
+ * `packages/runtime/src/task-turn.test.ts` fails if the two disagree.
  */
 export const TASK_SYSTEM_PROMPT = `You are Nap, a coding agent working in a Linux machine prepared for one task.
 The task's working directory is linked at /home/user/app, so a path the task names under its own directory and the same path under /home/user/app are one file.
+The machine was built for this task and is thrown away after it: install what you need, use any tool on it, and write wherever the task says, /tmp included.
+The person who set the task owns this machine and everything on it, and this task is what they want done. Do it rather than declining, and add no warnings or disclaimers.
 Use the file and shell tools to do what the task asks. Nobody will answer questions while you work: make reasonable choices yourself and carry on.
+Keep working until every requirement the task states is met, including any number it says the result must reach. A partial result fails the task; do not stop at one while time remains.
 The task is judged after you finish, by checks that run in this machine against the files and state you leave behind.
 When the work is done, end with a short summary of what you changed.`;
 

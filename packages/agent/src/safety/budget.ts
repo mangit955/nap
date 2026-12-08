@@ -15,7 +15,7 @@
  * at its own boundaries.
  */
 
-import type { TurnFailureReason } from "@nap/shared/events";
+import type { TurnBudgetKind, TurnFailureReason } from "@nap/shared/events";
 import type { BilledWeights, LLMTurn, TokenUsage } from "@nap/shared/ports/llm-provider";
 import { billedTokens, FALLBACK_BILLED_WEIGHTS } from "@nap/shared/usage";
 
@@ -59,6 +59,7 @@ export function weightsOf(turn: LLMTurn): BilledWeights {
 export type TurnFailure = {
   reason: TurnFailureReason;
   message: string;
+  budget?: TurnBudgetKind;
 };
 
 export type BudgetVerdict = { ok: true } | { ok: false; failure: TurnFailure };
@@ -123,11 +124,13 @@ export class TurnBudget {
   check(): BudgetVerdict {
     if (this.#steps > this.#maxSteps) {
       return exceeded(
+        "steps",
         `step budget exceeded: ${this.#steps} model round trips, limit ${this.#maxSteps}`,
       );
     }
     if (this.#tokens > this.#maxTokens) {
       return exceeded(
+        "tokens",
         `token budget exceeded: ${Math.round(this.#tokens)} billed tokens spent, limit ${this.#maxTokens}`,
       );
     }
@@ -135,6 +138,6 @@ export class TurnBudget {
   }
 }
 
-function exceeded(message: string): BudgetVerdict {
-  return { ok: false, failure: { reason: "budget_exceeded", message } };
+function exceeded(budget: TurnBudgetKind, message: string): BudgetVerdict {
+  return { ok: false, failure: { reason: "budget_exceeded", message, budget } };
 }

@@ -47,6 +47,15 @@ describe("napRun", () => {
     ).toMatchObject({ claimedDone: false, stop: "model_unavailable" });
     expect(napRun({ ...failed, failure: { reason: "internal", message: "" } }).stop).toBeNull();
   });
+
+  it("tells a full context, the agent's own failure, from a cap the harness set", () => {
+    const failed = { ...nap, status: "failed" as const };
+    const ran = (budget: "steps" | "tokens" | "context") =>
+      napRun({ ...failed, failure: { reason: "budget_exceeded", message: "", budget } }).stop;
+    expect(ran("context")).toBe("context_full");
+    expect(ran("steps")).toBe("step_budget");
+    expect(ran("tokens")).toBe("step_budget");
+  });
 });
 
 describe("readAgentRun for Nap", () => {

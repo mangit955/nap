@@ -2,6 +2,8 @@
 
 **Status:** Accepted — 2026-11-16. Leaves [ADR-0014](0014-harbor-orchestrates-and-scores-nothing.md)
 standing for NapBench and decides the opposite for public benchmarks, for the reasons below.
+Amended 2026-12-08: the command guard has a task machine's rules and the task turn compacts (see
+"What is not adjusted" and the Consequences).
 
 ## Context
 
@@ -70,11 +72,14 @@ this path:
   The starter prompt describes a React template that is not there, and the repository prompt forbids
   merging and changing branches, which a task like `fix-git` asks for.
 
-What is **not** adjusted is the command guard. It refuses `apt-get`, direct network tools and shell
-writes outside the project, as it does in production. It compares paths as text, so a shell write to
-the task's own `/app/…` is refused even though the link makes it the project; the agent recovers by
-writing through `/home/user/app` or a relative path, at the cost of a step. The baseline measures the
-agent Nap ships, and whether a benchmark run should relax the guard is a separate measured change.
+What was **not** adjusted at first is the command guard, so the baseline measured the guard Nap
+ships. The first paid comparison (`openai/gpt-6-luna`, dev set, Nap 4 of 10 and Codex 10 of 10)
+then showed it refusing 23 commands in 6 of 10 trials: `apt-get`, `apk` and `dpkg`, `ssh` and
+`socat`, every `2>/dev/null`, `/tmp`, and the task's own `/app/results.txt`, which the task prompt
+says is the project. One task failed on that alone, where Codex installed the same packages and
+passed. Since 2026-12-08 a task turn runs with `machine: "task"`, whose guard refuses only what
+would end the machine (wiping `/` or a system directory, `dd`, `mkfs`, a fork bomb, stopping it);
+a person's sandbox keeps the product's rules. `safety/commands.ts` says what each allows.
 
 ### Spending is refused unless asked for
 
@@ -95,9 +100,10 @@ repository puts real spend behind a flag.
   so the live `command.output` events are coarser. Harbor's Docker environment also folds stderr
   into stdout, so the adapter frames every command's output with markers of its own and collects
   stderr apart; a command's stdout and stderr then arrive separated, not interleaved.
-- A turn that outgrows its context budget fails instead of compacting, because this composition
-  does not carry the runtime's compaction. Measured tasks have not come close, and it is the first
-  thing to add if one does.
+- A turn that outgrows its context budget compacts, with the product's compactor on the trial's
+  in-memory log. Until 2026-12-08 it failed instead, and the paid comparison had one that did
+  (`circuit-fibsqrt`, 484 steps). A context still full after compaction fails as `budget_exceeded`
+  with `budget: "context"`, which the report counts as the agent's failure rather than a cap.
 - The cross-language agreements (the channel's lines, the result file, the job directory's file
   names) are each guarded on both sides: `channel-example.jsonl` and `result-example.json` are read
   by the TypeScript and the Python tests, and `harbor-task-args.test.ts` reads `trial.py`.

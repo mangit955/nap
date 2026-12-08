@@ -63,10 +63,12 @@ If Harbor gives up on a trial (its timeout, or an interrupt), the Python agent c
 channel; the entrypoint stops its turn, still writes `nap-result.json`, and is killed if it has
 not exited ten seconds later.
 
-The agent runs with Nap's command guard as it ships. `run_command` refuses `apt-get`, direct
-network tools, and shell writes to any absolute path outside `/home/user/app`, which includes the
-task's own path (`echo x > /app/out.txt` is refused; the same write through `/home/user/app` or a
-relative path is not). The file tools have no such check. ADR-0035 records why it is unchanged.
+The agent runs as it would on any machine it owns for one task, not as it does in a person's
+sandbox (ADR-0035, as amended). Its command guard runs with `machine: "task"`: it installs with
+`apt-get` or `pip`, uses `ssh` and `curl`, and writes `/tmp` and the task's own `/app`, and it still
+refuses what would end the machine (wiping `/` or a system directory, `dd`, `mkfs`, a fork bomb,
+shutting down). Its prompt says the machine and the request are the task owner's, and to keep
+going until the task's stated requirements are met. A long turn compacts as a product turn does.
 
 ### Scoring a task set
 
@@ -101,7 +103,8 @@ The report (`packages/runtime/src/harbor-report.ts`) gives:
 - **Cost** from the agent's token counts priced by `@nap/shared/pricing`, a `:free` model at $0:
   an estimate, not a bill.
 - **Failures by kind**: Harbor's timeout, a harness error, a trial that never finished, the step
-  budget, the model unreachable, a claim of done the tests refuted, and the rest.
+  budget, a context still full after compaction, the model unreachable, a claim of done the tests
+  refuted, and the rest.
 - **Review**, for a run with `--review` only: how many claims were reviewed and sent back, how
   each sent-back trial ended, the reviewer's model calls and cost (inside the totals, never in the
   agent's steps), and any trial where a review's commands wrote files in the task's directory,
@@ -163,9 +166,11 @@ tasks enough: the tasks both pass or both fail say nothing about the difference,
 intervals ten points either side would hide one a few points wide. It refuses what would break
 the comparison's rules: a task run more than once in either job (no single answer to pair), two
 jobs on different models (by the model Harbor recorded, so a side whose agent left nothing
-readable is still checked), and a trial that ran out of steps (a capped run). A harness error or an
-unfinished trial is a failure, as in each report, and is not rerun; the table counts them per
-agent, since the others' install step is where a harness error is likeliest.
+readable is still checked), and a trial that ran out of steps or tokens (a capped run). A trial
+whose context stayed full after compaction is not a cap but the agent failing, and counts against
+it like any other failure. A harness error or an unfinished trial is a failure, as in each report,
+and is not rerun; the table counts them per agent, since the others' install step is where a
+harness error is likeliest.
 
 The compare set holds the 25 test tasks, which Nap's earlier write-ups ran and studied
 (`docs/napbench-terminal-bench-*.md`); nothing in Nap was tuned on them, but a write-up of a

@@ -592,7 +592,7 @@ describe("runTurn — failure branches", () => {
     await agent.runTurn(request());
 
     expect(recorder.payloadsOf("turn.failed")).toEqual([
-      expect.objectContaining({ reason: "budget_exceeded" }),
+      expect.objectContaining({ reason: "budget_exceeded", budget: "steps" }),
     ]);
     expect(recorder.types).not.toContain("turn.completed");
   });
@@ -868,8 +868,9 @@ it("does not send a request past a reported model window after compaction fails"
   );
   expect(compactions).toBe(1);
   expect(provider.requests).toHaveLength(0);
+  // A full context, told apart from a cap: a benchmark counts it as the agent's own failure.
   expect(recorder.payloadsOf("turn.failed")).toEqual([
-    expect.objectContaining({ reason: "budget_exceeded" }),
+    expect.objectContaining({ reason: "budget_exceeded", budget: "context" }),
   ]);
 });
 

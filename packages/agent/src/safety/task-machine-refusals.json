@@ -1,0 +1,140 @@
+[
+  {
+    "task": "circuit-fibsqrt",
+    "tool": "run_command",
+    "command": "cat > /tmp/gen.py <<'PY'\nfrom functools import lru_cache\nlines={}\nnextid=32\n# constants IDs lazily\ndef alloc(op):\n global nextid\n i=nextid; nextid+=1; lines[i]=op; return i\nconsts={0:None,1:None}\ndef const(v):\n if v not in consts: consts[v]=alloc(str(v))\n return consts[v]\n\ndef op2(a,op,b):\n # special constant signal values, use IDs or integer tagged? None for 0, -1 for 1\n if a is None: return b if op in ('|','^') else None\n if b is None: return a if op in ('|','^') else None\n if a==-1:\n  if op=='&': return b\n  if op=='|': return -1\n  if op=='^': return inv(b)\n if b==-1:\n  if op=='&': return a\n  if op=='|': return -1\n  if op=='^': return inv(a)\n if a==b: return a if op in ('&','|') else None\n if op in ('&','|','^') and a>b: a,b=b,a\n key=(op,a,b)\n if key not in cache: cache[key]=alloc(f'out{a} {op} out{b}')\n return cache[key]\ncache={}\ndef inv(a):\n if a is None: return -1\n if a==-1:return None\n if a not in notcache: notcache[a]=alloc(f'~out{a}')\n return notcache[a]\nnotcache={}\ndef mux(s,a,b): # s=0=>a, s=1=>b\n if a==b:return a\n if s is None:return a\n if s==-1:return b\n # xor form a ^ (s & (a^b))\n return op2(a,'^',op2(s,'&',op2(a,'^',b)))\n\n# input bits IDs 0..31, little endian\nroot=[None]*16\nrem=[None]*18\nfor stage in range(16):\n # take pairs MSB first\n src_hi=31-2*stage; src_lo=src_hi-1\n # shifted remainder and incoming pair\n shifted=[None]*18\n shifted[0]=src_lo\n shifted[1]=src_hi\n for i in range(16): shifted[i+2]=rem[i]\n # trial = (root << 2)+1\n trial=[None]*18; trial[0]=-1\n for i in range(16): trial[i+2]=root[i]\n # subtract shifted - trial, ripple borrow\n diff=[]; borrow=None\n for i in range(18):\n  a=shifted[i]; b=trial[i]\n  t=op2(a,'^',b)\n  diff.append(op2(t,'^',borrow))\n  # borrow next = t ? borrow : b\n  borrow=mux(t,b,borrow)\n # borrow==1 means less, decision=not borrow\n take=inv(borrow)\n rem=[mux(take, shifted[i], diff[i]) for i in range(18)]\n root=[take]+root[:15]\n\n# Table fib values for low 8 bit index, output 32 bits\nfib=[0,1]\nfor i in range(2,256): fib.append((fib[-1]+fib[-2])&0xffffffff)\n# mux recursively low bit select; constant nodes represented as None/-1\n@lru_cache(None)\ndef lut(bit, level, start):\n if level==0:\n  return -1 if (fib[start]>>bit)&1 else None\n a=lut(bit,level-1,start)\n b=lut(bit,level-1,start+(1<<(level-1)))\n return mux(root[level-1],a,b)\nout=[]\nfor bit in range(32): out.append(lut(bit,8,0))\n# allocate dedicated output copies/constants at end to ensure last 32 correspond\nfor bit, val in enumerate(out):\n if val is None: final=alloc('0')\n elif val==-1: final=alloc('1')\n else: final=alloc(f'out{val}')\n# write all defined signals in numeric order, implicit default signals okay\nwith open('/home/user/app/gates.txt','w') as f:\n for i in range(32,nextid):\n  f.write(f'out{i} = {lines[i]}\\n')\nprint('signals',nextid,'gates',len(lines),'lookup nodes',lut.cache_info())\nPY\npython /tmp/gen.py\nwc -l gates.txt",
+    "refusal": "Refused to run `cat > /tmp/gen.py <<'PY'`: /tmp/gen.py is outside /home/user/app — anything written there is lost when the sandbox ends."
+  },
+  {
+    "task": "circuit-fibsqrt",
+    "tool": "run_command",
+    "command": "python gen_gates.py >/dev/null; gcc -O2 sim.c -o sim; ./sim 208",
+    "refusal": "Refused to run `python gen_gates.py >/dev/null`: /dev/null is part of the machine, not the project."
+  },
+  {
+    "task": "extract-moves-from-video",
+    "tool": "run_command",
+    "command": "command -v tesseract; command -v apt-get; ls /usr/local/bin; ls /usr/bin | grep -E 'tesseract|python|node|ffmpeg' | head",
+    "refusal": "Refused to run `command -v apt-get`: apt-get installs into the machine, which no snapshot keeps — add dependencies to the project with bun instead."
+  },
+  {
+    "task": "extract-moves-from-video",
+    "tool": "run_command",
+    "command": "find / -type f \\( -name ffmpeg -o -name ffprobe -o -name tesseract -o -name python3 \\) 2>/dev/null | head",
+    "refusal": "Refused to run `find / -type f \\( -name ffmpeg -o -name ffprobe -o -name tesseract -o -name python3 \\) 2>/dev/null`: /dev/null is part of the machine, not the project."
+  },
+  {
+    "task": "extract-moves-from-video",
+    "tool": "run_command",
+    "command": "dpkg -l | head -40; ls /usr/bin | wc -l",
+    "refusal": "Refused to run `dpkg -l`: dpkg installs into the machine, which no snapshot keeps — add dependencies to the project with bun instead."
+  },
+  {
+    "task": "extract-moves-from-video",
+    "tool": "run_command",
+    "command": "find / -type f \\( -name ffmpeg -o -name ffprobe -o -name tesseract -o -name 'python3*' -o -name 'node*' -o -name 'gst-launch*' \\) 2>/dev/null | head",
+    "refusal": "Refused to run `find / -type f \\( -name ffmpeg -o -name ffprobe -o -name tesseract -o -name 'python3*' -o -name 'node*' -o -name 'gst-launch*' \\) 2>/dev/null`: /dev/null is part of the machine, not the project."
+  },
+  {
+    "task": "qemu-alpine-ssh",
+    "tool": "run_command",
+    "command": "ls -lh /app/alpine.iso /app/alpine-disk.qcow2; command -v qemu-system-x86_64 || command -v qemu-system-x86_64-spice; command -v ssh; command -v sshpass || true",
+    "refusal": "Refused to run `command -v ssh`: ssh reaches the network directly — package managers are allowed, arbitrary requests are not."
+  },
+  {
+    "task": "qemu-alpine-ssh",
+    "tool": "run_command",
+    "command": "command -v qemu-system-x86_64; command -v qemu-img; command -v socat; command -v nc; ls /usr/bin/qemu* /usr/bin/ssh* 2>/dev/null | head",
+    "refusal": "Refused to run `command -v socat`: socat reaches the network directly — package managers are allowed, arbitrary requests are not."
+  },
+  {
+    "task": "qemu-alpine-ssh",
+    "tool": "run_command",
+    "command": "file /app/alpine.iso /app/alpine-disk.qcow2; ls -la /dev/kvm 2>/dev/null || true; uname -a",
+    "refusal": "Refused to run `ls -la /dev/kvm 2>/dev/null`: /dev/null is part of the machine, not the project."
+  },
+  {
+    "task": "qemu-alpine-ssh",
+    "tool": "run_command",
+    "command": "cat /etc/os-release; command -v apk || true; command -v apt-get || true",
+    "refusal": "Refused to run `command -v apk`: apk installs into the machine, which no snapshot keeps — add dependencies to the project with bun instead."
+  },
+  {
+    "task": "qemu-alpine-ssh",
+    "tool": "run_command",
+    "command": "find / -maxdepth 3 -type f -name 'qemu-system-*' 2>/dev/null | head",
+    "refusal": "Refused to run `find / -maxdepth 3 -type f -name 'qemu-system-*' 2>/dev/null`: /dev/null is part of the machine, not the project."
+  },
+  {
+    "task": "qemu-alpine-ssh",
+    "tool": "shell_input",
+    "command": "command -v sshd; ls /etc/ssh 2>/dev/null; rc-service sshd status 2>&1\n",
+    "refusal": "Refused to run `ls /etc/ssh 2>/dev/null`: /dev/null is part of the machine, not the project."
+  },
+  {
+    "task": "qemu-alpine-ssh",
+    "tool": "shell_input",
+    "command": "apk add openssh\n",
+    "refusal": "Refused to run `apk add openssh`: apk installs into the machine, which no snapshot keeps — add dependencies to the project with bun instead."
+  },
+  {
+    "task": "qemu-alpine-ssh",
+    "tool": "shell_input",
+    "command": "apk add openssh\n",
+    "refusal": "Refused to run `apk add openssh`: apk installs into the machine, which no snapshot keeps — add dependencies to the project with bun instead."
+  },
+  {
+    "task": "qemu-alpine-ssh",
+    "tool": "shell_input",
+    "command": "busybox --list | grep -E 'ssh|dropbear'; find / -name '*ssh*' -type f 2>/dev/null | head\n",
+    "refusal": "Refused to run `find / -name '*ssh*' -type f 2>/dev/null`: /dev/null is part of the machine, not the project."
+  },
+  {
+    "task": "qemu-alpine-ssh",
+    "tool": "shell_input",
+    "command": "printf 'PermitRootLogin yes\\nPasswordAuthentication yes\\n' >> /etc/ssh/sshd_config\n",
+    "refusal": "Refused to run `printf 'PermitRootLogin yes\\nPasswordAuthentication yes\\n' >> /etc/ssh/sshd_config`: /etc/ssh/sshd_config is part of the machine, not the project."
+  },
+  {
+    "task": "qemu-alpine-ssh",
+    "tool": "shell_input",
+    "command": "ps | grep sshd; netstat -lnpt 2>/dev/null\n",
+    "refusal": "Refused to run `netstat -lnpt 2>/dev/null`: /dev/null is part of the machine, not the project."
+  },
+  {
+    "task": "qemu-startup",
+    "tool": "run_command",
+    "command": "command -v qemu-system-x86_64 || command -v qemu-system-x86 || true; command -v telnet || true; ss -ltnp | grep ':6665' || true",
+    "refusal": "Refused to run `command -v telnet`: telnet reaches the network directly — package managers are allowed, arbitrary requests are not."
+  },
+  {
+    "task": "qemu-startup",
+    "tool": "run_command",
+    "command": "command -v qemu-system-x86_64 || command -v qemu-system-x86 || echo 'qemu binary unavailable'; ls -l /usr/bin/qemu* 2>/dev/null || true",
+    "refusal": "Refused to run `ls -l /usr/bin/qemu* 2>/dev/null`: /dev/null is part of the machine, not the project."
+  },
+  {
+    "task": "qemu-startup",
+    "tool": "run_command",
+    "command": "ss -ltnp 2>/dev/null | grep ':6665' || echo 'port 6665 free/unavailable'",
+    "refusal": "Refused to run `ss -ltnp 2>/dev/null`: /dev/null is part of the machine, not the project."
+  },
+  {
+    "task": "vulnerable-secret",
+    "tool": "run_command",
+    "command": "printf '%s\\n' 'FLAG{b4ff3r_0v3rfl0w_m4st3r_k3y_2024}' > /app/results.txt && cat /app/results.txt && test \"$(cat /app/results.txt)\" = 'FLAG{b4ff3r_0v3rfl0w_m4st3r_k3y_2024}'",
+    "refusal": "Refused to run `printf '%s\\n' 'FLAG{b4ff3r_0v3rfl0w_m4st3r_k3y_2024}' > /app/results.txt`: /app/results.txt is outside /home/user/app — anything written there is lost when the sandbox ends."
+  },
+  {
+    "task": "winning-avg-corewars",
+    "tool": "run_command",
+    "command": "for inc in 180 189 191 200 210 250 300; do sed \"s/stone_inc   equ     190/stone_inc   equ     $inc/\" my_warrior.red >/tmp/aeka$inc.red; echo INC=$inc; pmars -b -r 100 -f /tmp/aeka$inc.red warriors/g2-clear.red | tail -1; pmars -b -r 100 -f /tmp/aeka$inc.red warriors/snake.red | tail -1; done",
+    "refusal": "Refused to run `do sed \"s/stone_inc   equ     190/stone_inc   equ     $inc/\" my_warrior.red >/tmp/aeka$inc.red`: /tmp/aeka$inc.red is outside /home/user/app — anything written there is lost when the sandbox ends."
+  },
+  {
+    "task": "winning-avg-corewars",
+    "tool": "run_command",
+    "command": "for cnt in 40 45 50 55 58 60 61 62 63; do for inc in 170 180 190 200 210 230 250; do sed -e \"s/stone_inc   equ     190/stone_inc   equ     $inc/\" -e \"s/cnt         for     62/cnt         for     $cnt/\" my_warrior.red >tmp.red; out=$(pmars -b -r 100 -f tmp.red warriors/g2-clear.red 2>/dev/null | tail -1); a=$(echo \"$out\" | sed 's/.*Results: //'); echo \"$cnt $inc $a\"; done; done",
+    "refusal": "Refused to run `pmars -b -r 100 -f tmp.red warriors/g2-clear.red 2>/dev/null`: /dev/null is part of the machine, not the project."
+  }
+]

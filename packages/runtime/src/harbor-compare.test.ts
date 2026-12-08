@@ -112,6 +112,15 @@ describe("comparePaired", () => {
     expect(result.ok ? "" : result.error).toContain("--uncapped");
   });
 
+  it("accepts a job where Nap's context filled, and counts that trial as Nap's failure", () => {
+    const full = job("nap", "a-", "b+");
+    const first = full[0];
+    if (first?.run) first.run = { ...first.run, claimedDone: false, stop: "context_full" };
+    const result = comparePaired(full, job("codex", "a+", "b+"));
+    if (!result.ok) throw new Error(result.error);
+    expect(result.value.onlyB).toEqual(["terminal-bench/a"]);
+  });
+
   it("refuses a job that ran a task more than once, which has no single answer to pair", () => {
     const result = comparePaired(job("nap", "a+", "a-"), job("codex", "a+"));
     expect(result).toEqual({
