@@ -25,7 +25,6 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { DEFAULT_BUDGET_TOKENS } from "@nap/context/context-engine";
 import { type NapEvent, TurnBudgetKindSchema } from "@nap/shared/events";
 import { PROJECT_ROOT_PATH } from "@nap/shared/files-protocol";
 import type { AgentService } from "@nap/shared/ports/agent-service";
@@ -42,7 +41,7 @@ import type { SandboxManager } from "@nap/shared/ports/sandbox-manager";
 import { shellQuote } from "@nap/shared/shell";
 import { addUsage, type TokenUsage, TokenUsageSchema } from "@nap/shared/usage";
 import { z } from "zod";
-import { contextCompactor } from "./compaction.ts";
+import { COMPACTION_FALLBACK_BUDGET_TOKENS, contextCompactor } from "./compaction.ts";
 import { compactionHistoryFile } from "./compaction-history.ts";
 import { repairPrompt } from "./repair-prompt.ts";
 import { changedFilesOf, renderFinding, reviewCheck } from "./review-round.ts";
@@ -320,7 +319,7 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
         // memory and numbered as they happen, so there is nothing to wait for and nothing to read
         // back but the array.
         compactContext: contextCompactor({
-          budgetTokens: context.budgetTokens ?? DEFAULT_BUDGET_TOKENS,
+          budgetTokens: context.budgetTokens ?? COMPACTION_FALLBACK_BUDGET_TOKENS,
           history: compactionHistory,
           read: async () => [...events],
           drain: async () => {},

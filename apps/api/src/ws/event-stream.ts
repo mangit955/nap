@@ -113,14 +113,7 @@ export function openEventStream(options: EventStreamOptions): EventStream {
       outgoing = { ...outgoing, payload };
     }
     if (!options.usageCacheSplit) outgoing = withoutCacheSplit(outgoing);
-    if (
-      !options.turnBudget &&
-      outgoing.type === "turn.failed" &&
-      outgoing.payload.budget !== undefined
-    ) {
-      const { budget: _budget, ...payload } = outgoing.payload;
-      outgoing = { ...outgoing, payload };
-    }
+    if (!options.turnBudget) outgoing = withoutTurnBudget(outgoing);
     send({ type: "event", event: outgoing });
   };
 
@@ -184,6 +177,13 @@ export function openEventStream(options: EventStreamOptions): EventStream {
       else if (frame.value.type === "viewing") options.onViewing?.();
     },
   };
+}
+
+/** The event as a reader from before `turn.failed` named its budget parses it. */
+function withoutTurnBudget(event: StoredEvent): StoredEvent {
+  if (event.type !== "turn.failed" || event.payload.budget === undefined) return event;
+  const { budget: _budget, ...payload } = event.payload;
+  return { ...event, payload };
 }
 
 /** The event as a reader from before the cache split parses it: usage with only its two totals. */

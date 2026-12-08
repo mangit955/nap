@@ -206,21 +206,38 @@ export function inspectCommand(command: string, machine: TurnMachine): CommandVe
   return { allowed: true };
 }
 
-function inspectSegment(segment: string): CommandVerdict {
+/** A segment as both rule sets read it: where it redirects to, and the real command under it. */
+function parseSegment(segment: string): {
+  redirects: string[];
+  name: string | undefined;
+  args: string[];
+} {
   const tokens = tokenize(segment);
-  const redirects = redirectTargets(tokens);
   const words = strip(tokens.filter((token) => !token.op).map((token) => token.value));
-
   const head = words[0];
-  if (head === undefined) return checkPaths(redirects, segment);
+  return {
+    redirects: redirectTargets(tokens),
+    name: head === undefined ? undefined : basename(head),
+    args: words.slice(1),
+  };
+}
 
-  const name = basename(head);
-  const args = words.slice(1);
+/**
+ * The script a shell is told to run, the argument after the first flag `flag` matches; a shell
+ * invoked with -c is a command in disguise, and the string after it is the real one.
+ */
+function shellScript(args: readonly string[], flag: RegExp): string | undefined {
+  const at = args.findIndex((arg) => flag.test(arg));
+  return at === -1 ? undefined : args[at + 1];
+}
 
-  // A shell invoked with -c is a command in disguise; the string after it is the real one.
+function inspectSegment(segment: string): CommandVerdict {
+  const { redirects, name, args } = parseSegment(segment);
+  if (name === undefined) return checkPaths(redirects, segment);
+
   if (SHELLS.has(name)) {
-    const script = args[args.indexOf("-c") + 1];
-    if (args.includes("-c") && script !== undefined) return inspectCommand(script, "sandbox");
+    const script = shellScript(args, /^-c$/);
+    if (script !== undefined) return inspectCommand(script, "sandbox");
   }
 
   if (name === "dd" || name.startsWith("mkfs")) {
@@ -276,24 +293,18 @@ function inspectSegment(segment: string): CommandVerdict {
 
 /** The rules for a benchmark task's machine: only what would end the machine. See the header. */
 function inspectTaskSegment(segment: string): CommandVerdict {
-  const tokens = tokenize(segment);
-  const redirects = redirectTargets(tokens);
-  const words = strip(tokens.filter((token) => !token.op).map((token) => token.value));
+  const { redirects, name, args } = parseSegment(segment);
+  const positional = args.filter((arg) => !arg.startsWith("-"));
 
-  for (const target of redirects) {
-    if (BLOCK_DEVICE.test(resolve(target)))
-      return blocked("destructive-filesystem", `${target} is a whole disk`, segment);
-  }
-
-  const head = words[0];
-  if (head === undefined) return { allowed: true };
-  const name = basename(head);
-  const args = words.slice(1);
+  const written = name !== undefined && WRITE_COMMANDS.has(name) ? positional : [];
+  const disk = [...redirects, ...written].find((target) => BLOCK_DEVICE.test(resolve(target)));
+  if (disk !== undefined)
+    return blocked("destructive-filesystem", `${disk} is a whole disk`, segment);
+  if (name === undefined) return { allowed: true };
 
   // `bash -lc '…'` as well as `bash -c '…'`: a flag cluster ending a shell's options with `c`.
   if (SHELLS.has(name)) {
-    const flag = args.findIndex((arg) => /^-[a-z]*c[a-z]*$/.test(arg));
-    const script = flag === -1 ? undefined : args[flag + 1];
+    const script = shellScript(args, /^-[a-z]*c[a-z]*$/);
     if (script !== undefined) return inspectCommand(script, "task");
   }
   if (name === "dd" || name.startsWith("mkfs")) {
@@ -310,39 +321,30 @@ function inspectTaskSegment(segment: string): CommandVerdict {
   ) {
     return blocked("host-control", "signalling PID 1 or every process stops the machine", segment);
   }
-  const positional = args.filter((arg) => !arg.startsWith("-"));
-  if (WRITE_COMMANDS.has(name)) {
-    const disk = positional.find((arg) => BLOCK_DEVICE.test(resolve(arg)));
-    if (disk !== undefined)
-      return blocked("destructive-filesystem", `${disk} is a whole disk`, segment);
-  }
-  if (WIPING_COMMANDS.has(name)) {
-    // What `mv` is given last is where things go, which is a write into it, not a wipe of it.
-    const wiped = name === "mv" ? positional.slice(0, -1) : positional;
-    const whole = wiped.find(wipesMachine);
-    if (whole !== undefined)
-      return blocked(
-        "destructive-filesystem",
-        `${whole} is the whole of the machine or of one of its system directories`,
-        segment,
-      );
-  }
-  // `chmod 700 /root` is setting up a task; `chmod -R 000 /usr` or anything on `/` is not.
-  if (PERMISSION_COMMANDS.has(name)) {
-    const recursive = args.some((arg) => /^-[a-zA-Z]*R/.test(arg) || arg === "--recursive");
-    const whole = positional.slice(1).find((arg) => {
-      const named = machineDirectory(arg);
-      if (named.length === 0) return true;
-      return recursive && wipesMachine(arg) && !DATA_DIRS.has(named[0] ?? "");
-    });
-    if (whole !== undefined)
-      return blocked(
-        "destructive-filesystem",
-        `${whole} is the whole of the machine or of one of its system directories`,
-        segment,
-      );
-  }
+
+  const whole = WIPING_COMMANDS.has(name)
+    ? // What `mv` is given last is where things go, which is a write into it, not a wipe of it.
+      (name === "mv" ? positional.slice(0, -1) : positional).find((arg) =>
+        wipesMachine(machineDirectory(arg)),
+      )
+    : PERMISSION_COMMANDS.has(name)
+      ? positional.slice(1).find((arg) => repermissionsMachine(arg, args))
+      : undefined;
+  if (whole !== undefined)
+    return blocked(
+      "destructive-filesystem",
+      `${whole} is the whole of the machine or of one of its system directories`,
+      segment,
+    );
   return { allowed: true };
+}
+
+/** `chmod 700 /root` is setting up a task; `chmod -R 000 /usr` or anything on `/` is not. */
+function repermissionsMachine(target: string, args: readonly string[]): boolean {
+  const named = machineDirectory(target);
+  if (named.length === 0) return true;
+  const recursive = args.some((arg) => /^-[a-zA-Z]*R/.test(arg) || arg === "--recursive");
+  return recursive && wipesMachine(named) && !DATA_DIRS.has(named[0] ?? "");
 }
 
 /** What `kill` is asked to signal: its arguments after the signal, however that was written. */
@@ -363,8 +365,7 @@ function machineDirectory(arg: string): string[] {
  * `/`, a top-level system directory, the home directory, or everything directly in one of them
  * (`/usr/*`): what a wipe of leaves a machine that no longer runs the task's checks.
  */
-function wipesMachine(arg: string): boolean {
-  const named = machineDirectory(arg);
+function wipesMachine(named: readonly string[]): boolean {
   const directory = `/${named.join("/")}`;
   return directory === HOME || (isSystemPath(directory) && named.length <= 1);
 }

@@ -19,6 +19,13 @@ type CompactionEvent = {
   };
 }["compaction.started" | "compaction.completed" | "compaction.failed"];
 
+/**
+ * What a compactor sizes its summaries against when the built context states no budget. The
+ * context engine always states one, so this is only a floor for a context built some other way;
+ * one constant, so a product turn and a benchmark task turn cannot drift apart on it.
+ */
+export const COMPACTION_FALLBACK_BUDGET_TOKENS = 80_000;
+
 export function contextCompactor(options: {
   read: () => Promise<NapEvent[]>;
   emit: (event: CompactionEvent) => void;

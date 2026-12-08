@@ -22,8 +22,11 @@ function isTurns(turn: ScriptedTurn | ScriptedTurn[]): turn is ScriptedTurn[] {
   return Array.isArray(turn[0]);
 }
 
-function sandbox(): InMemorySandboxManager {
-  return new InMemorySandboxManager({ defaultExec: () => ({ exitCode: 0, stdout: "" }) })
+/** A task's working directory holding one large file: many lines, as a read cuts a single line. */
+const LARGE_FILE = { [`${PROJECT_ROOT_PATH}/large.txt`]: "tool-output\n".repeat(2200) };
+
+function sandbox(seed: Record<string, string> = {}): InMemorySandboxManager {
+  return new InMemorySandboxManager({ defaultExec: () => ({ exitCode: 0, stdout: "" }), seed })
     .script(linkWorkspaceCommand(), { exitCode: 0, stdout: "/app" })
     .script(/\.\/check-regex/, { exitCode: 1, stdout: "FAIL: 1999-13-01 matched\n" });
 }
@@ -372,11 +375,7 @@ describe("a long task turn", () => {
 
   it("compacts when its context fills, and carries on to the end of the task", async () => {
     const { provider, requests } = readingModel();
-    const box = new InMemorySandboxManager({
-      defaultExec: () => ({ exitCode: 0, stdout: "" }),
-      // Many lines rather than one: a read cuts a single line, and each read must be large.
-      seed: { [`${PROJECT_ROOT_PATH}/large.txt`]: "tool-output\n".repeat(2200) },
-    }).script(linkWorkspaceCommand(), { exitCode: 0, stdout: "/app" });
+    const box = sandbox(LARGE_FILE);
     const events: NapEvent[] = [];
     const result = await runTaskTurn({
       sandbox: box,
@@ -433,12 +432,7 @@ describe("a long task turn", () => {
         };
       },
     };
-    const box = new InMemorySandboxManager({
-      defaultExec: () => ({ exitCode: 0, stdout: "" }),
-      seed: { [`${PROJECT_ROOT_PATH}/large.txt`]: "tool-output\n".repeat(2200) },
-    })
-      .script(linkWorkspaceCommand(), { exitCode: 0, stdout: "/app" })
-      .script(/\.\/check-regex/, { exitCode: 1, stdout: "FAIL: 1999-13-01 matched\n" });
+    const box = sandbox(LARGE_FILE);
     const events: NapEvent[] = [];
     await runTaskTurn({
       sandbox: box,
