@@ -302,9 +302,12 @@ function inspectTaskSegment(segment: string): CommandVerdict {
   if (MACHINE_ENDING.has(name)) {
     return blocked("host-control", `${name} stops the machine the task is judged in`, segment);
   }
-  // PID 1 is the machine's init, and -1 is every process the agent may signal, init's children
-  // included.
-  if ((name === "kill" || name === "pkill") && args.some((arg) => arg === "1" || arg === "-1")) {
+  // PID 1 is the machine's init, and a target of -1 is every process the agent may signal, init's
+  // children included. A leading `-1` is a signal (SIGHUP), not a target: `kill -1 1234`.
+  if (
+    (name === "kill" || name === "pkill") &&
+    killTargets(args).some((t) => t === "1" || t === "-1")
+  ) {
     return blocked("host-control", "signalling PID 1 or every process stops the machine", segment);
   }
   const positional = args.filter((arg) => !arg.startsWith("-"));
@@ -340,6 +343,14 @@ function inspectTaskSegment(segment: string): CommandVerdict {
       );
   }
   return { allowed: true };
+}
+
+/** What `kill` is asked to signal: its arguments after the signal, however that was written. */
+function killTargets(args: readonly string[]): string[] {
+  let rest = [...args];
+  if (rest[0] === "-s" || rest[0] === "-n") rest = rest.slice(2);
+  else if (rest[0]?.startsWith("-") && rest[0] !== "--") rest = rest.slice(1);
+  return rest.filter((arg) => arg !== "--");
 }
 
 /** The directory an argument names, as its parts, a trailing glob meaning the directory itself. */

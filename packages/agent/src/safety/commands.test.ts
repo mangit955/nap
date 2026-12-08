@@ -167,6 +167,8 @@ const TASK_MACHINE_BLOCKED: ReadonlyArray<{ command: string; rule: CommandRule }
   { command: "reboot", rule: "host-control" },
   { command: "kill -9 1", rule: "host-control" },
   { command: "kill -9 -1", rule: "host-control" },
+  { command: "kill -- -1", rule: "host-control" },
+  { command: "kill -s KILL 1", rule: "host-control" },
   { command: "rm -rf /usr/*", rule: "destructive-filesystem" },
   { command: "rm -rf ~/*", rule: "destructive-filesystem" },
   { command: "bash -lc 'rm -rf /'", rule: "destructive-filesystem" },
@@ -201,6 +203,8 @@ const TASK_MACHINE_ALLOWED: readonly string[] = [
   "chmod 700 /root",
   "chown -R root:root /root",
   "chmod 755 /usr/local/bin",
+  "kill -1 1234",
+  "kill -HUP 1234",
 ];
 
 describe("inspectCommand — on a task's machine", () => {
@@ -229,11 +233,11 @@ describe("inspectCommand — on a task's machine", () => {
     expect(inspectCommand(command, "task")).toEqual({ allowed: true });
   });
 
-  it("refuses nothing listed here on a task that a person's sandbox allows, but two known gaps", () => {
+  it("refuses nothing listed here on a task that a person's sandbox allows, but its known gaps", () => {
     // The task machine's refusals are a subset of the sandbox's, so the two rule sets cannot drift
-    // into contradiction. The sandbox guard misses these two today, and changing it was out of
+    // into contradiction. The sandbox guard misses these today, and changing it was out of
     // this change's scope: mangit955/nap#420. Remove each from here when it is fixed.
-    const sandboxGaps = new Set(["kill -9 -1", "bash -lc 'rm -rf /'"]);
+    const sandboxGaps = new Set(["kill -9 -1", "kill -- -1", "bash -lc 'rm -rf /'"]);
     for (const { command } of TASK_MACHINE_BLOCKED)
       expect(inspectCommand(command, "sandbox").allowed, command).toBe(sandboxGaps.has(command));
   });
