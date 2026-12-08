@@ -66,6 +66,7 @@ export const TOOL_NAMES = [
   "read_subagent",
   "propose_plan",
   "skill",
+  "view_image",
 ] as const;
 
 export const ToolNameSchema = z.enum(TOOL_NAMES);

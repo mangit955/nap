@@ -1,17 +1,18 @@
 import { z } from "zod";
 import type { NapEvent } from "./events.ts";
-import type {
-  LLMMessage,
-  LLMRequest,
-  LLMTurnResult,
-  NativeCompaction,
+import {
+  type LLMMessage,
+  type LLMRequest,
+  type LLMTurnResult,
+  type NativeCompaction,
+  OBSERVATION_IMAGE_TYPES,
 } from "./ports/llm-provider.ts";
 
 const ObservationBlockSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("text"), text: z.string() }),
   z.strictObject({
     type: z.literal("image"),
-    mediaType: z.literal("image/jpeg"),
+    mediaType: z.enum(OBSERVATION_IMAGE_TYPES),
     data: z.string(),
   }),
 ]);

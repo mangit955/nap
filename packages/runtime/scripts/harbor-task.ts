@@ -170,9 +170,10 @@ const result = await runTaskTurn({
         }),
   requests: http?.requests ?? (() => 0),
   signal: stopped.signal,
-  agentFor: (provider, maxSteps) =>
+  agentFor: (provider, maxSteps, hooks) =>
     new NapAgentService({
       provider,
+      hooks: () => [...hooks],
       budget: {
         maxSteps,
         ...(options.maxTokens === null ? {} : { maxTokens: options.maxTokens }),
@@ -182,7 +183,7 @@ const result = await runTaskTurn({
   ...(options.review
     ? {
         reviewerFor: (provider: LLMProvider) =>
-          new NapReviewer({ provider, prompts: REVIEW_PROMPTS }),
+          new NapReviewer({ provider, prompts: REVIEW_PROMPTS, reportAfterLastStep: true }),
       }
     : {}),
   instruction,
@@ -204,7 +205,7 @@ console.error(
     `${result.requests} model requests, ` +
     (result.reviews === undefined
       ? ""
-      : `${result.reviews.length} reviews (${result.reviews.filter((review) => review.sentBack).length} sent it back), `) +
+      : `${result.reviews.length} reviews (${result.reviews.filter((review) => review.sentBack).length} sent it back${result.unreviewed ? `; last claim unreviewed: ${result.unreviewed}` : ""}), `) +
     `${result.usage.inputTokens} input and ${result.usage.outputTokens} output tokens` +
     (result.failure === null ? "" : ` — ${result.failure.reason}: ${result.failure.message}`),
 );

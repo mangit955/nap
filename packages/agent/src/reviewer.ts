@@ -86,6 +86,19 @@ const LAST_REQUEST =
   "This is your last request. Reply now with your JSON report, from what you have found.";
 
 /**
+ * The answer to a tool call made on the last step, which is not run.
+ *
+ * A model told its request is the last one can still ask to run something, and a review that
+ * ended there used to end as `failed`, which blocks nothing: the claim it was checking went to the
+ * tests unreviewed, with everything the review had already proved thrown away. So the calls are
+ * answered without running and the model gets one request more, with no step left to spend on
+ * anything but the report. Problems it proved earlier still block, judged against the commands
+ * that did run.
+ */
+const NOT_RUN =
+  "Not run: the review is out of steps. Reply now with your JSON report, from what you have found.";
+
+/**
  * The report as the model writes it. Not strict: a model that adds a field has still answered,
  * and the fields that matter are checked against the record anyway.
  */
@@ -106,7 +119,14 @@ export type NapReviewerOptions = {
   provider: LLMProvider;
   /** `REVIEW_PROMPTS` from `@nap/context/review-prompt`: prompts belong to the context package. */
   prompts: ReviewPrompts;
+  /** `REVIEW_MAX_STEPS` unless set; with `reportAfterLastStep`, one more request may follow. */
   maxSteps?: number;
+  /**
+   * Whether a call made on the last step is answered unrun and followed by one request for the
+   * report alone (`NOT_RUN`). Set by the benchmark's composition; the product's review keeps ending
+   * as `failed` there until that is decided for it.
+   */
+  reportAfterLastStep?: boolean;
   now?: () => string;
 };
 
@@ -146,7 +166,10 @@ export class NapReviewer implements Reviewer {
     const messages: LLMMessage[] = [{ role: "user", content: prompts.task(request) }];
 
     try {
-      for (let step = 1; step <= maxSteps; step += 1) {
+      // One request past the steps, for the report alone, when the composition asks: see `NOT_RUN`.
+      const reportAfterLastStep = this.#options.reportAfterLastStep === true;
+      const requests = reportAfterLastStep ? maxSteps + 1 : maxSteps;
+      for (let step = 1; step <= requests; step += 1) {
         if (signal?.aborted) return failed("Cancelled before it finished.");
         if (step === maxSteps) appendText(messages, LAST_REQUEST);
         const completed = await stopAware(
@@ -166,9 +189,18 @@ export class NapReviewer implements Reviewer {
         if (completed.type === "error") return failed(completed.message);
         if (completed.toolCalls.length === 0)
           return { ...judge(completed.text, ran), steps, usage };
-
-        const results: LLMContentBlock[] = [];
-        for (const call of completed.toolCalls) {
+        if (step > maxSteps) break;
+        // On the last step, with a report request still to come, the calls are answered unrun.
+        const lastStep = step === maxSteps && reportAfterLastStep;
+        const results: LLMContentBlock[] = lastStep
+          ? completed.toolCalls.map((call) => ({
+              type: "tool_result",
+              toolCallId: call.id,
+              content: NOT_RUN,
+              isError: true,
+            }))
+          : [];
+        for (const call of lastStep ? [] : completed.toolCalls) {
           if (signal?.aborted) return failed("Cancelled before it finished.");
           // Without the project-rules hook the agent and its helpers get: the reviewer judges the
           // work against the request, and a directory's AGENTS.md is the agent's brief, not that.

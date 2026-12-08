@@ -264,6 +264,12 @@ describe("renderTaskTimeLimit", () => {
     );
   });
 
+  it("says to put a best-effort answer in place early, and says nothing about checking it", () => {
+    const text = renderTaskTimeLimit({ seconds: 1_800, endsAt: "2026-12-08T10:30:00.000Z" });
+    expect(text).toContain("Put a best-effort answer there as soon as you have one");
+    expect(text).not.toMatch(/\bverif|double.check|re-check|check your work/i);
+  });
+
   it.each([
     [60, "1 minute"],
     [61, "1 minute 1 second"],

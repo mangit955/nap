@@ -148,6 +148,9 @@ export const TOOL_SCHEMAS = {
   skill: z.strictObject({
     name: SkillNameSchema.describe("A skill's name, exactly as <project_skills> lists it"),
   }),
+  view_image: z.strictObject({
+    path: z.string().min(1).describe("Absolute path to a PNG, JPEG, GIF or WebP file"),
+  }),
 } satisfies Record<ToolName, z.ZodType>;
 
 export type ToolSchemas = typeof TOOL_SCHEMAS;
@@ -202,6 +205,8 @@ const DESCRIPTIONS: Record<ToolName, string> = {
     "Put your finished plan in front of the person for approval, and end your turn. Call it once, after you have read enough to be specific. Nothing is built until they approve; if they ask for changes you will plan again.",
   skill:
     "Load one of the project's skills: its instructions for a kind of work, listed by name in <project_skills>. Call it before starting work that matches a skill's description, and follow what it says for the rest of the turn where it fits the request. Returns the instructions and the skill's folder, which holds any files they mention.",
+  view_image:
+    "Look at an image file on this machine: a PNG, JPEG, GIF or WebP, such as a frame extracted from a video, a chart or a screenshot. Use it when the task depends on what an image shows. Convert other formats, or shrink a very large image, with a command first.",
 };
 
 /**

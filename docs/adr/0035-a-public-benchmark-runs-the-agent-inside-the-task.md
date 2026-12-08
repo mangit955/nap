@@ -5,7 +5,8 @@ standing for NapBench and decides the opposite for public benchmarks, for the re
 Amended 2026-12-08: the command guard has a task machine's rules and the task turn compacts (see
 "What is not adjusted" and the Consequences). Amended again 2026-12-08: a task machine's guard also
 refuses looking up the task's published answer, and the agent is told the task's time limit (the
-end of "What is not adjusted").
+end of "What is not adjusted"). Amended a third time 2026-12-08: a task turn may look at image
+files, and is reminded of its deadline while it works (the same section's last paragraph).
 
 ## Context
 
@@ -92,6 +93,18 @@ answer up (`@nap/shared/published-answers`; harbor/README.md, "Published answers
 `extract-moves-from-video` the agent ran serial passes over a video until Harbor stopped it, never
 knowing it had a limit; so the agent is now told the limit Harbor will stop it at, read from the
 trial (harbor/README.md), and a review stops a minute before it so its writes can be put back.
+
+The second reviewed dev run showed two more. `extract-moves-from-video` timed out again, its
+answer file never written, where Codex read the video's frames with its `view_image` tool and
+passed; a task turn had no way to look at a picture, since the `computer` tool needs a desktop. So
+a task turn on an image-capable model is offered `view_image`, which sends an image file's own
+bytes to the model as an image (`packages/agent/src/tools/image.ts`); a product turn is not, and
+whether it should be is a separate decision. And two trials ran to their limit with nothing in
+place, one of them a task its first run had passed in four minutes, while a third worked until two
+seconds before the end. So the time-limit line says to put a best-effort answer in place early, and
+the runtime repeats the deadline a third of the way through and near the end
+(`packages/runtime/src/task-deadline.ts`). Both come from the limit the agent already has, and
+neither names or reads a task.
 
 ### Spending is refused unless asked for
 

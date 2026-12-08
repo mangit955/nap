@@ -31,7 +31,12 @@ export const MAX_REVIEW_ROUNDS = 2;
  */
 export const REVIEW_REPAIRS_LEFT = 2;
 
-/** Model calls one review may make: enough to read the change, run its tests and report. */
+/**
+ * Model calls one review may make: enough to read the change, run its tests and report. On a
+ * benchmark task, when the last of them still asks to run something, that is refused and one more
+ * call asks for the report alone (`reportAfterLastStep` in `packages/agent/src/reviewer.ts`), so a
+ * review there makes at most one more than this.
+ */
 export const REVIEW_MAX_STEPS = 10;
 
 export type ReviewFinding = z.infer<typeof ReviewFindingSchema>;

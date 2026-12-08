@@ -1007,6 +1007,7 @@ class Turn {
       promptSource: this.#request.promptSource ?? "user",
       family: modelFamily(this.#model),
       computer: this.#request.computer !== undefined && modelSupportsImages(this.#model),
+      viewImage: this.#request.machine === "task" && modelSupportsImages(this.#model),
       subagents: this.#request.context.subagentPrompts !== undefined,
       mode: this.#request.mode,
     };

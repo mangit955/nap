@@ -37,9 +37,22 @@ export type { BilledWeights, TokenUsage };
  * and the answer it gets back both have to travel in the conversation, addressed to each
  * other by id.
  */
+/**
+ * The image formats a tool result may carry. A computer screenshot is always JPEG; an image file
+ * the agent looks at on a task machine keeps the format it was saved in, and these four are the
+ * ones the Messages API accepts.
+ */
+export const OBSERVATION_IMAGE_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/gif",
+  "image/webp",
+] as const;
+export type ObservationImageType = (typeof OBSERVATION_IMAGE_TYPES)[number];
+
 export type LLMObservationBlock =
   | { type: "text"; text: string }
-  | { type: "image"; mediaType: "image/jpeg"; data: string };
+  | { type: "image"; mediaType: ObservationImageType; data: string };
 
 export type LLMContentBlock =
   | LLMObservationBlock

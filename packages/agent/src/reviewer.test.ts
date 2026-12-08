@@ -8,6 +8,7 @@ async function review(
   turns: ScriptedTurn[],
   maxSteps?: number,
   turn: { model?: string; effort?: "low" | "max" } = {},
+  reportAfterLastStep?: boolean,
 ) {
   const sandbox = new InMemorySandboxManager({
     defaultExec: () => ({
@@ -24,6 +25,7 @@ async function review(
     provider,
     prompts: { system: "review", task: (request) => `Review: ${request.objective}` },
     ...(maxSteps === undefined ? {} : { maxSteps }),
+    ...(reportAfterLastStep === undefined ? {} : { reportAfterLastStep }),
   });
   const result = await reviewer.review({
     sandbox,
@@ -146,7 +148,7 @@ describe("NapReviewer", () => {
     expect(result).toMatchObject({ status: "completed", blocking: [], notes: [] });
   });
 
-  it("blocks nothing when it runs out of steps, and says so", async () => {
+  it("blocks nothing when it runs out of steps, and says so, unless asked for a last report", async () => {
     const { result, provider } = await review(
       [[{ toolCalls: [RUN] }, { toolCalls: [{ ...RUN, id: "c2" }] }]],
       2,
@@ -155,6 +157,52 @@ describe("NapReviewer", () => {
     expect(result.failure).toMatch(/steps/);
     const last = provider.requests[1]?.messages.at(-1);
     expect(JSON.stringify(last)).toContain("last request");
+  });
+
+  it("asked for a last report, does not run a call made on its last step, and asks once more", async () => {
+    // A review that ended on a tool call used to block nothing, and a wrong answer went to the
+    // tests unreviewed. What it proved before the last step must still count.
+    const problem = {
+      summary: "parse returns 2",
+      command: "pytest -q",
+      observed: "expected 3, got 2",
+    };
+    const { result, provider, sandbox, sandboxId } = await review(
+      [
+        [
+          { toolCalls: [RUN] },
+          { toolCalls: [{ ...RUN, id: "c2" }] },
+          report({ problems: [problem] }),
+        ],
+      ],
+      2,
+      {},
+      true,
+    );
+    expect(result).toMatchObject({ status: "completed", blocking: [problem], steps: 3 });
+    expect(
+      sandbox.commands(sandboxId).filter((command) => command.includes("pytest")),
+    ).toHaveLength(1);
+    expect(JSON.stringify(provider.requests[1]?.messages.at(-1))).toContain("last request");
+    const answered = provider.requests[2]?.messages.at(-1);
+    expect(JSON.stringify(answered)).toContain("Not run: the review is out of steps");
+  });
+
+  it("blocks nothing when even the report request asks to run something, and says so", async () => {
+    const { result } = await review(
+      [
+        [
+          { toolCalls: [RUN] },
+          { toolCalls: [{ ...RUN, id: "c2" }] },
+          { toolCalls: [{ ...RUN, id: "c3" }] },
+        ],
+      ],
+      2,
+      {},
+      true,
+    );
+    expect(result).toMatchObject({ status: "failed", blocking: [], steps: 3 });
+    expect(result.failure).toMatch(/steps/);
   });
 
   it("blocks nothing when the model errors", async () => {

@@ -23,6 +23,7 @@ import { z } from "zod";
 import { type AnswerLeak, findAnswerLeaks } from "./answer-leaks.ts";
 import { type AgentRun, HarborAgentResultSchema, readAgentRun } from "./harbor-agents.ts";
 import { SCRIPTED_MODEL } from "./harbor-task-args.ts";
+import type { Unreviewed } from "./task-turn.ts";
 
 /** One trial, reduced to what the report reads. */
 export type TrialRecord = {
@@ -172,6 +173,13 @@ export type BenchmarkReport = {
      * listing failed), so nothing was put back and nothing is known about what it wrote.
      */
     unknownWrites: string[];
+    /**
+     * Each trial whose last claim of done reached the tests without a review that finished, and
+     * why (`UnreviewedSchema`). Absent from results written before it was recorded.
+     */
+    unreviewed: Array<{ task: string; reason: Unreviewed }>;
+    /** Whether every trial with a reviewer recorded `unreviewed`, so an empty list means none. */
+    unreviewedRecorded: boolean;
     reviews: number;
     steps: number;
     usage: TokenUsage;
@@ -373,6 +381,11 @@ function reviewSummary(trials: readonly TrialRecord[]): BenchmarkReport["review"
     unknownWrites: withReviewer
       .filter((trial) => (trial.run?.reviews ?? []).some((review) => review.wrote === null))
       .map((trial) => trial.task),
+    unreviewed: withReviewer.flatMap((trial) => {
+      const reason = trial.run?.unreviewed;
+      return reason === undefined || reason === null ? [] : [{ task: trial.task, reason }];
+    }),
+    unreviewedRecorded: withReviewer.every((trial) => trial.run?.unreviewed !== undefined),
     reviews: all.length,
     steps: all.reduce((total, review) => total + review.steps, 0),
     usage,
@@ -638,6 +651,14 @@ function renderReview(review: NonNullable<BenchmarkReport["review"]>): string[] 
       "which stay capped across every round of a task.",
     "",
     ...renderWrote(review.wrote, review.unknownWrites),
+    "",
+    review.unreviewed.length > 0
+      ? `**Claims that reached the tests unreviewed:** ${review.unreviewed
+          .map((entry) => `${entry.task} (${entry.reason.replaceAll("_", " ")})`)
+          .join(", ")}.`
+      : review.unreviewedRecorded
+        ? "Every last claim of done had a review that finished."
+        : "Whether each last claim of done was reviewed was not recorded for every trial.",
     "",
   ];
 }

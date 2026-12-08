@@ -27,8 +27,16 @@ describe("modelFamily", () => {
 });
 
 describe("toolNamesFor", () => {
-  it("offers a person's own turn everything but the plan proposal, when everything is wired", () => {
-    expect(names(USER)).toEqual(TOOL_NAMES.filter((name) => name !== "propose_plan").toSorted());
+  it("offers a person's own turn everything but the plan proposal and images, when everything is wired", () => {
+    expect(names(USER)).toEqual(
+      TOOL_NAMES.filter((name) => name !== "propose_plan" && name !== "view_image").toSorted(),
+    );
+  });
+
+  it("offers looking at an image file only where it is asked for, and never to a helper", () => {
+    expect(names({ ...USER, viewImage: true })).toContain("view_image");
+    expect(names({ ...USER, viewImage: false })).not.toContain("view_image");
+    expect(names({ ...USER, viewImage: true, subagent: "general" })).not.toContain("view_image");
   });
 
   it("offers a plan mode turn looking, asking and proposing, and nothing that edits", () => {

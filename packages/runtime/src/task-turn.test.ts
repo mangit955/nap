@@ -17,6 +17,7 @@ import { describe, expect, it } from "vitest";
 import { REVIEW_COMMAND_KILL_GRACE_MS } from "./task-review-guard.ts";
 import {
   linkWorkspaceCommand,
+  REVIEW_ATTEMPTS_PER_CLAIM,
   REVIEW_STOPS_BEFORE_DEADLINE_MS,
   runTaskTurn,
   TaskTurnResultSchema,
@@ -63,6 +64,7 @@ async function run(
     timeLimitSeconds?: number;
     clock?: () => number;
     sleep?: (ms: number) => Promise<void>;
+    model?: string;
   } = {},
 ) {
   // One script per `startTurn`: the agent's round, then the review's, then the next round's.
@@ -91,13 +93,21 @@ async function run(
     context: new NapContextEngine(),
     memory: new NoopMemoryProvider(),
     provider: counted,
-    agentFor: (metered, steps) =>
-      new NapAgentService({ provider: metered, budget: { maxSteps: steps } }),
+    agentFor: (metered, steps, hooks) =>
+      new NapAgentService({
+        provider: metered,
+        budget: { maxSteps: steps },
+        hooks: () => [...hooks],
+      }),
     maxSteps,
     ...(extra.review === true
       ? {
           reviewerFor: (metered: LLMProvider) =>
-            new NapReviewer({ provider: metered, prompts: REVIEW_PROMPTS }),
+            new NapReviewer({
+              provider: metered,
+              prompts: REVIEW_PROMPTS,
+              reportAfterLastStep: true,
+            }),
         }
       : typeof extra.review === "function"
         ? { reviewerFor: extra.review }
@@ -106,7 +116,7 @@ async function run(
     requests: () => http,
     ...(extra.signal === undefined ? {} : { signal: extra.signal }),
     instruction: "Save your regex in /app/regex.txt",
-    model: MODEL,
+    model: extra.model ?? MODEL,
     onEvent: (event) => events.push(event),
     clock: extra.clock ?? (() => (now += 500)),
     ...(extra.sleep === undefined ? {} : { sleep: extra.sleep }),
@@ -281,10 +291,11 @@ describe("runTaskTurn with the reviewer", () => {
     expect(result.reviews).toEqual([]);
   });
 
-  it("does not review a claim no step is left to fix", async () => {
+  it("does not review a claim no step is left to fix, and says why", async () => {
     const { result } = await run([SOLVES, reviewing(true)], sandbox(), 2, { review: true });
     expect(result.status).toBe("completed");
     expect(result.reviews).toEqual([]);
+    expect(result.unreviewed).toBe("steps_used");
   });
 
   it(`reviews at most ${MAX_REVIEW_ROUNDS} times`, async () => {
@@ -296,7 +307,93 @@ describe("runTaskTurn with the reviewer", () => {
     );
     expect(result.reviews).toHaveLength(MAX_REVIEW_ROUNDS);
     expect(result.steps).toBe(2 + MAX_REVIEW_ROUNDS);
+    // The claim after the last round a review could send back goes to the tests unreviewed, and
+    // the result says so rather than leaving it to be inferred.
+    expect(result.unreviewed).toBe("rounds_used");
     expect(TaskTurnResultSchema.parse(result)).toEqual(result);
+  });
+
+  it("records a claim a review finished on as reviewed", async () => {
+    const { result } = await run([SOLVES, reviewing(false)], sandbox(), 10, { review: true });
+    expect(result.unreviewed).toBeNull();
+    expect(TaskTurnResultSchema.parse(result)).toEqual(result);
+  });
+
+  it("does not count a review that could not finish as approval: it is tried again", async () => {
+    // The first review ran out of steps, as a dev trial's did; the second proved a problem.
+    let calls = 0;
+    const flaky = (metered: LLMProvider): Reviewer => {
+      const real = new NapReviewer({
+        provider: metered,
+        prompts: REVIEW_PROMPTS,
+        reportAfterLastStep: true,
+      });
+      return {
+        review: (request) => {
+          calls += 1;
+          return calls === 1
+            ? Promise.resolve(reviewEnded("Ran out of steps before reporting."))
+            : real.review(request);
+        },
+      };
+    };
+    const { result, events } = await run(
+      [SOLVES, reviewing(true), FIXES, reviewing(false)],
+      sandbox(),
+      10,
+      { review: flaky },
+    );
+    // The first two reviews were of one claim, and a retry is not a round: the fix's claim still
+    // had its own review.
+    expect(result.reviews?.map((review) => [review.status, review.sentBack])).toEqual([
+      ["failed", false],
+      ["completed", true],
+      ["completed", false],
+    ]);
+    expect(events.filter((event) => event.type === "user.message")).toHaveLength(2);
+    expect(result.unreviewed).toBeNull();
+  });
+
+  it("tries again a review of a later claim, which is still not a round", async () => {
+    // The first claim is sent back; the first review of the fix's claim fails, and is retried.
+    let calls = 0;
+    const flaky = (metered: LLMProvider): Reviewer => {
+      const real = new NapReviewer({
+        provider: metered,
+        prompts: REVIEW_PROMPTS,
+        reportAfterLastStep: true,
+      });
+      return {
+        review: (request) => {
+          calls += 1;
+          return calls === 2
+            ? Promise.resolve(reviewEnded("Ran out of steps before reporting."))
+            : real.review(request);
+        },
+      };
+    };
+    const { result } = await run(
+      [SOLVES, reviewing(true), FIXES, reviewing(false)],
+      sandbox(),
+      10,
+      { review: flaky },
+    );
+    expect(result.reviews?.map((review) => [review.status, review.sentBack])).toEqual([
+      ["completed", true],
+      ["failed", false],
+      ["completed", false],
+    ]);
+    expect(result.unreviewed).toBeNull();
+  });
+
+  it(`lets a claim through unreviewed after ${REVIEW_ATTEMPTS_PER_CLAIM} reviews that could not finish, and says so`, async () => {
+    const failing = (): Reviewer => ({
+      review: async () => reviewEnded("Ran out of steps before reporting."),
+    });
+    const { result } = await run(SOLVES, sandbox(), 10, { review: failing });
+    expect(result.status).toBe("completed");
+    expect(result.reviews).toHaveLength(REVIEW_ATTEMPTS_PER_CLAIM);
+    expect(result.unreviewed).toBe("review_failed");
   });
 });
 
@@ -359,7 +456,7 @@ describe("a task's time limit", () => {
       clock: () => 0,
     });
     expect(reviews).toEqual([]);
-    expect(result).toMatchObject({ status: "completed", reviews: [] });
+    expect(result).toMatchObject({ status: "completed", reviews: [], unreviewed: "too_late" });
   });
 
   it("stops a review before the deadline, puts back what it wrote, and lets the claim stand", async () => {
@@ -401,6 +498,7 @@ describe("a task's time limit", () => {
       },
     });
     expect(result.status).toBe("completed");
+    // One review, not retried: the deadline stopped it, and no time is left for another.
     expect(result.reviews).toEqual([
       expect.objectContaining({
         status: "failed",
@@ -409,6 +507,7 @@ describe("a task's time limit", () => {
         restored: true,
       }),
     ]);
+    expect(result.unreviewed).toBe("too_late");
     // The command is bounded in the machine to end when the review stops (here, 50ms away, which
     // the channel's one-second floor raises), and the restore waits until it must have ended.
     const after = log.slice(log.indexOf("review command, bounded to 1000ms"));
@@ -460,6 +559,106 @@ describe("a task's time limit", () => {
     });
     expect(bounds).toEqual([60_000]);
     expect(slept).toEqual([]);
+  });
+});
+
+describe("a task's deadline reminders", () => {
+  /** Reads the answer file over and over, then stops: a turn long enough to cross both points. */
+  const LONG: ScriptedTurn = [
+    ...Array.from({ length: 5 }, (_, index) => ({
+      toolCalls: [{ id: `r${index}`, name: "list_files", input: { path: PROJECT_ROOT_PATH } }],
+    })),
+    { text: "Done." },
+  ];
+
+  it("reminds the agent early to put an answer in place, and late to finish, each once", async () => {
+    // Fifteen minutes; the clock moves 250 seconds with each model call, so the requests are made
+    // at 0, 250, 500, 750, 1000 and 1250 seconds. The first reminder is due at 300, the second at
+    // 720 (three minutes, a fifth of the time, before the end).
+    let now = 0;
+    const { events, provider } = await run(LONG, sandbox(), 10, {
+      timeLimitSeconds: 900,
+      clock: () => now,
+      onComplete: () => {
+        now += 250_000;
+      },
+    });
+    const notices = events.filter((event) => event.type === "system.notice");
+    expect(notices.map((event) => event.payload.text.slice(0, 40))).toEqual([
+      "A third of this task's time has gone; it",
+      "About 3 minutes of this task's time are ",
+    ]);
+    const asked = provider.requests.map((request) => JSON.stringify(request.messages.at(-1)));
+    expect(asked.map((last) => last.includes("put your best answer there now"))).toEqual([
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+    ]);
+    expect(
+      asked.map((last) => last.includes("Make sure your best answer is in place now")),
+    ).toEqual([false, false, false, true, false, false]);
+    // Each notice is recorded before the request it rode in on, so the trajectory says when.
+    const order = events
+      .filter((event) => event.type === "system.notice" || event.type === "tool.call")
+      .map((event) => event.type);
+    expect(order).toEqual([
+      "tool.call",
+      "tool.call",
+      "system.notice",
+      "tool.call",
+      "system.notice",
+      "tool.call",
+      "tool.call",
+    ]);
+  });
+
+  it("reminds of nothing without a time limit", async () => {
+    let now = 0;
+    const { events } = await run(LONG, sandbox(), 10, {
+      clock: () => now,
+      onComplete: () => {
+        now += 250_000;
+      },
+    });
+    expect(events.filter((event) => event.type === "system.notice")).toEqual([]);
+  });
+});
+
+describe("looking at an image on a task machine", () => {
+  const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
+  const LOOKS: ScriptedTurn = [
+    { toolCalls: [{ id: "v1", name: "view_image", input: { path: "/app/frame.png" } }] },
+    { text: "The frame says e2e4." },
+  ];
+
+  /** A machine holding one PNG, which the in-memory sandbox cannot seed as bytes. */
+  function withImage(): InMemorySandboxManager {
+    const box = sandbox().script(/wc -c/, { exitCode: 0, stdout: `${PNG.length}\n` });
+    const read = box.readFileBytes.bind(box);
+    box.readFileBytes = async (sandboxId, path) =>
+      path === "/app/frame.png" ? { ok: true, value: PNG } : read(sandboxId, path);
+    return box;
+  }
+
+  it("is offered to a model that takes images, and the image reaches the model as an image", async () => {
+    const { provider } = await run(LOOKS, withImage(), 10, { model: "openai/gpt-6-luna" });
+    expect(provider.requests[0]?.tools.map((tool) => tool.name)).toContain("view_image");
+    const answered = provider.requests[1]?.messages.at(-1);
+    const result = Array.isArray(answered?.content)
+      ? answered.content.find((block) => block.type === "tool_result")
+      : undefined;
+    expect(result?.type === "tool_result" ? result.content : undefined).toEqual([
+      expect.objectContaining({ type: "text" }),
+      { type: "image", mediaType: "image/png", data: Buffer.from(PNG).toString("base64") },
+    ]);
+  });
+
+  it("is not offered to a model that cannot take images", async () => {
+    const { provider } = await run(SOLVES, withImage(), 10);
+    expect(provider.requests[0]?.tools.map((tool) => tool.name)).not.toContain("view_image");
   });
 });
 
@@ -621,7 +820,8 @@ describe("a long task turn", () => {
       provider,
       agentFor: (metered, steps) =>
         new NapAgentService({ provider: metered, budget: { maxSteps: steps } }),
-      reviewerFor: (metered) => new NapReviewer({ provider: metered, prompts: REVIEW_PROMPTS }),
+      reviewerFor: (metered) =>
+        new NapReviewer({ provider: metered, prompts: REVIEW_PROMPTS, reportAfterLastStep: true }),
       maxSteps: 24,
       requests: () => 0,
       instruction: "Save your regex in /app/regex.txt",
@@ -656,7 +856,11 @@ describe("a long task turn", () => {
         };
       },
       reviewerFor: (metered) => {
-        const reviewer = new NapReviewer({ provider: metered, prompts: REVIEW_PROMPTS });
+        const reviewer = new NapReviewer({
+          provider: metered,
+          prompts: REVIEW_PROMPTS,
+          reportAfterLastStep: true,
+        });
         return {
           review: (request) => {
             reviewed.push(request);

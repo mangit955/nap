@@ -40,4 +40,5 @@ export const TOOL_KINDS: Record<ToolName, ToolKind> = {
   read_subagent: "delegate",
   computer: "computer",
   skill: "skill",
+  view_image: "read",
 };

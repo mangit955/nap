@@ -139,11 +139,25 @@ it("round-trips block tool results and rejects recursive tools at the context bo
           type: "tool_result",
           toolCallId: "screen",
           isError: false,
-          content: [{ type: "image", mediaType: "image/png", data: "bad" }],
+          content: [{ type: "image", mediaType: "image/bmp", data: "bad" }],
         },
       ],
     }).success,
   ).toBe(false);
+  // An image file a task's agent looked at keeps its own format through a compaction.
+  expect(
+    ContextMessageSchema.safeParse({
+      role: "user",
+      content: [
+        {
+          type: "tool_result",
+          toolCallId: "frame",
+          isError: false,
+          content: [{ type: "image", mediaType: "image/png", data: "iVBORw0K" }],
+        },
+      ],
+    }).success,
+  ).toBe(true);
 });
 
 it("accepts as a summary only a complete message with text and no tool calls", () => {
