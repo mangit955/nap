@@ -615,10 +615,10 @@ describe("looking at an image on a task machine", () => {
     const { provider } = await run(LOOKS, withImage(), 10, { model: "openai/gpt-6-luna" });
     expect(provider.requests[0]?.tools.map((tool) => tool.name)).toContain("view_image");
     const answered = provider.requests[1]?.messages.at(-1);
-    const result =
-      Array.isArray(answered?.content) &&
-      answered.content.find((block) => block.type === "tool_result");
-    expect(result && result.content).toEqual([
+    const result = Array.isArray(answered?.content)
+      ? answered.content.find((block) => block.type === "tool_result")
+      : undefined;
+    expect(result?.type === "tool_result" ? result.content : undefined).toEqual([
       expect.objectContaining({ type: "text" }),
       { type: "image", mediaType: "image/png", data: Buffer.from(PNG).toString("base64") },
     ]);
