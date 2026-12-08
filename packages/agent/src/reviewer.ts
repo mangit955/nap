@@ -86,6 +86,19 @@ const LAST_REQUEST =
   "This is your last request. Reply now with your JSON report, from what you have found.";
 
 /**
+ * The answer to a tool call made on the last step, which is not run.
+ *
+ * A model told its request is the last one can still ask to run something, and a review that
+ * ended there used to end as `failed`, which blocks nothing: the claim it was checking went to the
+ * tests unreviewed, with everything the review had already proved thrown away. So the calls are
+ * answered without running and the model gets one request more, with no step left to spend on
+ * anything but the report. Problems it proved earlier still block, judged against the commands
+ * that did run.
+ */
+const NOT_RUN =
+  "Not run: the review is out of steps. Reply now with your JSON report, from what you have found.";
+
+/**
  * The report as the model writes it. Not strict: a model that adds a field has still answered,
  * and the fields that matter are checked against the record anyway.
  */
@@ -146,7 +159,8 @@ export class NapReviewer implements Reviewer {
     const messages: LLMMessage[] = [{ role: "user", content: prompts.task(request) }];
 
     try {
-      for (let step = 1; step <= maxSteps; step += 1) {
+      // One request past the steps, for the report alone: see `NOT_RUN`.
+      for (let step = 1; step <= maxSteps + 1; step += 1) {
         if (signal?.aborted) return failed("Cancelled before it finished.");
         if (step === maxSteps) appendText(messages, LAST_REQUEST);
         const completed = await stopAware(
@@ -166,9 +180,10 @@ export class NapReviewer implements Reviewer {
         if (completed.type === "error") return failed(completed.message);
         if (completed.toolCalls.length === 0)
           return { ...judge(completed.text, ran), steps, usage };
+        if (step > maxSteps) return failed("Ran out of steps before reporting.");
 
         const results: LLMContentBlock[] = [];
-        for (const call of completed.toolCalls) {
+        for (const call of step === maxSteps ? [] : completed.toolCalls) {
           if (signal?.aborted) return failed("Cancelled before it finished.");
           // Without the project-rules hook the agent and its helpers get: the reviewer judges the
           // work against the request, and a directory's AGENTS.md is the agent's brief, not that.
@@ -200,6 +215,14 @@ export class NapReviewer implements Reviewer {
             isError: !outcome.ok,
           });
         }
+        if (step === maxSteps)
+          for (const call of completed.toolCalls)
+            results.push({
+              type: "tool_result",
+              toolCallId: call.id,
+              content: NOT_RUN,
+              isError: true,
+            });
         const assistant: LLMContentBlock[] = completed.toolCalls.map((call) => ({
           type: "tool_use",
           id: call.id,

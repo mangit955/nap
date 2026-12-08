@@ -298,6 +298,10 @@ export function workEntryDisplayLabel(entry: WorkEntry): string {
       const name = entry.skill?.name ?? argument(entry, "name");
       return name === undefined ? "Used a skill" : `Used skill ${name}`;
     }
+    case "view_image": {
+      const path = argument(entry, "path");
+      return path === undefined ? "Looked at an image" : `Looked at ${path}`;
+    }
   }
 }
 

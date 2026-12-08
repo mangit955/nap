@@ -479,6 +479,22 @@ describe("the reviewer's share", () => {
     expect(report.review?.unknownWrites).toEqual([]);
   });
 
+  it("names each trial whose last claim reached the tests unreviewed, and why", () => {
+    const report = summarise([
+      trial({ task: "a", nap: nap({ reviews: [], unreviewed: "too_late" }) }),
+      trial({ task: "b", nap: nap({ reviews: [review(false)], unreviewed: null }) }),
+      trial({ task: "c", nap: nap({ reviews: [review(false)] }) }),
+      trial({ task: "d", nap: nap({ reviews: [review(false)], unreviewed: "review_failed" }) }),
+    ]);
+    expect(report.review?.unreviewed).toEqual([
+      { task: "a", reason: "too_late" },
+      { task: "d", reason: "review_failed" },
+    ]);
+    expect(renderReport(report)).toContain(
+      "**Claims that reached the tests unreviewed:** a (too late), d (review failed).",
+    );
+  });
+
   it("does not say no review wrote anything when what one wrote could not be read", () => {
     const unread = { ...review(false), wrote: null, restored: false };
     const report = summarise([trial({ task: "x", nap: nap({ reviews: [unread] }) })]);

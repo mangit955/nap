@@ -46,6 +46,7 @@ import { COMPACTION_FALLBACK_BUDGET_TOKENS, contextCompactor } from "./compactio
 import { compactionHistoryFile } from "./compaction-history.ts";
 import { repairPrompt } from "./repair-prompt.ts";
 import { changedFilesOf, renderFinding, reviewCheck } from "./review-round.ts";
+import { TaskDeadline } from "./task-deadline.ts";
 import {
   afterReview,
   beforeReview,
@@ -67,6 +68,32 @@ const FINDING_CHARS = 1_000;
  * without one.
  */
 export const REVIEW_STOPS_BEFORE_DEADLINE_MS = 60_000;
+
+/**
+ * Reviews one claim of done may have. A review that does not finish, from a model error or an
+ * unreadable report, says nothing either way, so the claim gets one more before it is let through
+ * unreviewed. Retries of one claim are not rounds: `MAX_REVIEW_ROUNDS` counts claims reviewed.
+ */
+export const REVIEW_ATTEMPTS_PER_CLAIM = 2;
+
+/**
+ * Why the agent's last claim of done went to the tests without a review that finished.
+ *
+ * - `too_late`: it came after the review's stop (`REVIEW_STOPS_BEFORE_DEADLINE_MS`), or the
+ *   deadline stopped its review. The task's deadline reminder exists to make this rare.
+ * - `review_failed`: every attempt at its review failed (`REVIEW_ATTEMPTS_PER_CLAIM`).
+ * - `rounds_used`: it followed the last round a review could send back (`MAX_REVIEW_ROUNDS`).
+ * - `steps_used`: the agent had no step left to act on a finding.
+ * - `cancelled`: the harness stopped the trial.
+ */
+export const UnreviewedSchema = z.enum([
+  "too_late",
+  "review_failed",
+  "rounds_used",
+  "steps_used",
+  "cancelled",
+]);
+export type Unreviewed = z.infer<typeof UnreviewedSchema>;
 
 /** One review of the task, as the report reads it. */
 export const TaskReviewSchema = z.strictObject({
@@ -135,6 +162,12 @@ export const TaskTurnResultSchema = z.strictObject({
    */
   reviews: z.array(TaskReviewSchema).optional(),
   /**
+   * Why the agent's last claim of done reached the tests unreviewed; `null` when a review of it
+   * finished, or the agent never claimed done. Absent when no reviewer was composed, and on
+   * results written before it was recorded.
+   */
+  unreviewed: UnreviewedSchema.nullable().optional(),
+  /**
    * The time limit the harness said the task has, which the agent was told; `null` when it said
    * none. Absent on results written before the agent could be told.
    */
@@ -153,9 +186,15 @@ export type TaskTurnOptions = {
   provider: LLMProvider;
   /**
    * Builds the agent on the counted provider, with the steps it has left: the count is only true if
-   * every request passes it, and the cap is only the baseline's if every round shares it.
+   * every request passes it, and the cap is only the baseline's if every round shares it. `hooks`
+   * are the agent's turn hooks for the task, the deadline's reminders when it has a time limit; one
+   * set serves every round.
    */
-  agentFor: (provider: LLMProvider, maxSteps: number) => AgentService;
+  agentFor: (
+    provider: LLMProvider,
+    maxSteps: number,
+    hooks: readonly TaskTurnHook[],
+  ) => AgentService;
   /** The agent's steps for the whole task, fix rounds included. */
   maxSteps: number;
   /** Builds the reviewer on its own counted provider. Absent, the agent's claim stands alone. */
@@ -179,6 +218,12 @@ export type TaskTurnOptions = {
   /** Waits, for a test to see without waiting. */
   sleep?: (ms: number) => Promise<void>;
 };
+
+/**
+ * A turn hook the task hands the agent, in the shape of the agent package's own `beforeModel`
+ * seam, which this package names structurally rather than importing (`test/architecture.ts`).
+ */
+export type TaskTurnHook = { beforeModel(): string | undefined };
 
 /**
  * Points the agent's project path at the task's working directory.
@@ -261,6 +306,7 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
   const reviewMeter = meterProvider(options.provider);
   const reviewer = options.reviewerFor?.(reviewMeter.provider);
   const reviews: TaskReview[] = [];
+  let unreviewed: Unreviewed | null = null;
   const sessionId = randomUUID();
   const events: NapEvent[] = [];
   let seq = 0;
@@ -284,7 +330,7 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
     requests: options.requests(),
     steps: meter.steps(),
     usage: addUsage(meter.usage(), reviewMeter.usage()),
-    ...(reviewer === undefined ? {} : { reviews }),
+    ...(reviewer === undefined ? {} : { reviews, unreviewed }),
     timeLimitSeconds: options.timeLimitSeconds ?? null,
     durationMs: Math.max(0, Math.round(clock() - started)),
     workdir,
@@ -310,10 +356,30 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
   let prompt = options.instruction;
   // A function, because `ending` is assigned inside `emit` where the compiler cannot follow it.
   const claimedDone = () => ending.status === "completed";
+  let turnId = "";
+  const hooks =
+    endsAt === undefined
+      ? []
+      : [
+          new TaskDeadline({
+            startedAt: started,
+            endsAt,
+            clock,
+            notify: (text) =>
+              emit({
+                type: "system.notice",
+                sessionId,
+                turnId,
+                createdAt: new Date(clock()).toISOString(),
+                payload: { level: "info", text },
+              }),
+          }),
+        ];
+  let rounds = 0;
   for (;;) {
     const history = [...events];
-    const turnId = randomUUID();
-    const agent = options.agentFor(meter.provider, options.maxSteps - meter.steps());
+    turnId = randomUUID();
+    const agent = options.agentFor(meter.provider, options.maxSteps - meter.steps(), hooks);
     emit({
       type: "user.message",
       sessionId,
@@ -391,17 +457,46 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
 
     // Reviewed only when the agent claimed done and a fix could follow: as in the product, a
     // review can only send the agent back, never take a claim away by itself.
-    if (
-      reviewer === undefined ||
-      !claimedDone() ||
-      reviews.length >= MAX_REVIEW_ROUNDS ||
-      meter.steps() >= options.maxSteps ||
-      options.signal?.aborted === true
-    )
-      break;
+    if (reviewer === undefined || !claimedDone()) break;
+    unreviewed = cannotReview(rounds);
+    if (unreviewed !== null) break;
+    rounds += 1;
+    let failure: ReturnType<typeof reviewCheck>["failure"] = null;
+    for (let attempt = 1; attempt <= REVIEW_ATTEMPTS_PER_CLAIM; attempt += 1) {
+      const reviewed = await reviewOnce(reviewer);
+      failure = reviewed.failure;
+      unreviewed = reviewed.unreviewed;
+      // Only a review that could not finish is tried again, and only while there is time for it.
+      if (unreviewed !== "review_failed") break;
+      const again = cannotReview(rounds - 1);
+      if (again !== null) {
+        unreviewed = again === "too_late" || again === "cancelled" ? again : "review_failed";
+        break;
+      }
+    }
+    if (failure === null) break;
+    attempts.push({ check: failure.name, detail: failure.detail, output: failure.output });
+    prompt = repairPrompt({ failed: failure, attempt: rounds, of: MAX_REVIEW_ROUNDS });
+  }
+  return result(workdir);
+
+  /** Why the claim just made cannot be reviewed now, or `null` when it can. */
+  function cannotReview(reviewed: number): Unreviewed | null {
+    if (options.signal?.aborted === true) return "cancelled";
+    if (reviewed >= MAX_REVIEW_ROUNDS) return "rounds_used";
+    if (meter.steps() >= options.maxSteps) return "steps_used";
+    if (reviewStopsAt !== undefined && reviewStopsAt - clock() <= 0) return "too_late";
+    return null;
+  }
+
+  /** One review of the claim, recorded; what it proved, and why it says nothing if it does not. */
+  async function reviewOnce(reviewer: Reviewer): Promise<{
+    failure: ReturnType<typeof reviewCheck>["failure"];
+    unreviewed: Unreviewed | null;
+  }> {
     const timeLeft = reviewStopsAt === undefined ? undefined : reviewStopsAt - clock();
-    if (timeLeft !== undefined && timeLeft <= 0) break;
-    const deadline = timeLeft === undefined ? undefined : AbortSignal.timeout(timeLeft);
+    const deadline =
+      timeLeft === undefined ? undefined : AbortSignal.timeout(Math.max(1, timeLeft));
     const signals = [options.signal, deadline].filter((signal) => signal !== undefined);
     const guard = await beforeReview(options.sandbox, sandboxId);
     const review = await reviewer.review({
@@ -435,9 +530,12 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
       wrote,
       restored,
     });
-    if (failure === null) break;
-    attempts.push({ check: failure.name, detail: failure.detail, output: failure.output });
-    prompt = repairPrompt({ failed: failure, attempt: reviews.length, of: MAX_REVIEW_ROUNDS });
+    if (review.status === "completed" && review.failure === null)
+      return { failure, unreviewed: null };
+    // A review that proved something still sends the agent back, however it ended.
+    if (failure !== null) return { failure, unreviewed: null };
+    if (options.signal?.aborted === true) return { failure, unreviewed: "cancelled" };
+    if (deadline?.aborted === true) return { failure, unreviewed: "too_late" };
+    return { failure, unreviewed: "review_failed" };
   }
-  return result(workdir);
 }

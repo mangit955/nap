@@ -38,7 +38,8 @@ import budget from "./agent-context-budget.json" with { type: "json" };
  * `apply_patch` and, with a desktop composed, `computer`. `projectTurn` is a person's turn on a
  * Nap project, which is offered no helpers; `repositoryTurn` is the same turn on an imported
  * repository, which is, and is the largest set any turn declares. `planTurn` is the only set that
- * holds `propose_plan`, and `appTest` is what an app test may reach. The helper sets are what each
+ * holds `propose_plan`, and `appTest` is what an app test may reach. `taskTurn` is a benchmark
+ * task's turn, the only one offered `view_image`, with no desktop and no helpers. The helper sets are what each
  * helper sends on every request. Which tools a model family loses is `toolset.test.ts`'s to pin.
  */
 const TOOL_SETS = {
@@ -46,6 +47,13 @@ const TOOL_SETS = {
   repositoryTurn: { promptSource: "user", family: "gpt", computer: true, subagents: true },
   planTurn: { promptSource: "user", family: "gpt", computer: true, subagents: true, mode: "plan" },
   appTest: { promptSource: "test", family: "gpt", computer: true, subagents: false },
+  taskTurn: {
+    promptSource: "user",
+    family: "gpt",
+    computer: false,
+    viewImage: true,
+    subagents: false,
+  },
   exploreHelper: {
     promptSource: "user",
     family: "gpt",

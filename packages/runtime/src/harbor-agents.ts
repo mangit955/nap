@@ -45,6 +45,8 @@ export type AgentRun = {
   durationMs: number | null;
   /** Nap's reviewer, for a run with one (ADR-0036). */
   reviews?: TaskTurnResult["reviews"];
+  /** Why the last claim went to the tests unreviewed, for a run with a reviewer. */
+  unreviewed?: TaskTurnResult["unreviewed"];
 };
 
 /** The token fields of Harbor's `AgentContext`, as `result.json`'s `agent_result` holds them. */
@@ -78,6 +80,7 @@ export function napRun(nap: TaskTurnResult): AgentRun {
     requests: nap.requests,
     durationMs: nap.durationMs,
     ...(nap.reviews === undefined ? {} : { reviews: nap.reviews }),
+    ...(nap.unreviewed === undefined ? {} : { unreviewed: nap.unreviewed }),
   };
 }
 

@@ -122,6 +122,10 @@ When the work is done, end with a short summary of what you changed.`;
  * video and was stopped before it wrote any answer. Stated as when the machine is stopped, with
  * the time it happens, so the agent can tell how much is left with `date -u` at any point,
  * including after a compaction has replaced the conversation (the system prompt survives one).
+ * The last sentence is for a task whose answer is found by search or by reading something slowly:
+ * a trial that was still improving its method when time ran out scored nothing, where one that had
+ * written its first guess down would have been judged on it. The runtime repeats it a third of the
+ * way through (`packages/runtime/src/task-deadline.ts`).
  */
 export function renderTaskTimeLimit(limit: TaskTimeLimit): string {
   // Rounded once, so 119.7 seconds reads as two minutes, never as one minute and sixty seconds.
@@ -135,7 +139,7 @@ export function renderTaskTimeLimit(limit: TaskTimeLimit): string {
     .filter(Boolean)
     .join(" ");
   const at = new Date(limit.endsAt).toISOString().slice(11, 19);
-  return `You have ${span} for this task, until ${at} UTC; \`date -u\` shows the time. Then the machine is stopped and judged as it stands, finished or not, so plan long-running work to fit and have what the task asks for in place before then.`;
+  return `You have ${span} for this task, until ${at} UTC; \`date -u\` shows the time. Then the machine is stopped and judged as it stands, finished or not, so plan long-running work to fit and have what the task asks for in place before then. Put a best-effort answer there as soon as you have one, and improve it from there.`;
 }
 
 /**

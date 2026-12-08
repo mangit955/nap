@@ -29,6 +29,7 @@ import { askUser, proposePlan, todoWrite } from "./conversation.ts";
 import { TOOL_SCHEMAS, type ToolArgs } from "./definitions.ts";
 import { readSubagent, runSubagent } from "./delegate.ts";
 import { editFile, listFiles, readFile, writeFile } from "./files.ts";
+import { viewImage } from "./image.ts";
 import { applyPatch } from "./patch.ts";
 import { globFiles, searchFiles } from "./search.ts";
 import { runCommand, shellInput, shellKill, shellOutput } from "./shell.ts";
@@ -71,6 +72,7 @@ const HANDLERS: { [K in ToolName]: ToolHandler<ToolArgs<K>> } = {
   read_subagent: (args, _call, ctx) => readSubagent(args, ctx),
   propose_plan: proposePlan,
   skill: loadSkill,
+  view_image: (args, _call, ctx) => viewImage(args, ctx),
 };
 
 /** The registry's schemas, seen through the same mapping the handlers are. */

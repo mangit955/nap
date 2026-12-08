@@ -192,7 +192,14 @@ expectTypeOf<Extract<LLMContentBlock, { type: "tool_result" }>>().toEqualTypeOf<
   toolCallId: string;
   content:
     | string
-    | ({ type: "text"; text: string } | { type: "image"; mediaType: "image/jpeg"; data: string })[];
+    | (
+        | { type: "text"; text: string }
+        | {
+            type: "image";
+            mediaType: "image/jpeg" | "image/png" | "image/gif" | "image/webp";
+            data: string;
+          }
+      )[];
   isError: boolean;
 }>();
 

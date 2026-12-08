@@ -151,6 +151,12 @@ describe("skills in the work log", () => {
     );
     expect(workEntryDisplayLabel(step({ toolName: "skill", input: {} }))).toBe("Used a skill");
   });
+
+  it("names the image a row looked at", () => {
+    expect(
+      workEntryDisplayLabel(step({ toolName: "view_image", input: { path: "/app/frame.png" } })),
+    ).toBe("Looked at /app/frame.png");
+  });
 });
 
 describe("toolGroupSummaryKind", () => {

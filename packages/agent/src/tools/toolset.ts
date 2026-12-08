@@ -10,6 +10,9 @@
  *    may look, ask and propose, and nothing that edits (ADR-0025).
  *  - **What is wired.** The computer needs a desktop and an image-capable model; delegation
  *    needs a runner.
+ *  - **Whose machine.** Looking at an image file is for a benchmark task's machine, where a task
+ *    can turn on what a picture shows, and needs an image-capable model. A person's project turn
+ *    is not offered it.
  *  - **Which model family.** Models are trained on different editing tools. GPT models were
  *    trained on the patch format and are offered it; Claude models edit by exact replacement and
  *    are not handed a second way to do the same thing, which only costs prefix tokens.
@@ -48,6 +51,8 @@ export type ToolsetOptions = {
   promptSource: PromptSource;
   family: ModelFamily;
   computer: boolean;
+  /** `view_image`: a task machine's turn on a model that takes images. */
+  viewImage?: boolean | undefined;
   subagents: boolean;
   /** Set when choosing for a helper rather than for a turn. */
   subagent?: SubagentProfile | undefined;
@@ -79,6 +84,7 @@ export function toolNamesFor(options: ToolsetOptions): Set<ToolName> {
   // The one tool that ends a turn with a plan belongs to the turn that was asked for one.
   if (options.mode !== "plan" || options.subagent !== undefined) offered.delete("propose_plan");
   if (!options.computer) offered.delete("computer");
+  if (options.viewImage !== true || options.subagent !== undefined) offered.delete("view_image");
   if (!options.subagents || options.subagent !== undefined) {
     offered.delete("run_subagent");
     offered.delete("read_subagent");
