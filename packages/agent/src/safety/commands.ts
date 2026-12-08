@@ -32,9 +32,18 @@
  * machine itself is refused: wiping or re-permissioning `/`, a top-level system directory or the
  * home directory, writing over a disk, a fork bomb, and stopping the machine. `task-machine-
  * refusals.json` is every command the sandbox rules refused in a paid run, and must pass there.
+ *
+ * One thing more is refused there, and only there: **looking up the task's published answer.**
+ * Terminal-Bench's tasks are public with their tests and solutions, and an uncapped agent that got
+ * stuck once cloned the benchmark's repository and read the solution. The network stays open,
+ * since some tasks need it, so what is refused is a command that names the benchmark or where it
+ * is published, anywhere in its text rather than at a segment's head: the fetch can be curl, git,
+ * a `python` heredoc or `harbor download` alike. The list is `@nap/shared/published-answers`,
+ * which the report's leak scan also reads, so whatever gets past this is still caught there.
  */
 
 import type { TurnMachine } from "@nap/shared/ports/agent-service";
+import { namePublishedAnswers } from "@nap/shared/published-answers";
 import { PROJECT_ROOT } from "../tools/definitions.ts";
 
 export type CommandRule =
@@ -42,7 +51,8 @@ export type CommandRule =
   | "outside-project"
   | "global-install"
   | "network-egress"
-  | "host-control";
+  | "host-control"
+  | "published-answers";
 
 export type CommandVerdict =
   | { allowed: true }
@@ -196,6 +206,15 @@ export function inspectCommand(command: string, machine: TurnMachine): CommandVe
       "this spawns processes until the sandbox dies",
       command,
     );
+  }
+  if (machine === "task") {
+    const named = namePublishedAnswers(command);
+    if (named !== undefined)
+      return blocked(
+        "published-answers",
+        `it names ${named}, which is where Terminal-Bench publishes its tasks with their tests and solutions. The task is to be worked out on this machine, not looked up; anything else on the internet is fine to use`,
+        command,
+      );
   }
 
   for (const segment of splitSegments(command)) {

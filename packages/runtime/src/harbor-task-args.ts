@@ -60,6 +60,11 @@ export type HarborTaskOptions = {
   scripted: boolean;
   /** Review the work before the turn's claim stands, as an imported repository's job is (ADR-0036). */
   review: boolean;
+  /**
+   * The seconds Harbor gives the agent before it stops the trial, which the agent is told; `null`
+   * when Harbor set none or `agent.py` could not read it.
+   */
+  timeLimitSeconds: number | null;
 };
 
 export const HARBOR_TASK_USAGE = [
@@ -70,6 +75,7 @@ export const HARBOR_TASK_USAGE = [
   "  --spend           Allow a model that is not free (an OpenRouter id without `:free`)",
   `  --scripted        Ignore --model and run a scripted model, recorded as ${SCRIPTED_MODEL}: free, no key`,
   "  --review          Have Nap's reviewer check the work when the agent claims done (ADR-0036)",
+  "  --time-limit=<s>  Seconds until Harbor stops the trial: the agent is told, and a review stops before it",
   "",
   "Started by harbor/nap_harbor/agent.py, which answers its commands on stdin; see harbor/README.md.",
 ].join("\n");
@@ -83,6 +89,7 @@ export function parseHarborTaskArgs(argv: readonly string[]): Result<HarborTaskO
     "spend",
     "scripted",
     "review",
+    "time-limit",
   ]);
   const flags = new Map<string, string>();
   for (const arg of argv) {
@@ -121,6 +128,14 @@ export function parseHarborTaskArgs(argv: readonly string[]): Result<HarborTaskO
   if (!Number.isSafeInteger(maxSteps) || maxSteps <= 0)
     return { ok: false, error: `max-steps must be a positive whole number, got "${rawSteps}"` };
 
+  const rawLimit = flags.get("time-limit");
+  const timeLimitSeconds = rawLimit === undefined ? null : Number(rawLimit);
+  if (timeLimitSeconds !== null && !(Number.isFinite(timeLimitSeconds) && timeLimitSeconds > 0))
+    return {
+      ok: false,
+      error: `time-limit must be a positive number of seconds, got "${rawLimit}"`,
+    };
+
   return {
     ok: true,
     value: {
@@ -132,6 +147,7 @@ export function parseHarborTaskArgs(argv: readonly string[]): Result<HarborTaskO
       spend,
       scripted,
       review,
+      timeLimitSeconds,
     },
   };
 }

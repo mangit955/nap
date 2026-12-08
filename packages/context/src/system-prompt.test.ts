@@ -1,8 +1,9 @@
 import type { ContextRequest } from "@nap/shared/ports/context-engine";
+import { namePublishedAnswers } from "@nap/shared/published-answers";
 import { describe, expect, it } from "vitest";
 import { NapContextEngine } from "./context-engine.ts";
 import { NoopMemoryProvider } from "./noop-memory-provider.ts";
-import { SYSTEM_PROMPT, TASK_SYSTEM_PROMPT } from "./system-prompt.ts";
+import { renderTaskTimeLimit, SYSTEM_PROMPT, TASK_SYSTEM_PROMPT } from "./system-prompt.ts";
 import { stubSandbox } from "./testing/stub-sandbox.ts";
 import { estimateTokens } from "./tokens.ts";
 
@@ -246,5 +247,30 @@ describe("the benchmark task prompt", () => {
 
   it("stays smaller than the starter prompt it stands in for", () => {
     expect(estimateTokens(TASK_SYSTEM_PROMPT)).toBeLessThan(estimateTokens(SYSTEM_PROMPT));
+  });
+
+  it("rules out looking up the task's published answer, without naming where it is", () => {
+    expect(TASK_SYSTEM_PROMPT).toMatch(/Do not look for it, its tests, its solution/);
+    // Naming the benchmark would be the hint it rules out; the guard names it when it refuses.
+    expect(namePublishedAnswers(TASK_SYSTEM_PROMPT)).toBeUndefined();
+  });
+});
+
+describe("renderTaskTimeLimit", () => {
+  it("states the whole limit and the moment it runs out", () => {
+    expect(renderTaskTimeLimit({ seconds: 1_800, endsAt: "2026-12-08T10:30:00.000Z" })).toMatch(
+      /^You have 30 minutes for this task, until 10:30:00 UTC; `date -u` shows the time\./,
+    );
+  });
+
+  it.each([
+    [60, "1 minute"],
+    [61, "1 minute 1 second"],
+    [45, "45 seconds"],
+    [337.5, "5 minutes 38 seconds"],
+  ])("writes %d seconds as %s", (seconds, span) => {
+    expect(renderTaskTimeLimit({ seconds, endsAt: "2026-12-08T10:00:00.000Z" })).toContain(
+      `You have ${span} for this task`,
+    );
   });
 });

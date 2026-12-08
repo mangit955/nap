@@ -12,9 +12,14 @@ import type { NapEvent } from "@nap/shared/events";
 import { PROJECT_ROOT_PATH } from "@nap/shared/files-protocol";
 import type { AgentTurnRequest } from "@nap/shared/ports/agent-service";
 import type { LLMProvider, LLMRequest } from "@nap/shared/ports/llm-provider";
-import { MAX_REVIEW_ROUNDS, type ReviewRequest } from "@nap/shared/ports/reviewer";
+import { MAX_REVIEW_ROUNDS, type Reviewer, type ReviewRequest } from "@nap/shared/ports/reviewer";
 import { describe, expect, it } from "vitest";
-import { linkWorkspaceCommand, runTaskTurn, TaskTurnResultSchema } from "./task-turn.ts";
+import {
+  linkWorkspaceCommand,
+  REVIEW_STOPS_BEFORE_DEADLINE_MS,
+  runTaskTurn,
+  TaskTurnResultSchema,
+} from "./task-turn.ts";
 
 const MODEL = "vendor/model:free";
 
@@ -50,7 +55,13 @@ async function run(
   turn: ScriptedTurn | ScriptedTurn[],
   box = sandbox(),
   maxSteps = 10,
-  extra: { signal?: AbortSignal; onComplete?: () => void; review?: boolean } = {},
+  extra: {
+    signal?: AbortSignal;
+    onComplete?: () => void;
+    review?: boolean | ((metered: LLMProvider) => Reviewer);
+    timeLimitSeconds?: number;
+    clock?: () => number;
+  } = {},
 ) {
   // One script per `startTurn`: the agent's round, then the review's, then the next round's.
   const provider = new ScriptedLLMProvider(isTurns(turn) ? turn : [turn]);
@@ -86,13 +97,16 @@ async function run(
           reviewerFor: (metered: LLMProvider) =>
             new NapReviewer({ provider: metered, prompts: REVIEW_PROMPTS }),
         }
-      : {}),
+      : typeof extra.review === "function"
+        ? { reviewerFor: extra.review }
+        : {}),
+    ...(extra.timeLimitSeconds === undefined ? {} : { timeLimitSeconds: extra.timeLimitSeconds }),
     requests: () => http,
     ...(extra.signal === undefined ? {} : { signal: extra.signal }),
     instruction: "Save your regex in /app/regex.txt",
     model: MODEL,
     onEvent: (event) => events.push(event),
-    clock: () => (now += 500),
+    clock: extra.clock ?? (() => (now += 500)),
   });
   return { result, events, provider, box };
 }
@@ -280,6 +294,82 @@ describe("runTaskTurn with the reviewer", () => {
     expect(result.reviews).toHaveLength(MAX_REVIEW_ROUNDS);
     expect(result.steps).toBe(2 + MAX_REVIEW_ROUNDS);
     expect(TaskTurnResultSchema.parse(result)).toEqual(result);
+  });
+});
+
+describe("a task's time limit", () => {
+  it("tells the agent the limit the harness set, and when it runs out, in every request", async () => {
+    const { result, provider } = await run(SOLVES, sandbox(), 10, {
+      timeLimitSeconds: 1_350,
+      clock: () => Date.parse("2026-12-08T10:00:00Z"),
+    });
+    expect(result.timeLimitSeconds).toBe(1_350);
+    expect(provider.requests).toHaveLength(2);
+    for (const request of provider.requests) {
+      expect(request.systemPrompt.startsWith(TASK_SYSTEM_PROMPT)).toBe(true);
+      expect(request.systemPrompt).toContain("You have 22 minutes 30 seconds for this task");
+      expect(request.systemPrompt).toContain("until 10:22:30 UTC");
+    }
+  });
+
+  it("tells it nothing, and says so, when the harness gave no limit", async () => {
+    const { result, provider } = await run(SOLVES);
+    expect(result.timeLimitSeconds).toBeNull();
+    expect(provider.requests[0]?.systemPrompt).toBe(TASK_SYSTEM_PROMPT);
+  });
+
+  it("starts no review with too little time left to put back what it wrote", async () => {
+    const reviews: ReviewRequest[] = [];
+    const recording = (): Reviewer => ({
+      review: async (request) => {
+        reviews.push(request);
+        throw new Error("no review should start");
+      },
+    });
+    const { result } = await run(SOLVES, sandbox(), 10, {
+      review: recording,
+      timeLimitSeconds: REVIEW_STOPS_BEFORE_DEADLINE_MS / 1_000,
+      clock: () => 0,
+    });
+    expect(reviews).toEqual([]);
+    expect(result).toMatchObject({ status: "completed", reviews: [] });
+  });
+
+  it("stops a review before the deadline, puts back what it wrote, and lets the claim stand", async () => {
+    // Fifty real milliseconds before the review has to stop, on a clock that never moves.
+    const limit = (REVIEW_STOPS_BEFORE_DEADLINE_MS + 50) / 1_000;
+    const box = sandbox()
+      .script(/tar -cf/, { exitCode: 0, stdout: "copied\n" })
+      .script(/ -newer /, { exitCode: 0, stdout: "./out.txt\n" });
+    const waiting = (): Reviewer => ({
+      review: (request) =>
+        new Promise((resolve) => {
+          request.signal?.addEventListener("abort", () =>
+            resolve({
+              status: "failed",
+              blocking: [],
+              notes: [],
+              failure: "Cancelled before it finished.",
+              steps: 0,
+              usage: { inputTokens: 0, outputTokens: 0 },
+            }),
+          );
+        }),
+    });
+    const { result } = await run(SOLVES, box, 10, {
+      review: waiting,
+      timeLimitSeconds: limit,
+      clock: () => 0,
+    });
+    expect(result.status).toBe("completed");
+    expect(result.reviews).toEqual([
+      expect.objectContaining({
+        status: "failed",
+        sentBack: false,
+        wrote: ["./out.txt"],
+        restored: true,
+      }),
+    ]);
   });
 });
 

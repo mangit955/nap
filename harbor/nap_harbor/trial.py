@@ -49,14 +49,21 @@ def entrypoint_command(
     job_dir: Path,
     model: str | None,
     extra_args: list[str],
+    time_limit_sec: float | None = None,
 ) -> list[str]:
-    """The command that runs Nap's agent for one trial, reading and writing ``job_dir``."""
+    """The command that runs Nap's agent for one trial, reading and writing ``job_dir``.
+
+    ``time_limit_sec`` is how long Harbor gives the agent before it stops the trial; the agent is
+    told it, and stops a review in time to put back what the review wrote. ``None`` tells it
+    nothing, as before there was a way to know.
+    """
     return [
         "bun",
         "run",
         str(repo_root / ENTRYPOINT),
         f"--job-dir={job_dir}",
         f"--model={model or DEFAULT_MODEL}",
+        *([] if time_limit_sec is None else [f"--time-limit={time_limit_sec:g}"]),
         *extra_args,
     ]
 

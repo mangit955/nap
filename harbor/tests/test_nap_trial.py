@@ -45,6 +45,21 @@ class TestEntrypointCommand:
         assert f"--model={DEFAULT_MODEL}" in command
         assert DEFAULT_MODEL.endswith(":free")
 
+    def test_passes_harbors_time_limit_as_seconds(self):
+        def limit_flags(limit: float | None) -> list[str]:
+            command = entrypoint_command(
+                repo_root=Path("/r"),
+                job_dir=Path("/j"),
+                model=None,
+                extra_args=[],
+                time_limit_sec=limit,
+            )
+            return [arg for arg in command if arg.startswith("--time-limit")]
+
+        assert limit_flags(1350.0) == ["--time-limit=1350"]
+        assert limit_flags(337.5) == ["--time-limit=337.5"]
+        assert limit_flags(None) == []
+
     def test_names_an_entrypoint_this_checkout_has(self):
         assert (default_repo_root() / ENTRYPOINT).exists()
 

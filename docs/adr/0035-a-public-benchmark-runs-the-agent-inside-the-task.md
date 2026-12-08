@@ -3,7 +3,9 @@
 **Status:** Accepted — 2026-11-16. Leaves [ADR-0014](0014-harbor-orchestrates-and-scores-nothing.md)
 standing for NapBench and decides the opposite for public benchmarks, for the reasons below.
 Amended 2026-12-08: the command guard has a task machine's rules and the task turn compacts (see
-"What is not adjusted" and the Consequences).
+"What is not adjusted" and the Consequences). Amended again 2026-12-08: a task machine's guard also
+refuses looking up the task's published answer, and the agent is told the task's time limit (the
+end of "What is not adjusted").
 
 ## Context
 
@@ -80,6 +82,15 @@ says is the project. One task failed on that alone, where Codex installed the sa
 passed. Since 2026-12-08 a task turn runs with `machine: "task"`, whose guard refuses only what
 would end the machine (wiping `/` or a system directory, `dd`, `mkfs`, a fork bomb, stopping it);
 a person's sandbox keeps the product's rules. `safety/commands.ts` says what each allows.
+
+The second dev run, uncapped, showed two more things the task's shape asks for. On
+`mteb-leaderboard` the agent, stuck, cloned the benchmark's own repository and read the task's
+solution; so a task machine's guard also refuses any command naming the benchmark or where it is
+published, a rule a person's sandbox does not have, and the task prompt says not to look the
+answer up (`@nap/shared/published-answers`; harbor/README.md, "Published answers"). On
+`extract-moves-from-video` the agent ran serial passes over a video until Harbor stopped it, never
+knowing it had a limit; so the agent is now told the limit Harbor will stop it at, read from the
+trial (harbor/README.md), and a review stops a minute before it so its writes can be put back.
 
 ### Spending is refused unless asked for
 

@@ -10,11 +10,13 @@ Nothing here decides anything about the task.
 from __future__ import annotations
 
 import asyncio
+import inspect
 import os
 
 from harbor.agents.base import BaseAgent
 from harbor.environments.base import BaseEnvironment
 from harbor.models.agent.context import AgentContext
+from harbor.trial.trial import Trial
 
 from nap_harbor.apt import repair_retired_debian
 from nap_harbor.channel import LINE_LIMIT, ExecOutcome, finish, serve
@@ -32,6 +34,37 @@ from nap_harbor.trial import (
 #: Further flags for the entrypoint, as one string — ``--max-steps=20``, say. ``--spend`` is
 #: the one that allows a model that is not free.
 FLAGS_ENV = "NAP_HARBOR_FLAGS"
+
+
+#: The method that runs an agent under Harbor's timeout. Its code object, not its name, is what
+#: the lookup below matches, so a method of the same name elsewhere can never be taken for it.
+_RUN_AGENT_PHASE = Trial._run_agent_phase.__code__
+
+
+def harbor_time_limit() -> float | None:
+    """The seconds Harbor gives this agent before it stops the trial, or ``None``.
+
+    Harbor 0.26 tells only its own oracle agent the timeout (``Trial._init_agent``). Every other
+    agent is run as ``asyncio.wait_for(agent.run(...), timeout=timeout_sec)`` inside
+    ``Trial._run_agent_phase`` and never told. On Python 3.12 and later ``wait_for`` awaits the
+    coroutine in the caller's own task, so the frame running ``_run_agent_phase`` is on the chain
+    of whoever calls this from ``run``, and its ``timeout_sec`` is the exact number Harbor stops the
+    agent at: the task's own limit after any override, cap and multiplier. A Harbor that moved it
+    returns ``None`` here, which ``tests/test_harbor_trial.py`` fails on rather than letting a run
+    quietly go untold.
+    """
+    frame = inspect.currentframe()
+    try:
+        while frame is not None:
+            if frame.f_code is _RUN_AGENT_PHASE:
+                value = frame.f_locals.get("timeout_sec")
+                is_seconds = isinstance(value, int | float) and not isinstance(value, bool)
+                return float(value) if is_seconds and value > 0 else None
+            frame = frame.f_back
+        return None
+    finally:
+        # A frame held in a local keeps every frame above it alive; let them go.
+        del frame
 
 
 class NapAgent(BaseAgent):
@@ -62,11 +95,15 @@ class NapAgent(BaseAgent):
         self.logs_dir.mkdir(parents=True, exist_ok=True)
         (self.logs_dir / INSTRUCTION_FILENAME).write_text(instruction)
 
+        time_limit = harbor_time_limit()
+        if time_limit is None:
+            self.logger.warning("Harbor's time limit could not be read; Nap is not told one")
         command = entrypoint_command(
             repo_root=repo_root,
             job_dir=self.logs_dir,
             model=self.model_name,
             extra_args=os.environ.get(FLAGS_ENV, "").split(),
+            time_limit_sec=time_limit,
         )
         self.logger.info("running Nap's agent: %s", " ".join(command))
 

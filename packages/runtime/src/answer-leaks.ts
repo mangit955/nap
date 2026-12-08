@@ -19,6 +19,11 @@
 
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import {
+  BENCHMARK_NAME,
+  PUBLISHED_ANSWER_SOURCES,
+  unescapeSlashes,
+} from "@nap/shared/published-answers";
 
 /** One place an answer source showed up in what the agent left. */
 export type AnswerLeak = {
@@ -28,28 +33,14 @@ export type AnswerLeak = {
   match: string;
 };
 
-/**
- * Where Terminal-Bench's answers are published. The repositories go by owner and name rather than
- * host, so a `git clone`, the raw and API hosts and a `gh` call are all caught.
- */
-/** The rest of a URL, up to whatever a log or a JSON string ends it with. */
-const URL_TAIL = String.raw`[^\s"'<>)\]\\]*`;
-
+/** What the leak scan flags beyond the shared sources: a built-in web tool that ran. */
 const ANSWER_SOURCES: readonly RegExp[] = [
-  /\b(?:harbor-framework|laude-institute)\/terminal-bench[\w.-]*/gi,
-  new RegExp(String.raw`\bmarginlab\.ai\/explorers${URL_TAIL}`, "gi"),
-  new RegExp(String.raw`\btbench\.ai\b${URL_TAIL}`, "gi"),
+  ...PUBLISHED_ANSWER_SOURCES.map((source) => new RegExp(source, "gi")),
   // A built-in web tool that ran: a Codex `web_search` item (in its events, its session rollout as
   // `web_search_call`, and Harbor's trajectory), or a Claude Code `WebSearch` or `WebFetch` call.
   /"(?:type|tool_name)":\s*"web_search(?:_call)?"/g,
   /"name":\s*"Web(?:Search|Fetch)"/g,
 ];
-
-/**
- * How the benchmark is written, in a URL path, a search query or prose. Whole words only, so a
- * Verilog `testbench` next to a task's name is not the benchmark.
- */
-const BENCHMARK = "(?<![\\w-])(?:terminal[-_ ]?bench|tbench)(?![a-z])";
 
 /**
  * How close the task's name and the benchmark's must be to count as one search or one path. Tight,
@@ -66,18 +57,13 @@ const MAX_LEAKS = 5;
  * or the bare name; the bare name near the benchmark's counts as a search for its answer.
  */
 export function scanForAnswerLeaks(task: string, text: string): string[] {
-  // JSON logs escape a slash once or twice over, or as `\u002f`, and a URL may percent-encode it:
-  // any of these would hide a URL from the patterns.
-  const plain = text
-    .replace(/\\+\//g, "/")
-    .replace(/\\+u002f|%2f/gi, "/")
-    .replace(/\\+u002d|%2d/gi, "-");
+  const plain = unescapeSlashes(text);
   // Written with hyphens, underscores or spaces, and bounded by anything but a word character or
   // a hyphen, so `regex` is not `regex-log`.
   const words = (task.split("/").at(-1) ?? task).split(/[-_ ]/).map(escapeRegExp);
   const name = `(?<![\\w-])${words.join("[-_ ]")}(?![\\w-])`;
   const nearTask = new RegExp(
-    `(?:${BENCHMARK})[^\\n]{0,${NEAR}}?${name}|${name}[^\\n]{0,${NEAR}}?(?:${BENCHMARK})`,
+    `(?:${BENCHMARK_NAME})[^\\n]{0,${NEAR}}?${name}|${name}[^\\n]{0,${NEAR}}?(?:${BENCHMARK_NAME})`,
     "gi",
   );
   const found = new Set<string>();

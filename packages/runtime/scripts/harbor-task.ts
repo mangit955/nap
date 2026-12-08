@@ -17,7 +17,7 @@ import { ClaudeProvider } from "@nap/agent/claude-provider";
 import { countRequests } from "@nap/agent/counted-client";
 import { createOpenRouterClient, toOpenRouterModel } from "@nap/agent/openrouter";
 import { NapReviewer } from "@nap/agent/reviewer";
-import { ScriptedLLMProvider } from "@nap/agent/testing/scripted-llm-provider";
+import { ScriptedLLMProvider, type ScriptedTurn } from "@nap/agent/testing/scripted-llm-provider";
 import { NapContextEngine } from "@nap/context/context-engine";
 import { NoopMemoryProvider } from "@nap/context/noop-memory-provider";
 import { REVIEW_PROMPTS } from "@nap/context/review-prompt";
@@ -49,31 +49,70 @@ if (!parsed.ok) {
 }
 const options = parsed.value;
 
+/** The scripted agent's first answer, and the file it writes. */
+const MARKER = `${PROJECT_ROOT_PATH}/nap-scripted.txt`;
+const MARKER_TEXT = "written by Nap's scripted model\n";
+/** What a scripted review's command writes, in the task's directory and outside it. */
+const REVIEW_SCRATCH = `${PROJECT_ROOT_PATH}/nap-review-scratch.txt`;
+const REVIEW_PROBE = "/tmp/nap-review-probe";
+
 /**
  * What `--scripted` runs instead of a model: one command and one file in the task's machine,
  * then an answer. Each goes through the channel, so a wiring check exercises both kinds of tool
  * the real agent uses, and the file is something a test can look for afterwards
  * (harbor/tests/test_nap_entrypoint.py).
+ *
+ * With `--review` the script goes on, so a reviewed turn can be seen whole on a real machine: the
+ * review's command writes in the task's directory (which must be put back) and in `/tmp` (which a
+ * person's sandbox would refuse), then proves a problem from what it printed; the agent, sent
+ * back, writes a second file; a second review finds nothing.
  */
-function scriptedProvider(): LLMProvider {
+function scriptedProvider(review: boolean): LLMProvider {
+  const answer: ScriptedTurn = [
+    { toolCalls: [{ id: "call_1", name: "run_command", input: { command: "pwd -P && ls -a" } }] },
+    {
+      toolCalls: [
+        { id: "call_2", name: "write_file", input: { path: MARKER, contents: MARKER_TEXT } },
+      ],
+      usage: { inputTokens: 1_000, outputTokens: 40 },
+    },
+    { text: "Wrote the marker file.", usage: { inputTokens: 1_100, outputTokens: 10 } },
+  ];
+  if (!review) return new ScriptedLLMProvider([answer]);
+  const probe = `echo probe > ${REVIEW_SCRATCH} && mkdir -p ${REVIEW_PROBE} && cat ${MARKER}`;
+  const reviewing = (problems: unknown[]): ScriptedTurn => [
+    {
+      toolCalls: [{ id: "review_1", name: "run_command", input: { command: probe } }],
+      usage: { inputTokens: 500, outputTokens: 20 },
+    },
+    {
+      text: JSON.stringify({ problems, notes: [] }),
+      usage: { inputTokens: 600, outputTokens: 30 },
+    },
+  ];
   return new ScriptedLLMProvider([
+    answer,
+    reviewing([
+      {
+        summary: "The marker says only who wrote it, not that the task was done.",
+        command: probe,
+        observed: MARKER_TEXT.trim(),
+      },
+    ]),
     [
-      { toolCalls: [{ id: "call_1", name: "run_command", input: { command: "pwd -P && ls -a" } }] },
       {
         toolCalls: [
           {
-            id: "call_2",
+            id: "call_3",
             name: "write_file",
-            input: {
-              path: `${PROJECT_ROOT_PATH}/nap-scripted.txt`,
-              contents: "written by Nap's scripted model\n",
-            },
+            input: { path: `${PROJECT_ROOT_PATH}/nap-fixed.txt`, contents: "fixed after review\n" },
           },
         ],
-        usage: { inputTokens: 1_000, outputTokens: 40 },
+        usage: { inputTokens: 1_500, outputTokens: 30 },
       },
-      { text: "Wrote the marker file.", usage: { inputTokens: 1_100, outputTokens: 10 } },
+      { text: "Fixed it.", usage: { inputTokens: 1_600, outputTokens: 5 } },
     ],
+    reviewing([]),
   ]);
 }
 
@@ -106,6 +145,9 @@ console.error(
   `Nap on a Terminal-Bench task — ${options.model}, ` +
     (options.uncapped ? "uncapped" : `${options.maxSteps} steps at most`) +
     (options.review ? ", reviewed" : "") +
+    (options.timeLimitSeconds === null
+      ? ", no time limit given"
+      : `, ${options.timeLimitSeconds}s to finish`) +
     (options.scripted ? ", scripted" : options.spend ? ", spending allowed" : ", free"),
 );
 
@@ -119,7 +161,7 @@ const result = await runTaskTurn({
   memory: new NoopMemoryProvider(),
   provider:
     http === undefined
-      ? scriptedProvider()
+      ? scriptedProvider(options.review)
       : new ClaudeProvider({
           model: toOpenRouterModel(options.model),
           effort: HARBOR_TASK_DEFAULTS.effort,
@@ -145,6 +187,7 @@ const result = await runTaskTurn({
     : {}),
   instruction,
   model: options.model,
+  ...(options.timeLimitSeconds === null ? {} : { timeLimitSeconds: options.timeLimitSeconds }),
   onEvent: (event) => {
     trajectory.write(`${JSON.stringify(event)}\n`);
     console.error(formatEvent(event));

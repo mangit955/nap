@@ -50,6 +50,16 @@ import { afterReview, beforeReview } from "./task-review-guard.ts";
 /** How much of each finding a result keeps. */
 const FINDING_CHARS = 1_000;
 
+/**
+ * How long before a task's time runs out a review is stopped, or not started.
+ *
+ * A review's writes are put back after it (`task-review-guard.ts`), and a harness that stops the
+ * trial mid-review leaves no after: the channel is closed, and whatever the review's commands wrote
+ * is what the hidden tests read. A minute is far more than the restore's one command takes, and a
+ * review cut short sends nothing back, so the agent's claim stands as it would without one.
+ */
+export const REVIEW_STOPS_BEFORE_DEADLINE_MS = 60_000;
+
 /** One review of the task, as the report reads it. */
 export const TaskReviewSchema = z.strictObject({
   status: z.enum(["completed", "failed"]),
@@ -116,6 +126,11 @@ export const TaskTurnResultSchema = z.strictObject({
    * before there was one; empty when one was, but the agent never claimed done.
    */
   reviews: z.array(TaskReviewSchema).optional(),
+  /**
+   * The time limit the harness said the task has, which the agent was told; `null` when it said
+   * none. Absent on results written before the agent could be told.
+   */
+  timeLimitSeconds: z.number().positive().nullable().optional(),
   durationMs: z.int().nonnegative(),
   /** The task's own directory, which the agent's project path was linked to. */
   workdir: z.string().nullable(),
@@ -144,6 +159,11 @@ export type TaskTurnOptions = {
   requests: () => number;
   instruction: string;
   model: string;
+  /**
+   * How long the harness gives the task, counted from its start, which is close enough to this
+   * call's: the agent is told it, and a review is stopped before it runs out. Absent, neither.
+   */
+  timeLimitSeconds?: number;
   /** Every event, numbered in the order it happened. */
   onEvent?: (event: NapEvent) => void;
   signal?: AbortSignal;
@@ -215,6 +235,18 @@ export function meterProvider(inner: LLMProvider): {
 export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnResult> {
   const clock = options.clock ?? Date.now;
   const started = clock();
+  const timeLimit =
+    options.timeLimitSeconds === undefined
+      ? undefined
+      : {
+          seconds: options.timeLimitSeconds,
+          endsAt: new Date(started + options.timeLimitSeconds * 1_000).toISOString(),
+        };
+  /** Milliseconds a review may still run before it has to stop; `undefined` without a limit. */
+  const reviewTimeLeft = () =>
+    options.timeLimitSeconds === undefined
+      ? undefined
+      : started + options.timeLimitSeconds * 1_000 - REVIEW_STOPS_BEFORE_DEADLINE_MS - clock();
   const meter = meterProvider(options.provider);
   const reviewMeter = meterProvider(options.provider);
   const reviewer = options.reviewerFor?.(reviewMeter.provider);
@@ -243,6 +275,7 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
     steps: meter.steps(),
     usage: addUsage(meter.usage(), reviewMeter.usage()),
     ...(reviewer === undefined ? {} : { reviews }),
+    timeLimitSeconds: options.timeLimitSeconds ?? null,
     durationMs: Math.max(0, Math.round(clock() - started)),
     workdir,
   });
@@ -294,6 +327,7 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
           sandbox: options.sandbox,
           memory: options.memory,
           workspace: "task",
+          timeLimit,
           ...extra,
         });
       // A round after one that compacted is told where the replaced conversation is, as a
@@ -355,6 +389,12 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
       options.signal?.aborted === true
     )
       break;
+    const timeLeft = reviewTimeLeft();
+    if (timeLeft !== undefined && timeLeft <= 0) break;
+    const signals = [
+      ...(options.signal === undefined ? [] : [options.signal]),
+      ...(timeLeft === undefined ? [] : [AbortSignal.timeout(timeLeft)]),
+    ];
     const guard = await beforeReview(options.sandbox, sandboxId);
     const review = await reviewer.review({
       sandbox: options.sandbox,
@@ -362,7 +402,7 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
       objective: options.instruction,
       changedFiles: changedFilesOf(events),
       model: options.model,
-      signal: options.signal,
+      signal: signals.length === 0 ? undefined : AbortSignal.any(signals),
       machine: "task",
     });
     const { failure } = reviewCheck(review);

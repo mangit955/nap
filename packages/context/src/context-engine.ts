@@ -63,6 +63,7 @@ import {
   PLAN_MODE_PROMPT,
   REPOSITORY_SYSTEM_PROMPT,
   renderApprovedPlan,
+  renderTaskTimeLimit,
   SYSTEM_PROMPT,
   TASK_SYSTEM_PROMPT,
 } from "./system-prompt.ts";
@@ -559,7 +560,7 @@ export class NapContextEngine implements ContextEngine {
             ...(outputTokens === undefined ? {} : { outputTokens }),
           });
 
-    const trusted = basePrompt(request.workspace);
+    const trusted = basePrompt(request.workspace, request.timeLimit);
     const instructions = request.mode === "plan" ? `${trusted}\n\n${PLAN_MODE_PROMPT}` : trusted;
     const cost = (): number =>
       estimateTokens(instructions) +
@@ -700,12 +701,18 @@ function historyPointer(historyFile: string | undefined): string {
 }
 
 /** The instructions the application owns for this workspace — the prompt's stable head. */
-function basePrompt(workspace: ContextRequest["workspace"]): string {
+function basePrompt(
+  workspace: ContextRequest["workspace"],
+  timeLimit: ContextRequest["timeLimit"],
+): string {
   switch (workspace) {
     case "repository":
       return REPOSITORY_SYSTEM_PROMPT;
     case "task":
-      return TASK_SYSTEM_PROMPT;
+      // The limit is the same for every request of a trial, so it costs the cache nothing.
+      return timeLimit === undefined
+        ? TASK_SYSTEM_PROMPT
+        : `${TASK_SYSTEM_PROMPT}\n${renderTaskTimeLimit(timeLimit)}`;
     case undefined:
       return SYSTEM_PROMPT;
   }
