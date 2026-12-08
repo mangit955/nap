@@ -119,6 +119,7 @@ export type NapReviewerOptions = {
   provider: LLMProvider;
   /** `REVIEW_PROMPTS` from `@nap/context/review-prompt`: prompts belong to the context package. */
   prompts: ReviewPrompts;
+  /** `REVIEW_MAX_STEPS` unless set; with `reportAfterLastStep`, one more request may follow. */
   maxSteps?: number;
   /**
    * Whether a call made on the last step is answered unrun and followed by one request for the
@@ -187,10 +188,17 @@ export class NapReviewer implements Reviewer {
         if (completed.type === "error") return failed(completed.message);
         if (completed.toolCalls.length === 0)
           return { ...judge(completed.text, ran), steps, usage };
-        if (step > maxSteps) return failed("Ran out of steps before reporting.");
+        if (step > maxSteps) break;
+        // On the last step, with a report request still to come, the calls are answered unrun.
         const lastStep = step === maxSteps && requests > maxSteps;
-
-        const results: LLMContentBlock[] = [];
+        const results: LLMContentBlock[] = lastStep
+          ? completed.toolCalls.map((call) => ({
+              type: "tool_result",
+              toolCallId: call.id,
+              content: NOT_RUN,
+              isError: true,
+            }))
+          : [];
         for (const call of lastStep ? [] : completed.toolCalls) {
           if (signal?.aborted) return failed("Cancelled before it finished.");
           // Without the project-rules hook the agent and its helpers get: the reviewer judges the
@@ -223,14 +231,6 @@ export class NapReviewer implements Reviewer {
             isError: !outcome.ok,
           });
         }
-        if (lastStep)
-          for (const call of completed.toolCalls)
-            results.push({
-              type: "tool_result",
-              toolCallId: call.id,
-              content: NOT_RUN,
-              isError: true,
-            });
         const assistant: LLMContentBlock[] = completed.toolCalls.map((call) => ({
           type: "tool_use",
           id: call.id,

@@ -364,6 +364,7 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
           new TaskDeadline({
             startedAt: started,
             endsAt,
+            reviewStopsBeforeMs: REVIEW_STOPS_BEFORE_DEADLINE_MS,
             clock,
             notify: (text) =>
               emit({
@@ -461,32 +462,43 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
     unreviewed = cannotReview(rounds);
     if (unreviewed !== null) break;
     rounds += 1;
-    let failure: ReturnType<typeof reviewCheck>["failure"] = null;
-    for (let attempt = 1; attempt <= REVIEW_ATTEMPTS_PER_CLAIM; attempt += 1) {
-      const reviewed = await reviewOnce(reviewer);
-      failure = reviewed.failure;
-      unreviewed = reviewed.unreviewed;
-      // Only a review that could not finish is tried again, and only while there is time for it.
-      if (unreviewed !== "review_failed") break;
-      const again = cannotReview(rounds - 1);
-      if (again !== null) {
-        unreviewed = again === "too_late" || again === "cancelled" ? again : "review_failed";
-        break;
-      }
-    }
+    const { failure, unreviewed: why } = await reviewClaim(reviewer);
+    unreviewed = why;
     if (failure === null) break;
     attempts.push({ check: failure.name, detail: failure.detail, output: failure.output });
     prompt = repairPrompt({ failed: failure, attempt: rounds, of: MAX_REVIEW_ROUNDS });
   }
   return result(workdir);
 
-  /** Why the claim just made cannot be reviewed now, or `null` when it can. */
-  function cannotReview(reviewed: number): Unreviewed | null {
+  /** Why no review may start now, whatever the claim: the trial stopped, or the review's stop. */
+  function reviewStopped(): "cancelled" | "too_late" | null {
     if (options.signal?.aborted === true) return "cancelled";
-    if (reviewed >= MAX_REVIEW_ROUNDS) return "rounds_used";
-    if (meter.steps() >= options.maxSteps) return "steps_used";
     if (reviewStopsAt !== undefined && reviewStopsAt - clock() <= 0) return "too_late";
     return null;
+  }
+
+  /** Why the claim just made cannot be reviewed, or `null` when it can. */
+  function cannotReview(reviewed: number): Unreviewed | null {
+    const stopped = reviewStopped();
+    if (stopped !== null) return stopped;
+    if (reviewed >= MAX_REVIEW_ROUNDS) return "rounds_used";
+    if (meter.steps() >= options.maxSteps) return "steps_used";
+    return null;
+  }
+
+  /**
+   * One claim's review, tried once more when it could not finish and a review may still start.
+   * A retry is of the same claim, so it is not another round.
+   */
+  async function reviewClaim(reviewer: Reviewer): ReturnType<typeof reviewOnce> {
+    let reviewed = await reviewOnce(reviewer);
+    for (let attempt = 2; attempt <= REVIEW_ATTEMPTS_PER_CLAIM; attempt += 1) {
+      if (reviewed.unreviewed !== "review_failed") return reviewed;
+      const stopped = reviewStopped();
+      if (stopped !== null) return { failure: reviewed.failure, unreviewed: stopped };
+      reviewed = await reviewOnce(reviewer);
+    }
+    return reviewed;
   }
 
   /** One review of the claim, recorded; what it proved, and why it says nothing if it does not. */
@@ -530,10 +542,10 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
       wrote,
       restored,
     });
-    if (review.status === "completed" && review.failure === null)
+    // A review that finished cleanly decided the claim, and so did one that proved a problem,
+    // however it ended: a `Reviewer` may report blocking findings with a failure beside them.
+    if ((review.status === "completed" && review.failure === null) || failure !== null)
       return { failure, unreviewed: null };
-    // A review that proved something still sends the agent back, however it ended.
-    if (failure !== null) return { failure, unreviewed: null };
     if (options.signal?.aborted === true) return { failure, unreviewed: "cancelled" };
     if (deadline?.aborted === true) return { failure, unreviewed: "too_late" };
     return { failure, unreviewed: "review_failed" };

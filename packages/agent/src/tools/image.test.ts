@@ -58,6 +58,27 @@ describe("view_image", () => {
     expect(outcome.output).toMatch(/not a PNG, JPEG, GIF or WebP/);
   });
 
+  it("refuses a relative path, which the size and the read could resolve differently", async () => {
+    const outcome = await view("frame.png", { "frame.png": PNG });
+    expect(outcome.ok).toBe(false);
+    expect(outcome.output).toMatch(/not an absolute path/);
+  });
+
+  it("refuses a file that grew past the limit after it was measured", async () => {
+    const big = new Uint8Array(MAX_IMAGE_BYTES + 1);
+    big.set(PNG);
+    const outcome = await view(
+      "/app/growing.png",
+      { "/app/growing.png": big },
+      {
+        "/app/growing.png": 10,
+      },
+    );
+    expect(outcome.ok).toBe(false);
+    expect(outcome.content).toBeUndefined();
+    expect(outcome.output).toMatch(/Shrink or crop it/);
+  });
+
   it("says a missing file is missing", async () => {
     const outcome = await view("/app/none.png", {});
     expect(outcome.ok).toBe(false);

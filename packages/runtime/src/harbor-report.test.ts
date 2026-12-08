@@ -495,6 +495,19 @@ describe("the reviewer's share", () => {
     );
   });
 
+  it("says every claim was reviewed only when every trial recorded it", () => {
+    const recorded = summarise([trial({ task: "a", nap: nap({ reviews: [], unreviewed: null }) })]);
+    expect(renderReport(recorded)).toContain(
+      "Every last claim of done had a review that finished.",
+    );
+    const older = summarise([
+      trial({ task: "a", nap: nap({ reviews: [], unreviewed: null }) }),
+      trial({ task: "b", nap: nap({ reviews: [review(false)] }) }),
+    ]);
+    expect(renderReport(older)).not.toContain("Every last claim");
+    expect(renderReport(older)).toContain("was not recorded for every trial");
+  });
+
   it("does not say no review wrote anything when what one wrote could not be read", () => {
     const unread = { ...review(false), wrote: null, restored: false };
     const report = summarise([trial({ task: "x", nap: nap({ reviews: [unread] }) })]);

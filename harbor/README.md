@@ -77,8 +77,8 @@ It is told how long it has. Harbor 0.26 tells only its own oracle agent the time
 `Trial._run_agent_phase` hands `asyncio.wait_for`, which is the task's own limit after any
 `--agent-timeout`, cap and multiplier) and passes it as `--time-limit`. The task prompt then says
 how long the task has and the UTC time it ends, and to put a best-effort answer in place as soon as
-it has one. A third of the way through, and again a fifth of the time (at most five minutes) before
-the end, the agent is reminded of the deadline in its next request, and each reminder is recorded
+it has one. A third of the way through, and again a fifth of the time before the end (at most five
+minutes, and at least two, so a claim made then can still be reviewed), the agent is reminded of the deadline in its next request, and each reminder is recorded
 in the trajectory as a `system.notice` (`packages/runtime/src/task-deadline.ts`). A review is
 stopped, or not started, a minute before the end, so what its commands wrote is put back before
 Harbor stops the trial; a claim made later than that goes to the tests unreviewed, and

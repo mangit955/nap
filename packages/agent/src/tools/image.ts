@@ -8,6 +8,7 @@
  * a command on the machine converts or shrinks one that does not fit.
  */
 
+import { isAbsolute } from "node:path";
 import type { ObservationImageType } from "@nap/shared/ports/llm-provider";
 import { shellQuote } from "@nap/shared/shell";
 import { failed, type ToolContext, type ToolOutcome } from "./context.ts";
@@ -23,6 +24,10 @@ export async function viewImage(
   args: ToolArgs<"view_image">,
   ctx: ToolContext,
 ): Promise<ToolOutcome> {
+  // Absolute only: the size is measured by a command in the machine's working directory and the
+  // bytes read by the sandbox, and a relative path could name a different file to each.
+  if (!isAbsolute(args.path))
+    return { ok: false, output: `${args.path} is not an absolute path. Name the file in full.` };
   // The size first, so a video named by mistake is never read whole into this process.
   const size = await ctx.sandbox.exec(ctx.sandboxId, `wc -c < ${shellQuote(args.path)}`);
   if (!size.ok) return failed(size.error);
@@ -30,14 +35,12 @@ export async function viewImage(
     return { ok: false, output: `Could not read ${args.path}: ${size.value.stderr.trim()}` };
   const bytes = Number.parseInt(size.value.stdout.trim(), 10);
   if (!Number.isFinite(bytes)) return { ok: false, output: `Could not read ${args.path}.` };
-  if (bytes > MAX_IMAGE_BYTES)
-    return {
-      ok: false,
-      output: `${args.path} is ${bytes} bytes, over the ${MAX_IMAGE_BYTES} an image may be. Shrink or crop it with a command, then look at the result.`,
-    };
+  if (bytes > MAX_IMAGE_BYTES) return tooLarge(args.path, bytes);
 
   const read = await ctx.sandbox.readFileBytes(ctx.sandboxId, args.path);
   if (!read.ok) return failed(read.error);
+  // Again on what was read: a file still being written can have grown since it was measured.
+  if (read.value.length > MAX_IMAGE_BYTES) return tooLarge(args.path, read.value.length);
   const mediaType = imageType(read.value);
   if (mediaType === null)
     return {
@@ -52,6 +55,13 @@ export async function viewImage(
       { type: "text", text: output },
       { type: "image", mediaType, data: Buffer.from(read.value).toString("base64") },
     ],
+  };
+}
+
+function tooLarge(path: string, bytes: number): ToolOutcome {
+  return {
+    ok: false,
+    output: `${path} is ${bytes} bytes, over the ${MAX_IMAGE_BYTES} an image may be. Shrink or crop it with a command, then look at the result.`,
   };
 }
 

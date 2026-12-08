@@ -7,6 +7,7 @@ function deadline(seconds: number) {
   const reminders = new TaskDeadline({
     startedAt: 0,
     endsAt: seconds * 1_000,
+    reviewStopsBeforeMs: 60_000,
     clock: () => now,
     notify: (text) => notified.push(text),
   });
@@ -41,6 +42,21 @@ describe("TaskDeadline", () => {
     const task = deadline(3_600);
     expect(task.at(3_299)).toMatch(/^A third/);
     expect(task.at(3_300)).toMatch(/^About 5 minutes/);
+  });
+
+  it("on a short task, comes early enough for a claim to beat the review's stop", () => {
+    // A fifth of five minutes is one minute, the review's own stop; the floor makes it two.
+    const task = deadline(300);
+    expect(task.at(100)).toMatch(/^A third/);
+    expect(task.at(179)).toBeUndefined();
+    expect(task.at(180)).toMatch(/^About 2 minutes/);
+  });
+
+  it("never comes before the first reminder on a task too short for both", () => {
+    const task = deadline(150);
+    expect(task.at(49)).toBeUndefined();
+    expect(task.at(50)).toMatch(/^About 2 minutes/);
+    expect(task.notified).toHaveLength(1);
   });
 
   it("says nothing about checking the work, as the task prompt does not", () => {

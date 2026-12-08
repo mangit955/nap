@@ -354,6 +354,38 @@ describe("runTaskTurn with the reviewer", () => {
     expect(result.unreviewed).toBeNull();
   });
 
+  it("tries again a review of a later claim, which is still not a round", async () => {
+    // The first claim is sent back; the first review of the fix's claim fails, and is retried.
+    let calls = 0;
+    const flaky = (metered: LLMProvider): Reviewer => {
+      const real = new NapReviewer({
+        provider: metered,
+        prompts: REVIEW_PROMPTS,
+        reportAfterLastStep: true,
+      });
+      return {
+        review: (request) => {
+          calls += 1;
+          return calls === 2
+            ? Promise.resolve(reviewEnded("Ran out of steps before reporting."))
+            : real.review(request);
+        },
+      };
+    };
+    const { result } = await run(
+      [SOLVES, reviewing(true), FIXES, reviewing(false)],
+      sandbox(),
+      10,
+      { review: flaky },
+    );
+    expect(result.reviews?.map((review) => [review.status, review.sentBack])).toEqual([
+      ["completed", true],
+      ["failed", false],
+      ["completed", false],
+    ]);
+    expect(result.unreviewed).toBeNull();
+  });
+
   it(`lets a claim through unreviewed after ${REVIEW_ATTEMPTS_PER_CLAIM} reviews that could not finish, and says so`, async () => {
     const failing = (): Reviewer => ({
       review: async () => reviewEnded("Ran out of steps before reporting."),

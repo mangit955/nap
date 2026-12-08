@@ -178,6 +178,8 @@ export type BenchmarkReport = {
      * why (`UnreviewedSchema`). Absent from results written before it was recorded.
      */
     unreviewed: Array<{ task: string; reason: Unreviewed }>;
+    /** Whether every trial with a reviewer recorded `unreviewed`, so an empty list means none. */
+    unreviewedRecorded: boolean;
     reviews: number;
     steps: number;
     usage: TokenUsage;
@@ -383,6 +385,7 @@ function reviewSummary(trials: readonly TrialRecord[]): BenchmarkReport["review"
       const reason = trial.run?.unreviewed;
       return reason === undefined || reason === null ? [] : [{ task: trial.task, reason }];
     }),
+    unreviewedRecorded: withReviewer.every((trial) => trial.run?.unreviewed !== undefined),
     reviews: all.length,
     steps: all.reduce((total, review) => total + review.steps, 0),
     usage,
@@ -649,11 +652,13 @@ function renderReview(review: NonNullable<BenchmarkReport["review"]>): string[] 
     "",
     ...renderWrote(review.wrote, review.unknownWrites),
     "",
-    review.unreviewed.length === 0
-      ? "Every last claim of done had a review that finished."
-      : `**Claims that reached the tests unreviewed:** ${review.unreviewed
+    review.unreviewed.length > 0
+      ? `**Claims that reached the tests unreviewed:** ${review.unreviewed
           .map((entry) => `${entry.task} (${entry.reason.replaceAll("_", " ")})`)
-          .join(", ")}.`,
+          .join(", ")}.`
+      : review.unreviewedRecorded
+        ? "Every last claim of done had a review that finished."
+        : "Whether each last claim of done was reviewed was not recorded for every trial.",
     "",
   ];
 }
