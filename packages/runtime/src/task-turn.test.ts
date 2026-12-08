@@ -300,6 +300,30 @@ describe("runTaskTurn with the reviewer", () => {
   });
 });
 
+/** Lets a test see each command sent to `box`, and the bound it was sent with, as it goes. */
+function onExec(
+  box: InMemorySandboxManager,
+  see: (command: string, timeoutMs: number | undefined) => void,
+): void {
+  const exec = box.exec.bind(box);
+  box.exec = (sandboxId, command, onOutput, options) => {
+    see(command, options?.timeoutMs);
+    return exec(sandboxId, command, onOutput, options);
+  };
+}
+
+/** A review's result with nothing found, as one that finished or one stopped part way. */
+function reviewEnded(failure: string | null): Awaited<ReturnType<Reviewer["review"]>> {
+  return {
+    status: failure === null ? "completed" : "failed",
+    blocking: [],
+    notes: [],
+    failure,
+    steps: failure === null ? 1 : 0,
+    usage: { inputTokens: 0, outputTokens: 0 },
+  };
+}
+
 describe("a task's time limit", () => {
   it("tells the agent the limit the harness set, and when it runs out, in every request", async () => {
     const { result, provider } = await run(SOLVES, sandbox(), 10, {
@@ -346,17 +370,15 @@ describe("a task's time limit", () => {
       .script(/ -newer /, { exitCode: 0, stdout: "./out.txt\n" });
     // What happened, in order: each command the review ran and with what bound, the wait, the restore.
     const log: string[] = [];
-    const exec = box.exec.bind(box);
-    box.exec = (sandboxId, command, onOutput, options) => {
+    onExec(box, (command, timeoutMs) =>
       log.push(
         / -newer /.test(command)
           ? "restore"
           : command === "./check-regex"
-            ? `review command, bounded to ${options?.timeoutMs}ms`
+            ? `review command, bounded to ${timeoutMs}ms`
             : "other",
-      );
-      return exec(sandboxId, command, onOutput, options);
-    };
+      ),
+    );
     const waiting = (): Reviewer => ({
       review: async (request) => {
         // A command that asks for ten minutes, as a review running the task's program may.
@@ -365,14 +387,7 @@ describe("a task's time limit", () => {
         });
         return new Promise((resolve) => {
           request.signal?.addEventListener("abort", () =>
-            resolve({
-              status: "failed",
-              blocking: [],
-              notes: [],
-              failure: "Cancelled before it finished.",
-              steps: 0,
-              usage: { inputTokens: 0, outputTokens: 0 },
-            }),
+            resolve(reviewEnded("Cancelled before it finished.")),
           );
         });
       },
@@ -409,25 +424,16 @@ describe("a task's time limit", () => {
     let now = 0;
     const box = sandbox();
     const bounds: (number | undefined)[] = [];
-    const exec = box.exec.bind(box);
-    box.exec = (sandboxId, command, onOutput, options) => {
+    onExec(box, (command, timeoutMs) => {
       if (/tar -cf/.test(command)) now += 5_000;
-      if (command === "./check-regex") bounds.push(options?.timeoutMs);
-      return exec(sandboxId, command, onOutput, options);
-    };
+      if (command === "./check-regex") bounds.push(timeoutMs);
+    });
     const quick = (): Reviewer => ({
       review: async (request) => {
         await request.sandbox.exec(request.sandboxId, "./check-regex", undefined, {
           timeoutMs: 600_000,
         });
-        return {
-          status: "completed",
-          blocking: [],
-          notes: [],
-          failure: null,
-          steps: 1,
-          usage: { inputTokens: 0, outputTokens: 0 },
-        };
+        return reviewEnded(null);
       },
     });
     // Twenty seconds left for the review when it starts, five of them spent on the copy.
@@ -442,11 +448,9 @@ describe("a task's time limit", () => {
   it("bounds nothing and waits for nothing without a time limit", async () => {
     const box = sandbox();
     const bounds: (number | undefined)[] = [];
-    const exec = box.exec.bind(box);
-    box.exec = (sandboxId, command, onOutput, options) => {
-      if (/check-regex/.test(command)) bounds.push(options?.timeoutMs);
-      return exec(sandboxId, command, onOutput, options);
-    };
+    onExec(box, (command, timeoutMs) => {
+      if (/check-regex/.test(command)) bounds.push(timeoutMs);
+    });
     const slept: number[] = [];
     await run([SOLVES, reviewing(false)], box, 10, {
       review: true,

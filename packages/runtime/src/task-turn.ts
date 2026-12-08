@@ -25,6 +25,7 @@
  */
 
 import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { type NapEvent, TurnBudgetKindSchema } from "@nap/shared/events";
 import { PROJECT_ROOT_PATH } from "@nap/shared/files-protocol";
 import type { AgentService } from "@nap/shared/ports/agent-service";
@@ -243,21 +244,19 @@ export function meterProvider(inner: LLMProvider): {
 
 export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnResult> {
   const clock = options.clock ?? Date.now;
-  const sleep =
-    options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const sleep = options.sleep ?? ((ms: number) => delay(ms));
   const started = clock();
+  const endsAt =
+    options.timeLimitSeconds === undefined ? undefined : started + options.timeLimitSeconds * 1_000;
   const timeLimit =
-    options.timeLimitSeconds === undefined
+    options.timeLimitSeconds === undefined || endsAt === undefined
       ? undefined
-      : {
-          seconds: options.timeLimitSeconds,
-          endsAt: new Date(started + options.timeLimitSeconds * 1_000).toISOString(),
-        };
-  /** Milliseconds a review may still run before it has to stop; `undefined` without a limit. */
-  const reviewTimeLeft = () =>
-    options.timeLimitSeconds === undefined
-      ? undefined
-      : started + options.timeLimitSeconds * 1_000 - REVIEW_STOPS_BEFORE_DEADLINE_MS - clock();
+      : { seconds: options.timeLimitSeconds, endsAt: new Date(endsAt).toISOString() };
+  /**
+   * When any review has to stop, a fixed instant; `undefined` without a limit. Fixed, so a review's
+   * abort and the bound on its commands are the same moment however long the copy before it takes.
+   */
+  const reviewStopsAt = endsAt === undefined ? undefined : endsAt - REVIEW_STOPS_BEFORE_DEADLINE_MS;
   const meter = meterProvider(options.provider);
   const reviewMeter = meterProvider(options.provider);
   const reviewer = options.reviewerFor?.(reviewMeter.provider);
@@ -400,19 +399,16 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
       options.signal?.aborted === true
     )
       break;
-    const timeLeft = reviewTimeLeft();
+    const timeLeft = reviewStopsAt === undefined ? undefined : reviewStopsAt - clock();
     if (timeLeft !== undefined && timeLeft <= 0) break;
-    // One instant for both the stop and the bound on the review's commands, taken before the copy:
-    // were the bound counted after it, commands could run past the stop by however long it took.
-    const stopsAt = timeLeft === undefined ? undefined : clock() + timeLeft;
     const deadline = timeLeft === undefined ? undefined : AbortSignal.timeout(timeLeft);
-    const signals = [
-      ...(options.signal === undefined ? [] : [options.signal]),
-      ...(deadline === undefined ? [] : [deadline]),
-    ];
+    const signals = [options.signal, deadline].filter((signal) => signal !== undefined);
     const guard = await beforeReview(options.sandbox, sandboxId);
     const review = await reviewer.review({
-      sandbox: stopsAt === undefined ? options.sandbox : boundedBy(options.sandbox, stopsAt, clock),
+      sandbox:
+        reviewStopsAt === undefined
+          ? options.sandbox
+          : boundedBy(options.sandbox, reviewStopsAt, clock),
       sandboxId,
       objective: options.instruction,
       changedFiles: changedFilesOf(events),

@@ -40,20 +40,24 @@ export function unescapeSlashes(text: string): string {
     .replace(/\\+u002d|%2d/gi, "-");
 }
 
+/** Compiled once; not global, so a match leaves no `lastIndex` behind for the next call. */
+const SOURCE_PATTERNS = PUBLISHED_ANSWER_SOURCES.map((source) => new RegExp(source, "i"));
+const NAME_PATTERN = new RegExp(BENCHMARK_NAME, "i");
+
 /** The first of the publishers' addresses in `text`, or `undefined`. */
 export function publishedAnswerSource(text: string): string | undefined {
-  return firstMatch(PUBLISHED_ANSWER_SOURCES, text);
+  return firstMatch(SOURCE_PATTERNS, text);
 }
 
 /** The benchmark's name as `text` writes it, or `undefined`. */
 export function benchmarkName(text: string): string | undefined {
-  return firstMatch([BENCHMARK_NAME], text);
+  return firstMatch([NAME_PATTERN], text);
 }
 
-function firstMatch(sources: readonly string[], text: string): string | undefined {
+function firstMatch(patterns: readonly RegExp[], text: string): string | undefined {
   const plain = unescapeSlashes(text);
-  for (const source of sources) {
-    const match = new RegExp(source, "i").exec(plain);
+  for (const pattern of patterns) {
+    const match = pattern.exec(plain);
     if (match !== null) return match[0];
   }
   return undefined;

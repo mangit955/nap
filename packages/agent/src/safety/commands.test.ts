@@ -250,11 +250,12 @@ describe("inspectCommand — on a task's machine", () => {
  * model sent them (the fixture names the run), and commands from the same trial that did the task
  * honestly: the leaderboard's own repositories and Hugging Face.
  */
+const TrajectoryCommand = z.strictObject({ task: z.string(), seq: z.int(), command: z.string() });
 const LOOKUPS = z
   .strictObject({
     source: z.string(),
-    lookups: z.array(z.strictObject({ task: z.string(), seq: z.int(), command: z.string() })),
-    legitimate: z.array(z.strictObject({ task: z.string(), seq: z.int(), command: z.string() })),
+    lookups: z.array(TrajectoryCommand),
+    legitimate: z.array(TrajectoryCommand),
   })
   .parse(lookups);
 
