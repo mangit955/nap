@@ -73,3 +73,23 @@ def test_naps_setup_repairs_too(tmp_path: Path):
     asyncio.run(NapAgent(logs_dir=tmp_path).setup(machine))
 
     assert machine.commands == [repair_command()]
+
+
+def test_codex_runs_without_web_search_even_when_asked_for_it(tmp_path: Path):
+    for kwargs in ({}, {"disable_web_search": False}, {"web_search": "live"}):
+        agent = CodexAgent(logs_dir=tmp_path, model_name="openrouter/openai/gpt-6-luna", **kwargs)
+        # Both places Codex reads it from: the flag on `codex exec`, and the config.toml the
+        # adapter writes to $CODEX_HOME.
+        assert "-c web_search=disabled" in agent.build_cli_flags()
+        assert agent._build_effective_config()["web_search"] == "disabled"
+
+
+def test_claude_code_runs_without_web_search_or_fetch_even_when_asked_for_them(tmp_path: Path):
+    for kwargs in ({}, {"disable_web_search": False}, {"disallowed_tools": "Task"}):
+        agent = ClaudeCodeAgent(
+            logs_dir=tmp_path, model_name="openrouter/openai/gpt-6-luna", **kwargs
+        )
+        flags = agent.build_cli_flags()
+        assert "--disallowedTools" in flags
+        denied = flags.split("--disallowedTools", 1)[1].split()[0].strip("'\"").split(",")
+        assert {"WebSearch", "WebFetch"} <= set(denied)

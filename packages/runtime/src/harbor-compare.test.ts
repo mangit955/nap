@@ -112,6 +112,21 @@ describe("comparePaired", () => {
     expect(result.ok ? "" : result.error).toContain("--uncapped");
   });
 
+  it("counts a pass the published answer reached as a failure in the pairs and lists it", () => {
+    const codex = job("codex", "a+", "b+");
+    const first = codex[0];
+    if (first) first.leaks = [{ file: "agent/codex.txt", match: "marginlab.ai/explorers/x" }];
+    const result = comparePaired(job("nap", "a+", "b+"), codex);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.value.onlyA).toEqual(["terminal-bench/a"]);
+    expect(result.value.b.report.passed).toBe(1);
+    const text = renderComparison(result.value);
+    expect(text).toContain("| codex | openai/gpt-6-luna | 1 of 2 (50.0%)");
+    expect(text).toContain("**The published answer reached codex on 1 task");
+    expect(text).toContain("- terminal-bench/a: `marginlab.ai/explorers/x` in agent/codex.txt");
+    expect(text).not.toContain("reached nap");
+  });
+
   it("refuses a job that ran a task more than once, which has no single answer to pair", () => {
     const result = comparePaired(job("nap", "a+", "a-"), job("codex", "a+"));
     expect(result).toEqual({
