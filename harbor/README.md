@@ -56,7 +56,7 @@ tests) and `<trial>/result.json`, whose `agent_result.metadata` carries Nap's ou
 |---|---|
 | `instruction.md` | The Python agent: the task's instruction, read by the entrypoint |
 | `trajectory.jsonl` | The entrypoint: every event of the turn, one per line |
-| `nap-result.json` | The entrypoint: outcome, model requests and steps, token usage, wall time, the time limit the agent was told, and with `--review` each review (what it proved, its steps and tokens, whether it sent the agent back, and the files its commands wrote) |
+| `nap-result.json` | The entrypoint: outcome, model requests and steps, token usage, wall time, the time limit the agent was told, and with `--review` each review (what it proved, its steps and tokens, whether it sent the agent back, and the files its commands wrote) and, in `unreviewed`, why the last claim of done reached the tests without a review that finished |
 | `nap.log` | The entrypoint's stderr: the turn as it ran, one event per line |
 
 If Harbor gives up on a trial (its timeout, or an interrupt), the Python agent closes the
@@ -69,13 +69,20 @@ sandbox (ADR-0035, as amended). Its command guard runs with `machine: "task"`: i
 refuses what would end the machine (wiping `/` or a system directory, `dd`, `mkfs`, a fork bomb,
 shutting down). Its prompt says the machine and the request are the task owner's, and to keep
 going until the task's stated requirements are met. A long turn compacts as a product turn does.
+On a model that takes images it can look at an image file on the machine (`view_image`), as Codex
+can with its own `view_image`; a person's project turn is not offered it.
 
 It is told how long it has. Harbor 0.26 tells only its own oracle agent the timeout, so
 `agent.py` reads it from the trial running it (`harbor_time_limit`: the `timeout_sec` that
 `Trial._run_agent_phase` hands `asyncio.wait_for`, which is the task's own limit after any
 `--agent-timeout`, cap and multiplier) and passes it as `--time-limit`. The task prompt then says
-how long the task has and the UTC time it ends, and a review is stopped, or not started, a minute
-before then, so what its commands wrote is put back before Harbor stops the trial.
+how long the task has and the UTC time it ends, and to put a best-effort answer in place as soon as
+it has one. A third of the way through, and again a fifth of the time (at most five minutes) before
+the end, the agent is reminded of the deadline in its next request, and each reminder is recorded
+in the trajectory as a `system.notice` (`packages/runtime/src/task-deadline.ts`). A review is
+stopped, or not started, a minute before the end, so what its commands wrote is put back before
+Harbor stops the trial; a claim made later than that goes to the tests unreviewed, and
+`unreviewed` says `too_late`.
 `tests/test_harbor_trial.py` runs a whole trial through `harbor trials start` and fails if the
 number Nap records is not the one Harbor set. A Harbor without `Trial._run_agent_phase` fails at
 import; one that no longer calls it from the agent's task logs a warning and tells Nap nothing.
@@ -128,7 +135,8 @@ The report (`packages/runtime/src/harbor-report.ts`) gives:
   each sent-back trial ended, the reviewer's model calls and cost (inside the totals, never in the
   agent's steps), and any trial where a review's commands wrote files in the task's directory,
   which are put back from a copy taken before the review unless the directory was too large to
-  copy. The task table gains a "Reviews (sent back)" column.
+  copy, and every trial whose last claim reached the tests unreviewed, with why. The task table
+  gains a "Reviews (sent back)" column.
 
 The first scored run, on the test set with `openai/gpt-6-luna`, is written up in
 [`docs/napbench-terminal-bench-baseline.md`](../docs/napbench-terminal-bench-baseline.md). The same tasks
@@ -164,9 +172,11 @@ in Nap's harness rather than its limits: Nap is told the task's time limit, whic
 other agent, and Nap runs **with its reviewer** (`--review`), because that is Nap as it ships
 (ADR-0036). The reviewer adds no limit the others lack. Its model calls are Nap's: its tokens are
 in Nap's usage and priced into Nap's cost a trial, never in the agent's steps. It reviews at most
-twice a trial, each review at most ten model calls of its own; uncapped, a sent-back agent's fix
-round has no step cap and no token budget either, so the task's timeout is still the only limit on
-the agent. After two reviews the agent's claim stands as it would without any. What the review
+two claims a trial, each review at most ten model calls of its own and one more for its report; a
+review that does not finish is tried once more on the same claim. Uncapped, a sent-back agent's
+fix round has no step cap and no token budget either, so the task's timeout is still the only limit
+on the agent. After two reviewed claims the agent's next claim stands as it would without any.
+The deadline reminders add nothing to what Nap is told: they repeat the time limit it already has. What the review
 does cost Nap is time from that same timeout and requests from the same key. Then
 each agent's report, and the two compared:
 

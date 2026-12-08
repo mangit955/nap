@@ -183,7 +183,7 @@ const result = await runTaskTurn({
   ...(options.review
     ? {
         reviewerFor: (provider: LLMProvider) =>
-          new NapReviewer({ provider, prompts: REVIEW_PROMPTS }),
+          new NapReviewer({ provider, prompts: REVIEW_PROMPTS, reportAfterLastStep: true }),
       }
     : {}),
   instruction,

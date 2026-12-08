@@ -111,6 +111,17 @@ describe("agreement with harbor/nap_harbor", () => {
     ).not.toThrow();
   });
 
+  it("composes the task turn's own behaviour into the entrypoint", () => {
+    // `runTaskTurn` is tested with these, but the entrypoint builds its agent and reviewer itself,
+    // and a composition that drops one passes every test of the parts it composes.
+    const entrypoint = readFileSync(
+      join(import.meta.dirname, "..", "scripts", "harbor-task.ts"),
+      "utf8",
+    );
+    expect(entrypoint).toContain("hooks: () => [...hooks]");
+    expect(entrypoint).toContain("reportAfterLastStep: true");
+  });
+
   it("has the workflow give every other agent the reasoning effort Nap's model calls use", () => {
     // One model for every agent means one effort too: Codex sends none unless told, and the
     // provider's default is then whatever it is.

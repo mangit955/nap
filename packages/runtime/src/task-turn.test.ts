@@ -103,7 +103,11 @@ async function run(
     ...(extra.review === true
       ? {
           reviewerFor: (metered: LLMProvider) =>
-            new NapReviewer({ provider: metered, prompts: REVIEW_PROMPTS }),
+            new NapReviewer({
+              provider: metered,
+              prompts: REVIEW_PROMPTS,
+              reportAfterLastStep: true,
+            }),
         }
       : typeof extra.review === "function"
         ? { reviewerFor: extra.review }
@@ -319,7 +323,11 @@ describe("runTaskTurn with the reviewer", () => {
     // The first review ran out of steps, as a dev trial's did; the second proved a problem.
     let calls = 0;
     const flaky = (metered: LLMProvider): Reviewer => {
-      const real = new NapReviewer({ provider: metered, prompts: REVIEW_PROMPTS });
+      const real = new NapReviewer({
+        provider: metered,
+        prompts: REVIEW_PROMPTS,
+        reportAfterLastStep: true,
+      });
       return {
         review: (request) => {
           calls += 1;
@@ -780,7 +788,8 @@ describe("a long task turn", () => {
       provider,
       agentFor: (metered, steps) =>
         new NapAgentService({ provider: metered, budget: { maxSteps: steps } }),
-      reviewerFor: (metered) => new NapReviewer({ provider: metered, prompts: REVIEW_PROMPTS }),
+      reviewerFor: (metered) =>
+        new NapReviewer({ provider: metered, prompts: REVIEW_PROMPTS, reportAfterLastStep: true }),
       maxSteps: 24,
       requests: () => 0,
       instruction: "Save your regex in /app/regex.txt",
@@ -815,7 +824,11 @@ describe("a long task turn", () => {
         };
       },
       reviewerFor: (metered) => {
-        const reviewer = new NapReviewer({ provider: metered, prompts: REVIEW_PROMPTS });
+        const reviewer = new NapReviewer({
+          provider: metered,
+          prompts: REVIEW_PROMPTS,
+          reportAfterLastStep: true,
+        });
         return {
           review: (request) => {
             reviewed.push(request);

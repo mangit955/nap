@@ -8,6 +8,7 @@ async function review(
   turns: ScriptedTurn[],
   maxSteps?: number,
   turn: { model?: string; effort?: "low" | "max" } = {},
+  reportAfterLastStep?: boolean,
 ) {
   const sandbox = new InMemorySandboxManager({
     defaultExec: () => ({
@@ -24,6 +25,7 @@ async function review(
     provider,
     prompts: { system: "review", task: (request) => `Review: ${request.objective}` },
     ...(maxSteps === undefined ? {} : { maxSteps }),
+    ...(reportAfterLastStep === undefined ? {} : { reportAfterLastStep }),
   });
   const result = await reviewer.review({
     sandbox,
@@ -146,7 +148,18 @@ describe("NapReviewer", () => {
     expect(result).toMatchObject({ status: "completed", blocking: [], notes: [] });
   });
 
-  it("does not run a call made on its last step, and asks once more for the report", async () => {
+  it("blocks nothing when it runs out of steps, and says so, unless asked for a last report", async () => {
+    const { result, provider } = await review(
+      [[{ toolCalls: [RUN] }, { toolCalls: [{ ...RUN, id: "c2" }] }]],
+      2,
+    );
+    expect(result).toMatchObject({ status: "failed", blocking: [], steps: 2 });
+    expect(result.failure).toMatch(/steps/);
+    const last = provider.requests[1]?.messages.at(-1);
+    expect(JSON.stringify(last)).toContain("last request");
+  });
+
+  it("asked for a last report, does not run a call made on its last step, and asks once more", async () => {
     // A review that ended on a tool call used to block nothing, and a wrong answer went to the
     // tests unreviewed. What it proved before the last step must still count.
     const problem = {
@@ -163,6 +176,8 @@ describe("NapReviewer", () => {
         ],
       ],
       2,
+      {},
+      true,
     );
     expect(result).toMatchObject({ status: "completed", blocking: [problem], steps: 3 });
     expect(
@@ -183,6 +198,8 @@ describe("NapReviewer", () => {
         ],
       ],
       2,
+      {},
+      true,
     );
     expect(result).toMatchObject({ status: "failed", blocking: [], steps: 3 });
     expect(result.failure).toMatch(/steps/);

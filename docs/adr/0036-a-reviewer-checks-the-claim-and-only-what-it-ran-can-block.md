@@ -1,6 +1,8 @@
 # ADR-0036 — A reviewer checks the claim, and only what it ran can block
 
-**Status:** Accepted, 2026-11-17.
+**Status:** Accepted, 2026-11-17. Amended 2026-12-08 twice: a benchmark comparison runs uncapped
+and reviewed (D5), and on a benchmark task a review that cannot finish is not let pass silently
+(end of D5).
 
 ## Context
 
@@ -118,6 +120,25 @@ minute before the task's time runs out, its commands bounded inside the machine 
 so its writes are put back before the harness stops the trial; a review cut short sends nothing
 back. Its tokens stay in the trial's usage and so in Nap's
 priced cost. `harbor/tests/test_harbor_trial.py` runs such a turn end to end through Harbor.
+
+*Amended again 2026-12-08:* failing open let two dev-run claims through unchecked. On
+`mteb-leaderboard` the review used its ten calls running commands and ended `failed`, "ran out of
+steps", with the agent's wrong answer standing and nearly an hour left; on `qemu-alpine-ssh` the
+agent claimed done two seconds before the end, inside the review's one-minute stop, and was never
+reviewed. On a benchmark task, then:
+
+- A review's last call can only report. Tool calls on it are answered unrun, and one more request
+  asks for the report (`reportAfterLastStep`), so a review there makes at most `REVIEW_MAX_STEPS`
+  plus one calls, and what it proved before still blocks.
+- A review that still does not finish (a model error, an unreadable report) is tried once more on
+  the same claim (`REVIEW_ATTEMPTS_PER_CLAIM`), when time is left; a retry is not a round.
+- A claim that reaches the tests without a finished review says why, in the result's `unreviewed`
+  (`too_late`, `review_failed`, `rounds_used`, `steps_used`, `cancelled`), and the report lists them.
+  A late claim is made rarer, not impossible: the agent is reminded of the deadline a fifth of the
+  time before the end (ADR-0035), early enough for a review and a fix.
+
+Failing open stays the rule: none of these lets a review block without proof. The product's review
+is unchanged; whether its last call should also only report is its own decision.
 
 The measure is the pass rate on the same tasks, with false claims of done beside it. Fewer false
 claims alone is not a gain: a sent-back task that then runs out of steps stops being a false claim

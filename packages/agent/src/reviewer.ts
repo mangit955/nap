@@ -120,6 +120,12 @@ export type NapReviewerOptions = {
   /** `REVIEW_PROMPTS` from `@nap/context/review-prompt`: prompts belong to the context package. */
   prompts: ReviewPrompts;
   maxSteps?: number;
+  /**
+   * Whether a call made on the last step is answered unrun and followed by one request for the
+   * report alone (`NOT_RUN`). Set by the benchmark's composition; the product's review keeps ending
+   * as `failed` there until that is decided for it.
+   */
+  reportAfterLastStep?: boolean;
   now?: () => string;
 };
 
@@ -159,8 +165,9 @@ export class NapReviewer implements Reviewer {
     const messages: LLMMessage[] = [{ role: "user", content: prompts.task(request) }];
 
     try {
-      // One request past the steps, for the report alone: see `NOT_RUN`.
-      for (let step = 1; step <= maxSteps + 1; step += 1) {
+      // One request past the steps, for the report alone, when the composition asks: see `NOT_RUN`.
+      const requests = this.#options.reportAfterLastStep === true ? maxSteps + 1 : maxSteps;
+      for (let step = 1; step <= requests; step += 1) {
         if (signal?.aborted) return failed("Cancelled before it finished.");
         if (step === maxSteps) appendText(messages, LAST_REQUEST);
         const completed = await stopAware(
@@ -181,9 +188,10 @@ export class NapReviewer implements Reviewer {
         if (completed.toolCalls.length === 0)
           return { ...judge(completed.text, ran), steps, usage };
         if (step > maxSteps) return failed("Ran out of steps before reporting.");
+        const lastStep = step === maxSteps && requests > maxSteps;
 
         const results: LLMContentBlock[] = [];
-        for (const call of step === maxSteps ? [] : completed.toolCalls) {
+        for (const call of lastStep ? [] : completed.toolCalls) {
           if (signal?.aborted) return failed("Cancelled before it finished.");
           // Without the project-rules hook the agent and its helpers get: the reviewer judges the
           // work against the request, and a directory's AGENTS.md is the agent's brief, not that.
@@ -215,7 +223,7 @@ export class NapReviewer implements Reviewer {
             isError: !outcome.ok,
           });
         }
-        if (step === maxSteps)
+        if (lastStep)
           for (const call of completed.toolCalls)
             results.push({
               type: "tool_result",
