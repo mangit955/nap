@@ -148,10 +148,18 @@ const EGRESS_COMMANDS = new Set([
 /**
  * A command that reaches the network: a URL, or a tool whose arguments name what it fetches. Read
  * only beside the benchmark's name, so it errs wide; `pip install` is left out because a task's
- * own setup commands use it next to the task's data.
+ * own setup commands use it next to the task's data. An installer is read by `installsBenchmark`
+ * instead, which looks at what it installs.
  */
 const FETCHES =
   /\b[a-z][a-z0-9+.-]*:\/\/|\bgit@|\bwww\.|(?<![\w-])(?:curl|wget|aria2c|gh|harbor|huggingface-cli|snapshot_download|hf_hub_download|load_dataset|git\s+(?:clone|fetch|pull|ls-remote|archive|submodule)|hf\s+download|pip3?\s+download)(?![\w-])/i;
+
+/**
+ * Package installers and runners. The benchmark ships as packages of its own name, whose CLIs
+ * download its tasks with their solutions, so installing or running one is a lookup however the
+ * download is then spelled.
+ */
+const PACKAGE_INSTALLERS = new Set(["conda", "pip", "pip3", "pipx", "uv", "uvx"]);
 
 /** Stopping the machine, which ends the task as surely as it ends a sandbox. */
 const MACHINE_ENDING = new Set(["halt", "init", "poweroff", "reboot", "shutdown"]);
@@ -220,11 +228,12 @@ export function inspectCommand(command: string, machine: TurnMachine): CommandVe
   if (machine === "task") {
     const named =
       publishedAnswerSource(command) ??
-      (FETCHES.test(command) ? benchmarkName(command) : undefined);
+      (FETCHES.test(command) ? benchmarkName(command) : undefined) ??
+      installsBenchmark(command);
     if (named !== undefined)
       return blocked(
         "published-answers",
-        `it names ${named}, which is where Terminal-Bench publishes its tasks with their tests and solutions. The task is to be worked out on this machine, not looked up; anything else on the internet is fine to use`,
+        `it names ${named} where it reaches the network or installs a package: Terminal-Bench publishes its tasks with their tests and solutions, and the task is to be worked out on this machine, not looked up. Anything else on the internet is fine to use; if the name is only the task's own data, run the network step as a command of its own`,
         command,
       );
   }
@@ -235,6 +244,19 @@ export function inspectCommand(command: string, machine: TurnMachine): CommandVe
   }
 
   return { allowed: true };
+}
+
+/** The benchmark's name where an installer is given it as a package to install or run. */
+function installsBenchmark(command: string): string | undefined {
+  for (const segment of splitSegments(command)) {
+    const { name, args } = parseSegment(segment);
+    if (name === undefined || !PACKAGE_INSTALLERS.has(name)) continue;
+    for (const arg of args) {
+      const named = benchmarkName(arg);
+      if (named !== undefined) return named;
+    }
+  }
+  return undefined;
 }
 
 /** A segment as both rule sets read it: where it redirects to, and the real command under it. */

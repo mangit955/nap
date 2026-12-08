@@ -86,8 +86,8 @@ a person's sandbox keeps the product's rules. `safety/commands.ts` says what eac
 The second dev run, uncapped, showed two more things the task's shape asks for. On
 `mteb-leaderboard` the agent, stuck, cloned the benchmark's own repository and read the task's
 solution; so a task machine's guard also refuses any command naming where the benchmark is
-published, or naming the benchmark and reaching the network, a rule a person's sandbox does not
-have, and the task prompt says not to look the
+published, naming the benchmark and reaching the network, or installing a package of the
+benchmark's name, a rule a person's sandbox does not have, and the task prompt says not to look the
 answer up (`@nap/shared/published-answers`; harbor/README.md, "Published answers"). On
 `extract-moves-from-video` the agent ran serial passes over a video until Harbor stopped it, never
 knowing it had a limit; so the agent is now told the limit Harbor will stop it at, read from the

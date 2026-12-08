@@ -402,6 +402,9 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
       break;
     const timeLeft = reviewTimeLeft();
     if (timeLeft !== undefined && timeLeft <= 0) break;
+    // One instant for both the stop and the bound on the review's commands, taken before the copy:
+    // were the bound counted after it, commands could run past the stop by however long it took.
+    const stopsAt = timeLeft === undefined ? undefined : clock() + timeLeft;
     const deadline = timeLeft === undefined ? undefined : AbortSignal.timeout(timeLeft);
     const signals = [
       ...(options.signal === undefined ? [] : [options.signal]),
@@ -409,10 +412,7 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
     ];
     const guard = await beforeReview(options.sandbox, sandboxId);
     const review = await reviewer.review({
-      sandbox:
-        timeLeft === undefined
-          ? options.sandbox
-          : boundedBy(options.sandbox, clock() + timeLeft, clock),
+      sandbox: stopsAt === undefined ? options.sandbox : boundedBy(options.sandbox, stopsAt, clock),
       sandboxId,
       objective: options.instruction,
       changedFiles: changedFilesOf(events),

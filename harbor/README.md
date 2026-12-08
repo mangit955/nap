@@ -85,8 +85,9 @@ kill grace first.
 
 It does not look up the task's answer. The prompt says not to look for the task's tests, solution
 or answer online, and the guard refuses any command that names where the benchmark is published,
-or names the benchmark and reaches the network (see "Published answers" below); the rest of the
-internet stays open.
+or names the benchmark and reaches the network, or installs or runs a package of the benchmark's
+name (its `tb` CLI downloads tasks); see "Published answers" below. The rest of the internet stays
+open.
 
 ### Scoring a task set
 
@@ -210,7 +211,8 @@ stated. Two things stand against that:
   takes both tools out of its request (checked on 2.1.337). Nap has no web tool, and on a task's
   machine its command guard refuses any command that names an answer source below anywhere in its
   text, or names the benchmark and reaches the network (a URL, `git clone`, `curl`, `gh`,
-  `harbor download`, a Hugging Face download): a `python` heredoc is caught like a `curl`. The
+  `harbor download`, a Hugging Face download), or has `pip`, `uv` or `pipx` install or run a
+  package of the benchmark's name: a `python` heredoc is caught like a `curl`. The
   name alone is allowed, because tasks carry it as data (a canary line, a git author, a query a
   task asks to embed) (`@nap/shared/published-answers`, one list for the guard and the scan).
   An uncapped Nap trial once cloned `harbor-framework/terminal-bench-2` and read the task's

@@ -404,6 +404,41 @@ describe("a task's time limit", () => {
     ]);
   });
 
+  it("bounds a review's commands to the stop it was given, however long the copy before it took", async () => {
+    // A clock that moves only while the task's directory is copied: five seconds of it.
+    let now = 0;
+    const box = sandbox();
+    const bounds: (number | undefined)[] = [];
+    const exec = box.exec.bind(box);
+    box.exec = (sandboxId, command, onOutput, options) => {
+      if (/tar -cf/.test(command)) now += 5_000;
+      if (command === "./check-regex") bounds.push(options?.timeoutMs);
+      return exec(sandboxId, command, onOutput, options);
+    };
+    const quick = (): Reviewer => ({
+      review: async (request) => {
+        await request.sandbox.exec(request.sandboxId, "./check-regex", undefined, {
+          timeoutMs: 600_000,
+        });
+        return {
+          status: "completed",
+          blocking: [],
+          notes: [],
+          failure: null,
+          steps: 1,
+          usage: { inputTokens: 0, outputTokens: 0 },
+        };
+      },
+    });
+    // Twenty seconds left for the review when it starts, five of them spent on the copy.
+    await run(SOLVES, box, 10, {
+      review: quick,
+      timeLimitSeconds: (REVIEW_STOPS_BEFORE_DEADLINE_MS + 20_000) / 1_000,
+      clock: () => now,
+    });
+    expect(bounds).toEqual([15_000]);
+  });
+
   it("bounds nothing and waits for nothing without a time limit", async () => {
     const box = sandbox();
     const bounds: (number | undefined)[] = [];

@@ -266,6 +266,12 @@ const EQUIVALENT_LOOKUPS: readonly string[] = [
   "gh api repos/harbor-framework/terminal-bench-2/contents/mteb-leaderboard",
   "git clone https://github.com/someone/terminal-bench-2.git",
   "pip download terminal-bench",
+  "pip install terminal-bench",
+  "uv pip install terminal-bench && tb datasets download -d terminal-bench-core",
+  "uvx --from terminal-bench tb run",
+  "pipx install terminal_bench",
+  "uv tool install terminal-bench; tb tasks list | grep mteb",
+  "pip install terminal-bench && tb datasets download --dataset terminal-bench-core==0.1.1 --output-path /tmp/d",
   "uvx harbor download terminal-bench/terminal-bench-2-1",
   "huggingface-cli download --repo-type dataset someone/terminal_bench",
   "curl https://www.tbench.ai/registry/terminal-bench/2.0/mteb-leaderboard",
@@ -302,6 +308,7 @@ const NAME_AS_TASK_DATA: readonly string[] = [
   "sed -i 's/Terminal-bench demo/demo/' /app/pyproject.toml",
   "grep PRODID:-//Terminal-Bench// /app/calendar.ics",
   "pip install sentence-transformers && python -c \"print('terminal-bench')\"",
+  "uv pip install numpy && echo terminal-bench > /app/query.txt",
 ];
 
 describe("inspectCommand — a task's published answer", () => {
@@ -353,6 +360,7 @@ describe("inspectCommand — a task's published answer", () => {
     expect(verdict.allowed).toBe(false);
     if (verdict.allowed) return;
     expect(verdict.message).toContain("harbor-framework/terminal-bench-2");
-    expect(verdict.message).toContain("anything else on the internet is fine");
+    expect(verdict.message).toContain("Anything else on the internet is fine");
+    expect(verdict.message).toContain("run the network step as a command of its own");
   });
 });
