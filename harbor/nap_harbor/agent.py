@@ -16,6 +16,7 @@ from harbor.agents.base import BaseAgent
 from harbor.environments.base import BaseEnvironment
 from harbor.models.agent.context import AgentContext
 
+from nap_harbor.apt import repair_retired_debian
 from nap_harbor.channel import LINE_LIMIT, ExecOutcome, finish, serve
 from nap_harbor.trial import (
     INSTRUCTION_FILENAME,
@@ -44,7 +45,12 @@ class NapAgent(BaseAgent):
         return "1.0.0"
 
     async def setup(self, environment: BaseEnvironment) -> None:
-        """Nothing to install: the agent stays outside, and reaches in through ``exec``."""
+        """Nothing to install: the agent stays outside, and reaches in through ``exec``.
+
+        It still repairs a retired Debian's apt as every other agent's setup does, so the task's
+        verifier, which installs from apt, can score it (``nap_harbor/apt.py`` says why).
+        """
+        await repair_retired_debian(environment)
 
     async def run(
         self,
