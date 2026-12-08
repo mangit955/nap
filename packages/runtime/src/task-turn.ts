@@ -297,7 +297,15 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
           workspace: "task",
           ...extra,
         });
-      const context = await build(history);
+      // A round after one that compacted is told where the replaced conversation is, as a
+      // product turn is; `sync` writes nothing for a trial that has not compacted.
+      const compactionHistory = compactionHistoryFile({
+        sandbox: options.sandbox,
+        sandboxId,
+        sessionId,
+      });
+      const historyFile = await compactionHistory.sync(history);
+      const context = await build(history, { historyFile });
       await agent.runTurn({
         sessionId,
         turnId,
@@ -313,7 +321,7 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
         // back but the array.
         compactContext: contextCompactor({
           budgetTokens: context.budgetTokens ?? DEFAULT_BUDGET_TOKENS,
-          history: compactionHistoryFile({ sandbox: options.sandbox, sandboxId, sessionId }),
+          history: compactionHistory,
           read: async () => [...events],
           drain: async () => {},
           emit: (event) => {

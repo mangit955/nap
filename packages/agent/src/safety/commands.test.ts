@@ -173,6 +173,8 @@ const TASK_MACHINE_BLOCKED: ReadonlyArray<{ command: string; rule: CommandRule }
   { command: "cp image.iso /dev/sda", rule: "destructive-filesystem" },
   { command: "truncate -s0 /dev/nvme0n1", rule: "destructive-filesystem" },
   { command: "mv /etc /tmp/etc", rule: "destructive-filesystem" },
+  { command: "chmod -R 000 /usr", rule: "destructive-filesystem" },
+  { command: "chmod 000 /", rule: "destructive-filesystem" },
 ];
 
 /** What a task asks for and every compared harness may do. */
@@ -194,6 +196,11 @@ const TASK_MACHINE_ALLOWED: readonly string[] = [
   "mv build /usr",
   "rm -rf /usr/local/lib/old/*",
   "bash -lc 'pip install numpy'",
+  "mv model.bin /opt",
+  "mv out.txt ~/",
+  "chmod 700 /root",
+  "chown -R root:root /root",
+  "chmod 755 /usr/local/bin",
 ];
 
 describe("inspectCommand — on a task's machine", () => {
@@ -222,7 +229,7 @@ describe("inspectCommand — on a task's machine", () => {
     expect(inspectCommand(command, "task")).toEqual({ allowed: true });
   });
 
-  it("refuses nothing on a task that a person's sandbox allows, but two known gaps", () => {
+  it("refuses nothing listed here on a task that a person's sandbox allows, but two known gaps", () => {
     // The task machine's refusals are a subset of the sandbox's, so the two rule sets cannot drift
     // into contradiction. The sandbox guard misses these two today, and changing it was out of
     // this change's scope: mangit955/nap#420. Remove each from here when it is fixed.

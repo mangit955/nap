@@ -49,7 +49,12 @@ import type { TurnHook } from "./hooks/hook.ts";
 import { PlanMode } from "./hooks/plan-mode.ts";
 import { PlanTracking } from "./hooks/plan-tracking.ts";
 import { Steering } from "./hooks/steering.ts";
-import { TurnBudget, type TurnBudgetOptions, weightsOf } from "./safety/budget.ts";
+import {
+  TurnBudget,
+  type TurnBudgetOptions,
+  type TurnFailure,
+  weightsOf,
+} from "./safety/budget.ts";
 import { appendText, SubagentPool } from "./subagents.ts";
 import type { ToolDefinition } from "./tools/definitions.ts";
 import { runsConcurrently } from "./tools/definitions.ts";
@@ -972,7 +977,7 @@ class Turn {
     return this.#failWith({ reason, message });
   }
 
-  async #failWith(failure: Payload<"turn.failed">): Promise<void> {
+  async #failWith(failure: TurnFailure): Promise<void> {
     await this.#helpers?.settle();
     this.#emit({ type: "turn.failed", payload: failure });
   }

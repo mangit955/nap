@@ -55,12 +55,13 @@ export function weightsOf(turn: LLMTurn): BilledWeights {
   return turn.billedWeights ?? FALLBACK_BILLED_WEIGHTS;
 }
 
-/** Exactly the `turn.failed` payload, so the caller has nothing left to construct. */
-export type TurnFailure = {
-  reason: TurnFailureReason;
-  message: string;
-  budget?: TurnBudgetKind;
-};
+/**
+ * A `turn.failed` payload, so the caller has nothing left to construct. Narrower than the event's
+ * schema in one way: a budget failure must say which budget, though an old row may not.
+ */
+export type TurnFailure =
+  | { reason: Exclude<TurnFailureReason, "budget_exceeded">; message: string }
+  | { reason: "budget_exceeded"; message: string; budget: TurnBudgetKind };
 
 export type BudgetVerdict = { ok: true } | { ok: false; failure: TurnFailure };
 

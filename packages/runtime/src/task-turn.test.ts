@@ -2,6 +2,7 @@ import { NapAgentService } from "@nap/agent/agent-service";
 import { NapReviewer } from "@nap/agent/reviewer";
 import { inspectCommand } from "@nap/agent/safety/commands";
 import { ScriptedLLMProvider, type ScriptedTurn } from "@nap/agent/testing/scripted-llm-provider";
+import { compactionHistoryPath } from "@nap/context/compaction-history";
 import { NapContextEngine } from "@nap/context/context-engine";
 import { NoopMemoryProvider } from "@nap/context/noop-memory-provider";
 import { REVIEW_PROMPTS } from "@nap/context/review-prompt";
@@ -404,6 +405,60 @@ describe("a long task turn", () => {
     const after = requests.filter((request) => request.purpose !== "compaction").at(-1);
     expect(JSON.stringify(after?.messages)).toContain("Save your regex in /app/regex.txt");
     expect(events.map((event) => event.seq)).toEqual(events.map((_, index) => index + 1));
+  });
+
+  it("tells a round after one that compacted where the replaced conversation is", async () => {
+    // Round one compacts, the review sends it back, and round two must be pointed at the history
+    // file the summary cites, as a product turn after a compaction is.
+    const reading = readingModel();
+    const review = new ScriptedLLMProvider([reviewing(true)]);
+    const later: LLMRequest[] = [];
+    let turns = 0;
+    const provider: LLMProvider = {
+      startTurn(options) {
+        turns += 1;
+        if (turns === 1) return reading.provider.startTurn(options);
+        if (turns === 2) return review.startTurn(options);
+        return {
+          usage: () => ({ inputTokens: 0, outputTokens: 0 }),
+          async complete(request) {
+            later.push(request);
+            return {
+              type: "message",
+              text: "Fixed.",
+              toolCalls: [],
+              usage: { inputTokens: 1, outputTokens: 1 },
+            };
+          },
+        };
+      },
+    };
+    const box = new InMemorySandboxManager({
+      defaultExec: () => ({ exitCode: 0, stdout: "" }),
+      seed: { [`${PROJECT_ROOT_PATH}/large.txt`]: "tool-output\n".repeat(2200) },
+    })
+      .script(linkWorkspaceCommand(), { exitCode: 0, stdout: "/app" })
+      .script(/\.\/check-regex/, { exitCode: 1, stdout: "FAIL: 1999-13-01 matched\n" });
+    const events: NapEvent[] = [];
+    await runTaskTurn({
+      sandbox: box,
+      context: new NapContextEngine({ budgetTokens: 24_000 }),
+      memory: new NoopMemoryProvider(),
+      provider,
+      agentFor: (metered, steps) =>
+        new NapAgentService({ provider: metered, budget: { maxSteps: steps } }),
+      reviewerFor: (metered) => new NapReviewer({ provider: metered, prompts: REVIEW_PROMPTS }),
+      maxSteps: 24,
+      requests: () => 0,
+      instruction: "Save your regex in /app/regex.txt",
+      model: MODEL,
+      onEvent: (event) => events.push(event),
+    });
+
+    expect(events.some((event) => event.type === "compaction.completed")).toBe(true);
+    const sent = JSON.stringify(later[0]);
+    expect(sent).toContain(compactionHistoryPath(events[0]?.sessionId ?? ""));
+    expect(sent).not.toContain("not available in this sandbox");
   });
 
   it("hands every round the task machine's guard and a compactor", async () => {

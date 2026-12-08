@@ -150,7 +150,13 @@ const HOST_COMMANDS = new Set([
 ]);
 
 /** Writes that remove or re-permission what they name, rather than adding to it. */
-const WIPING_COMMANDS = new Set(["chgrp", "chmod", "chown", "mv", "rm", "rmdir", "shred"]);
+const WIPING_COMMANDS = new Set(["mv", "rm", "rmdir", "shred"]);
+
+/** Re-permissioning, which breaks a machine only across the whole of an OS directory. */
+const PERMISSION_COMMANDS = new Set(["chgrp", "chmod", "chown"]);
+
+/** Top-level directories that hold someone's files rather than the OS, which a task may own. */
+const DATA_DIRS = new Set(["home", "opt", "root", "srv"]);
 
 /** Whole disks, which a redirect can write over as surely as `dd`. */
 const BLOCK_DEVICE = /^\/dev\/(sd|hd|vd|xvd|nvme|mmcblk|disk)/;
@@ -318,7 +324,28 @@ function inspectTaskSegment(segment: string): CommandVerdict {
         segment,
       );
   }
+  // `chmod 700 /root` is setting up a task; `chmod -R 000 /usr` or anything on `/` is not.
+  if (PERMISSION_COMMANDS.has(name)) {
+    const recursive = args.some((arg) => /^-[a-zA-Z]*R/.test(arg) || arg === "--recursive");
+    const whole = positional.slice(1).find((arg) => {
+      const named = machineDirectory(arg);
+      if (named.length === 0) return true;
+      return recursive && wipesMachine(arg) && !DATA_DIRS.has(named[0] ?? "");
+    });
+    if (whole !== undefined)
+      return blocked(
+        "destructive-filesystem",
+        `${whole} is the whole of the machine or of one of its system directories`,
+        segment,
+      );
+  }
   return { allowed: true };
+}
+
+/** The directory an argument names, as its parts, a trailing glob meaning the directory itself. */
+function machineDirectory(arg: string): string[] {
+  const parts = resolve(arg).split("/").filter(Boolean);
+  return parts.at(-1) === "*" ? parts.slice(0, -1) : parts;
 }
 
 /**
@@ -326,9 +353,7 @@ function inspectTaskSegment(segment: string): CommandVerdict {
  * (`/usr/*`): what a wipe of leaves a machine that no longer runs the task's checks.
  */
 function wipesMachine(arg: string): boolean {
-  const path = resolve(arg);
-  const parts = path.split("/").filter(Boolean);
-  const named = parts.at(-1) === "*" ? parts.slice(0, -1) : parts;
+  const named = machineDirectory(arg);
   const directory = `/${named.join("/")}`;
   return directory === HOME || (isSystemPath(directory) && named.length <= 1);
 }
