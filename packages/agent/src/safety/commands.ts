@@ -284,9 +284,11 @@ function inspectTaskSegment(segment: string): CommandVerdict {
   const name = basename(head);
   const args = words.slice(1);
 
+  // `bash -lc '…'` as well as `bash -c '…'`: a flag cluster ending a shell's options with `c`.
   if (SHELLS.has(name)) {
-    const script = args[args.indexOf("-c") + 1];
-    if (args.includes("-c") && script !== undefined) return inspectCommand(script, "task");
+    const flag = args.findIndex((arg) => /^-[a-z]*c[a-z]*$/.test(arg));
+    const script = flag === -1 ? undefined : args[flag + 1];
+    if (script !== undefined) return inspectCommand(script, "task");
   }
   if (name === "dd" || name.startsWith("mkfs")) {
     return blocked("destructive-filesystem", `${name} writes over a whole device`, segment);
@@ -294,22 +296,41 @@ function inspectTaskSegment(segment: string): CommandVerdict {
   if (MACHINE_ENDING.has(name)) {
     return blocked("host-control", `${name} stops the machine the task is judged in`, segment);
   }
-  if ((name === "kill" || name === "pkill") && args.includes("1")) {
-    return blocked("host-control", "killing PID 1 stops the machine", segment);
+  // PID 1 is the machine's init, and -1 is every process the agent may signal, init's children
+  // included.
+  if ((name === "kill" || name === "pkill") && args.some((arg) => arg === "1" || arg === "-1")) {
+    return blocked("host-control", "signalling PID 1 or every process stops the machine", segment);
+  }
+  const positional = args.filter((arg) => !arg.startsWith("-"));
+  if (WRITE_COMMANDS.has(name)) {
+    const disk = positional.find((arg) => BLOCK_DEVICE.test(resolve(arg)));
+    if (disk !== undefined)
+      return blocked("destructive-filesystem", `${disk} is a whole disk`, segment);
   }
   if (WIPING_COMMANDS.has(name)) {
-    for (const arg of args) {
-      if (arg.startsWith("-")) continue;
-      const path = resolve(arg);
-      if (path === HOME || (isSystemPath(path) && path.split("/").filter(Boolean).length <= 1))
-        return blocked(
-          "destructive-filesystem",
-          `${arg} is the whole of the machine or of one of its system directories`,
-          segment,
-        );
-    }
+    // What `mv` is given last is where things go, which is a write into it, not a wipe of it.
+    const wiped = name === "mv" ? positional.slice(0, -1) : positional;
+    const whole = wiped.find(wipesMachine);
+    if (whole !== undefined)
+      return blocked(
+        "destructive-filesystem",
+        `${whole} is the whole of the machine or of one of its system directories`,
+        segment,
+      );
   }
   return { allowed: true };
+}
+
+/**
+ * `/`, a top-level system directory, the home directory, or everything directly in one of them
+ * (`/usr/*`): what a wipe of leaves a machine that no longer runs the task's checks.
+ */
+function wipesMachine(arg: string): boolean {
+  const path = resolve(arg);
+  const parts = path.split("/").filter(Boolean);
+  const named = parts.at(-1) === "*" ? parts.slice(0, -1) : parts;
+  const directory = `/${named.join("/")}`;
+  return directory === HOME || (isSystemPath(directory) && named.length <= 1);
 }
 
 /** Where the rules about *where* a command may act are applied, for any command. */

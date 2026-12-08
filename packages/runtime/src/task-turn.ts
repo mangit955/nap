@@ -213,15 +213,6 @@ export function meterProvider(inner: LLMProvider): {
   };
 }
 
-function failureOf({
-  status: _,
-  ...failure
-}: { status: "failed" } & NonNullable<TaskTurnResult["failure"]>): NonNullable<
-  TaskTurnResult["failure"]
-> {
-  return failure;
-}
-
 export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnResult> {
   const clock = options.clock ?? Date.now;
   const started = clock();
@@ -233,22 +224,21 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
   const events: NapEvent[] = [];
   let seq = 0;
   type Failure = NonNullable<TaskTurnResult["failure"]>;
-  let ending: { status: "completed" } | ({ status: "failed" } & Failure) = {
+  let ending: { status: "completed" } | { status: "failed"; failure: Failure } = {
     status: "failed",
-    reason: "internal",
-    message: "The turn ended without saying how.",
+    failure: { reason: "internal", message: "The turn ended without saying how." },
   };
   const emit = (event: PendingEvent) => {
     seq += 1;
     if (event.type === "turn.completed") ending = { status: "completed" };
-    if (event.type === "turn.failed") ending = { status: "failed", ...event.payload };
+    if (event.type === "turn.failed") ending = { status: "failed", failure: event.payload };
     const numbered = { ...event, seq } as NapEvent;
     events.push(numbered);
     options.onEvent?.(numbered);
   };
   const result = (workdir: string | null): TaskTurnResult => ({
     status: ending.status,
-    failure: ending.status === "failed" ? failureOf(ending) : null,
+    failure: ending.status === "failed" ? ending.failure : null,
     model: options.model,
     requests: options.requests(),
     steps: meter.steps(),
@@ -258,7 +248,7 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
     workdir,
   });
   const fail = (reason: string, message: string, workdir: string | null) => {
-    ending = { status: "failed", reason, message };
+    ending = { status: "failed", failure: { reason, message } };
     return result(workdir);
   };
 
@@ -326,13 +316,18 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
           history: compactionHistoryFile({ sandbox: options.sandbox, sandboxId, sessionId }),
           read: async () => [...events],
           drain: async () => {},
-          emit: (event) =>
-            emit({
-              ...event,
-              sessionId,
-              turnId,
-              createdAt: new Date(clock()).toISOString(),
-            } as PendingEvent),
+          emit: (event) => {
+            const at = { sessionId, turnId, createdAt: new Date(clock()).toISOString() };
+            // One case per event, so each pairs its own type and payload without a cast.
+            switch (event.type) {
+              case "compaction.started":
+                return emit({ ...at, type: event.type, payload: event.payload });
+              case "compaction.completed":
+                return emit({ ...at, type: event.type, payload: event.payload });
+              case "compaction.failed":
+                return emit({ ...at, type: event.type, payload: event.payload });
+            }
+          },
           rebuild: (history, historyFile) => build(history, { continuation: true, historyFile }),
         }),
         ...(attempts.length === 0 ? {} : { promptSource: "verification" as const }),

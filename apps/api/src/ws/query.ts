@@ -17,12 +17,15 @@ export type StreamQuery = {
   repairOwnership: boolean;
   /** The client parses usage's cache fields; without this they are left off every frame. */
   usageCacheSplit: boolean;
+  /** The client parses `turn.failed`'s `budget`; without this it is left off every frame. */
+  turnBudget: boolean;
 };
 
 const StreamQuerySchema = z.object({
   sessionId: z.uuid(),
   repairOwnership: z.literal("1").optional(),
   usageCacheSplit: z.literal("1").optional(),
+  turnBudget: z.literal("1").optional(),
   /**
    * Absent means "from the beginning". Present means it must be a real sequence number —
    * matched as digits rather than coerced, because `Number("")` is 0 and `?seq=` would then
@@ -37,6 +40,7 @@ export function parseStreamQuery(url: URL): Result<StreamQuery, { message: strin
     sessionId: url.searchParams.get("sessionId") ?? undefined,
     repairOwnership: url.searchParams.get("repairOwnership") ?? undefined,
     usageCacheSplit: url.searchParams.get("usageCacheSplit") ?? undefined,
+    turnBudget: url.searchParams.get("turnBudget") ?? undefined,
     ...(seq === null ? {} : { seq }),
   });
 
@@ -55,6 +59,7 @@ export function parseStreamQuery(url: URL): Result<StreamQuery, { message: strin
       afterSeq: parsed.data.seq ?? 0,
       repairOwnership: parsed.data.repairOwnership === "1",
       usageCacheSplit: parsed.data.usageCacheSplit === "1",
+      turnBudget: parsed.data.turnBudget === "1",
     },
   };
 }

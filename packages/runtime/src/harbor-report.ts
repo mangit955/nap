@@ -56,7 +56,7 @@ export const FAILURE_KINDS = {
   unfinished: "The job stopped before the trial finished",
   harbor_timeout: "Harbor's time limit for the task ran out",
   harness_error: "The harness failed before or around the agent (no fault of the agent)",
-  step_budget: "The agent's step budget ran out",
+  step_budget: "The agent's step or token budget ran out",
   context_full: "The agent's context stayed full after compaction",
   model_unavailable: "The model could not be reached",
   claimed_done_tests_failed: "The agent claimed done; the hidden tests failed",

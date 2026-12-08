@@ -11,7 +11,7 @@ import type { NapEvent } from "@nap/shared/events";
 import { PROJECT_ROOT_PATH } from "@nap/shared/files-protocol";
 import type { AgentTurnRequest } from "@nap/shared/ports/agent-service";
 import type { LLMProvider, LLMRequest } from "@nap/shared/ports/llm-provider";
-import { MAX_REVIEW_ROUNDS } from "@nap/shared/ports/reviewer";
+import { MAX_REVIEW_ROUNDS, type ReviewRequest } from "@nap/shared/ports/reviewer";
 import { describe, expect, it } from "vitest";
 import { linkWorkspaceCommand, runTaskTurn, TaskTurnResultSchema } from "./task-turn.ts";
 
@@ -410,6 +410,7 @@ describe("a long task turn", () => {
     // The two things a Harbor task turn needs and a product turn must not get. Read off the request
     // itself, so a round built without either fails here rather than in a paid run.
     const seen: AgentTurnRequest[] = [];
+    const reviewed: ReviewRequest[] = [];
     const scripted = new ScriptedLLMProvider([SOLVES, reviewing(true), FIXES, reviewing(false)]);
     await runTaskTurn({
       sandbox: sandbox(),
@@ -429,7 +430,7 @@ describe("a long task turn", () => {
         const reviewer = new NapReviewer({ provider: metered, prompts: REVIEW_PROMPTS });
         return {
           review: (request) => {
-            expect(request.machine).toBe("task");
+            reviewed.push(request);
             return reviewer.review(request);
           },
         };
@@ -441,6 +442,7 @@ describe("a long task turn", () => {
     });
 
     expect(seen).toHaveLength(2);
+    expect(reviewed.map((request) => request.machine)).toEqual(["task", "task"]);
     for (const request of seen) {
       expect(request.machine).toBe("task");
       expect(request.compactContext).toBeTypeOf("function");

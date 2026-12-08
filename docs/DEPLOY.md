@@ -500,6 +500,23 @@ merge with `[skip ci]`, deploy that commit from Render to `nap-api`, then `nap-r
 web, whose `/docs` changed, at the same SHA. Once a row with `findings` exists, do not roll a reader
 back past this change; roll forward instead.
 
+## Turn budget rollout
+
+A `turn.failed` with reason `budget_exceeded` now carries an optional `budget`: `steps`, `tokens` or
+`context`, for the limit it hit. Only the worker writes it, and every turn that runs out of a budget
+writes it. Old rows parse in the new readers, but the payload is strict, so an old API, reaper or
+worker rejects a new row, as in the [review findings rollout](#review-findings-rollout). Browser
+tabs are covered as in the [usage cache split rollout](#usage-cache-split-rollout): the new API
+strips `budget` from every frame unless the socket opts in with `turnBudget=1`, which the new web
+client sends, so an open tab still sees its turn end. There is no database migration and no new env
+key.
+
+So readers go first, with the same steps as the [review usage rollout](#review-usage-rollout):
+merge with `[skip ci]`, deploy that commit from Render to `nap-api`, then `nap-reaper`, then
+`nap-worker`, merge nothing else meanwhile, and run the **CI** workflow on `main` to publish the
+web at the same SHA. Once a row with `budget` exists, do not roll a reader back past this change;
+roll forward instead.
+
 ## Viewer keep-warm rollout
 
 Migration `0023` adds a nullable `projects.viewed_at`. It is one `ALTER` on one table with no
