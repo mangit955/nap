@@ -167,6 +167,34 @@ readable is still checked), and a trial that ran out of steps (a capped run). A 
 unfinished trial is a failure, as in each report, and is not rerun; the table counts them per
 agent, since the others' install step is where a harness error is likeliest.
 
+**Published answers.** Terminal-Bench's tasks are public, READMEs and solutions included, and some
+tasks need the internet, so no agent can be cut off from them. On the dev run Codex passed
+`mteb-leaderboard` by web-searching its way to the task's README and writing down the answer it
+stated. Two things stand against that:
+
+- *Blocked:* `CodexAgent` and `ClaudeCodeAgent` force Harbor's `disable_web_search` on, whatever
+  `--ak` says. For Codex that is `-c web_search=disabled` and `web_search = "disabled"` in its
+  `config.toml`, which takes `web__run` out of its `exec` tool (checked on Codex CLI 0.174.0 by
+  capturing the request it sends); for Claude Code, `--disallowedTools WebSearch,WebFetch`, which
+  takes both tools out of its request (checked on 2.1.337). Nap has no web tool. Any agent can
+  still fetch with `curl` or `python requests`.
+- *Flagged:* both scripts scan every file a trial's agent left in `agent/`, for any agent, for an
+  answer source: the task repositories (`harbor-framework/terminal-bench*`,
+  `laude-institute/terminal-bench*`, by any host), `tbench.ai`, `marginlab.ai/explorers`, or the
+  task's own name (with `-`, `_` or a space between its words) within 80 characters of
+  "terminal-bench", "terminal bench", "terminalbench" or "tbench" as whole words, on one line, in
+  either order. Slashes escaped by JSON, `\u002f` or `%2F` are read as slashes first. It also
+  flags any call of Codex's or Claude Code's built-in web tools, which should be impossible: one
+  that ran means the switch above stopped working on a newer CLI (Harbor installs the latest).
+  Such a trial counts as a **failure**, whatever the tests said, is left out of done-precision,
+  and is listed with what matched and where (`packages/runtime/src/answer-leaks.ts`). It counts
+  as a failure rather than being dropped from the pairs, because dropping it would also drop the
+  other agent's honest result on that task, and rather than refusing the comparison, because one
+  leak would then throw away a paid run. A mention counts even when a search returned it unasked
+  (the answer was in the agent's context either way), and even when the model names the task as a
+  Terminal-Bench one from memory, with nothing fetched. Read the listed match before quoting the
+  result; a task whose own instruction names the benchmark would flag every agent alike.
+
 The compare set holds the 25 test tasks, which Nap's earlier write-ups ran and studied
 (`docs/napbench-terminal-bench-*.md`); nothing in Nap was tuned on them, but a write-up of a
 comparison should say so.

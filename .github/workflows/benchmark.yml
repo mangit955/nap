@@ -126,7 +126,8 @@ jobs:
           # none, and one model means one effort too.
           # The others run as nap_harbor/others.py's subclasses of Harbor's adapters, which first
           # repair a retired Debian's apt, as Nap's agent's setup does (harbor/README.md, "A
-          # retired Debian").
+          # retired Debian"), and run with their built-in web search off (harbor/README.md,
+          # "Published answers"): another class here would bring both back.
           if [[ "$AGENT" == nap ]]; then
             agent=(-a nap_harbor.agent:NapAgent -m "$MODEL")
           else

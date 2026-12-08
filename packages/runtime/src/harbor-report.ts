@@ -20,6 +20,7 @@ import { isFreeModel } from "@nap/shared/model-capabilities";
 import { estimateCost, PRICE_TABLE_VERSION } from "@nap/shared/pricing";
 import { addUsage, type TokenUsage } from "@nap/shared/usage";
 import { z } from "zod";
+import { type AnswerLeak, findAnswerLeaks } from "./answer-leaks.ts";
 import { type AgentRun, HarborAgentResultSchema, readAgentRun } from "./harbor-agents.ts";
 import { SCRIPTED_MODEL } from "./harbor-task-args.ts";
 
@@ -44,6 +45,11 @@ export type TrialRecord = {
   model: string | null;
   /** What the agent left, or `null` when it left nothing readable. */
   run: AgentRun | null;
+  /**
+   * Where the task's published answer showed up in what the agent left (`answer-leaks.ts`). Any
+   * at all and the trial counts as a failure, whatever the tests said.
+   */
+  leaks: readonly AnswerLeak[];
 };
 
 /**
@@ -54,6 +60,7 @@ export type TrialRecord = {
  */
 export const FAILURE_KINDS = {
   unfinished: "The job stopped before the trial finished",
+  answer_leak: "The task's published answer reached the agent, so its result does not count",
   harbor_timeout: "Harbor's time limit for the task ran out",
   harness_error: "The harness failed before or around the agent (no fault of the agent)",
   step_budget: "The agent's step budget ran out",
@@ -67,7 +74,8 @@ export type FailureKind = keyof typeof FAILURE_KINDS;
 
 export function failureKind(trial: TrialRecord): FailureKind | null {
   if (trial.trial === null) return "unfinished";
-  if (trial.reward !== null && trial.reward >= 1) return null;
+  if (tainted(trial)) return "answer_leak";
+  if (testsPassed(trial)) return null;
   if (trial.exception === "AgentTimeoutError") return "harbor_timeout";
   if (trial.exception !== null) return "harness_error";
   if (trial.reward === null) return "not_scored";
@@ -169,6 +177,11 @@ export type BenchmarkReport = {
     usd: number;
   } | null;
   failures: Partial<Record<FailureKind, string[]>>;
+  /**
+   * Each trial where the task's published answer reached the agent, counted as a failure above,
+   * with whether the tests had passed it and where the answer showed up.
+   */
+  answerLeaks: Array<{ task: string; testsPassed: boolean; leaks: readonly AnswerLeak[] }>;
   rows: Array<{
     task: string;
     passed: boolean;
@@ -185,7 +198,19 @@ export type BenchmarkReport = {
   }>;
 };
 
-export const passedTrial = (trial: TrialRecord) => trial.reward !== null && trial.reward >= 1;
+const tainted = (trial: TrialRecord) => trial.leaks.length > 0;
+const testsPassed = (trial: TrialRecord) => trial.reward !== null && trial.reward >= 1;
+/**
+ * A trial with no failure kind: the tests passed it, and nothing (an answer that reached the
+ * agent, say) disqualifies that. One rule, so the pass count and the failures never disagree.
+ */
+export const passedTrial = (trial: TrialRecord) => failureKind(trial) === null;
+/** Kinds where the agent's claim was never judged by the tests, so there is nothing to agree. */
+const NOT_JUDGED: ReadonlySet<FailureKind> = new Set([
+  "harness_error",
+  "unfinished",
+  "answer_leak",
+]);
 const claimedDone = (trial: TrialRecord) => trial.run?.claimedDone === true;
 
 /** What a trial cost: nothing on a free model, the price table's estimate otherwise. */
@@ -209,11 +234,7 @@ export function summarise(
       claimedDone: claimedDone(trial),
       kind,
       // The agent ran and the tests judged it: only then is there a claim and a verdict to compare.
-      ran:
-        trial.run !== null &&
-        trial.reward !== null &&
-        kind !== "harness_error" &&
-        kind !== "unfinished",
+      ran: trial.run !== null && trial.reward !== null && !(kind !== null && NOT_JUDGED.has(kind)),
       steps: trial.run?.steps ?? null,
       requests: trial.run?.requests ?? null,
       usage: trial.run?.usage ?? null,
@@ -296,6 +317,11 @@ export function summarise(
     steps: sumCounted(results.map((result) => result.steps)),
     review: reviewSummary(sorted),
     failures,
+    answerLeaks: sorted.filter(tainted).map((trial) => ({
+      task: trial.task,
+      testsPassed: testsPassed(trial),
+      leaks: trial.leaks,
+    })),
     rows: rows.map(({ ran: _ran, ...row }) => row),
   };
 }
@@ -358,6 +384,30 @@ function round(usd: number): number {
   return Math.round(usd * 100_000) / 100_000;
 }
 
+/**
+ * The trials where the published answer reached the agent, and where it showed up, so a reader can
+ * check the flag rather than take it on trust. Nothing when there were none.
+ */
+export function renderAnswerLeaks(
+  agent: string,
+  answerLeaks: BenchmarkReport["answerLeaks"],
+): string[] {
+  if (answerLeaks.length === 0) return [];
+  const passed = answerLeaks.filter((entry) => entry.testsPassed).length;
+  return [
+    `**A published answer, or a built-in web tool that should have been off, reached ${agent} ` +
+      `on ${answerLeaks.length} ` +
+      `${answerLeaks.length === 1 ? "task" : "tasks"}, counted as failures (${passed} the tests ` +
+      "had passed):**",
+    "",
+    ...answerLeaks.map(
+      ({ task, leaks }) =>
+        `- ${task}: ${leaks.map((leak) => `\`${leak.match}\` in ${leak.file}`).join("; ")}`,
+    ),
+    "",
+  ];
+}
+
 const percent = (rate: number) => `${(rate * 100).toFixed(1)}%`;
 const dollars = (usd: number | null) => (usd === null ? "—" : `$${usd.toFixed(4)}`);
 
@@ -386,6 +436,7 @@ export function renderReport(report: BenchmarkReport): string {
           "",
         ]
       : []),
+    ...renderAnswerLeaks(report.agents.join(", ") || "the agent", report.answerLeaks),
     "Every planned trial counts, a harness error or an unfinished trial as a failure " +
       `(${report.harnessErrors} and ${report.unfinished} here). On a few dozen tasks the interval ` +
       "is wide: at 25 tasks it spans up to about 37 points (7 of 25 is 14% to 48%), so one run " +
@@ -406,8 +457,8 @@ export function renderReport(report: BenchmarkReport): string {
         `${percent(agreement.precision.high)} (Wilson).`,
     "",
     `Agreement ${percent(agreement.rate)} of the ${report.trials - agreement.notRun} trials the ` +
-      `agent ran (${agreement.notRun} left out: a harness error, no result, no reward, or never ` +
-      "finished). " +
+      `agent ran (${agreement.notRun} left out: a harness error, no result, no reward, never ` +
+      "finished, or the published answer reached it). " +
       "Claimed done means the agent's run ended of its own accord and handed back; harbor/README.md, " +
       '"Comparing agents", says what that is for each agent. Its prose is not read.',
     "",
@@ -537,6 +588,7 @@ export function readJob(jobDir: string): JobRecord {
       exception: harbor.data.exception_info?.exception_type ?? null,
       model: agent?.model_info?.name ?? null,
       run,
+      leaks: findAnswerLeaks(harbor.data.task_name, dir),
     });
   }
   // Counted per task rather than matched by name, so a task run several times is short exactly
@@ -548,7 +600,15 @@ export function readJob(jobDir: string): JobRecord {
   for (const trial of trials) unmatched.set(trial.task, (unmatched.get(trial.task) ?? 0) - 1);
   for (const [task, missing] of unmatched)
     for (let n = 0; n < missing; n += 1)
-      trials.push({ task, trial: null, reward: null, exception: null, model: null, run: null });
+      trials.push({
+        task,
+        trial: null,
+        reward: null,
+        exception: null,
+        model: null,
+        run: null,
+        leaks: [],
+      });
   const named = datasets.flatMap((dataset) =>
     dataset.name ? [dataset.ref ? `${dataset.name}@${dataset.ref}` : dataset.name] : [],
   );

@@ -1,6 +1,7 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { estimateCost } from "@nap/shared/pricing";
 import { describe, expect, it } from "vitest";
 import { napRun } from "./harbor-agents.ts";
@@ -43,6 +44,7 @@ function trial({
     exception: null,
     model: MODEL,
     run: result === null ? null : napRun(result),
+    leaks: [],
     ...overrides,
   };
 }
@@ -294,6 +296,7 @@ describe("readJob", () => {
         exception: "RuntimeError",
         model: null,
         run: null,
+        leaks: [],
       },
       {
         task: "terminal-bench/regex-log",
@@ -302,6 +305,7 @@ describe("readJob", () => {
         exception: null,
         model: null,
         run: napRun(nap()),
+        leaks: [],
       },
     ]);
   });
@@ -336,6 +340,36 @@ describe("readJob", () => {
       usage: { inputTokens: 5_000, cacheReadTokens: 4_000, outputTokens: 300 },
       durationMs: 167_478,
     });
+  });
+
+  it("counts the Codex trial that copied the published answer as a failure, and says why", () => {
+    // The real trial, as Harbor left it: the tests passed it, reward 1.
+    const job = mkdtempSync(join(tmpdir(), "harbor-job-"));
+    cpSync(
+      fileURLToPath(new URL("../fixtures/answer-leaks/codex-mteb-copied", import.meta.url)),
+      join(job, "mteb-leaderboard__y86c45z"),
+      { recursive: true },
+    );
+    const { trials } = readJob(job);
+    const [trial] = trials;
+    expect(trial?.reward).toBe(1);
+    expect(trial?.leaks.map((leak) => leak.match)).toContain("harbor-framework/terminal-bench-2-1");
+
+    const report = summarise(trials);
+    expect(report.passed).toBe(0);
+    expect(report.failures).toEqual({ answer_leak: ["terminal-bench/mteb-leaderboard"] });
+    // No claim to judge: the agent's "done" rests on an answer it did not work out.
+    expect(report.agreement.notRun).toBe(1);
+    expect(report.answerLeaks).toMatchObject([
+      { task: "terminal-bench/mteb-leaderboard", testsPassed: true },
+    ]);
+    const text = renderReport(report);
+    expect(text).toContain(
+      "**A published answer, or a built-in web tool that should have been off, reached codex on 1 task, counted as failures (1 the tests had passed):**",
+    );
+    expect(text).toContain(
+      "- terminal-bench/mteb-leaderboard: `harbor-framework/terminal-bench-2-1` in agent/codex.txt",
+    );
   });
 
   it("treats a Nap result that does not parse as no result, not as a crash", () => {
