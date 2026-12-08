@@ -10,7 +10,13 @@
  */
 
 import type { Result } from "@nap/shared/result";
-import { type BenchmarkReport, passedTrial, summarise, type TrialRecord } from "./harbor-report.ts";
+import {
+  type BenchmarkReport,
+  passedTrial,
+  renderAnswerLeaks,
+  summarise,
+  type TrialRecord,
+} from "./harbor-report.ts";
 
 export type ComparisonSide = {
   /** The agent's name as its report gives it, or `?` when no trial recorded one. */
@@ -180,8 +186,11 @@ export function renderComparison(comparison: PairedComparison): string {
       "hidden tests agreed with. Cost is each agent's tokens priced by one table, never an " +
       "adapter's own dollar figure. A harness error or an unfinished trial counts as a failure, " +
       "here as in each report, and is not rerun: the last column says how many there were. " +
-      "Each job's `report.md` has the rest.",
+      "So is a trial where the task's published answer reached the agent, listed below when there " +
+      "is one. Each job's `report.md` has the rest.",
     "",
+    ...renderAnswerLeaks(a.label, a.report.answerLeaks),
+    ...renderAnswerLeaks(b.label, b.report.answerLeaks),
     "## Task by task",
     "",
     `${comparison.paired} tasks ran under both. Only the tasks one passed and the other failed ` +

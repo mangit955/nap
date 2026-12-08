@@ -1,0 +1,15 @@
+{
+  "status": "completed",
+  "failure": null,
+  "model": "openai/gpt-6-luna",
+  "requests": 44,
+  "steps": 44,
+  "usage": {
+    "inputTokens": 707716,
+    "outputTokens": 9721,
+    "cacheWriteTokens": 27416,
+    "cacheReadTokens": 680168
+  },
+  "durationMs": 190888,
+  "workdir": "/app"
+}

@@ -25,6 +25,7 @@ function job(agent: string, ...tasks: string[]): TrialRecord[] {
     exception: null,
     model: "openai/gpt-6-luna",
     run: run(agent),
+    leaks: [],
   }));
 }
 
@@ -70,6 +71,7 @@ describe("comparePaired", () => {
         exception: null,
         model: null,
         run: null,
+        leaks: [],
       },
       {
         task: "terminal-bench/b",
@@ -78,6 +80,7 @@ describe("comparePaired", () => {
         exception: "RuntimeError",
         model: "openai/gpt-6-luna",
         run: null,
+        leaks: [],
       },
     ];
     const result = comparePaired(a, b);
@@ -119,6 +122,22 @@ describe("comparePaired", () => {
     const result = comparePaired(full, job("codex", "a+", "b+"));
     if (!result.ok) throw new Error(result.error);
     expect(result.value.onlyB).toEqual(["terminal-bench/a"]);
+  });
+
+  it("counts a pass the published answer reached as a failure in the pairs and lists it", () => {
+    const leak = { file: "agent/codex.txt", match: "marginlab.ai/explorers/x" };
+    const codex = job("codex", "a+", "b+").map((trial) =>
+      trial.task === "terminal-bench/a" ? { ...trial, leaks: [leak] } : trial,
+    );
+    const result = comparePaired(job("nap", "a+", "b+"), codex);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.value.onlyA).toEqual(["terminal-bench/a"]);
+    expect(result.value.b.report.passed).toBe(1);
+    const text = renderComparison(result.value);
+    expect(text).toContain("| codex | openai/gpt-6-luna | 1 of 2 (50.0%)");
+    expect(text).toContain("reached codex on 1 task");
+    expect(text).toContain("- terminal-bench/a: `marginlab.ai/explorers/x` in agent/codex.txt");
+    expect(text).not.toContain("reached nap");
   });
 
   it("refuses a job that ran a task more than once, which has no single answer to pair", () => {
