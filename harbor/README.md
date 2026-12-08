@@ -181,13 +181,18 @@ stated. Two things stand against that:
 - *Flagged:* both scripts scan every file a trial's agent left in `agent/`, for any agent, for an
   answer source: the task repositories (`harbor-framework/terminal-bench*`,
   `laude-institute/terminal-bench*`, by any host), `tbench.ai`, `marginlab.ai/explorers`, or the
-  task's own name within 80 characters of "terminal-bench" (a search for it, or a path under it).
+  task's own name (with `-`, `_` or a space between its words) within 80 characters of
+  "terminal-bench", "terminal bench", "terminalbench" or "tbench" as whole words, on one line, in
+  either order. Slashes escaped by JSON, `\u002f` or `%2F` are read as slashes first. It also
+  flags any call of Codex's or Claude Code's built-in web tools, which should be impossible: one
+  that ran means the switch above stopped working on a newer CLI (Harbor installs the latest).
   Such a trial counts as a **failure**, whatever the tests said, is left out of done-precision,
   and is listed with what matched and where (`packages/runtime/src/answer-leaks.ts`). It counts
   as a failure rather than being dropped from the pairs, because dropping it would also drop the
   other agent's honest result on that task, and rather than refusing the comparison, because one
-  leak would then throw away a paid run. A mention counts even when a search returned it unasked:
-  the answer was in the agent's context either way. Read the listed match before quoting the
+  leak would then throw away a paid run. A mention counts even when a search returned it unasked
+  (the answer was in the agent's context either way), and even when the model names the task as a
+  Terminal-Bench one from memory, with nothing fetched. Read the listed match before quoting the
   result; a task whose own instruction names the benchmark would flag every agent alike.
 
 The compare set holds the 25 test tasks, which Nap's earlier write-ups ran and studied

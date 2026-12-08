@@ -47,9 +47,9 @@ export type TrialRecord = {
   run: AgentRun | null;
   /**
    * Where the task's published answer showed up in what the agent left (`answer-leaks.ts`). Any
-   * at all and the trial counts as a failure, whatever the tests said. Absent when not looked for.
+   * at all and the trial counts as a failure, whatever the tests said.
    */
-  leaks?: readonly AnswerLeak[];
+  leaks: readonly AnswerLeak[];
 };
 
 /**
@@ -198,7 +198,7 @@ export type BenchmarkReport = {
   }>;
 };
 
-export const tainted = (trial: TrialRecord) => (trial.leaks?.length ?? 0) > 0;
+const tainted = (trial: TrialRecord) => trial.leaks.length > 0;
 /** A pass the tests gave, unless the agent had the published answer: then it is a failure. */
 export const passedTrial = (trial: TrialRecord) =>
   !tainted(trial) && trial.reward !== null && trial.reward >= 1;
@@ -316,7 +316,7 @@ export function summarise(
     answerLeaks: sorted.filter(tainted).map((trial) => ({
       task: trial.task,
       testsPassed: trial.reward !== null && trial.reward >= 1,
-      leaks: trial.leaks ?? [],
+      leaks: trial.leaks,
     })),
     rows: rows.map(({ ran: _ran, ...row }) => row),
   };
@@ -378,6 +378,29 @@ function reviewSummary(trials: readonly TrialRecord[]): BenchmarkReport["review"
 /** The same five places `estimateCost` keeps: a benchmark task costs fractions of a cent. */
 function round(usd: number): number {
   return Math.round(usd * 100_000) / 100_000;
+}
+
+/**
+ * The trials where the published answer reached the agent, and where it showed up, so a reader can
+ * check the flag rather than take it on trust. Nothing when there were none.
+ */
+export function renderAnswerLeaks(
+  agent: string,
+  answerLeaks: BenchmarkReport["answerLeaks"],
+): string[] {
+  if (answerLeaks.length === 0) return [];
+  const passed = answerLeaks.filter((entry) => entry.testsPassed).length;
+  return [
+    `**The published answer reached ${agent} on ${answerLeaks.length} ` +
+      `${answerLeaks.length === 1 ? "task" : "tasks"}, counted as failures (${passed} the tests ` +
+      "had passed):**",
+    "",
+    ...answerLeaks.map(
+      ({ task, leaks }) =>
+        `- ${task}: ${leaks.map((leak) => `\`${leak.match}\` in ${leak.file}`).join("; ")}`,
+    ),
+    "",
+  ];
 }
 
 const percent = (rate: number) => `${(rate * 100).toFixed(1)}%`;
@@ -572,7 +595,15 @@ export function readJob(jobDir: string): JobRecord {
   for (const trial of trials) unmatched.set(trial.task, (unmatched.get(trial.task) ?? 0) - 1);
   for (const [task, missing] of unmatched)
     for (let n = 0; n < missing; n += 1)
-      trials.push({ task, trial: null, reward: null, exception: null, model: null, run: null });
+      trials.push({
+        task,
+        trial: null,
+        reward: null,
+        exception: null,
+        model: null,
+        run: null,
+        leaks: [],
+      });
   const named = datasets.flatMap((dataset) =>
     dataset.name ? [dataset.ref ? `${dataset.name}@${dataset.ref}` : dataset.name] : [],
   );
@@ -585,29 +616,6 @@ function readJson(path: string): unknown {
   } catch {
     return undefined;
   }
-}
-
-/**
- * The trials where the published answer reached the agent, and where it showed up, so a reader can
- * check the flag rather than take it on trust. Nothing when there were none.
- */
-export function renderAnswerLeaks(
-  agent: string,
-  answerLeaks: BenchmarkReport["answerLeaks"],
-): string[] {
-  if (answerLeaks.length === 0) return [];
-  const passed = answerLeaks.filter((entry) => entry.testsPassed).length;
-  return [
-    `**The published answer reached ${agent} on ${answerLeaks.length} ` +
-      `${answerLeaks.length === 1 ? "task" : "tasks"}, counted as failures (${passed} the tests ` +
-      "had passed):**",
-    "",
-    ...answerLeaks.map(
-      ({ task, leaks }) =>
-        `- ${task}: ${leaks.map((leak) => `\`${leak.match}\` in ${leak.file}`).join("; ")}`,
-    ),
-    "",
-  ];
 }
 
 function renderReview(review: NonNullable<BenchmarkReport["review"]>): string[] {

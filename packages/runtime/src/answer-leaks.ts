@@ -11,11 +11,13 @@
  * works for any agent without parsing its log: Codex's and Claude Code's logs and trajectories,
  * and Nap's, where a `python requests` fetch shows up as a command and its output. It flags any
  * mention of an answer source, whether the agent asked for it or a search handed it over: either
- * way the answer was in its context. harbor/README.md, "Comparing agents", says what a flag does to
- * the report.
+ * way the answer was in its context. It also flags any use of Codex's or Claude Code's built-in web
+ * tools, which `harbor/nap_harbor/others.py` turns off: one that ran means the switch stopped
+ * working, and its results cannot be vetted. harbor/README.md, "Published answers", says what a
+ * flag does to the report.
  */
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 /** One place an answer source showed up in what the agent left. */
@@ -34,10 +36,18 @@ const ANSWER_SOURCES: readonly RegExp[] = [
   /\b(?:harbor-framework|laude-institute)\/terminal-bench[\w.-]*/gi,
   /\bmarginlab\.ai\/explorers[^\s"'<>)\]\\]*/gi,
   /\btbench\.ai\b[^\s"'<>)\]\\]*/gi,
+  // A built-in web tool that ran: a Codex `web_search` item (in its events, its session rollout as
+  // `web_search_call`, and Harbor's trajectory), or a Claude Code `WebSearch` or `WebFetch` call.
+  /"type":\s*"web_search(?:_call)?"/g,
+  /"tool_name":\s*"web_search_call"/g,
+  /"name":\s*"Web(?:Search|Fetch)"/g,
 ];
 
-/** How the benchmark is written, in a URL path, a search query or prose. */
-const BENCHMARK = "terminal[-_ ]?bench|tbench";
+/**
+ * How the benchmark is written, in a URL path, a search query or prose. Whole words only, so a
+ * Verilog `testbench` next to a task's name is not the benchmark.
+ */
+const BENCHMARK = "(?<![\\w-])(?:terminal[-_ ]?bench|tbench)(?![a-z])";
 
 /**
  * How close the task's name and the benchmark's must be to count as one search or one path. Tight,
@@ -54,10 +64,16 @@ const MAX_LEAKS = 5;
  * or the bare name; the bare name near the benchmark's counts as a search for its answer.
  */
 export function scanForAnswerLeaks(task: string, text: string): string[] {
-  // JSON logs escape a slash once or twice over, which would hide a URL from the patterns.
-  const plain = text.replace(/\\+\//g, "/");
-  // Bounded by anything but a word character or a hyphen, so `regex` is not `regex-log`.
-  const name = `(?<![\\w-])${escapeRegExp(task.split("/").at(-1) ?? task)}(?![\\w-])`;
+  // JSON logs escape a slash once or twice over, or as `\u002f`, and a URL may percent-encode it:
+  // any of these would hide a URL from the patterns.
+  const plain = text
+    .replace(/\\+\//g, "/")
+    .replace(/\\+u002f|%2f/gi, "/")
+    .replace(/\\+u002d|%2d/gi, "-");
+  // Written with hyphens, underscores or spaces, and bounded by anything but a word character or
+  // a hyphen, so `regex` is not `regex-log`.
+  const words = (task.split("/").at(-1) ?? task).split(/[-_ ]/).map(escapeRegExp);
+  const name = `(?<![\\w-])${words.join("[-_ ]")}(?![\\w-])`;
   const nearTask = new RegExp(
     `(?:${BENCHMARK})[^\\n]{0,${NEAR}}?${name}|${name}[^\\n]{0,${NEAR}}?(?:${BENCHMARK})`,
     "gi",
@@ -95,7 +111,8 @@ function filesUnder(dir: string): string[] {
   }
   return entries.flatMap((entry) => {
     const path = join(dir, entry);
-    const stat = statSync(path, { throwIfNoEntry: false });
+    // Not following links: one the agent pointed at a parent directory would never end.
+    const stat = lstatSync(path, { throwIfNoEntry: false });
     if (stat?.isDirectory()) return filesUnder(path);
     return stat?.isFile() ? [path] : [];
   });

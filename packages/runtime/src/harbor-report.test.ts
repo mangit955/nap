@@ -44,6 +44,7 @@ function trial({
     exception: null,
     model: MODEL,
     run: result === null ? null : napRun(result),
+    leaks: [],
     ...overrides,
   };
 }
