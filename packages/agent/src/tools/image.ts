@@ -53,7 +53,13 @@ export async function viewImage(
     output,
     content: [
       { type: "text", text: output },
-      { type: "image", mediaType, data: Buffer.from(read.value).toString("base64") },
+      {
+        type: "image",
+        mediaType,
+        data: Buffer.from(read.value.buffer, read.value.byteOffset, read.value.byteLength).toString(
+          "base64",
+        ),
+      },
     ],
   };
 }

@@ -221,7 +221,8 @@ export type TaskTurnOptions = {
 
 /**
  * A turn hook the task hands the agent, in the shape of the agent package's own `beforeModel`
- * seam, which this package names structurally rather than importing (`test/architecture.ts`).
+ * seam. Named structurally because `@nap/agent` is only a devDependency of this package, and
+ * shipped source may import only real dependencies (`test/architecture.ts`).
  */
 export type TaskTurnHook = { beforeModel(): string | undefined };
 
@@ -459,7 +460,7 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
     // Reviewed only when the agent claimed done and a fix could follow: as in the product, a
     // review can only send the agent back, never take a claim away by itself.
     if (reviewer === undefined || !claimedDone()) break;
-    unreviewed = cannotReview(rounds);
+    unreviewed = cannotReview();
     if (unreviewed !== null) break;
     rounds += 1;
     const { failure, unreviewed: why } = await reviewClaim(reviewer);
@@ -478,10 +479,10 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
   }
 
   /** Why the claim just made cannot be reviewed, or `null` when it can. */
-  function cannotReview(reviewed: number): Unreviewed | null {
+  function cannotReview(): Unreviewed | null {
     const stopped = reviewStopped();
     if (stopped !== null) return stopped;
-    if (reviewed >= MAX_REVIEW_ROUNDS) return "rounds_used";
+    if (rounds >= MAX_REVIEW_ROUNDS) return "rounds_used";
     if (meter.steps() >= options.maxSteps) return "steps_used";
     return null;
   }

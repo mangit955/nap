@@ -18,6 +18,8 @@
  */
 
 /** When the first reminder comes: a third of the way through the task's time. */
+import { utcTimeOfDay } from "@nap/context/system-prompt";
+
 export const DRAFT_REMINDER_AT = 1 / 3;
 
 /**
@@ -56,7 +58,7 @@ export class TaskDeadline {
     this.#options = options;
     const { startedAt, endsAt } = options;
     const total = endsAt - startedAt;
-    const ends = new Date(endsAt).toISOString().slice(11, 19);
+    const ends = utcTimeOfDay(endsAt);
     const draftAt = startedAt + total * DRAFT_REMINDER_AT;
     const wrapUp = Math.max(
       Math.min(WRAP_UP_MAX_MS, total * WRAP_UP_SHARE),
@@ -82,10 +84,8 @@ export class TaskDeadline {
    */
   beforeModel(): string | undefined {
     const now = this.#options.clock();
-    const passed = this.#pending.filter((checkpoint) => checkpoint.at <= now);
-    if (passed.length === 0) return undefined;
-    this.#pending.splice(0, passed.length);
-    const latest = passed.at(-1);
+    const last = this.#pending.findLastIndex((checkpoint) => checkpoint.at <= now);
+    const latest = this.#pending.splice(0, last + 1).at(-1);
     if (latest === undefined) return undefined;
     this.#options.notify(latest.text);
     return latest.text;

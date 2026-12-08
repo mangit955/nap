@@ -167,7 +167,8 @@ export class NapReviewer implements Reviewer {
 
     try {
       // One request past the steps, for the report alone, when the composition asks: see `NOT_RUN`.
-      const requests = this.#options.reportAfterLastStep === true ? maxSteps + 1 : maxSteps;
+      const reportAfterLastStep = this.#options.reportAfterLastStep === true;
+      const requests = reportAfterLastStep ? maxSteps + 1 : maxSteps;
       for (let step = 1; step <= requests; step += 1) {
         if (signal?.aborted) return failed("Cancelled before it finished.");
         if (step === maxSteps) appendText(messages, LAST_REQUEST);
@@ -190,7 +191,7 @@ export class NapReviewer implements Reviewer {
           return { ...judge(completed.text, ran), steps, usage };
         if (step > maxSteps) break;
         // On the last step, with a report request still to come, the calls are answered unrun.
-        const lastStep = step === maxSteps && requests > maxSteps;
+        const lastStep = step === maxSteps && reportAfterLastStep;
         const results: LLMContentBlock[] = lastStep
           ? completed.toolCalls.map((call) => ({
               type: "tool_result",
