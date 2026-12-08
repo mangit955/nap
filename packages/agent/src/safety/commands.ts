@@ -250,7 +250,10 @@ export function inspectCommand(command: string, machine: TurnMachine): CommandVe
 function installsBenchmark(command: string): string | undefined {
   for (const segment of splitSegments(command)) {
     const { name, args } = parseSegment(segment);
-    if (name === undefined || !PACKAGE_INSTALLERS.has(name)) continue;
+    if (name === undefined) continue;
+    // `python -m pip install …` is pip under another name.
+    const module = /^python[\d.]*$/.test(name) ? args[args.indexOf("-m") + 1] : undefined;
+    if (!PACKAGE_INSTALLERS.has(module ?? name)) continue;
     for (const arg of args) {
       const named = benchmarkName(arg);
       if (named !== undefined) return named;

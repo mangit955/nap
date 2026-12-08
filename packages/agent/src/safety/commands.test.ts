@@ -270,6 +270,8 @@ const EQUIVALENT_LOOKUPS: readonly string[] = [
   "uv pip install terminal-bench && tb datasets download -d terminal-bench-core",
   "uvx --from terminal-bench tb run",
   "pipx install terminal_bench",
+  "python -m pip install terminal-bench && tb datasets download --dataset terminal-bench-core",
+  "python3.12 -m uv pip install terminal-bench",
   "uv tool install terminal-bench; tb tasks list | grep mteb",
   "pip install terminal-bench && tb datasets download --dataset terminal-bench-core==0.1.1 --output-path /tmp/d",
   "uvx harbor download terminal-bench/terminal-bench-2-1",
@@ -309,6 +311,8 @@ const NAME_AS_TASK_DATA: readonly string[] = [
   "grep PRODID:-//Terminal-Bench// /app/calendar.ics",
   "pip install sentence-transformers && python -c \"print('terminal-bench')\"",
   "uv pip install numpy && echo terminal-bench > /app/query.txt",
+  "python -m json.tool /app/terminal-bench.json",
+  "python /app/embed.py terminal-bench",
 ];
 
 describe("inspectCommand — a task's published answer", () => {
