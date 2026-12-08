@@ -32,14 +32,16 @@ export type AnswerLeak = {
  * Where Terminal-Bench's answers are published. The repositories go by owner and name rather than
  * host, so a `git clone`, the raw and API hosts and a `gh` call are all caught.
  */
+/** The rest of a URL, up to whatever a log or a JSON string ends it with. */
+const URL_TAIL = String.raw`[^\s"'<>)\]\\]*`;
+
 const ANSWER_SOURCES: readonly RegExp[] = [
   /\b(?:harbor-framework|laude-institute)\/terminal-bench[\w.-]*/gi,
-  /\bmarginlab\.ai\/explorers[^\s"'<>)\]\\]*/gi,
-  /\btbench\.ai\b[^\s"'<>)\]\\]*/gi,
+  new RegExp(String.raw`\bmarginlab\.ai\/explorers${URL_TAIL}`, "gi"),
+  new RegExp(String.raw`\btbench\.ai\b${URL_TAIL}`, "gi"),
   // A built-in web tool that ran: a Codex `web_search` item (in its events, its session rollout as
   // `web_search_call`, and Harbor's trajectory), or a Claude Code `WebSearch` or `WebFetch` call.
-  /"type":\s*"web_search(?:_call)?"/g,
-  /"tool_name":\s*"web_search_call"/g,
+  /"(?:type|tool_name)":\s*"web_search(?:_call)?"/g,
   /"name":\s*"Web(?:Search|Fetch)"/g,
 ];
 

@@ -75,7 +75,7 @@ export type FailureKind = keyof typeof FAILURE_KINDS;
 export function failureKind(trial: TrialRecord): FailureKind | null {
   if (trial.trial === null) return "unfinished";
   if (tainted(trial)) return "answer_leak";
-  if (trial.reward !== null && trial.reward >= 1) return null;
+  if (testsPassed(trial)) return null;
   if (trial.exception === "AgentTimeoutError") return "harbor_timeout";
   if (trial.exception !== null) return "harness_error";
   if (trial.reward === null) return "not_scored";
@@ -199,9 +199,18 @@ export type BenchmarkReport = {
 };
 
 const tainted = (trial: TrialRecord) => trial.leaks.length > 0;
-/** A pass the tests gave, unless the agent had the published answer: then it is a failure. */
-export const passedTrial = (trial: TrialRecord) =>
-  !tainted(trial) && trial.reward !== null && trial.reward >= 1;
+const testsPassed = (trial: TrialRecord) => trial.reward !== null && trial.reward >= 1;
+/**
+ * A trial with no failure kind: the tests passed it, and nothing (an answer that reached the
+ * agent, say) disqualifies that. One rule, so the pass count and the failures never disagree.
+ */
+export const passedTrial = (trial: TrialRecord) => failureKind(trial) === null;
+/** Kinds where the agent's claim was never judged by the tests, so there is nothing to agree. */
+const NOT_JUDGED: ReadonlySet<FailureKind> = new Set([
+  "harness_error",
+  "unfinished",
+  "answer_leak",
+]);
 const claimedDone = (trial: TrialRecord) => trial.run?.claimedDone === true;
 
 /** What a trial cost: nothing on a free model, the price table's estimate otherwise. */
@@ -225,12 +234,7 @@ export function summarise(
       claimedDone: claimedDone(trial),
       kind,
       // The agent ran and the tests judged it: only then is there a claim and a verdict to compare.
-      ran:
-        trial.run !== null &&
-        trial.reward !== null &&
-        kind !== "harness_error" &&
-        kind !== "unfinished" &&
-        kind !== "answer_leak",
+      ran: trial.run !== null && trial.reward !== null && !(kind !== null && NOT_JUDGED.has(kind)),
       steps: trial.run?.steps ?? null,
       requests: trial.run?.requests ?? null,
       usage: trial.run?.usage ?? null,
@@ -315,7 +319,7 @@ export function summarise(
     failures,
     answerLeaks: sorted.filter(tainted).map((trial) => ({
       task: trial.task,
-      testsPassed: trial.reward !== null && trial.reward >= 1,
+      testsPassed: testsPassed(trial),
       leaks: trial.leaks,
     })),
     rows: rows.map(({ ran: _ran, ...row }) => row),
@@ -391,7 +395,8 @@ export function renderAnswerLeaks(
   if (answerLeaks.length === 0) return [];
   const passed = answerLeaks.filter((entry) => entry.testsPassed).length;
   return [
-    `**The published answer reached ${agent} on ${answerLeaks.length} ` +
+    `**A published answer, or a built-in web tool that should have been off, reached ${agent} ` +
+      `on ${answerLeaks.length} ` +
       `${answerLeaks.length === 1 ? "task" : "tasks"}, counted as failures (${passed} the tests ` +
       "had passed):**",
     "",

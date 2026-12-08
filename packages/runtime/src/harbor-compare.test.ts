@@ -126,7 +126,7 @@ describe("comparePaired", () => {
     expect(result.value.b.report.passed).toBe(1);
     const text = renderComparison(result.value);
     expect(text).toContain("| codex | openai/gpt-6-luna | 1 of 2 (50.0%)");
-    expect(text).toContain("**The published answer reached codex on 1 task");
+    expect(text).toContain("reached codex on 1 task");
     expect(text).toContain("- terminal-bench/a: `marginlab.ai/explorers/x` in agent/codex.txt");
     expect(text).not.toContain("reached nap");
   });

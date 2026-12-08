@@ -31,8 +31,8 @@ def _without_web(kwargs: dict[str, Any] | None) -> dict[str, Any]:
     return {**(kwargs or {}), "disable_web_search": True}
 
 
-class CodexAgent(Codex):
-    """Harbor's ``codex`` adapter, set up after the apt repair, without web search."""
+class _Compared:
+    """What every other agent in a comparison runs with, mixed in ahead of Harbor's adapter."""
 
     @classmethod
     def parse_options(
@@ -47,15 +47,9 @@ class CodexAgent(Codex):
         await super().setup(environment)
 
 
-class ClaudeCodeAgent(ClaudeCode):
+class CodexAgent(_Compared, Codex):
+    """Harbor's ``codex`` adapter, set up after the apt repair, without web search."""
+
+
+class ClaudeCodeAgent(_Compared, ClaudeCode):
     """Harbor's ``claude-code`` adapter, set up after the apt repair, without web search or fetch."""
-
-    @classmethod
-    def parse_options(
-        cls, kwargs: dict[str, Any] | None = None, env: Mapping[str, str] | None = None
-    ):
-        return super().parse_options(_without_web(kwargs), env)
-
-    async def setup(self, environment: BaseEnvironment) -> None:
-        await repair_retired_debian(environment)
-        await super().setup(environment)

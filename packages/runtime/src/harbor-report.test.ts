@@ -350,13 +350,12 @@ describe("readJob", () => {
       join(job, "mteb-leaderboard__y86c45z"),
       { recursive: true },
     );
-    const [trial] = readJob(job).trials;
+    const { trials } = readJob(job);
+    const [trial] = trials;
     expect(trial?.reward).toBe(1);
-    expect(trial?.leaks?.map((leak) => leak.match)).toContain(
-      "harbor-framework/terminal-bench-2-1",
-    );
+    expect(trial?.leaks.map((leak) => leak.match)).toContain("harbor-framework/terminal-bench-2-1");
 
-    const report = summarise(readJob(job).trials);
+    const report = summarise(trials);
     expect(report.passed).toBe(0);
     expect(report.failures).toEqual({ answer_leak: ["terminal-bench/mteb-leaderboard"] });
     // No claim to judge: the agent's "done" rests on an answer it did not work out.
@@ -366,7 +365,7 @@ describe("readJob", () => {
     ]);
     const text = renderReport(report);
     expect(text).toContain(
-      "**The published answer reached codex on 1 task, counted as failures (1 the tests had passed):**",
+      "**A published answer, or a built-in web tool that should have been off, reached codex on 1 task, counted as failures (1 the tests had passed):**",
     );
     expect(text).toContain(
       "- terminal-bench/mteb-leaderboard: `harbor-framework/terminal-bench-2-1` in agent/codex.txt",
