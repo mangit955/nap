@@ -80,11 +80,6 @@ checks, had a separate model review the change, then tested the running app in i
 recorded the test, for one to two cents of model spend. The
 [write-up](docs/napbench-production-loop.md) covers the run, the two bugs it found and its limits.
 
-**Beside Codex.** On 79 Terminal-Bench 2.1 tasks with the same model, nap passed 56 and Codex CLI
-53: a statistical tie, at about twice Codex's cost. The
-[write-up](docs/napbench-terminal-bench-compare.md) shows how it was measured and what it does not
-show.
-
 ## Features
 
 ### Builds in a machine of its own

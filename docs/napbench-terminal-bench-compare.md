@@ -33,8 +33,7 @@ from chance would take many more tasks or several trials of each.
 One of the eight tasks only Nap passed, `caffe-cifar-10`, is a task Codex never attempted: Harbor's
 install of Codex in that task's machine timed out after 18 minutes, before the model was called.
 By the rules set beforehand it counts as Codex's failure and was not rerun, unlike Nap's cut-off
-trials below. Leaving that task out, the split is 7 to 5 and the scores 55 and 53 of 78. It is a
-tie either way.
+trials below. Leaving that task out, the split is 7 to 5 and the scores 55 and 53 of 78.
 
 **Nap cost about twice as much.** By the same price table, Nap's 79 trials cost $2.96 and Codex's
 78 priced trials $1.52. Nap read 137 million input tokens and wrote 1.8 million, against Codex's
@@ -54,9 +53,8 @@ full, under "Scoring a task set" and "Comparing agents".
   10 tasks Nap was debugged on.
   It is drawn by a fixed seed (`harbor/nap_harbor/task_sets.py`), not picked by hand.
 - **Model.** `openai/gpt-6-luna` through OpenRouter at medium reasoning effort, for both.
-- **Limits.** No step cap for either agent. Each task's own time limit was the only limit. Harbor's
-  Codex adapter has no turn limit, so Nap's step cap and token budget were lifted (`uncapped`) to
-  match.
+- **Limits.** Each task's own time limit was the only limit. Harbor's Codex adapter has no turn
+  limit, so Nap's step cap and token budget were lifted (`uncapped`) to match.
 - **One trial each.** Each task ran once for each agent, in its published image on GitHub-hosted
   x86 runners, four at a time on each runner. Each full run was split across six runners; the
   rerun of 11 tasks used one.
@@ -75,8 +73,8 @@ full, under "Scoring a task set" and "Comparing agents".
   benchmark's repositories. A scan of every file each agent left behind found no published answer
   in either run.
 
-The two runs did not get identical conditions, and each difference is written down in
-`harbor/README.md`:
+The two agents did not get identical conditions. At the time of the run they differed in these
+ways (the current rules are in `harbor/README.md`, "Comparing agents"):
 
 - Nap is told the task's time limit; Harbor tells Codex nothing.
 - Nap runs a reviewer that checks its claims of done. Its model calls and cost count as Nap's.
@@ -95,13 +93,10 @@ trials the provider never refused, 48 passed (72.7%).
 
 We raised the key's limit and reran exactly those 11 tasks once, in
 [48238823064](https://github.com/mangit955/nap/actions/runs/48238823064). 6 of the 11 passed, for
-$1.33. `packages/runtime/scripts/harbor-combine.ts` then put the two runs together, with strict
-rules:
-
-- Only a cut-off trial that failed is replaced. The two that passed anyway keep their pass, and
-  every trial that passed or failed on its own keeps its first result.
-- The first rerun is the one used. No task was rerun twice to pick the better result.
-- The agent's code did not change between the two runs.
+$1.33. `packages/runtime/scripts/harbor-combine.ts` then put the two runs together under the rules
+in `harbor/README.md`, "Rerunning what the provider cut off": only those 11 trials were replaced,
+the two refused trials that passed kept their pass, every other trial kept its first result, and
+this first rerun is the only one there was.
 
 The combined run is the 56 of 79 above. Both runs, and the original 50 of 79, stay published.
 Two of the eight tasks only Nap passed, `install-windows-3.11` and `polyglot-c-py`, come from the
@@ -121,8 +116,7 @@ Before the 79-task runs, three rules were set, and they were followed:
    includes the 25 test tasks that earlier write-ups
    ([baseline](napbench-terminal-bench-baseline.md), [reviewer](napbench-terminal-bench-reviewer.md))
    ran and studied in November 2026. Nothing was tuned on them, but they were not unseen.
-3. **Codex ran once.** Its compare run is the one above. Its result was not rerun or replaced,
-   including `caffe-cifar-10`, where its install timed out.
+3. **Codex ran once.** Its compare run is the one above. Its result was not rerun or replaced.
 
 ## Where Nap is weak
 
@@ -147,14 +141,14 @@ three of the four.
 directory so it can undo whatever the review's commands write. `caffe-cifar-10`'s directory was
 over the 200 MB copy limit, and the review wrote one file there: the lock file of a database it
 opened (`cifar10_test_lmdb/lock.mdb`). The review approved the work and found nothing. A lock file
-is unlikely to change the result, but this was not proved. This is the same `caffe-cifar-10` that
-Codex never attempted; leaving it out gives the 7 to 5 split above.
+is unlikely to change the result, but this was not proved. Leaving this task out gives the 7 to 5
+split above.
 
 ## What this does and does not show
 
 It shows that on this model, at this budget of time, Nap's harness and Codex CLI solve about the
-same share of these tasks. Nap was right somewhat more often when it said "done", but the
-intervals overlap a lot, so that is not shown either.
+same share of these tasks. Nap was right a little more often when it said "done", but the
+intervals overlap too much to show it.
 
 It does not show that Nap is better than Codex. It does not show anything about other models, about
 the 10 dev tasks left out, or about how either agent would do with several trials a task. Codex
@@ -194,10 +188,7 @@ What changed along the way:
   counts it as a failure. On the next dev run the scan caught Nap: it had cloned the benchmark's
   repository and read that task's solution script. That run's 6 of 10 is after the flagged pass
   was taken away. Nap's command guard now refuses such lookups.
-- **Fixes from the dev rounds.** Nap's command guard was built for a person's sandbox and refused
-  installing packages or writing `/tmp`; on a task's machine it now allows them. Nap is told the
-  task's time limit, told to put a best-effort answer in place early, and reminded as time runs
-  out. It can look at an image file. A review that does
+- **Fixes from the dev rounds.** These built Nap's benchmark mode, described above. A review that does
   not finish is tried again rather than letting the claim through, and a review stops in time for
   its writes to be undone. None of these were made for a compare task.
 
