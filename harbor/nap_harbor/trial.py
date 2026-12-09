@@ -10,6 +10,10 @@ import json
 import os
 from pathlib import Path
 
+#: The agent's name and version, as Harbor records them and as its trajectory names it.
+AGENT_NAME = "nap"
+AGENT_VERSION = "1.0.0"
+
 #: Where the Nap checkout is, when it is not the parent of this package.
 REPO_ROOT_ENV = "NAP_REPO_ROOT"
 

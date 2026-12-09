@@ -23,6 +23,9 @@ class TestNapAgent:
         assert NapAgent.name() == "nap"
         assert agent.version()
 
+    def test_tells_harbor_it_writes_atif(self):
+        assert NapAgent.capabilities.atif is True
+
     def test_takes_its_model_from_harbor(self, tmp_path: Path):
         agent = NapAgent(logs_dir=tmp_path, model_name="nvidia/nemotron-3-ultra-550b-a55b:free")
 
