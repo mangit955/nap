@@ -189,14 +189,16 @@ grounds: the key's spending limit reached, or no credit left. The agent never go
 report counts it apart from the agent's own failures, beside the pass rate with the rate over the
 trials the provider let run. It still counts as a failure in the headline rate, so a cut-short run
 never reports a rate over fewer tasks than it planned. A cut-off is read from the harness's own
-record of why the run failed, never from the model's text: Nap's `failure` in `nap-result.json`,
-Codex's `turn.failed` or `error` event, a Claude Code result flagged `is_error`, or Harbor filing
-the agent's exit as `ApiUsageLimitError`. It must match one of the providers' billing refusals
+record of how the run ended, never from the model's text: Nap's `failure` in `nap-result.json`,
+the `turn.failed` that ended a Codex run (or an `error` that was its last event), a Claude Code
+result flagged `is_error`. It must match one of the providers' billing refusals
 (`isProviderRefusal` in `packages/runtime/src/harbor-agents.ts`): OpenRouter's "Key limit
-exceeded", "Insufficient credits" and "requires more credits", and the wordings Harbor files as a
-usage limit. A rate limit is not one. A failure that mentions billing in other words stays the
-agent's, and the report names it for a person to check. A trial the tests passed despite a
-refusal, its work already done, is a pass.
+exceeded", "Insufficient credits" and "requires more credits", and a few other providers' credit
+wordings. A rate limit is not one. Harbor's own `ApiUsageLimitError` is not enough either, as it
+also covers rate limits and plan windows: such a trial stays a harness error. That trial, and a
+failure that mentions billing in other words, stay the agent's, and the report names them for a
+person to check. A trial the provider refused only after its work was done, which the tests
+passed, is a pass; the report names it too, and it is never rerun.
 
 The workflow's `tasks` input runs only the named tasks of the set, comma or space separated, with
 or without the `terminal-bench/` prefix, split into shards the way the set is. A task outside the
@@ -215,7 +217,10 @@ pass. A cut-off the rerun did not finish, or did not run, stays a cut-off. The c
 rerun of another kind of run (agent, set, review, uncapped, as the job name spells them), on
 another model or dataset, with a task the original never planned, or with a task twice. The
 combined report links both runs and names every replaced trial, every cut-off left as it was, and
-every rerun trial kept from the first run; both runs' own files stay under `runs/`.
+every rerun trial kept from the first run; both runs' own files, and every trial not taken, stay
+under `runs/`. Combine with the **first** rerun of a run: dispatching the cut-offs again and keeping
+the better rerun would be choosing results, and nothing here can tell that it happened. What a
+replaced cut-off spent before the refusal stays in the first run's report, not the combined one.
 `harbor-compare.ts` reads the combined directory like any other job.
 
 ### Comparing agents

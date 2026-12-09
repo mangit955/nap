@@ -95,13 +95,12 @@ export function failureKind(trial: TrialRecord): FailureKind | null {
 }
 
 /**
- * The provider refused the agent's calls on billing grounds: the agent's own harness said so, or
- * Harbor filed the agent's exit as a usage limit (its `ApiUsageLimitError`). Harbor's exception
- * message is not read: for Claude Code it holds the agent's whole output, model text and all.
+ * The provider refused the agent's calls on billing grounds, as the agent's own harness recorded
+ * it (`harbor-agents.ts`). Harbor's `ApiUsageLimitError` is not enough: Harbor files rate limits
+ * and plan windows under it too, so such a trial stays a harness error and is flagged for a person
+ * instead. Harbor's exception message is never read: for Claude Code it holds model text too.
  */
-function cutOffByProvider(trial: TrialRecord): boolean {
-  return trial.exception === "ApiUsageLimitError" || trial.run?.stop === "provider_cutoff";
-}
+const cutOffByProvider = (trial: TrialRecord) => trial.run?.stop === "provider_cutoff";
 
 /**
  * Words a billing refusal might use, wider than `harbor-agents.ts`'s known refusals. A failure
@@ -109,6 +108,18 @@ function cutOffByProvider(trial: TrialRecord): boolean {
  * person to look at: a guess never moves a failure off the agent.
  */
 const BILLING_WORDS = /credit|billing|quota|payment|spend|key limit|\b402\b/i;
+
+/** Failed trials that may have been a cut-off this report cannot confirm, with why. */
+function possibleCutoffs(trials: readonly TrialRecord[]): BenchmarkReport["possibleCutoffs"] {
+  return trials.flatMap((trial) => {
+    const kind = failureKind(trial);
+    if (kind === null || kind === "provider_cutoff") return [];
+    if (trial.exception === "ApiUsageLimitError")
+      return [{ task: trial.task, failure: "Harbor filed the agent's exit as a usage limit" }];
+    const failure = trial.run?.failure ?? null;
+    return failure !== null && BILLING_WORDS.test(failure) ? [{ task: trial.task, failure }] : [];
+  });
+}
 
 /**
  * The 95% Wilson score interval for a pass rate.
@@ -141,6 +152,11 @@ export type BenchmarkReport = {
   harnessErrors: number;
   /** Trials the model provider cut off (`provider_cutoff`); counted as failures above. */
   providerCutoffs: number;
+  /**
+   * Trials the provider refused too, but only after the work was done: the tests passed them, so
+   * they are passes, and a combine never replaces them.
+   */
+  cutOffPassed: string[];
   /**
    * Failed trials whose harness's failure reads like billing without being a known refusal: left
    * as the agent's failures, and named for a person to check.
@@ -335,16 +351,8 @@ export function summarise(
     interval: wilsonInterval(passed, rows.length),
     harnessErrors: count((row) => row.kind === "harness_error"),
     providerCutoffs: count((row) => row.kind === "provider_cutoff"),
-    possibleCutoffs: sorted.flatMap((trial) => {
-      const failure = trial.run?.failure ?? null;
-      const kind = failureKind(trial);
-      return kind === null ||
-        kind === "provider_cutoff" ||
-        failure === null ||
-        !BILLING_WORDS.test(failure)
-        ? []
-        : [{ task: trial.task, failure }];
-    }),
+    cutOffPassed: sorted.filter((t) => cutOffByProvider(t) && passedTrial(t)).map((t) => t.task),
+    possibleCutoffs: possibleCutoffs(sorted),
     unfinished: count((row) => row.kind === "unfinished"),
     agreement: {
       claimedPassed,
@@ -474,7 +482,7 @@ export function renderAnswerLeaks(
  * the failures that only might have been. Nothing when there were neither.
  */
 function renderCutoffs(report: BenchmarkReport): string[] {
-  const { providerCutoffs: cut, possibleCutoffs: possible, trials, passed } = report;
+  const { providerCutoffs: cut, possibleCutoffs: possible, cutOffPassed, trials, passed } = report;
   const ran = trials - cut;
   return [
     ...(cut === 0
@@ -485,6 +493,17 @@ function renderCutoffs(report: BenchmarkReport): string[] {
             `not the agent's: ${passed} of the ${ran} trials it let run passed ` +
             `(${percent(ran === 0 ? 0 : passed / ran)}). A rerun of just those tasks can replace ` +
             'them: harbor/README.md, "Rerunning what the provider cut off".',
+          "",
+        ]),
+    ...(cutOffPassed.length === 0
+      ? []
+      : [
+          (cutOffPassed.length === 1
+            ? "The provider refused one more trial only after its work was done, and the tests " +
+              "passed it, so it counts as a pass and is"
+            : `The provider refused ${cutOffPassed.length} more trials only after their work was ` +
+              "done, and the tests passed them, so they count as passes and are") +
+            ` never rerun: ${cutOffPassed.join(", ")}.`,
           "",
         ]),
     ...(possible.length === 0
@@ -520,8 +539,11 @@ function renderCombined(combined: CombinedRuns): string[] {
       ),
     )}`,
     `- **Rerun but kept from the first run**, which was no cut-off (${combined.ignored.length}): ${list(
-      combined.ignored.map((r) => `${r.task} (${r.original ?? "passed"})`),
+      combined.ignored.map((r) => `${r.task} (${r.original})`),
     )}`,
+    "",
+    "The cost above is the trials kept: what a replaced cut-off spent before the refusal is in the " +
+      "first run's own report, under runs/original.",
     "",
   ];
 }
@@ -557,8 +579,8 @@ export function renderReport(report: BenchmarkReport): string {
       : []),
     ...renderCutoffs(report),
     ...renderAnswerLeaks(report.agents.join(", ") || "the agent", report.answerLeaks),
-    "Every planned trial counts, a harness error or an unfinished trial as a failure " +
-      `(${report.harnessErrors} and ${report.unfinished} here). On a few dozen tasks the interval ` +
+    "Every planned trial counts, a harness error, a provider cut-off or an unfinished trial as a " +
+      `failure (${report.harnessErrors}, ${report.providerCutoffs} and ${report.unfinished} here). On a few dozen tasks the interval ` +
       "is wide: at 25 tasks it spans up to about 37 points (7 of 25 is 14% to 48%), so one run " +
       "cannot tell apart two agents a few points apart.",
     "",
@@ -686,7 +708,7 @@ export const CombinedRunsSchema = z.object({
     z.object({ task: z.string(), why: z.enum(["rerun_unfinished", "not_rerun"]) }),
   ),
   /** A task the rerun ran whose original trial was no cut-off, so its first result stands. */
-  ignored: z.array(z.object({ task: z.string(), original: z.string().nullable() })),
+  ignored: z.array(z.object({ task: z.string(), original: z.string() })),
 });
 export type CombinedRuns = z.infer<typeof CombinedRunsSchema>;
 

@@ -180,6 +180,21 @@ describe("readAgentRun for Codex", () => {
     });
   });
 
+  it("reads the refusal only from how the run ended, not from an error codex got past", () => {
+    const recovered = trialDir({
+      "codex.txt": lines(
+        { type: "error", message: `Reconnecting... ${KEY_LIMIT}` },
+        { type: "item.completed", item: { type: "command_execution" } },
+      ),
+    });
+    expect(readAgentRun("codex", model, recovered, harborUsage, null)).toMatchObject({
+      stop: null,
+      failure: null,
+    });
+    const diedOnIt = trialDir({ "codex.txt": lines({ type: "error", message: KEY_LIMIT }) });
+    expect(readAgentRun("codex", model, diedOnIt, harborUsage, null)?.stop).toBe("provider_cutoff");
+  });
+
   it("takes the agent's wall time from Harbor's timing, as codex keeps none", () => {
     const dir = trialDir({ "codex.txt": lines({ type: "turn.completed" }) });
     expect(readAgentRun("codex", model, dir, harborUsage, 167_000)?.durationMs).toBe(167_000);

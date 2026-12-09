@@ -129,9 +129,12 @@ describe("combineRuns", () => {
         { task: "terminal-bench/tune-mjcf", original: "passed" },
       ],
     });
-    // Both runs' own files are kept, out of the way of the trials.
+    // Both runs' own files are kept, out of the way of the trials, with every trial not taken.
     expect(existsSync(join(out, "runs", "original", "lock.json"))).toBe(true);
     expect(existsSync(join(out, "runs", "rerun", "report.md"))).toBe(true);
+    expect(existsSync(join(out, "runs", "original", "crack-7z-hash__2gyEcsh"))).toBe(true);
+    expect(existsSync(join(out, "runs", "rerun", "tune-mjcf__rerun"))).toBe(true);
+    expect(existsSync(join(out, "runs", "original", "tune-mjcf__STvDC9z"))).toBe(false);
     expect(existsSync(join(out, "report.md"))).toBe(false);
   });
 
@@ -185,7 +188,7 @@ describe("combineRuns", () => {
     [
       "a different model",
       (root) => rerun(root, [{ task: "crack-7z-hash", model: "openai/gpt-6-sol" }]),
-      "ran openai/gpt-6-sol, the original openai/gpt-6-luna",
+      "the rerun ran openai/gpt-6-sol, the original gpt-6-luna, openai/gpt-6-luna",
     ],
     [
       "a run of a different kind",
@@ -199,6 +202,29 @@ describe("combineRuns", () => {
     expect(combined.ok).toBe(false);
     expect(combined.ok ? "" : combined.error).toContain(refusal);
     expect(existsSync(out)).toBe(false);
+  });
+
+  it("names a rerun trial of a task the original never finished, and leaves it unfinished", () => {
+    const root = mkdtempSync(join(tmpdir(), "harbor-combine-"));
+    const first = original(root);
+    const lock = readJsonFile(join(first, "lock.json"));
+    writeJsonFile(join(first, "lock.json"), {
+      trials: [...(lock.trials as unknown[]), { task: { name: "terminal-bench/bn-fit-modify" } }],
+    });
+    const again = rerun(root, [{ task: "crack-7z-hash" }]);
+    cpSync(join(again, "crack-7z-hash__rerun"), join(again, "bn__rerun"), { recursive: true });
+    const result = readJsonFile(join(again, "bn__rerun", "result.json"));
+    writeJsonFile(join(again, "bn__rerun", "result.json"), {
+      ...result,
+      task_name: "terminal-bench/bn-fit-modify",
+      trial_name: "bn__rerun",
+    });
+    const out = join(root, "combined");
+    expect(combineRuns(first, again, out, REPO).ok).toBe(true);
+    expect(kindOf(out, "bn-fit-modify")).toBe("unfinished");
+    expect(readJob(out).combined?.ignored).toEqual([
+      { task: "terminal-bench/bn-fit-modify", original: "unfinished" },
+    ]);
   });
 
   it("refuses a task the rerun ran twice: no single trial would stand for it", () => {

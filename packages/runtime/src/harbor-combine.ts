@@ -13,20 +13,14 @@
  * name spells them), on the same model and dataset, and hold each task at most once and only tasks
  * the original planned; anything else is refused before anything is written. The combined
  * directory records both runs and every trial it replaced in `combined.json`, and keeps each run's
- * own files under `runs/`, so the partial run stays visible. harbor/README.md, "Rerunning what the
+ * own files and every trial it did not take under `runs/`, so the partial run stays visible. harbor/README.md, "Rerunning what the
  * provider cut off", says how a rerun is dispatched.
  */
 
 import { cpSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { Result } from "@nap/shared/result";
-import {
-  type CombinedRuns,
-  failureKind,
-  passedTrial,
-  readJob,
-  type TrialRecord,
-} from "./harbor-report.ts";
+import { type CombinedRuns, failureKind, readJob, type TrialRecord } from "./harbor-report.ts";
 
 /**
  * The kind of run a workflow job name stands for: `<agent>-<set>[-review][-uncapped]`, without
@@ -57,10 +51,12 @@ function byTask(trials: readonly TrialRecord[]): Result<Map<string, TrialRecord>
   };
 }
 
+/**
+ * Every model a run's trials name, as the agent recorded it and as Harbor did, so a trial that
+ * left no agent result is still checked by Harbor's record.
+ */
 const modelsOf = (trials: readonly TrialRecord[]) =>
-  [
-    ...new Set(trials.flatMap((t) => (t.run === null ? [] : [`${t.run.agent} ${t.run.model}`]))),
-  ].sort();
+  [...new Set(trials.flatMap((t) => [t.run?.model, t.model].filter((m) => m != null)))].sort();
 
 /**
  * Writes `originalDir` with its cut-offs replaced by `rerunDir`'s trials into `outDir`, which must
@@ -104,7 +100,7 @@ export function combineRuns(
   if (rerunModels.some((model) => !firstModels.includes(model)))
     return {
       ok: false,
-      error: `the rerun ran ${rerunModels.map((m) => m.split(" ")[1]).join(", ")}, the original ${firstModels.map((m) => m.split(" ")[1]).join(", ")}`,
+      error: `the rerun ran ${rerunModels.join(", ")}, the original ${firstModels.join(", ")}`,
     };
   if (original.dataset !== null && rerun.dataset !== null && original.dataset !== rerun.dataset)
     return {
@@ -122,8 +118,13 @@ export function combineRuns(
   };
   const copies: Array<{ from: string; trial: string }> = [];
   for (const trial of [...original.trials].sort((a, b) => a.task.localeCompare(b.task))) {
-    if (trial.trial === null) continue;
     const kind = failureKind(trial);
+    if (trial.trial === null) {
+      // A trial the original never finished is no cut-off: it stays unfinished, and is named.
+      if (rerunTasks.has(trial.task))
+        combined.ignored.push({ task: trial.task, original: "unfinished" });
+      continue;
+    }
     const again = rerunTrials.value.get(trial.task);
     if (kind === "provider_cutoff" && again?.trial != null) {
       combined.replaced.push({ task: trial.task, original: trial.trial, rerun: again.trial });
@@ -137,21 +138,22 @@ export function combineRuns(
         why: rerunTasks.has(trial.task) ? "rerun_unfinished" : "not_rerun",
       });
     else if (rerunTasks.has(trial.task))
-      combined.ignored.push({ task: trial.task, original: passedTrial(trial) ? "passed" : kind });
+      combined.ignored.push({ task: trial.task, original: kind ?? "passed" });
   }
 
   mkdirSync(outDir);
   for (const { from, trial } of copies)
     cpSync(join(from, trial), join(outDir, trial), { recursive: true });
-  // The original's plan and config stand for the combined run: it planned every task once. Each
-  // run's own files, its report included, are kept under runs/ where the report does not read them.
-  for (const [role, dir, job] of [
-    ["original", originalDir, original],
-    ["rerun", rerunDir, rerun],
+  // The original's plan and config stand for the combined run: it planned every task once.
+  // Everything else of each run, its report and the trials not taken (a replaced cut-off, a rerun
+  // trial kept out) included, goes under runs/, where the report does not read it.
+  for (const [role, dir] of [
+    ["original", originalDir],
+    ["rerun", rerunDir],
   ] as const) {
-    const trials = new Set(job.trials.map((t) => t.trial));
+    const taken = new Set(copies.filter((c) => c.from === dir).map((c) => c.trial));
     for (const entry of readdirSync(dir))
-      if (!trials.has(entry))
+      if (!taken.has(entry))
         cpSync(join(dir, entry), join(outDir, "runs", role, entry), { recursive: true });
   }
   for (const file of ["lock.json", "config.json"])

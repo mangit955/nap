@@ -18,7 +18,7 @@
  * spending limit reached, or no credit left. The agent never got to try, so the report files it
  * apart from the agent's own failures, and a rerun may replace it (`harbor-combine.ts`). It is read
  * from the harness's own record of why the run failed, never from what the model wrote: Nap's
- * `failure`, a Codex `turn.failed` or `error` event, a Claude Code result flagged `is_error`.
+ * `failure`, the `turn.failed` that ended a Codex run, a Claude Code result flagged `is_error`.
  */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -159,29 +159,24 @@ type AgentEvents = readonly Record<string, unknown>[];
  */
 function codexEnding(events: AgentEvents): Ending {
   const endings = events.filter((e) => e.type === "turn.completed" || e.type === "turn.failed");
-  const claimedDone = endings.at(-1)?.type === "turn.completed";
-  // Only codex's own error events, never an `item.*`, which carries the model's text.
-  const failure = claimedDone
-    ? null
-    : (events
-        .flatMap((e) => {
-          const message =
-            e.type === "turn.failed"
-              ? field(e.error, "message")
-              : e.type === "error"
-                ? e.message
-                : null;
-          return typeof message === "string" ? [message] : [];
-        })
-        .at(-1) ?? null);
-  return { claimedDone, stop: isProviderRefusal(failure) ? "provider_cutoff" : null, failure };
-}
-
-/** `value[key]` when `value` is an object, else `undefined`. */
-function field(value: unknown, key: string): unknown {
-  return typeof value === "object" && value !== null
-    ? (value as Record<string, unknown>)[key]
-    : undefined;
+  const last = endings.at(-1);
+  // What ended the run, in codex's own words, never an `item.*`, which carries the model's text:
+  // the last turn's `turn.failed`, or with no ending at all, an `error` that was the last event.
+  // An earlier `error` codex recovered from says nothing about how the run ended.
+  const ending =
+    last?.type === "turn.failed"
+      ? last.error
+      : last === undefined && events.at(-1)?.type === "error"
+        ? events.at(-1)
+        : null;
+  const message =
+    typeof ending === "object" && ending !== null && "message" in ending ? ending.message : null;
+  const failure = typeof message === "string" ? message : null;
+  return {
+    claimedDone: last?.type === "turn.completed",
+    stop: isProviderRefusal(failure) ? "provider_cutoff" : null,
+    failure,
+  };
 }
 
 /**

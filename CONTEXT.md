@@ -592,6 +592,16 @@ which is the model's claim of done (see **Turn**). Set against the hidden tests'
 how often Nap's own "done" can be believed. Nothing reads the agent's prose, so a turn that
 completes by saying it failed still counts as a claim.
 
+**Provider cut-off** — a trial where the model provider refused the agent's calls on billing
+grounds (a key's spending limit, no credit left), as the agent's own harness recorded it. No fault
+of the agent: reported apart from its failures, though still a failure in the headline rate. A
+trial the tests passed despite a late refusal is a pass. Not a rate limit, which the agent's harness
+rides out.
+
+**Rerun** — a Benchmark run of only some tasks of a locked set, named `-rerun`, made to replace a
+run's provider cut-offs. **Combined run** — a run with its cut-offs replaced by a rerun's trials
+and nothing else replaced; it links both runs (`harbor-combine.ts`).
+
 **Task machine** — the machine a public benchmark built for one task, which Nap's agent runs in and
 the hidden tests judge afterwards. Not a **Sandbox**: nobody's project lives there and nothing of
 it is kept, so a turn there (`machine: "task"`) may install packages and write anywhere, and its

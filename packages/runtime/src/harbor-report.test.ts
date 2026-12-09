@@ -125,9 +125,10 @@ describe("failureKind", () => {
       "provider_cutoff",
     ],
     [
+      // Harbor files rate limits under it too: flagged for a person, never moved off the agent.
       "Harbor filing an agent's exit as a usage limit",
       { reward: null, exception: "ApiUsageLimitError", nap: null },
-      "provider_cutoff",
+      "harness_error",
     ],
     ["a cut-off after the work was already done", { reward: 1, nap: cutOff() }, null],
     [
@@ -325,6 +326,19 @@ describe("provider cut-offs", () => {
     expect(report.possibleCutoffs).toEqual([
       { task: "terminal-bench/d", failure: "OpenRouter: spending limit for this workspace" },
     ]);
+    const usageLimit = summarise([
+      trial({ task: "terminal-bench/u", reward: null, exception: "ApiUsageLimitError", nap: null }),
+    ]);
+    expect(usageLimit.possibleCutoffs).toEqual([
+      { task: "terminal-bench/u", failure: "Harbor filed the agent's exit as a usage limit" },
+    ]);
+  });
+
+  it("names a trial refused only after its work had passed, and keeps it a pass", () => {
+    const late = summarise([trial({ task: "terminal-bench/late", reward: 1, nap: cutOff() })]);
+    expect(late.passed).toBe(1);
+    expect(late.cutOffPassed).toEqual(["terminal-bench/late"]);
+    expect(renderReport(late)).toContain("never rerun: terminal-bench/late");
   });
 
   it("says so beside the pass rate, with the rate over the trials the provider let run", () => {
@@ -346,6 +360,7 @@ describe("provider cut-offs", () => {
     });
     // tune-mjcf hit the key limit too, after its work was done: the tests passed it.
     expect(real.rows.find((row) => row.task === "terminal-bench/tune-mjcf")?.passed).toBe(true);
+    expect(real.cutOffPassed).toEqual(["terminal-bench/tune-mjcf"]);
     expect(real.possibleCutoffs).toEqual([]);
   });
 });
