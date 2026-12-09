@@ -8,6 +8,7 @@ import { napRun } from "./harbor-agents.ts";
 import {
   failureKind,
   readJob,
+  readJson,
   renderReport,
   summarise,
   type TrialRecord,
@@ -414,6 +415,17 @@ describe("readJob", () => {
       ["terminal-bench/t", null],
       ["terminal-bench/never-ran", null],
     ]);
+  });
+});
+
+describe("readJson", () => {
+  it("reads a JSON file, and gives undefined for one missing or broken", () => {
+    const dir = mkdtempSync(join(tmpdir(), "harbor-json-"));
+    writeFileSync(join(dir, "ok.json"), '{"a":1}');
+    writeFileSync(join(dir, "broken.json"), "{not json");
+    expect(readJson(join(dir, "ok.json"))).toEqual({ a: 1 });
+    expect(readJson(join(dir, "broken.json"))).toBeUndefined();
+    expect(readJson(join(dir, "missing.json"))).toBeUndefined();
   });
 });
 

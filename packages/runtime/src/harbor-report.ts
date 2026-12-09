@@ -562,7 +562,7 @@ const HarborJobConfigSchema = z.looseObject({
  * The part of a job's `lock.json` that lists its trials: one entry per trial Harbor resolved, so
  * a glob in `-i` is already expanded and each of several attempts at a task is its own entry.
  */
-const HarborJobLockSchema = z.looseObject({
+export const HarborJobLockSchema = z.looseObject({
   trials: z.array(z.looseObject({ task: z.looseObject({ name: z.string().min(1) }) })),
 });
 
@@ -629,7 +629,8 @@ export function readJob(jobDir: string): JobRecord {
   return { trials, dataset: named.length === 0 ? null : named.join(", ") };
 }
 
-function readJson(path: string): unknown {
+/** A JSON file's value, or `undefined` when it is missing or does not parse. */
+export function readJson(path: string): unknown {
   try {
     return JSON.parse(readFileSync(path, "utf8"));
   } catch {
