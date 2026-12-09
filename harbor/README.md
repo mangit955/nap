@@ -251,8 +251,9 @@ uv run --directory harbor --extra harbor python -m nap_harbor.atif "$PWD/runs/<j
 uv run --directory harbor --extra harbor harbor upload "$PWD/runs/<job>"
 ```
 
-A job already on the Hub keeps its trials as they were uploaded: the upload skips a trial it
-already holds, so delete the old job (`harbor hub job delete <id>`) before uploading it again.
+Convert before the first upload. The Hub stores a trial's files by its trial id (from the trial's
+`result.json`) and never replaces them: uploading the same job again skips trials it holds, and
+even after `harbor hub job delete` a new upload of the same trials is served the first files.
 
 ### Comparing agents
 
