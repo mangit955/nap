@@ -14,13 +14,17 @@ import inspect
 import os
 
 from harbor.agents.base import BaseAgent
+from harbor.agents.capabilities import AgentCapabilities
 from harbor.environments.base import BaseEnvironment
 from harbor.models.agent.context import AgentContext
 from harbor.trial.trial import Trial
 
 from nap_harbor.apt import repair_retired_debian
+from nap_harbor.atif import harbor_validator, secrets_from_environment, write_trajectory
 from nap_harbor.channel import LINE_LIMIT, ExecOutcome, finish, serve
 from nap_harbor.trial import (
+    AGENT_NAME,
+    AGENT_VERSION,
     INSTRUCTION_FILENAME,
     LOG_FILENAME,
     TrialError,
@@ -70,12 +74,16 @@ def harbor_time_limit() -> float | None:
 class NapAgent(BaseAgent):
     """Runs one Nap turn on a task's instruction, inside the task's machine."""
 
+    #: It writes ``agent/trajectory.json`` (``nap_harbor/atif.py``), which Harbor uploads as the
+    #: trial's trajectory.
+    capabilities = AgentCapabilities(atif=True)
+
     @staticmethod
     def name() -> str:
-        return "nap"
+        return AGENT_NAME
 
     def version(self) -> str:
-        return "1.0.0"
+        return AGENT_VERSION
 
     async def setup(self, environment: BaseEnvironment) -> None:
         """Nothing to install: the agent stays outside, and reaches in through ``exec``.
@@ -147,6 +155,7 @@ class NapAgent(BaseAgent):
                 for key, value in context_from_result(result).items():
                     setattr(context, key, value)
                 context.metadata = metadata_from_result(result, exit_code)
+                self._write_trajectory()
 
         if result is None:
             # Raised rather than scored: no result means the agent never ran, which is a broken
@@ -155,3 +164,14 @@ class NapAgent(BaseAgent):
                 f"Nap's agent wrote no result to {self.logs_dir} — it exited {exit_code}; "
                 f"see {LOG_FILENAME}"
             )
+
+    def _write_trajectory(self) -> None:
+        """The ATIF transcript Harbor Hub shows, from what the trial recorded.
+
+        A transcript is for reading, never for scoring: a failure here is logged and the trial
+        goes on exactly as it would have without one.
+        """
+        try:
+            write_trajectory(self.logs_dir, harbor_validator(), secrets_from_environment())
+        except Exception:
+            self.logger.warning("could not write the ATIF trajectory", exc_info=True)

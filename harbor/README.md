@@ -16,6 +16,7 @@ harbor/
 ├── nap_harbor/
 │   ├── channel.py   # answers the agent's commands with environment.exec; standard library only
 │   ├── trial.py     # the entrypoint's command line and its result file; standard library only
+│   ├── atif.py      # the trial's events as the ATIF trajectory.json Harbor Hub shows; standard library only
 │   ├── agent.py     # the BaseAgent — starts the entrypoint and relays its channel
 │   ├── apt.py       # repoints a retired Debian's security source before any agent's setup
 │   ├── others.py    # Harbor's Codex and Claude Code adapters, run after that repair
@@ -59,6 +60,7 @@ tests) and `<trial>/result.json`, whose `agent_result.metadata` carries Nap's ou
 | `trajectory.jsonl` | The entrypoint: every event of the turn, one per line |
 | `nap-result.json` | The entrypoint: outcome, model requests and steps, token usage, wall time, the time limit the agent was told, and with `--review` each review (what it proved, its steps and tokens, whether it sent the agent back, and the files its commands wrote) and, in `unreviewed`, why the last claim of done reached the tests without a review that finished |
 | `nap.log` | The entrypoint's stderr: the turn as it ran, one event per line |
+| `trajectory.json` | The Python agent, after the turn: the two files above as an ATIF trajectory, the step-by-step transcript Harbor Hub shows for a trial (`nap_harbor/atif.py`) |
 
 If Harbor gives up on a trial (its timeout, or an interrupt), the Python agent closes the
 channel; the entrypoint stops its turn, still writes `nap-result.json`, and is killed if it has
@@ -225,6 +227,33 @@ under `runs/`. Combine with the **first** rerun of a run: dispatching the cut-of
 the better rerun would be choosing results, and nothing here can tell that it happened. What a
 replaced cut-off spent before the refusal stays in the first run's report, not the combined one.
 `harbor-compare.ts` reads the combined directory like any other job.
+
+### Transcripts on Harbor Hub
+
+`harbor upload` sends a trial's `agent/trajectory.json` as its trajectory when the file is there,
+and the Hub renders it step by step, as it does Codex's. Without it a Nap trial shows only its
+metadata and a raw archive. The file is derived from `trajectory.jsonl` and `nap-result.json` and
+adds nothing: one agent step per model response, a system step for each review, notice,
+compaction, and for the turn failing (where a cut-off trial shows it stopped), Nap's other events
+under each step's `extra.nap_events`, and `nap-result.json`'s totals. `nap_harbor/atif.py` says
+where each event type goes, and `tests/test_atif.py` fails when an event type in
+`packages/shared/src/events.ts` has no place there. Model-provider and sandbox keys, and the key's
+page a spent-limit error quotes, are redacted from it. The archive beside it still holds Nap's raw
+logs, as it always has.
+
+A job run before trials wrote it gets the file from the converter, which checks every document
+against Harbor's own ATIF model and leaves an existing `trajectory.json` alone without
+`--overwrite`. `harbor upload` is private unless told `--public`:
+
+```bash
+gh run download <run> -n terminal-bench-<job> -D runs
+uv run --directory harbor --extra harbor python -m nap_harbor.atif "$PWD/runs/<job>"
+uv run --directory harbor --extra harbor harbor upload "$PWD/runs/<job>"
+```
+
+Convert before the first upload. The Hub stores a trial's files by its trial id (from the trial's
+`result.json`) and never replaces them: uploading the same job again skips trials it holds, and
+even after `harbor hub job delete` a new upload of the same trials is served the first files.
 
 ### Comparing agents
 

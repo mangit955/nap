@@ -28,7 +28,7 @@ from pathlib import Path
 
 import pytest
 
-from nap_harbor.trial import RESULT_FILENAME, TRAJECTORY_FILENAME, default_repo_root
+from nap_harbor.trial import ATIF_FILENAME, RESULT_FILENAME, TRAJECTORY_FILENAME, default_repo_root
 
 REQUIRED = os.environ.get("NAP_HARBOR_TRIAL_E2E") == "required"
 
@@ -137,6 +137,18 @@ def test_a_harbor_trial_tells_nap_its_limit_and_reviews_an_uncapped_turn(trial_d
     prompts = [event["payload"]["text"] for event in events if event["type"] == "user.message"]
     assert len(prompts) == 2
     assert "A reviewer checked your work" in prompts[1]
+
+    # The transcript Harbor uploads to the Hub: valid ATIF, both reviews in place, and the trial's
+    # own figures untouched by it (no per-step metrics, so Harbor derives no model usage from it).
+    from harbor.models.trajectories import Trajectory
+
+    trajectory = Trajectory.model_validate_json((agent / ATIF_FILENAME).read_text())
+    review_steps = [s for s in trajectory.steps if s.extra and "nap_review" in s.extra]
+    assert [s.extra["nap_review"]["sentBack"] for s in review_steps] == [True, False]
+    assert trajectory.final_metrics.total_prompt_tokens == result["usage"]["inputTokens"]
+    trial_result = json.loads((trial_dir / "result.json").read_text())
+    assert trial_result["agent_result"]["model_usage"] is None
+    assert trial_result["agent_result"]["n_input_tokens"] == result["usage"]["inputTokens"]
 
     # What the verifier saw: both of the agent's files, and nothing the review wrote.
     listing = (trial_dir / "verifier" / "app-listing.txt").read_text().split()

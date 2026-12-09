@@ -10,6 +10,10 @@ import json
 import os
 from pathlib import Path
 
+#: The agent's name and version, as Harbor records them and as its trajectory names it.
+AGENT_NAME = "nap"
+AGENT_VERSION = "1.0.0"
+
 #: Where the Nap checkout is, when it is not the parent of this package.
 REPO_ROOT_ENV = "NAP_REPO_ROOT"
 
@@ -24,6 +28,9 @@ RESULT_FILENAME = "nap-result.json"
 TRAJECTORY_FILENAME = "trajectory.jsonl"
 #: The entrypoint's stderr: what it printed while the turn ran.
 LOG_FILENAME = "nap.log"
+#: Written by the agent after the turn: the two files above as ATIF, which Harbor uploads as the
+#: trial's trajectory (``atif.py``).
+ATIF_FILENAME = "trajectory.json"
 
 #: The model the run uses when Harbor's ``--model`` names none. Free, because spending is
 #: something somebody asks for by name; see ``--spend`` in the entrypoint.
