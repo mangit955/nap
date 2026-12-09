@@ -28,8 +28,7 @@ from pathlib import Path
 
 import pytest
 
-from nap_harbor.atif import ATIF_FILENAME
-from nap_harbor.trial import RESULT_FILENAME, TRAJECTORY_FILENAME, default_repo_root
+from nap_harbor.trial import ATIF_FILENAME, RESULT_FILENAME, TRAJECTORY_FILENAME, default_repo_root
 
 REQUIRED = os.environ.get("NAP_HARBOR_TRIAL_E2E") == "required"
 

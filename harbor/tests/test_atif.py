@@ -24,6 +24,7 @@ from nap_harbor.trial import ATIF_FILENAME, RESULT_FILENAME, TRAJECTORY_FILENAME
 REPO = Path(__file__).resolve().parents[2]
 EVENTS_TS = REPO / "packages" / "shared" / "src" / "events.ts"
 TASK_TURN_TS = REPO / "packages" / "runtime" / "src" / "task-turn.ts"
+AGENT_SERVICE_TS = REPO / "packages" / "agent" / "src" / "agent-service.ts"
 
 USAGE = {"inputTokens": 100, "outputTokens": 10, "cacheWriteTokens": 0, "cacheReadTokens": 50}
 REVIEW_USAGE = {"inputTokens": 40, "outputTokens": 4, "cacheWriteTokens": 0, "cacheReadTokens": 20}
@@ -176,6 +177,14 @@ class TestEventContract:
 
         assert declared, f"no event types found in {EVENTS_TS}"
         assert set(EVENT_PLACEMENT) == declared
+
+    def test_context_usage_is_written_where_the_step_boundary_assumes(self):
+        """Steps end at the usage before a request, counting one before and one after each
+        (``_USAGES_PER_RESPONSE``), plus native compaction's. A new or removed emit fails here,
+        so whoever changes it checks the boundary rule in ``_Builder.usage`` too."""
+        emits = AGENT_SERVICE_TS.read_text().count('type: "context.usage"')
+
+        assert emits == 3, f"{AGENT_SERVICE_TS} now writes context.usage {emits} times"
 
     def test_retries_a_claims_review_as_often_as_nap_does(self):
         found = re.search(r"REVIEW_ATTEMPTS_PER_CLAIM = (\d+);", TASK_TURN_TS.read_text())
@@ -402,16 +411,18 @@ class TestRedaction:
         assert secrets_from_environment(environ) == ["x" * 20]
 
 
-class TestWriteTrajectory:
-    def write_trial(self, agent_dir: Path) -> None:
-        events, result = reviewed_then_cut_off()
-        events[0]["payload"]["text"] = "token sk-ant-" + "Z" * 30
-        agent_dir.mkdir(parents=True, exist_ok=True)
-        (agent_dir / TRAJECTORY_FILENAME).write_text("".join(json.dumps(e) + "\n" for e in events))
-        (agent_dir / RESULT_FILENAME).write_text(json.dumps(result))
+def write_trial(agent_dir: Path) -> None:
+    """The fixture trial on disk, as the entrypoint leaves it, with a key in its prompt."""
+    events, result = reviewed_then_cut_off()
+    events[0]["payload"]["text"] = "token sk-ant-" + "Z" * 30
+    agent_dir.mkdir(parents=True, exist_ok=True)
+    (agent_dir / TRAJECTORY_FILENAME).write_text("".join(json.dumps(e) + "\n" for e in events))
+    (agent_dir / RESULT_FILENAME).write_text(json.dumps(result))
 
+
+class TestWriteTrajectory:
     def test_writes_the_validated_redacted_document_beside_the_events(self, tmp_path: Path):
-        self.write_trial(tmp_path)
+        write_trial(tmp_path)
         seen: list[dict] = []
 
         path = write_trajectory(tmp_path, seen.append)
@@ -423,7 +434,7 @@ class TestWriteTrajectory:
         assert written["extra"]["redactions"] == 2  # the message, and its event in extra
 
     def test_writes_nothing_the_validator_refuses(self, tmp_path: Path):
-        self.write_trial(tmp_path)
+        write_trial(tmp_path)
 
         def refuse(_: dict) -> None:
             raise ValueError("not ATIF")
@@ -453,7 +464,7 @@ class TestHarborReadsIt:
         from nap_harbor.atif import main
 
         agent_dir = tmp_path / "job" / "task__abc" / "agent"
-        TestWriteTrajectory().write_trial(agent_dir)
+        write_trial(agent_dir)
 
         assert main([str(tmp_path / "job")]) == 0
         assert (agent_dir / ATIF_FILENAME).exists()

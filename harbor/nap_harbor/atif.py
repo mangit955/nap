@@ -38,6 +38,7 @@ figures for the trial do.
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import os
 import re
@@ -134,6 +135,15 @@ REVIEW_ATTEMPTS_PER_CLAIM = 2
 _USAGES_PER_RESPONSE = 2
 
 
+def _note(step: dict[str, Any], *entries: dict[str, Any]) -> None:
+    """Keep events with no ATIF field on ``step``, under ``extra.nap_events``."""
+    step.setdefault("extra", {}).setdefault("nap_events", []).extend(entries)
+
+
+def _observe(step: dict[str, Any], result: dict[str, Any]) -> None:
+    step.setdefault("observation", {"results": []})["results"].append(result)
+
+
 class _Builder:
     def __init__(self) -> None:
         self.steps: list[dict[str, Any]] = []
@@ -146,33 +156,39 @@ class _Builder:
         # The agent step still taking one model response: its thinking and text, then its tool
         # calls, which Nap runs one after another, each answered before the next is recorded.
         self.open_agent: dict[str, Any] | None = None
-        self.open_usages = 0
-        self.open_answered = False
+
+    @property
+    def open_answered(self) -> bool:
+        return self.open_agent is not None and "observation" in self.open_agent
+
+    @property
+    def open_usages(self) -> int:
+        if self.open_agent is None:
+            return 0
+        held = (self.open_agent.get("extra") or {}).get("nap_events", [])
+        return sum(1 for e in held if e.get("type") == "context.usage")
 
     def add(
-        self,
-        source: str,
-        timestamp: str | None,
-        message: str,
-        *,
-        between_requests: bool = False,
-        **fields: Any,
-    ) -> dict:
-        """A new step, taking what was waiting for one, unless it only sits between a request's
-        usage and its response (a notice): then the response still takes it."""
+        self, source: str, timestamp: str | None, message: str, **fields: Any
+    ) -> dict[str, Any]:
+        """A new step, taking what was waiting for one."""
         step = {"source": source, "timestamp": timestamp, "message": message, **fields}
-        if between_requests:
-            self.steps.append(step)
-            return step
-        usages = sum(1 for e in self.pending_extra if e.get("type") == "context.usage")
         if self.pending_extra:
-            step.setdefault("extra", {}).setdefault("nap_events", []).extend(self.pending_extra)
+            _note(step, *self.pending_extra)
             self.pending_extra = []
         self.steps.append(step)
         self.open_agent = step if source == "agent" else None
-        self.open_usages = usages
-        self.open_answered = False
         return step
+
+    def notice(self, timestamp: str | None, message: str, **fields: Any) -> None:
+        """A notice: Nap writes it between a request's usage and that request, so when a usage is
+        waiting, the response after the notice still takes it."""
+        if not self.pending_extra:
+            self.add("system", timestamp, message, **fields)
+            return
+        self.steps.append(
+            {"source": "system", "timestamp": timestamp, "message": message, **fields}
+        )
 
     def agent_step(self, timestamp: str | None, *, text: bool) -> dict[str, Any]:
         """The step this response's event belongs to, opening one when a new response began.
@@ -187,13 +203,23 @@ class _Builder:
     def usage(self, entry: dict[str, Any]) -> None:
         in_response = not self.open_answered and self.open_usages < _USAGES_PER_RESPONSE
         if self.open_agent is not None and in_response:
-            self.open_agent.setdefault("extra", {}).setdefault("nap_events", []).append(entry)
-            self.open_usages += 1
+            _note(self.open_agent, entry)
             return
         # The usage before the next request: the response in hand is over. Its calls answered is
         # enough to know, as a request can end without writing the usage after it.
         self.open_agent = None
         self.pending_extra.append(entry)
+
+    def call(self, step: dict[str, Any], payload: dict[str, Any]) -> None:
+        arguments = payload.get("input")
+        step.setdefault("tool_calls", []).append(
+            {
+                "tool_call_id": payload["toolCallId"],
+                "function_name": payload["toolName"],
+                "arguments": arguments if isinstance(arguments, dict) else {"input": arguments},
+            }
+        )
+        self.call_step[payload["toolCallId"]] = step
 
     def result(self, event: dict[str, Any]) -> None:
         payload = event.get("payload") or {}
@@ -211,23 +237,21 @@ class _Builder:
             self.add("system", event.get("createdAt"), message, observation={"results": [entry]})
             return
         entry["source_call_id"] = call_id
-        step.setdefault("observation", {"results": []})["results"].append(entry)
+        _observe(step, entry)
         self.call_result[call_id] = entry
-        if step is self.open_agent:
-            self.open_answered = True
 
     def call_extra(self, call_id: str, entry: dict[str, Any]) -> None:
         answered = self.call_result.get(call_id)
         if answered is not None:
-            answered["extra"].setdefault("nap_events", []).append(entry)
+            _note(answered, entry)
         else:
             self.call_extras.setdefault(call_id, []).append(entry)
 
-    def extra_on_last(self, entry: dict[str, Any]) -> None:
-        if not self.steps:
-            self.pending_extra.append(entry)
-            return
-        self.steps[-1].setdefault("extra", {}).setdefault("nap_events", []).append(entry)
+    def extra_on_last(self, *entries: dict[str, Any]) -> None:
+        if self.steps:
+            _note(self.steps[-1], *entries)
+        else:
+            self.pending_extra.extend(entries)
 
 
 def _entry(event: dict[str, Any]) -> dict[str, Any]:
@@ -298,19 +322,18 @@ def build_trajectory(events: list[dict[str, Any]], result: dict[str, Any] | None
     """
     if not events:
         return None
+    recorded = result or {}
     b = _Builder()
     # Each turn but the first exists because a review sent the agent back, so the n-th claim's
     # reviews follow the n-th turn's end.
-    claims = claim_reviews(list((result or {}).get("reviews") or []))
-    reviews_shown = 0
+    claims = claim_reviews(list(recorded.get("reviews") or []))
+    review_numbers = itertools.count(1)
     turn_ends = 0
     turn_open = False
 
     def show_reviews(claim: list[dict[str, Any]]) -> None:
-        nonlocal reviews_shown
         for review in claim:
-            reviews_shown += 1
-            message = _review_message(reviews_shown, review)
+            message = _review_message(next(review_numbers), review)
             b.add("system", None, message, extra={"nap_review": review})
 
     for event in events:
@@ -328,27 +351,13 @@ def build_trajectory(events: list[dict[str, Any]], result: dict[str, Any] | None
             elif kind == "agent.message":
                 step["message"] += payload["text"]
             else:
-                arguments = payload.get("input")
-                step.setdefault("tool_calls", []).append(
-                    {
-                        "tool_call_id": payload["toolCallId"],
-                        "function_name": payload["toolName"],
-                        "arguments": arguments
-                        if isinstance(arguments, dict)
-                        else {"input": arguments},
-                    }
-                )
-                b.call_step[payload["toolCallId"]] = step
+                b.call(step, payload)
         elif placement == "result":
             b.result(event)
+        elif kind == "system.notice":
+            b.notice(at, _system_message(kind, payload), extra={"nap_event": _entry(event)})
         elif placement == "system":
-            b.add(
-                "system",
-                at,
-                _system_message(kind, payload),
-                between_requests=kind == "system.notice" and bool(b.pending_extra),
-                extra={"nap_event": _entry(event)},
-            )
+            b.add("system", at, _system_message(kind, payload), extra={"nap_event": _entry(event)})
         elif placement == "call_extra" and payload.get("toolCallId") in b.call_step:
             b.call_extra(payload["toolCallId"], _entry(event))
         elif kind == "context.usage":
@@ -371,12 +380,13 @@ def build_trajectory(events: list[dict[str, Any]], result: dict[str, Any] | None
             continue
         streamed = b.call_extras.pop(call_id, [])
         output = "".join(e.get("chunk", "") for e in streamed if e.get("type") == "command.output")
-        step.setdefault("observation", {"results": []})["results"].append(
+        _observe(
+            step,
             {
                 "source_call_id": call_id,
                 "content": output or None,
                 "extra": {"no_result_recorded": True, "nap_events": streamed},
-            }
+            },
         )
 
     for claim in claims[turn_ends:]:
@@ -388,19 +398,21 @@ def build_trajectory(events: list[dict[str, Any]], result: dict[str, Any] | None
             "The recorded events stop here, mid-turn: "
             "no turn.completed or turn.failed was written.",
         )
-    unreviewed = (result or {}).get("unreviewed")
+    unreviewed = recorded.get("unreviewed")
     if unreviewed:
         b.add("system", None, f"The last turn was not reviewed: {unreviewed}.")
     if not b.steps:
         return None
-    for entry in b.pending_extra:
-        b.steps[-1].setdefault("extra", {}).setdefault("nap_events", []).append(entry)
+    pending, b.pending_extra = b.pending_extra, []
+    if pending:
+        b.extra_on_last(*pending)
 
-    steps = []
-    for index, step in enumerate(b.steps, start=1):
-        steps.append({"step_id": index, **{k: v for k, v in step.items() if v is not None}})
+    steps = [
+        {"step_id": index, **{k: v for k, v in step.items() if v is not None}}
+        for index, step in enumerate(b.steps, start=1)
+    ]
 
-    usage = (result or {}).get("usage") or {}
+    usage = recorded.get("usage") or {}
     final_metrics: dict[str, Any] = {"total_steps": len(steps)}
     for field, key in (
         ("total_prompt_tokens", "inputTokens"),
@@ -413,8 +425,8 @@ def build_trajectory(events: list[dict[str, Any]], result: dict[str, Any] | None
         name: value
         for name, value in (
             ("total_cache_write_input_tokens", usage.get("cacheWriteTokens")),
-            ("model_requests", (result or {}).get("requests")),
-            ("model_steps", (result or {}).get("steps")),
+            ("model_requests", recorded.get("requests")),
+            ("model_steps", recorded.get("steps")),
         )
         if value is not None
     }
@@ -422,8 +434,8 @@ def build_trajectory(events: list[dict[str, Any]], result: dict[str, Any] | None
         final_metrics["extra"] = metrics_extra
 
     agent: dict[str, Any] = {"name": AGENT_NAME, "version": AGENT_VERSION}
-    if result and result.get("model"):
-        agent["model_name"] = result["model"]
+    if recorded.get("model"):
+        agent["model_name"] = recorded["model"]
     document: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "session_id": events[0].get("sessionId"),
@@ -451,9 +463,8 @@ def redact(value: Any, secrets: Iterable[str] = ()) -> tuple[Any, int]:
     def scrub(text: str) -> str:
         nonlocal count
         for secret in known:
-            if secret in text:
-                count += text.count(secret)
-                text = text.replace(secret, REDACTED)
+            count += text.count(secret)
+            text = text.replace(secret, REDACTED)
         for pattern in SECRET_PATTERNS:
             text, n = pattern.subn(REDACTED, text)
             count += n
