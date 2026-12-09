@@ -28,8 +28,16 @@ import type { Result } from "@nap/shared/result";
 import { z } from "zod";
 import { HarborJobLockSchema, readJson } from "./harbor-report.ts";
 
-/** The part of a shard's config the merge reads; everything else is carried over as it was. */
-const ConfigSchema = z.looseObject({ datasets: z.array(z.unknown()).nullish() });
+/**
+ * The part of a shard's config the merge reads; everything else is carried over as it was. Each
+ * dataset entry lists that shard's own tasks, so one dataset is one entry per shard until merged.
+ */
+const DatasetSchema = z.looseObject({
+  name: z.string().nullish(),
+  ref: z.string().nullish(),
+  task_names: z.array(z.string()).nullish(),
+});
+const ConfigSchema = z.looseObject({ datasets: z.array(DatasetSchema).nullish() });
 
 /** The files Harbor writes at a job's top level, kept per shard under `shards/<name>/`. */
 const JOB_FILES = ["config.json", "lock.json", "result.json", "job.log"];
@@ -97,9 +105,17 @@ export function mergeShards(
     trials: [...planned, ...missing.map((name) => ({ task: { name } }))],
   };
   const configs = shards.flatMap((shard) => (shard.config.success ? [shard.config.data] : []));
-  const datasets = new Map<string, unknown>();
-  for (const dataset of configs.flatMap((config) => config.datasets ?? []))
-    datasets.set(JSON.stringify(dataset), dataset);
+  // One entry per dataset and content ref, with every shard's tasks: what one run would record.
+  const datasets = new Map<string, z.infer<typeof DatasetSchema>>();
+  for (const dataset of configs.flatMap((config) => config.datasets ?? [])) {
+    const key = `${dataset.name ?? ""}@${dataset.ref ?? ""}`;
+    const seenAs = datasets.get(key);
+    const taskNames = [...(seenAs?.task_names ?? []), ...(dataset.task_names ?? [])];
+    datasets.set(key, {
+      ...(seenAs ?? dataset),
+      ...(taskNames.length > 0 && { task_names: taskNames }),
+    });
+  }
   const config = { ...configs[0], datasets: [...datasets.values()] };
   writeFileSync(join(outDir, "lock.json"), `${JSON.stringify(lock, null, 2)}\n`);
   writeFileSync(join(outDir, "config.json"), `${JSON.stringify(config, null, 2)}\n`);

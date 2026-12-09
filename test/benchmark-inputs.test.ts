@@ -111,8 +111,10 @@ describe("the Benchmark workflow's shards", () => {
 
   // A job stopped at its own limit may not run the steps after it; a step stopped at its limit
   // fails, and the report and the upload after it, `if: always()`, still run.
-  it("stops the run step before its job, so the report is still written", () => {
-    expect(run?.["timeout-minutes"]).toBeLessThan(shardJob?.["timeout-minutes"] ?? 0);
+  // The gap pays for checkout, freeing disk and installing before the run, and the upload after.
+  it("stops the run step well before its job, so the report is still written", () => {
+    const gap = (shardJob?.["timeout-minutes"] ?? 0) - (run?.["timeout-minutes"] ?? Infinity);
+    expect(gap).toBeGreaterThanOrEqual(20);
   });
 
   // The split sizes each shard to its budget; a run step stopped sooner would cut off trials the
