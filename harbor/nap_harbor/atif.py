@@ -483,7 +483,7 @@ def redact(value: Any, secrets: Iterable[str] = ()) -> tuple[Any, int]:
 
 
 def read_events(agent_dir: Path) -> list[dict[str, Any]]:
-    """Every event the trial recorded, in the order it was written; a line that is not JSON is skipped."""
+    """Every event the trial recorded, in the order written; a line that is not JSON is skipped."""
     path = agent_dir / TRAJECTORY_FILENAME
     if not path.exists():
         return []
