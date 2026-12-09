@@ -115,7 +115,7 @@ uv run --directory harbor --extra harbor harbor run -d terminal-bench/terminal-b
                           # See harbor/README.md
 uv run --directory harbor python -m nap_harbor.task_sets <dev|test|compare>
                           # the -i flags of a locked task set, for the command above — free
-uv run --directory harbor python -m nap_harbor.shards <set> [<shard>]
+uv run --directory harbor python -m nap_harbor.shards <set> <trials-at-once> [<shard>]
                           # how the Benchmark workflow splits a set across runners: the shard
                           # numbers, or one shard's -i flags — free. harbor/README.md, "The
                           # compare set runs as shards"

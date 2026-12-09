@@ -13,7 +13,7 @@ to get a friendlier draw, or a population edited and redrawn is caught. Changing
 purpose means a new set and a new baseline, never a quiet edit.
 
 Standard library only. ``python -m nap_harbor.task_sets <dev|test|compare>`` prints Harbor's ``-i`` flags
-for a set, which is how the benchmark workflow passes it.
+for a set, for a local run; the benchmark workflow passes a set through ``nap_harbor.shards``.
 """
 
 from __future__ import annotations

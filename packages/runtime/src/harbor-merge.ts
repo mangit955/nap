@@ -26,11 +26,9 @@ import {
 import { basename, join } from "node:path";
 import type { Result } from "@nap/shared/result";
 import { z } from "zod";
+import { HarborJobLockSchema, readJson } from "./harbor-report.ts";
 
-/** The parts of a shard's files the merge reads; everything else is carried over as it was. */
-const LockSchema = z.looseObject({
-  trials: z.array(z.looseObject({ task: z.looseObject({ name: z.string().min(1) }) })),
-});
+/** The part of a shard's config the merge reads; everything else is carried over as it was. */
 const ConfigSchema = z.looseObject({ datasets: z.array(z.unknown()).nullish() });
 
 /** The files Harbor writes at a job's top level, kept per shard under `shards/<name>/`. */
@@ -59,7 +57,7 @@ export function mergeShards(
 ): Result<MergedShards, string> {
   const shards = shardDirs.map((dir) => ({
     dir,
-    lock: LockSchema.safeParse(readJson(join(dir, "lock.json"))),
+    lock: HarborJobLockSchema.safeParse(readJson(join(dir, "lock.json"))),
     config: ConfigSchema.safeParse(readJson(join(dir, "config.json"))),
     trialDirs: existsSync(dir)
       ? readdirSync(dir)
@@ -106,12 +104,4 @@ export function mergeShards(
   writeFileSync(join(outDir, "lock.json"), `${JSON.stringify(lock, null, 2)}\n`);
   writeFileSync(join(outDir, "config.json"), `${JSON.stringify(config, null, 2)}\n`);
   return { ok: true, value: { planned: lock.trials.length, missing } };
-}
-
-function readJson(path: string): unknown {
-  try {
-    return JSON.parse(readFileSync(path, "utf8"));
-  } catch {
-    return undefined;
-  }
 }

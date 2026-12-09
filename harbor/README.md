@@ -19,8 +19,9 @@ harbor/
 │   ├── agent.py     # the BaseAgent — starts the entrypoint and relays its channel
 │   ├── apt.py       # repoints a retired Debian's security source before any agent's setup
 │   ├── others.py    # Harbor's Codex and Claude Code adapters, run after that repair
-│   └── task_sets.py # prints a locked task set as Harbor's -i flags (dev, test, compare)
-├── task-sets/       # the locked Terminal-Bench task sets
+│   ├── task_sets.py # prints a locked task set as Harbor's -i flags (dev, test, compare)
+│   └── shards.py    # splits a set across the workflow's runners so each fits a hosted job
+├── task-sets/       # the locked Terminal-Bench task sets, and each task's agent limit
 └── tests/           # pytest, runnable with no evaluation framework installed
 ```
 
@@ -157,18 +158,21 @@ log, to keep the log readable; both are public, as the repository is. A workflow
 
 **The compare set runs as shards.** A hosted job is stopped at 360 minutes, and the compare set's
 agent limits sum to 37 hours (43 tasks of 15 minutes up to one of 200), over 9 at four trials at
-once. So `nap_harbor/shards.py` splits it across runners, each a four-core runner running at most
-`concurrency` trials at once, the same per-trial resources as a dev run. Each shard is sized for
+once. So `nap_harbor/shards.py` splits it across runners, each a four-core runner running
+`concurrency` trials at once, at most four, the same per-trial resources as a dev run. Each shard is sized for
 its worst case, every trial using its full agent limit plus 28 minutes (Harbor's 18-minute cap on
 agent setup, and 10 for the machine starting and the tests running, which took under a minute and
 a half on the dev run). Harbor starts a trial whenever a slot frees, in its own order, so the bound
-used holds for any order: `(sum - longest) / 4 + longest`. Six shards keep it at 271 to 281
-minutes, under the 300 the split allows, and the run step is stopped at 330 so the report is
+used holds for any order: `(sum - longest) / concurrency + longest`. At four trials at once, six
+shards keep it at 271 to 281 minutes; fewer at once makes more shards, not longer ones (ten at two,
+sixteen at one), each under the 300 the split allows, and the run step is stopped at 330 so the report is
 written even then. A verifier's own limit is not in the bound: `build-pov-ray`'s agent and verifier
 limits are 200 minutes each, more than any hosted job runs, so no split could fit both in full.
 The limits are in `task-sets/terminal-bench-2-1-limits.txt`, read from the dataset's `task.toml`
 files (`python -m nap_harbor.shards --write-limits <dataset-dir>`); `tests/test_shards.py` fails
-unless every task is in exactly one shard and every shard fits. Dev and test run as one job, as
+unless every task is in exactly one shard and every shard fits, at every concurrency. The 10-minute
+allowance rests on one dev run's timings, so the worst case is every agent limit used in full, not
+every verifier limit too. Dev and test run as one job, as
 before.
 
 Each shard uploads `terminal-bench-<run>-shard-<n>`, and a last job merges them

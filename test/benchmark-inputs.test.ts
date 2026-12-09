@@ -11,15 +11,17 @@ import { parse } from "yaml";
  */
 const WORKFLOW = join(import.meta.dirname, "..", ".github", "workflows", "benchmark.yml");
 
-const Workflow = parse(readFileSync(WORKFLOW, "utf8")) as {
-  jobs: Record<
-    string,
-    {
-      "timeout-minutes"?: number;
-      steps: { name?: string; run?: string; "timeout-minutes"?: number }[];
-    }
-  >;
+type Step = {
+  name?: string;
+  run?: string;
+  uses?: string;
+  with?: Record<string, string>;
+  "timeout-minutes"?: number;
 };
+const Workflow = parse(readFileSync(WORKFLOW, "utf8")) as {
+  jobs: Record<string, { "timeout-minutes"?: number; env?: Record<string, string>; steps: Step[] }>;
+};
+const SHARDS = join(import.meta.dirname, "..", "harbor", "nap_harbor", "shards.py");
 const check = Object.values(Workflow.jobs)
   .flatMap((job) => job.steps)
   .find((step) => step.name === "Check the inputs")?.run;
@@ -103,12 +105,44 @@ describe("the Benchmark workflow's input check", () => {
   });
 });
 
-describe("the Benchmark workflow's run step", () => {
+describe("the Benchmark workflow's shards", () => {
+  const shardJob = Workflow.jobs["terminal-bench"];
+  const run = shardJob?.steps.find((step) => step.name === "Run the task set");
+
   // A job stopped at its own limit may not run the steps after it; a step stopped at its limit
   // fails, and the report and the upload after it, `if: always()`, still run.
-  it("is stopped before its job is, so the report is still written", () => {
-    const job = Workflow.jobs["terminal-bench"];
-    const run = job?.steps.find((step) => step.name === "Run the task set");
-    expect(run?.["timeout-minutes"]).toBeLessThan(job?.["timeout-minutes"] ?? 0);
+  it("stops the run step before its job, so the report is still written", () => {
+    expect(run?.["timeout-minutes"]).toBeLessThan(shardJob?.["timeout-minutes"] ?? 0);
+  });
+
+  // The split sizes each shard to its budget; a run step stopped sooner would cut off trials the
+  // split promised room for.
+  it("gives the run step at least the budget the split sizes each shard to", () => {
+    const budget = /^BUDGET_MINUTES = (\d+)$/m.exec(readFileSync(SHARDS, "utf8"))?.[1];
+    expect(Number(budget)).toBeGreaterThan(0);
+    expect(run?.["timeout-minutes"]).toBeGreaterThanOrEqual(Number(budget));
+  });
+
+  // The split depends on how many trials run at once; one sized for four and run at two would
+  // take twice as long as it was sized for.
+  it("splits the set and picks a shard at the concurrency the run uses", () => {
+    const split = Workflow.jobs.plan?.steps.find((step) => step.name === "Split the set")?.run;
+    expect(split).toContain('nap_harbor.shards "$SET" "$CONCURRENCY")');
+    expect(run?.run).toContain('nap_harbor.shards "$SET" "$CONCURRENCY" "$SHARD")');
+    expect(run?.run).toContain('-n "$CONCURRENCY"');
+  });
+
+  it("downloads, in the report job, every artifact a shard uploads", () => {
+    const upload = shardJob?.steps.find((step) => step.uses?.startsWith("actions/upload-artifact"));
+    const download = Workflow.jobs.report?.steps.find((step) =>
+      step.uses?.startsWith("actions/download-artifact"),
+    );
+    // A shard's suffix, as the expression in its job's env gives it for a split set.
+    expect(shardJob?.env?.SHARD_SUFFIX).toContain("format('-shard-{0}', matrix.shard)");
+    const uploaded = upload?.with?.name?.replace("${{ env.SHARD_SUFFIX }}", "-shard-3");
+    // The pattern is a fixed prefix and one trailing star, which the shard number fills.
+    const pattern = download?.with?.pattern ?? "";
+    expect(pattern).toMatch(/^[^*]+-shard-\*$/);
+    expect(uploaded).toBe(`${pattern.slice(0, -1)}3`);
   });
 });

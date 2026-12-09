@@ -26,7 +26,7 @@ on:
         type: boolean
         default: false
       concurrency:
-        description: "Trials at once on each runner. A free model is held to 2: its quota is about 20 requests a minute"
+        description: "Trials at once on each runner. A free model is held to 2: its quota is about 20 requests a minute. Fewer splits the compare set across more runners"
         type: number
         default: 2
       scripted:
@@ -66,7 +66,8 @@ jobs:
   # Checks the inputs and splits the set. A hosted job is stopped at 360 minutes, and the compare
   # set's limits sum to over 9 hours at four trials at once, so it runs as shards, one runner each,
   # each sized to fit even when every trial uses its full limit (harbor/nap_harbor/shards.py).
-  # Dev and test run as one shard, the single job they always were.
+  # Fewer trials at once means more shards. Dev and test run as one shard, the single job they
+  # always were.
   plan:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -122,7 +123,7 @@ jobs:
       - name: Split the set
         id: split
         run: |
-          shards="$(uv run --directory harbor python -m nap_harbor.shards "$SET")"
+          shards="$(uv run --directory harbor python -m nap_harbor.shards "$SET" "$CONCURRENCY")"
           echo "shards=$shards" >> "$GITHUB_OUTPUT"
           if [[ "$shards" == "[0]" ]]; then echo "split=false"; else echo "split=true"; fi >> "$GITHUB_OUTPUT"
           echo "$SET runs as shards $shards"
@@ -194,7 +195,7 @@ jobs:
           # Assigned on its own line so a failure stops the step (inside a here-string it would
           # not), and checked non-empty: an empty list would let Harbor run the whole dataset
           # under this set's name.
-          flags_for_set="$(uv run --directory harbor python -m nap_harbor.shards "$SET" "$SHARD")"
+          flags_for_set="$(uv run --directory harbor python -m nap_harbor.shards "$SET" "$CONCURRENCY" "$SHARD")"
           read -ra include <<< "$flags_for_set"
           if (( ${#include[@]} == 0 )); then
             echo "::error::could not read the $SET task set"; exit 1
