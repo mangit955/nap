@@ -278,6 +278,7 @@ report, including what it did not show.
 | Job, turn and verification completion | **100%** |
 | Sequence gaps and duplicate events | **0** |
 | Event delivery at 100 concurrent turns | **20 ms p95** |
+| Terminal-Bench 2.1 tasks passed by nap and by Codex CLI on the same model (a statistical tie) | **56 and 53 of 79** |
 | False final "done" claims on Terminal-Bench 2.1, without → with the reviewer | **15 in 24 → 5 in 19** |
 | Fast local suite (`bun run test:fast`) at this revision | **7,645 passing tests in 504 files** |
 
@@ -285,6 +286,11 @@ report, including what it did not show.
   sandbox providers, so it measured nap's queue, event log, workers and WebSocket path, not model or
   sandbox capacity. See the [cluster report](docs/scaling-cluster.md) and the
   [single-process baseline](docs/scaling-baseline.md).
+- **Against Codex.** On 79 Terminal-Bench 2.1 tasks, run once each on `openai/gpt-6-luna`, nap
+  passed 56 and OpenAI's Codex CLI 53. That is a statistical tie, and nap cost about twice as much
+  a task. It is a self-run comparison, not an official leaderboard entry. The
+  [write-up](docs/napbench-terminal-bench-compare.md) has every run behind it, including one the
+  provider cut short, and where nap fell down.
 - **The reviewer.** On 25 locked Terminal-Bench 2.1 tasks, when nap said "done" the hidden tests
   agreed about three times in four with the reviewer, up from three in eight without it. The pass
   rate did not measurably move (24% across two baselines, 29% across three runs with the reviewer,

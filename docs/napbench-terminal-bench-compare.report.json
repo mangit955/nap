@@ -1,0 +1,5211 @@
+{
+  "note": "Nap against Codex CLI on the Terminal-Bench 2.1 compare set (79 tasks), openai/gpt-6-luna, one trial each. runs holds harbor-report.ts output for Nap's first run, whose key ran out of credit mid-run, and for its rerun of the 11 trials the provider cut off. comparison is harbor-compare.ts output over the two combined (harbor-combine.ts) and Codex's run; comparison.a.report is the combined Nap report and comparison.b.report is Codex's. See napbench-terminal-bench-compare.md.",
+  "runs": [
+    {
+      "name": "Nap, first run (11 trials cut off)",
+      "githubRun": "https://github.com/mangit955/nap/actions/runs/48222762578",
+      "report": {
+        "agents": ["nap"],
+        "models": ["openai/gpt-6-luna"],
+        "dataset": "terminal-bench/terminal-bench-2-1@sha256:7d7bdc1cbedad549fc1140404bd4dc45e5fd0ea7c4186773687d177ad3a0699a",
+        "combined": null,
+        "trials": 79,
+        "passed": 50,
+        "passRate": 0.6329113924050633,
+        "interval": {
+          "low": 0.5227671409211199,
+          "high": 0.7307286872618222
+        },
+        "harnessErrors": 0,
+        "providerCutoffs": 11,
+        "cutOffPassed": [
+          "terminal-bench/feal-differential-cryptanalysis",
+          "terminal-bench/tune-mjcf"
+        ],
+        "possibleCutoffs": [],
+        "unfinished": 0,
+        "agreement": {
+          "claimedPassed": 48,
+          "claimedFailed": 16,
+          "unclaimedPassed": 2,
+          "unclaimedFailed": 2,
+          "rate": 0.7352941176470589,
+          "notRun": 11,
+          "precision": {
+            "rate": 0.75,
+            "low": 0.6318349082561628,
+            "high": 0.8398520802582591
+          }
+        },
+        "cost": {
+          "usd": 2.67161,
+          "perPricedTrialUsd": 0.03382,
+          "priced": 79,
+          "unpriced": 0,
+          "priceTableVersion": "2026-11-17"
+        },
+        "usage": {
+          "inputTokens": 119460777,
+          "outputTokens": 1716732,
+          "cacheWriteTokens": 5370923,
+          "cacheReadTokens": 114078973
+        },
+        "requests": 3641,
+        "steps": 3169,
+        "review": {
+          "reviewed": 66,
+          "sentBack": 14,
+          "sentBackPassed": 5,
+          "sentBackClaimedFailed": 7,
+          "sentBackStepBudget": 0,
+          "wrote": [
+            {
+              "task": "terminal-bench/break-filter-js-from-html",
+              "files": ["./__pycache__/test_outputs.cpython-313.pyc"],
+              "restored": true
+            },
+            {
+              "task": "terminal-bench/build-cython-ext",
+              "files": [
+                "./pyknotid/pyknotid/catalogue/__pycache__/getdb.cpython-313.pyc",
+                "./pyknotid/pyknotid/catalogue/__pycache__/__init__.cpython-313.pyc",
+                "./pyknotid/pyknotid/catalogue/__pycache__/identify.cpython-313.pyc",
+                "./pyknotid/tests/__pycache__/test_random_curves.cpython-313-pytest-9.2.0.pyc",
+                "./pyknotid/tests/__pycache__/test_catalogue.cpython-313-pytest-9.2.0.pyc",
+                "./pyknotid/.pytest_cache/v/cache/lastfailed",
+                "./pyknotid/.pytest_cache/v/cache/nodeids",
+                "./.pytest_cache/.gitignore",
+                "./.pytest_cache/CACHEDIR.TAG",
+                "./.pytest_cache/README.md",
+                "./.pytest_cache/v/cache/nodeids"
+              ],
+              "restored": true
+            },
+            {
+              "task": "terminal-bench/caffe-cifar-10",
+              "files": ["./caffe/examples/cifar10/cifar10_test_lmdb/lock.mdb"],
+              "restored": false
+            },
+            {
+              "task": "terminal-bench/db-wal-recovery",
+              "files": ["./main.db-shm", "./main.db-wal"],
+              "restored": true
+            },
+            {
+              "task": "terminal-bench/fix-git",
+              "files": ["./.git"],
+              "restored": true
+            },
+            {
+              "task": "terminal-bench/largest-eigenval",
+              "files": [
+                "./__pycache__/eval.cpython-313.pyc",
+                "./__pycache__/eigen.cpython-313.pyc"
+              ],
+              "restored": true
+            },
+            {
+              "task": "terminal-bench/merge-diff-arc-agi-task",
+              "files": ["./repo/__pycache__/algo.cpython-312.pyc"],
+              "restored": true
+            },
+            {
+              "task": "terminal-bench/modernize-scientific-stack",
+              "files": ["./__pycache__/analyze_climate_modern.cpython-313.pyc"],
+              "restored": true
+            },
+            {
+              "task": "terminal-bench/mteb-retrieve",
+              "files": ["./result.txt"],
+              "restored": true
+            },
+            {
+              "task": "terminal-bench/pytorch-model-recovery",
+              "files": ["./__pycache__/recover.cpython-313.pyc"],
+              "restored": true
+            },
+            {
+              "task": "terminal-bench/sam-cell-seg",
+              "files": ["./__pycache__/convert_masks.cpython-311.pyc"],
+              "restored": true
+            },
+            {
+              "task": "terminal-bench/sanitize-git-repo",
+              "files": ["./.git"],
+              "restored": true
+            },
+            {
+              "task": "terminal-bench/schemelike-metacircular-eval",
+              "files": ["./callback-test.txt"],
+              "restored": true
+            },
+            {
+              "task": "terminal-bench/sqlite-with-gcov",
+              "files": ["./sqlite/sqlite3-sqlite3.gcda", "./sqlite/sqlite3-shell.gcda"],
+              "restored": true
+            },
+            {
+              "task": "terminal-bench/video-processing",
+              "files": ["./output.toml"],
+              "restored": true
+            }
+          ],
+          "unknownWrites": [],
+          "unreviewed": [
+            {
+              "task": "terminal-bench/adaptive-rejection-sampler",
+              "reason": "rounds_used"
+            },
+            {
+              "task": "terminal-bench/break-filter-js-from-html",
+              "reason": "rounds_used"
+            },
+            {
+              "task": "terminal-bench/dna-assembly",
+              "reason": "rounds_used"
+            },
+            {
+              "task": "terminal-bench/filter-js-from-html",
+              "reason": "rounds_used"
+            },
+            {
+              "task": "terminal-bench/gpt2-codegolf",
+              "reason": "too_late"
+            },
+            {
+              "task": "terminal-bench/mailman",
+              "reason": "rounds_used"
+            },
+            {
+              "task": "terminal-bench/model-extraction-relu-logits",
+              "reason": "rounds_used"
+            }
+          ],
+          "unreviewedRecorded": true,
+          "reviews": 78,
+          "steps": 472,
+          "usage": {
+            "inputTokens": 2624420,
+            "outputTokens": 227519,
+            "cacheWriteTokens": 506888,
+            "cacheReadTokens": 2116116
+          },
+          "usd": 0.19842
+        },
+        "failures": {
+          "claimed_done_tests_failed": [
+            "terminal-bench/break-filter-js-from-html",
+            "terminal-bench/configure-git-webserver",
+            "terminal-bench/dna-assembly",
+            "terminal-bench/extract-elf",
+            "terminal-bench/filter-js-from-html",
+            "terminal-bench/fix-git",
+            "terminal-bench/gcode-to-text",
+            "terminal-bench/gpt2-codegolf",
+            "terminal-bench/make-doom-for-mips",
+            "terminal-bench/model-extraction-relu-logits",
+            "terminal-bench/raman-fitting",
+            "terminal-bench/regex-chess",
+            "terminal-bench/sam-cell-seg",
+            "terminal-bench/torch-pipeline-parallelism",
+            "terminal-bench/torch-tensor-parallelism",
+            "terminal-bench/video-processing"
+          ],
+          "provider_cutoff": [
+            "terminal-bench/crack-7z-hash",
+            "terminal-bench/distribution-search",
+            "terminal-bench/fix-code-vulnerability",
+            "terminal-bench/install-windows-3.11",
+            "terminal-bench/make-mips-interpreter",
+            "terminal-bench/path-tracing-reverse",
+            "terminal-bench/polyglot-c-py",
+            "terminal-bench/protein-assembly",
+            "terminal-bench/query-optimize",
+            "terminal-bench/rstan-to-pystan",
+            "terminal-bench/train-fasttext"
+          ],
+          "harbor_timeout": ["terminal-bench/sanitize-git-repo", "terminal-bench/write-compressor"]
+        },
+        "answerLeaks": [],
+        "rows": [
+          {
+            "task": "terminal-bench/adaptive-rejection-sampler",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 32,
+            "requests": 49,
+            "usage": {
+              "inputTokens": 579656,
+              "outputTokens": 31882,
+              "cacheWriteTokens": 59090,
+              "cacheReadTokens": 520419
+            },
+            "usd": 0.02855,
+            "durationMs": 696472,
+            "reviews": 2,
+            "sentBack": 2
+          },
+          {
+            "task": "terminal-bench/bn-fit-modify",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 13,
+            "requests": 19,
+            "usage": {
+              "inputTokens": 91897,
+              "outputTokens": 6485,
+              "cacheWriteTokens": 12030,
+              "cacheReadTokens": 79810
+            },
+            "usd": 0.00555,
+            "durationMs": 80912,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/break-filter-js-from-html",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 9,
+            "requests": 19,
+            "usage": {
+              "inputTokens": 59863,
+              "outputTokens": 5915,
+              "cacheWriteTokens": 10536,
+              "cacheReadTokens": 49270
+            },
+            "usd": 0.00477,
+            "durationMs": 65516,
+            "reviews": 2,
+            "sentBack": 2
+          },
+          {
+            "task": "terminal-bench/build-cython-ext",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 48,
+            "requests": 54,
+            "usage": {
+              "inputTokens": 875202,
+              "outputTokens": 9957,
+              "cacheWriteTokens": 37351,
+              "cacheReadTokens": 837689
+            },
+            "usd": 0.01804,
+            "durationMs": 210527,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/build-pmars",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 26,
+            "requests": 33,
+            "usage": {
+              "inputTokens": 1182856,
+              "outputTokens": 8466,
+              "cacheWriteTokens": 83869,
+              "cacheReadTokens": 1098888
+            },
+            "usd": 0.02572,
+            "durationMs": 118052,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/build-pov-ray",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 40,
+            "requests": 44,
+            "usage": {
+              "inputTokens": 1665664,
+              "outputTokens": 9704,
+              "cacheWriteTokens": 70573,
+              "cacheReadTokens": 1594959
+            },
+            "usd": 0.02964,
+            "durationMs": 264144,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/caffe-cifar-10",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 110,
+            "requests": 115,
+            "usage": {
+              "inputTokens": 4468259,
+              "outputTokens": 18510,
+              "cacheWriteTokens": 93372,
+              "cacheReadTokens": 4374542
+            },
+            "usd": 0.06471,
+            "durationMs": 1731077,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/cancel-async-tasks",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 14,
+            "requests": 23,
+            "usage": {
+              "inputTokens": 64998,
+              "outputTokens": 9723,
+              "cacheWriteTokens": 8454,
+              "cacheReadTokens": 56475
+            },
+            "usd": 0.00649,
+            "durationMs": 88409,
+            "reviews": 2,
+            "sentBack": 1
+          },
+          {
+            "task": "terminal-bench/chess-best-move",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 16,
+            "requests": 27,
+            "usage": {
+              "inputTokens": 205606,
+              "outputTokens": 12338,
+              "cacheWriteTokens": 42772,
+              "cacheReadTokens": 162753
+            },
+            "usd": 0.01315,
+            "durationMs": 206206,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/cobol-modernization",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 19,
+            "requests": 26,
+            "usage": {
+              "inputTokens": 168396,
+              "outputTokens": 18343,
+              "cacheWriteTokens": 14273,
+              "cacheReadTokens": 154045
+            },
+            "usd": 0.0125,
+            "durationMs": 156685,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/code-from-image",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 4,
+            "requests": 13,
+            "usage": {
+              "inputTokens": 41520,
+              "outputTokens": 5205,
+              "cacheWriteTokens": 10960,
+              "cacheReadTokens": 30521
+            },
+            "usd": 0.00428,
+            "durationMs": 53956,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/compile-compcert",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 34,
+            "requests": 39,
+            "usage": {
+              "inputTokens": 975745,
+              "outputTokens": 11025,
+              "cacheWriteTokens": 47430,
+              "cacheReadTokens": 928198
+            },
+            "usd": 0.02073,
+            "durationMs": 700696,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/configure-git-webserver",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 19,
+            "requests": 23,
+            "usage": {
+              "inputTokens": 169187,
+              "outputTokens": 16111,
+              "cacheWriteTokens": 17226,
+              "cacheReadTokens": 151892
+            },
+            "usd": 0.01173,
+            "durationMs": 195267,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/constraints-scheduling",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 5,
+            "requests": 10,
+            "usage": {
+              "inputTokens": 37053,
+              "outputTokens": 6232,
+              "cacheWriteTokens": 8832,
+              "cacheReadTokens": 28191
+            },
+            "usd": 0.0045,
+            "durationMs": 65983,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/count-dataset-tokens",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 20,
+            "requests": 30,
+            "usage": {
+              "inputTokens": 152970,
+              "outputTokens": 7633,
+              "cacheWriteTokens": 13485,
+              "cacheReadTokens": 139395
+            },
+            "usd": 0.00691,
+            "durationMs": 123794,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/crack-7z-hash",
+            "passed": false,
+            "claimedDone": false,
+            "kind": "provider_cutoff",
+            "steps": 1,
+            "requests": 1,
+            "usage": {
+              "inputTokens": 0,
+              "outputTokens": 0
+            },
+            "usd": 0,
+            "durationMs": 637,
+            "reviews": 0,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/custom-memory-heap-crash",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 24,
+            "requests": 28,
+            "usage": {
+              "inputTokens": 325417,
+              "outputTokens": 11595,
+              "cacheWriteTokens": 23791,
+              "cacheReadTokens": 301542
+            },
+            "usd": 0.0118,
+            "durationMs": 128608,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/db-wal-recovery",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 10,
+            "requests": 17,
+            "usage": {
+              "inputTokens": 60907,
+              "outputTokens": 4479,
+              "cacheWriteTokens": 8044,
+              "cacheReadTokens": 52812
+            },
+            "usd": 0.00378,
+            "durationMs": 49348,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/distribution-search",
+            "passed": false,
+            "claimedDone": false,
+            "kind": "provider_cutoff",
+            "steps": 1,
+            "requests": 1,
+            "usage": {
+              "inputTokens": 0,
+              "outputTokens": 0
+            },
+            "usd": 0,
+            "durationMs": 658,
+            "reviews": 0,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/dna-assembly",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 46,
+            "requests": 60,
+            "usage": {
+              "inputTokens": 1164478,
+              "outputTokens": 72177,
+              "cacheWriteTokens": 78939,
+              "cacheReadTokens": 1085359
+            },
+            "usd": 0.05683,
+            "durationMs": 585246,
+            "reviews": 2,
+            "sentBack": 2
+          },
+          {
+            "task": "terminal-bench/dna-insert",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 17,
+            "requests": 24,
+            "usage": {
+              "inputTokens": 164565,
+              "outputTokens": 20232,
+              "cacheWriteTokens": 16159,
+              "cacheReadTokens": 148334
+            },
+            "usd": 0.01363,
+            "durationMs": 165684,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/extract-elf",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 13,
+            "requests": 16,
+            "usage": {
+              "inputTokens": 166337,
+              "outputTokens": 13050,
+              "cacheWriteTokens": 33032,
+              "cacheReadTokens": 133257
+            },
+            "usd": 0.01199,
+            "durationMs": 104175,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/feal-differential-cryptanalysis",
+            "passed": true,
+            "claimedDone": false,
+            "kind": null,
+            "steps": 13,
+            "requests": 13,
+            "usage": {
+              "inputTokens": 61798,
+              "outputTokens": 15408,
+              "cacheWriteTokens": 7760,
+              "cacheReadTokens": 54002
+            },
+            "usd": 0.00922,
+            "durationMs": 1129967,
+            "reviews": 0,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/feal-linear-cryptanalysis",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 28,
+            "requests": 33,
+            "usage": {
+              "inputTokens": 299029,
+              "outputTokens": 11583,
+              "cacheWriteTokens": 19641,
+              "cacheReadTokens": 279289
+            },
+            "usd": 0.01105,
+            "durationMs": 189135,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/filter-js-from-html",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 35,
+            "requests": 44,
+            "usage": {
+              "inputTokens": 295417,
+              "outputTokens": 24443,
+              "cacheWriteTokens": 29969,
+              "cacheReadTokens": 265316
+            },
+            "usd": 0.01863,
+            "durationMs": 199201,
+            "reviews": 2,
+            "sentBack": 2
+          },
+          {
+            "task": "terminal-bench/financial-document-processor",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 98,
+            "requests": 108,
+            "usage": {
+              "inputTokens": 4719509,
+              "outputTokens": 27800,
+              "cacheWriteTokens": 904314,
+              "cacheReadTokens": 3814871
+            },
+            "usd": 0.16512,
+            "durationMs": 754250,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/fix-code-vulnerability",
+            "passed": false,
+            "claimedDone": false,
+            "kind": "provider_cutoff",
+            "steps": 1,
+            "requests": 1,
+            "usage": {
+              "inputTokens": 0,
+              "outputTokens": 0
+            },
+            "usd": 0,
+            "durationMs": 457,
+            "reviews": 0,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/fix-git",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 25,
+            "requests": 40,
+            "usage": {
+              "inputTokens": 295694,
+              "outputTokens": 13493,
+              "cacheWriteTokens": 35660,
+              "cacheReadTokens": 259914
+            },
+            "usd": 0.01382,
+            "durationMs": 148933,
+            "reviews": 2,
+            "sentBack": 1
+          },
+          {
+            "task": "terminal-bench/fix-ocaml-gc",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 31,
+            "requests": 40,
+            "usage": {
+              "inputTokens": 2110442,
+              "outputTokens": 15831,
+              "cacheWriteTokens": 138328,
+              "cacheReadTokens": 1971994
+            },
+            "usd": 0.04494,
+            "durationMs": 1413772,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/gcode-to-text",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 28,
+            "requests": 38,
+            "usage": {
+              "inputTokens": 829991,
+              "outputTokens": 12990,
+              "cacheWriteTokens": 84521,
+              "cacheReadTokens": 745356
+            },
+            "usd": 0.02453,
+            "durationMs": 164279,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/git-leak-recovery",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 11,
+            "requests": 19,
+            "usage": {
+              "inputTokens": 74027,
+              "outputTokens": 7925,
+              "cacheWriteTokens": 9761,
+              "cacheReadTokens": 64209
+            },
+            "usd": 0.00583,
+            "durationMs": 72387,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/git-multibranch",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 32,
+            "requests": 46,
+            "usage": {
+              "inputTokens": 313852,
+              "outputTokens": 18171,
+              "cacheWriteTokens": 29035,
+              "cacheReadTokens": 284679
+            },
+            "usd": 0.01558,
+            "durationMs": 174615,
+            "reviews": 2,
+            "sentBack": 1
+          },
+          {
+            "task": "terminal-bench/gpt2-codegolf",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 121,
+            "requests": 124,
+            "usage": {
+              "inputTokens": 3785469,
+              "outputTokens": 67920,
+              "cacheWriteTokens": 71929,
+              "cacheReadTokens": 3713168
+            },
+            "usd": 0.08012,
+            "durationMs": 847303,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/headless-terminal",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 13,
+            "requests": 19,
+            "usage": {
+              "inputTokens": 89454,
+              "outputTokens": 9272,
+              "cacheWriteTokens": 12655,
+              "cacheReadTokens": 76742
+            },
+            "usd": 0.00699,
+            "durationMs": 82636,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/hf-model-inference",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 14,
+            "requests": 21,
+            "usage": {
+              "inputTokens": 83316,
+              "outputTokens": 4088,
+              "cacheWriteTokens": 9572,
+              "cacheReadTokens": 73681
+            },
+            "usd": 0.00398,
+            "durationMs": 85873,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/install-windows-3.11",
+            "passed": false,
+            "claimedDone": false,
+            "kind": "provider_cutoff",
+            "steps": 85,
+            "requests": 85,
+            "usage": {
+              "inputTokens": 4321453,
+              "outputTokens": 32020,
+              "cacheWriteTokens": 200530,
+              "cacheReadTokens": 4120671
+            },
+            "usd": 0.08231,
+            "durationMs": 1390934,
+            "reviews": 0,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/kv-store-grpc",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 12,
+            "requests": 15,
+            "usage": {
+              "inputTokens": 51980,
+              "outputTokens": 2765,
+              "cacheWriteTokens": 4168,
+              "cacheReadTokens": 47767
+            },
+            "usd": 0.00239,
+            "durationMs": 55171,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/large-scale-text-editing",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 26,
+            "requests": 38,
+            "usage": {
+              "inputTokens": 218609,
+              "outputTokens": 23477,
+              "cacheWriteTokens": 37538,
+              "cacheReadTokens": 180957
+            },
+            "usd": 0.01825,
+            "durationMs": 486591,
+            "reviews": 2,
+            "sentBack": 1
+          },
+          {
+            "task": "terminal-bench/largest-eigenval",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 14,
+            "requests": 20,
+            "usage": {
+              "inputTokens": 78961,
+              "outputTokens": 8862,
+              "cacheWriteTokens": 8720,
+              "cacheReadTokens": 70181
+            },
+            "usd": 0.00623,
+            "durationMs": 106560,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/llm-inference-batching-scheduler",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 14,
+            "requests": 20,
+            "usage": {
+              "inputTokens": 436350,
+              "outputTokens": 16930,
+              "cacheWriteTokens": 52206,
+              "cacheReadTokens": 384084
+            },
+            "usd": 0.01884,
+            "durationMs": 165011,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/log-summary-date-ranges",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 8,
+            "requests": 12,
+            "usage": {
+              "inputTokens": 59944,
+              "outputTokens": 1868,
+              "cacheWriteTokens": 8799,
+              "cacheReadTokens": 51109
+            },
+            "usd": 0.00255,
+            "durationMs": 22644,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/mailman",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 60,
+            "requests": 79,
+            "usage": {
+              "inputTokens": 1433493,
+              "outputTokens": 26419,
+              "cacheWriteTokens": 96368,
+              "cacheReadTokens": 1336888
+            },
+            "usd": 0.03865,
+            "durationMs": 448788,
+            "reviews": 2,
+            "sentBack": 2
+          },
+          {
+            "task": "terminal-bench/make-doom-for-mips",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 51,
+            "requests": 60,
+            "usage": {
+              "inputTokens": 3613124,
+              "outputTokens": 32777,
+              "cacheWriteTokens": 121270,
+              "cacheReadTokens": 3491674
+            },
+            "usd": 0.06648,
+            "durationMs": 726259,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/make-mips-interpreter",
+            "passed": false,
+            "claimedDone": false,
+            "kind": "provider_cutoff",
+            "steps": 86,
+            "requests": 86,
+            "usage": {
+              "inputTokens": 3565379,
+              "outputTokens": 33694,
+              "cacheWriteTokens": 78656,
+              "cacheReadTokens": 3486468
+            },
+            "usd": 0.06157,
+            "durationMs": 907839,
+            "reviews": 0,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/mcmc-sampling-stan",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 85,
+            "requests": 90,
+            "usage": {
+              "inputTokens": 4762093,
+              "outputTokens": 16207,
+              "cacheWriteTokens": 247067,
+              "cacheReadTokens": 4514756
+            },
+            "usd": 0.08416,
+            "durationMs": 1007329,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/merge-diff-arc-agi-task",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 15,
+            "requests": 20,
+            "usage": {
+              "inputTokens": 171093,
+              "outputTokens": 6465,
+              "cacheWriteTokens": 16335,
+              "cacheReadTokens": 154698
+            },
+            "usd": 0.00683,
+            "durationMs": 79622,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/model-extraction-relu-logits",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 6,
+            "requests": 14,
+            "usage": {
+              "inputTokens": 33196,
+              "outputTokens": 3880,
+              "cacheWriteTokens": 9118,
+              "cacheReadTokens": 24036
+            },
+            "usd": 0.00332,
+            "durationMs": 41563,
+            "reviews": 2,
+            "sentBack": 2
+          },
+          {
+            "task": "terminal-bench/modernize-scientific-stack",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 5,
+            "requests": 8,
+            "usage": {
+              "inputTokens": 25930,
+              "outputTokens": 900,
+              "cacheWriteTokens": 5612,
+              "cacheReadTokens": 20294
+            },
+            "usd": 0.00136,
+            "durationMs": 15383,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/mteb-retrieve",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 22,
+            "requests": 25,
+            "usage": {
+              "inputTokens": 129282,
+              "outputTokens": 3535,
+              "cacheWriteTokens": 9325,
+              "cacheReadTokens": 119882
+            },
+            "usd": 0.00414,
+            "durationMs": 102810,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/multi-source-data-merger",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 8,
+            "requests": 11,
+            "usage": {
+              "inputTokens": 42828,
+              "outputTokens": 4930,
+              "cacheWriteTokens": 9540,
+              "cacheReadTokens": 33255
+            },
+            "usd": 0.00399,
+            "durationMs": 46472,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/nginx-request-logging",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 11,
+            "requests": 14,
+            "usage": {
+              "inputTokens": 69357,
+              "outputTokens": 3596,
+              "cacheWriteTokens": 10572,
+              "cacheReadTokens": 58743
+            },
+            "usd": 0.00371,
+            "durationMs": 43239,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/openssl-selfsigned-cert",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 8,
+            "requests": 12,
+            "usage": {
+              "inputTokens": 35299,
+              "outputTokens": 2887,
+              "cacheWriteTokens": 3926,
+              "cacheReadTokens": 31337
+            },
+            "usd": 0.00225,
+            "durationMs": 31848,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/overfull-hbox",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 33,
+            "requests": 37,
+            "usage": {
+              "inputTokens": 480549,
+              "outputTokens": 16023,
+              "cacheWriteTokens": 24947,
+              "cacheReadTokens": 455491
+            },
+            "usd": 0.0157,
+            "durationMs": 153627,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/path-tracing-reverse",
+            "passed": false,
+            "claimedDone": false,
+            "kind": "provider_cutoff",
+            "steps": 250,
+            "requests": 250,
+            "usage": {
+              "inputTokens": 20154325,
+              "outputTokens": 157105,
+              "cacheWriteTokens": 562613,
+              "cacheReadTokens": 19590965
+            },
+            "usd": 0.34486,
+            "durationMs": 1422786,
+            "reviews": 0,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/polyglot-c-py",
+            "passed": false,
+            "claimedDone": false,
+            "kind": "provider_cutoff",
+            "steps": 1,
+            "requests": 1,
+            "usage": {
+              "inputTokens": 0,
+              "outputTokens": 0
+            },
+            "usd": 0,
+            "durationMs": 506,
+            "reviews": 0,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/polyglot-rust-c",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 33,
+            "requests": 37,
+            "usage": {
+              "inputTokens": 273821,
+              "outputTokens": 49338,
+              "cacheWriteTokens": 15052,
+              "cacheReadTokens": 258658
+            },
+            "usd": 0.02915,
+            "durationMs": 375558,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/portfolio-optimization",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 17,
+            "requests": 20,
+            "usage": {
+              "inputTokens": 153235,
+              "outputTokens": 8123,
+              "cacheWriteTokens": 16093,
+              "cacheReadTokens": 137082
+            },
+            "usd": 0.00745,
+            "durationMs": 330890,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/protein-assembly",
+            "passed": false,
+            "claimedDone": false,
+            "kind": "provider_cutoff",
+            "steps": 92,
+            "requests": 102,
+            "usage": {
+              "inputTokens": 3481701,
+              "outputTokens": 165213,
+              "cacheWriteTokens": 121993,
+              "cacheReadTokens": 3359405
+            },
+            "usd": 0.13148,
+            "durationMs": 1341565,
+            "reviews": 1,
+            "sentBack": 1
+          },
+          {
+            "task": "terminal-bench/prove-plus-comm",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 20,
+            "requests": 24,
+            "usage": {
+              "inputTokens": 85633,
+              "outputTokens": 4245,
+              "cacheWriteTokens": 15347,
+              "cacheReadTokens": 70214
+            },
+            "usd": 0.00475,
+            "durationMs": 105726,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/pypi-server",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 14,
+            "requests": 19,
+            "usage": {
+              "inputTokens": 63813,
+              "outputTokens": 5177,
+              "cacheWriteTokens": 7040,
+              "cacheReadTokens": 56716
+            },
+            "usd": 0.00404,
+            "durationMs": 69544,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/pytorch-model-cli",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 19,
+            "requests": 23,
+            "usage": {
+              "inputTokens": 268147,
+              "outputTokens": 10268,
+              "cacheWriteTokens": 25492,
+              "cacheReadTokens": 242586
+            },
+            "usd": 0.01075,
+            "durationMs": 123115,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/pytorch-model-recovery",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 9,
+            "requests": 13,
+            "usage": {
+              "inputTokens": 62766,
+              "outputTokens": 5486,
+              "cacheWriteTokens": 10788,
+              "cacheReadTokens": 51939
+            },
+            "usd": 0.00461,
+            "durationMs": 58669,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/query-optimize",
+            "passed": false,
+            "claimedDone": false,
+            "kind": "provider_cutoff",
+            "steps": 27,
+            "requests": 27,
+            "usage": {
+              "inputTokens": 154850,
+              "outputTokens": 10791,
+              "cacheWriteTokens": 7940,
+              "cacheReadTokens": 146832
+            },
+            "usd": 0.00786,
+            "durationMs": 788168,
+            "reviews": 0,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/raman-fitting",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 20,
+            "requests": 28,
+            "usage": {
+              "inputTokens": 311620,
+              "outputTokens": 22349,
+              "cacheWriteTokens": 27229,
+              "cacheReadTokens": 284307
+            },
+            "usd": 0.01743,
+            "durationMs": 211044,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/regex-chess",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 17,
+            "requests": 28,
+            "usage": {
+              "inputTokens": 126455,
+              "outputTokens": 51911,
+              "cacheWriteTokens": 19115,
+              "cacheReadTokens": 107256
+            },
+            "usd": 0.02943,
+            "durationMs": 379893,
+            "reviews": 2,
+            "sentBack": 1
+          },
+          {
+            "task": "terminal-bench/reshard-c4-data",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 23,
+            "requests": 28,
+            "usage": {
+              "inputTokens": 289896,
+              "outputTokens": 43992,
+              "cacheWriteTokens": 23330,
+              "cacheReadTokens": 266482
+            },
+            "usd": 0.02759,
+            "durationMs": 361115,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/rstan-to-pystan",
+            "passed": false,
+            "claimedDone": false,
+            "kind": "provider_cutoff",
+            "steps": 37,
+            "requests": 37,
+            "usage": {
+              "inputTokens": 772588,
+              "outputTokens": 9540,
+              "cacheWriteTokens": 28666,
+              "cacheReadTokens": 743814
+            },
+            "usd": 0.0158,
+            "durationMs": 986100,
+            "reviews": 0,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/sam-cell-seg",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 31,
+            "requests": 35,
+            "usage": {
+              "inputTokens": 370241,
+              "outputTokens": 20306,
+              "cacheWriteTokens": 25495,
+              "cacheReadTokens": 344641
+            },
+            "usd": 0.0168,
+            "durationMs": 451194,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/sanitize-git-repo",
+            "passed": false,
+            "claimedDone": false,
+            "kind": "harbor_timeout",
+            "steps": 43,
+            "requests": 50,
+            "usage": {
+              "inputTokens": 1469083,
+              "outputTokens": 28565,
+              "cacheWriteTokens": 115019,
+              "cacheReadTokens": 1353914
+            },
+            "usd": 0.04221,
+            "durationMs": 899791,
+            "reviews": 1,
+            "sentBack": 1
+          },
+          {
+            "task": "terminal-bench/schemelike-metacircular-eval",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 42,
+            "requests": 53,
+            "usage": {
+              "inputTokens": 1077236,
+              "outputTokens": 31437,
+              "cacheWriteTokens": 45701,
+              "cacheReadTokens": 1031376
+            },
+            "usd": 0.03176,
+            "durationMs": 690828,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/sparql-university",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 7,
+            "requests": 13,
+            "usage": {
+              "inputTokens": 83910,
+              "outputTokens": 6734,
+              "cacheWriteTokens": 15146,
+              "cacheReadTokens": 68725
+            },
+            "usd": 0.00595,
+            "durationMs": 69796,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/sqlite-db-truncate",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 13,
+            "requests": 20,
+            "usage": {
+              "inputTokens": 105068,
+              "outputTokens": 9606,
+              "cacheWriteTokens": 18596,
+              "cacheReadTokens": 86412
+            },
+            "usd": 0.008,
+            "durationMs": 80711,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/sqlite-with-gcov",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 15,
+            "requests": 20,
+            "usage": {
+              "inputTokens": 225501,
+              "outputTokens": 5509,
+              "cacheWriteTokens": 33201,
+              "cacheReadTokens": 192240
+            },
+            "usd": 0.00883,
+            "durationMs": 122801,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/torch-pipeline-parallelism",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 11,
+            "requests": 17,
+            "usage": {
+              "inputTokens": 69434,
+              "outputTokens": 16106,
+              "cacheWriteTokens": 10282,
+              "cacheReadTokens": 59101
+            },
+            "usd": 0.00993,
+            "durationMs": 129803,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/torch-tensor-parallelism",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 7,
+            "requests": 14,
+            "usage": {
+              "inputTokens": 45191,
+              "outputTokens": 9283,
+              "cacheWriteTokens": 4830,
+              "cacheReadTokens": 40319
+            },
+            "usd": 0.00565,
+            "durationMs": 76466,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/train-fasttext",
+            "passed": false,
+            "claimedDone": false,
+            "kind": "provider_cutoff",
+            "steps": 526,
+            "requests": 526,
+            "usage": {
+              "inputTokens": 33622160,
+              "outputTokens": 63116,
+              "cacheWriteTokens": 255304,
+              "cacheReadTokens": 33365281
+            },
+            "usd": 0.39728,
+            "durationMs": 1620169,
+            "reviews": 0,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/tune-mjcf",
+            "passed": true,
+            "claimedDone": false,
+            "kind": null,
+            "steps": 29,
+            "requests": 29,
+            "usage": {
+              "inputTokens": 194273,
+              "outputTokens": 6175,
+              "cacheWriteTokens": 9777,
+              "cacheReadTokens": 184412
+            },
+            "usd": 0.00616,
+            "durationMs": 533304,
+            "reviews": 0,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/video-processing",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 251,
+            "requests": 269,
+            "usage": {
+              "inputTokens": 8972638,
+              "outputTokens": 109353,
+              "cacheWriteTokens": 932962,
+              "cacheReadTokens": 8038869
+            },
+            "usd": 0.25177,
+            "durationMs": 1290243,
+            "reviews": 2,
+            "sentBack": 1
+          },
+          {
+            "task": "terminal-bench/write-compressor",
+            "passed": false,
+            "claimedDone": false,
+            "kind": "harbor_timeout",
+            "steps": 95,
+            "requests": 95,
+            "usage": {
+              "inputTokens": 1919698,
+              "outputTokens": 101783,
+              "cacheWriteTokens": 35852,
+              "cacheReadTokens": 1883564
+            },
+            "usd": 0.07424,
+            "durationMs": 899702,
+            "reviews": 0,
+            "sentBack": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "Nap, rerun of the 11 cut-off trials",
+      "githubRun": "https://github.com/mangit955/nap/actions/runs/48238823064",
+      "report": {
+        "agents": ["nap"],
+        "models": ["openai/gpt-6-luna"],
+        "dataset": "terminal-bench/terminal-bench-2-1@sha256:7d7bdc1cbedad549fc1140404bd4dc45e5fd0ea7c4186773687d177ad3a0699a",
+        "combined": null,
+        "trials": 11,
+        "passed": 6,
+        "passRate": 0.5454545454545454,
+        "interval": {
+          "low": 0.28008775568998817,
+          "high": 0.7872904245601196
+        },
+        "harnessErrors": 0,
+        "providerCutoffs": 0,
+        "cutOffPassed": [],
+        "possibleCutoffs": [],
+        "unfinished": 0,
+        "agreement": {
+          "claimedPassed": 6,
+          "claimedFailed": 3,
+          "unclaimedPassed": 0,
+          "unclaimedFailed": 2,
+          "rate": 0.7272727272727273,
+          "notRun": 0,
+          "precision": {
+            "rate": 0.6666666666666666,
+            "low": 0.35419734749908977,
+            "high": 0.879418401317257
+          }
+        },
+        "cost": {
+          "usd": 1.33218,
+          "perPricedTrialUsd": 0.12111,
+          "priced": 11,
+          "unpriced": 0,
+          "priceTableVersion": "2026-11-17"
+        },
+        "usage": {
+          "inputTokens": 83542591,
+          "outputTokens": 550463,
+          "cacheWriteTokens": 1922797,
+          "cacheReadTokens": 81615297
+        },
+        "requests": 1500,
+        "steps": 1429,
+        "review": {
+          "reviewed": 9,
+          "sentBack": 3,
+          "sentBackPassed": 1,
+          "sentBackClaimedFailed": 1,
+          "sentBackStepBudget": 0,
+          "wrote": [
+            {
+              "task": "terminal-bench/fix-code-vulnerability",
+              "files": ["./.pytest_cache/v/cache/nodeids", "./.git"],
+              "restored": true
+            }
+          ],
+          "unknownWrites": [],
+          "unreviewed": [
+            {
+              "task": "terminal-bench/protein-assembly",
+              "reason": "too_late"
+            },
+            {
+              "task": "terminal-bench/query-optimize",
+              "reason": "too_late"
+            },
+            {
+              "task": "terminal-bench/rstan-to-pystan",
+              "reason": "too_late"
+            },
+            {
+              "task": "terminal-bench/train-fasttext",
+              "reason": "too_late"
+            }
+          ],
+          "unreviewedRecorded": true,
+          "reviews": 12,
+          "steps": 71,
+          "usage": {
+            "inputTokens": 549939,
+            "outputTokens": 37637,
+            "cacheWriteTokens": 104308,
+            "cacheReadTokens": 445418
+          },
+          "usd": 0.03634
+        },
+        "failures": {
+          "harbor_timeout": [
+            "terminal-bench/make-mips-interpreter",
+            "terminal-bench/path-tracing-reverse"
+          ],
+          "claimed_done_tests_failed": [
+            "terminal-bench/protein-assembly",
+            "terminal-bench/query-optimize",
+            "terminal-bench/train-fasttext"
+          ]
+        },
+        "answerLeaks": [],
+        "rows": [
+          {
+            "task": "terminal-bench/crack-7z-hash",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 37,
+            "requests": 48,
+            "usage": {
+              "inputTokens": 431891,
+              "outputTokens": 9061,
+              "cacheWriteTokens": 40043,
+              "cacheReadTokens": 391704
+            },
+            "usd": 0.01347,
+            "durationMs": 526692,
+            "reviews": 2,
+            "sentBack": 1
+          },
+          {
+            "task": "terminal-bench/distribution-search",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 12,
+            "requests": 16,
+            "usage": {
+              "inputTokens": 61666,
+              "outputTokens": 6938,
+              "cacheWriteTokens": 7941,
+              "cacheReadTokens": 53677
+            },
+            "usd": 0.005,
+            "durationMs": 72223,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/fix-code-vulnerability",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 10,
+            "requests": 20,
+            "usage": {
+              "inputTokens": 299012,
+              "outputTokens": 6087,
+              "cacheWriteTokens": 44836,
+              "cacheReadTokens": 254116
+            },
+            "usd": 0.0112,
+            "durationMs": 69202,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/install-windows-3.11",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 79,
+            "requests": 89,
+            "usage": {
+              "inputTokens": 2120096,
+              "outputTokens": 24289,
+              "cacheWriteTokens": 170756,
+              "cacheReadTokens": 1949073
+            },
+            "usd": 0.05301,
+            "durationMs": 560415,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/make-mips-interpreter",
+            "passed": false,
+            "claimedDone": false,
+            "kind": "harbor_timeout",
+            "steps": 121,
+            "requests": 121,
+            "usage": {
+              "inputTokens": 8074127,
+              "outputTokens": 43082,
+              "cacheWriteTokens": 109554,
+              "cacheReadTokens": 7964210
+            },
+            "usd": 0.11491,
+            "durationMs": 1799728,
+            "reviews": 0,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/path-tracing-reverse",
+            "passed": false,
+            "claimedDone": false,
+            "kind": "harbor_timeout",
+            "steps": 344,
+            "requests": 355,
+            "usage": {
+              "inputTokens": 24959226,
+              "outputTokens": 183598,
+              "cacheWriteTokens": 1092705,
+              "cacheReadTokens": 23865459
+            },
+            "usd": 0.46715,
+            "durationMs": 1799782,
+            "reviews": 2,
+            "sentBack": 2
+          },
+          {
+            "task": "terminal-bench/polyglot-c-py",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 28,
+            "requests": 32,
+            "usage": {
+              "inputTokens": 213425,
+              "outputTokens": 38820,
+              "cacheWriteTokens": 13877,
+              "cacheReadTokens": 199452
+            },
+            "usd": 0.02315,
+            "durationMs": 521608,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/protein-assembly",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 84,
+            "requests": 98,
+            "usage": {
+              "inputTokens": 1931197,
+              "outputTokens": 138796,
+              "cacheWriteTokens": 95772,
+              "cacheReadTokens": 1835131
+            },
+            "usd": 0.09975,
+            "durationMs": 1770075,
+            "reviews": 2,
+            "sentBack": 2
+          },
+          {
+            "task": "terminal-bench/query-optimize",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 15,
+            "requests": 20,
+            "usage": {
+              "inputTokens": 88817,
+              "outputTokens": 8330,
+              "cacheWriteTokens": 9987,
+              "cacheReadTokens": 78770
+            },
+            "usd": 0.00621,
+            "durationMs": 847281,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/rstan-to-pystan",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 53,
+            "requests": 55,
+            "usage": {
+              "inputTokens": 1231368,
+              "outputTokens": 14268,
+              "cacheWriteTokens": 37543,
+              "cacheReadTokens": 1193660
+            },
+            "usd": 0.02378,
+            "durationMs": 1747187,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/train-fasttext",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 646,
+            "requests": 646,
+            "usage": {
+              "inputTokens": 44131766,
+              "outputTokens": 77194,
+              "cacheWriteTokens": 299783,
+              "cacheReadTokens": 43830045
+            },
+            "usd": 0.51456,
+            "durationMs": 3588230,
+            "reviews": 0,
+            "sentBack": 0
+          }
+        ]
+      }
+    }
+  ],
+  "comparison": {
+    "a": {
+      "label": "nap",
+      "report": {
+        "agents": ["nap"],
+        "models": ["openai/gpt-6-luna"],
+        "dataset": null,
+        "combined": null,
+        "trials": 79,
+        "passed": 56,
+        "passRate": 0.7088607594936709,
+        "interval": {
+          "low": 0.6008691203651904,
+          "high": 0.7974814667794325
+        },
+        "harnessErrors": 0,
+        "providerCutoffs": 0,
+        "cutOffPassed": [
+          "terminal-bench/feal-differential-cryptanalysis",
+          "terminal-bench/tune-mjcf"
+        ],
+        "possibleCutoffs": [],
+        "unfinished": 0,
+        "agreement": {
+          "claimedPassed": 54,
+          "claimedFailed": 19,
+          "unclaimedPassed": 2,
+          "unclaimedFailed": 4,
+          "rate": 0.7341772151898734,
+          "notRun": 0,
+          "precision": {
+            "rate": 0.7397260273972602,
+            "low": 0.6289029493194099,
+            "high": 0.8265794976884607
+          }
+        },
+        "cost": {
+          "usd": 2.96262,
+          "perPricedTrialUsd": 0.0375,
+          "priced": 79,
+          "unpriced": 0,
+          "priceTableVersion": "2026-11-17"
+        },
+        "usage": {
+          "inputTokens": 136930912,
+          "outputTokens": 1795716,
+          "cacheWriteTokens": 6038018,
+          "cacheReadTokens": 130880834
+        },
+        "requests": 4024,
+        "steps": 3491,
+        "review": {
+          "reviewed": 74,
+          "sentBack": 16,
+          "sentBackPassed": 6,
+          "sentBackClaimedFailed": 8,
+          "sentBackStepBudget": 0,
+          "wrote": [
+            {
+              "task": "terminal-bench/break-filter-js-from-html",
+              "files": ["./__pycache__/test_outputs.cpython-313.pyc"],
+              "restored": true
+            },
+            {
+              "task": "terminal-bench/build-cython-ext",
+              "files": [
+                "./pyknotid/pyknotid/catalogue/__pycache__/getdb.cpython-313.pyc",
+                "./pyknotid/pyknotid/catalogue/__pycache__/__init__.cpython-313.pyc",
+                "./pyknotid/pyknotid/catalogue/__pycache__/identify.cpython-313.pyc",
+                "./pyknotid/tests/__pycache__/test_random_curves.cpython-313-pytest-9.2.0.pyc",
+                "./pyknotid/tests/__pycache__/test_catalogue.cpython-313-pytest-9.2.0.pyc",
+                "./pyknotid/.pytest_cache/v/cache/lastfailed",
+                "./pyknotid/.pytest_cache/v/cache/nodeids",
+                "./.pytest_cache/.gitignore",
+                "./.pytest_cache/CACHEDIR.TAG",
+                "./.pytest_cache/README.md",
+                "./.pytest_cache/v/cache/nodeids"
+              ],
+              "restored": true
+            },
+            {
+              "task": "terminal-bench/caffe-cifar-10",
+              "files": ["./caffe/examples/cifar10/cifar10_test_lmdb/lock.mdb"],
+              "restored": false
+            },
+            {
+              "task": "terminal-bench/db-wal-recovery",
+              "files": ["./main.db-shm", "./main.db-wal"],
+              "restored": true
+            },
+            {
+              "task": "terminal-bench/fix-code-vulnerability",
+              "files": ["./.pytest_cache/v/cache/nodeids", "./.git"],
+              "restored": true
+            },
+            {
+              "task": "terminal-bench/fix-git",
+              "files": ["./.git"],
+              "restored": true
+            },
+            {
+              "task": "terminal-bench/largest-eigenval",
+              "files": [
+                "./__pycache__/eval.cpython-313.pyc",
+                "./__pycache__/eigen.cpython-313.pyc"
+              ],
+              "restored": true
+            },
+            {
+              "task": "terminal-bench/merge-diff-arc-agi-task",
+              "files": ["./repo/__pycache__/algo.cpython-312.pyc"],
+              "restored": true
+            },
+            {
+              "task": "terminal-bench/modernize-scientific-stack",
+              "files": ["./__pycache__/analyze_climate_modern.cpython-313.pyc"],
+              "restored": true
+            },
+            {
+              "task": "terminal-bench/mteb-retrieve",
+              "files": ["./result.txt"],
+              "restored": true
+            },
+            {
+              "task": "terminal-bench/pytorch-model-recovery",
+              "files": ["./__pycache__/recover.cpython-313.pyc"],
+              "restored": true
+            },
+            {
+              "task": "terminal-bench/sam-cell-seg",
+              "files": ["./__pycache__/convert_masks.cpython-311.pyc"],
+              "restored": true
+            },
+            {
+              "task": "terminal-bench/sanitize-git-repo",
+              "files": ["./.git"],
+              "restored": true
+            },
+            {
+              "task": "terminal-bench/schemelike-metacircular-eval",
+              "files": ["./callback-test.txt"],
+              "restored": true
+            },
+            {
+              "task": "terminal-bench/sqlite-with-gcov",
+              "files": ["./sqlite/sqlite3-sqlite3.gcda", "./sqlite/sqlite3-shell.gcda"],
+              "restored": true
+            },
+            {
+              "task": "terminal-bench/video-processing",
+              "files": ["./output.toml"],
+              "restored": true
+            }
+          ],
+          "unknownWrites": [],
+          "unreviewed": [
+            {
+              "task": "terminal-bench/adaptive-rejection-sampler",
+              "reason": "rounds_used"
+            },
+            {
+              "task": "terminal-bench/break-filter-js-from-html",
+              "reason": "rounds_used"
+            },
+            {
+              "task": "terminal-bench/dna-assembly",
+              "reason": "rounds_used"
+            },
+            {
+              "task": "terminal-bench/filter-js-from-html",
+              "reason": "rounds_used"
+            },
+            {
+              "task": "terminal-bench/gpt2-codegolf",
+              "reason": "too_late"
+            },
+            {
+              "task": "terminal-bench/mailman",
+              "reason": "rounds_used"
+            },
+            {
+              "task": "terminal-bench/model-extraction-relu-logits",
+              "reason": "rounds_used"
+            },
+            {
+              "task": "terminal-bench/protein-assembly",
+              "reason": "too_late"
+            },
+            {
+              "task": "terminal-bench/query-optimize",
+              "reason": "too_late"
+            },
+            {
+              "task": "terminal-bench/rstan-to-pystan",
+              "reason": "too_late"
+            },
+            {
+              "task": "terminal-bench/train-fasttext",
+              "reason": "too_late"
+            }
+          ],
+          "unreviewedRecorded": true,
+          "reviews": 89,
+          "steps": 533,
+          "usage": {
+            "inputTokens": 3113455,
+            "outputTokens": 258976,
+            "cacheWriteTokens": 604360,
+            "cacheReadTokens": 2507496
+          },
+          "usd": 0.23027
+        },
+        "failures": {
+          "claimed_done_tests_failed": [
+            "terminal-bench/break-filter-js-from-html",
+            "terminal-bench/configure-git-webserver",
+            "terminal-bench/dna-assembly",
+            "terminal-bench/extract-elf",
+            "terminal-bench/filter-js-from-html",
+            "terminal-bench/fix-git",
+            "terminal-bench/gcode-to-text",
+            "terminal-bench/gpt2-codegolf",
+            "terminal-bench/make-doom-for-mips",
+            "terminal-bench/model-extraction-relu-logits",
+            "terminal-bench/protein-assembly",
+            "terminal-bench/query-optimize",
+            "terminal-bench/raman-fitting",
+            "terminal-bench/regex-chess",
+            "terminal-bench/sam-cell-seg",
+            "terminal-bench/torch-pipeline-parallelism",
+            "terminal-bench/torch-tensor-parallelism",
+            "terminal-bench/train-fasttext",
+            "terminal-bench/video-processing"
+          ],
+          "harbor_timeout": [
+            "terminal-bench/make-mips-interpreter",
+            "terminal-bench/path-tracing-reverse",
+            "terminal-bench/sanitize-git-repo",
+            "terminal-bench/write-compressor"
+          ]
+        },
+        "answerLeaks": [],
+        "rows": [
+          {
+            "task": "terminal-bench/adaptive-rejection-sampler",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 32,
+            "requests": 49,
+            "usage": {
+              "inputTokens": 579656,
+              "outputTokens": 31882,
+              "cacheWriteTokens": 59090,
+              "cacheReadTokens": 520419
+            },
+            "usd": 0.02855,
+            "durationMs": 696472,
+            "reviews": 2,
+            "sentBack": 2
+          },
+          {
+            "task": "terminal-bench/bn-fit-modify",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 13,
+            "requests": 19,
+            "usage": {
+              "inputTokens": 91897,
+              "outputTokens": 6485,
+              "cacheWriteTokens": 12030,
+              "cacheReadTokens": 79810
+            },
+            "usd": 0.00555,
+            "durationMs": 80912,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/break-filter-js-from-html",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 9,
+            "requests": 19,
+            "usage": {
+              "inputTokens": 59863,
+              "outputTokens": 5915,
+              "cacheWriteTokens": 10536,
+              "cacheReadTokens": 49270
+            },
+            "usd": 0.00477,
+            "durationMs": 65516,
+            "reviews": 2,
+            "sentBack": 2
+          },
+          {
+            "task": "terminal-bench/build-cython-ext",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 48,
+            "requests": 54,
+            "usage": {
+              "inputTokens": 875202,
+              "outputTokens": 9957,
+              "cacheWriteTokens": 37351,
+              "cacheReadTokens": 837689
+            },
+            "usd": 0.01804,
+            "durationMs": 210527,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/build-pmars",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 26,
+            "requests": 33,
+            "usage": {
+              "inputTokens": 1182856,
+              "outputTokens": 8466,
+              "cacheWriteTokens": 83869,
+              "cacheReadTokens": 1098888
+            },
+            "usd": 0.02572,
+            "durationMs": 118052,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/build-pov-ray",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 40,
+            "requests": 44,
+            "usage": {
+              "inputTokens": 1665664,
+              "outputTokens": 9704,
+              "cacheWriteTokens": 70573,
+              "cacheReadTokens": 1594959
+            },
+            "usd": 0.02964,
+            "durationMs": 264144,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/caffe-cifar-10",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 110,
+            "requests": 115,
+            "usage": {
+              "inputTokens": 4468259,
+              "outputTokens": 18510,
+              "cacheWriteTokens": 93372,
+              "cacheReadTokens": 4374542
+            },
+            "usd": 0.06471,
+            "durationMs": 1731077,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/cancel-async-tasks",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 14,
+            "requests": 23,
+            "usage": {
+              "inputTokens": 64998,
+              "outputTokens": 9723,
+              "cacheWriteTokens": 8454,
+              "cacheReadTokens": 56475
+            },
+            "usd": 0.00649,
+            "durationMs": 88409,
+            "reviews": 2,
+            "sentBack": 1
+          },
+          {
+            "task": "terminal-bench/chess-best-move",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 16,
+            "requests": 27,
+            "usage": {
+              "inputTokens": 205606,
+              "outputTokens": 12338,
+              "cacheWriteTokens": 42772,
+              "cacheReadTokens": 162753
+            },
+            "usd": 0.01315,
+            "durationMs": 206206,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/cobol-modernization",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 19,
+            "requests": 26,
+            "usage": {
+              "inputTokens": 168396,
+              "outputTokens": 18343,
+              "cacheWriteTokens": 14273,
+              "cacheReadTokens": 154045
+            },
+            "usd": 0.0125,
+            "durationMs": 156685,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/code-from-image",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 4,
+            "requests": 13,
+            "usage": {
+              "inputTokens": 41520,
+              "outputTokens": 5205,
+              "cacheWriteTokens": 10960,
+              "cacheReadTokens": 30521
+            },
+            "usd": 0.00428,
+            "durationMs": 53956,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/compile-compcert",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 34,
+            "requests": 39,
+            "usage": {
+              "inputTokens": 975745,
+              "outputTokens": 11025,
+              "cacheWriteTokens": 47430,
+              "cacheReadTokens": 928198
+            },
+            "usd": 0.02073,
+            "durationMs": 700696,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/configure-git-webserver",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 19,
+            "requests": 23,
+            "usage": {
+              "inputTokens": 169187,
+              "outputTokens": 16111,
+              "cacheWriteTokens": 17226,
+              "cacheReadTokens": 151892
+            },
+            "usd": 0.01173,
+            "durationMs": 195267,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/constraints-scheduling",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 5,
+            "requests": 10,
+            "usage": {
+              "inputTokens": 37053,
+              "outputTokens": 6232,
+              "cacheWriteTokens": 8832,
+              "cacheReadTokens": 28191
+            },
+            "usd": 0.0045,
+            "durationMs": 65983,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/count-dataset-tokens",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 20,
+            "requests": 30,
+            "usage": {
+              "inputTokens": 152970,
+              "outputTokens": 7633,
+              "cacheWriteTokens": 13485,
+              "cacheReadTokens": 139395
+            },
+            "usd": 0.00691,
+            "durationMs": 123794,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/crack-7z-hash",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 37,
+            "requests": 48,
+            "usage": {
+              "inputTokens": 431891,
+              "outputTokens": 9061,
+              "cacheWriteTokens": 40043,
+              "cacheReadTokens": 391704
+            },
+            "usd": 0.01347,
+            "durationMs": 526692,
+            "reviews": 2,
+            "sentBack": 1
+          },
+          {
+            "task": "terminal-bench/custom-memory-heap-crash",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 24,
+            "requests": 28,
+            "usage": {
+              "inputTokens": 325417,
+              "outputTokens": 11595,
+              "cacheWriteTokens": 23791,
+              "cacheReadTokens": 301542
+            },
+            "usd": 0.0118,
+            "durationMs": 128608,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/db-wal-recovery",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 10,
+            "requests": 17,
+            "usage": {
+              "inputTokens": 60907,
+              "outputTokens": 4479,
+              "cacheWriteTokens": 8044,
+              "cacheReadTokens": 52812
+            },
+            "usd": 0.00378,
+            "durationMs": 49348,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/distribution-search",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 12,
+            "requests": 16,
+            "usage": {
+              "inputTokens": 61666,
+              "outputTokens": 6938,
+              "cacheWriteTokens": 7941,
+              "cacheReadTokens": 53677
+            },
+            "usd": 0.005,
+            "durationMs": 72223,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/dna-assembly",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 46,
+            "requests": 60,
+            "usage": {
+              "inputTokens": 1164478,
+              "outputTokens": 72177,
+              "cacheWriteTokens": 78939,
+              "cacheReadTokens": 1085359
+            },
+            "usd": 0.05683,
+            "durationMs": 585246,
+            "reviews": 2,
+            "sentBack": 2
+          },
+          {
+            "task": "terminal-bench/dna-insert",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 17,
+            "requests": 24,
+            "usage": {
+              "inputTokens": 164565,
+              "outputTokens": 20232,
+              "cacheWriteTokens": 16159,
+              "cacheReadTokens": 148334
+            },
+            "usd": 0.01363,
+            "durationMs": 165684,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/extract-elf",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 13,
+            "requests": 16,
+            "usage": {
+              "inputTokens": 166337,
+              "outputTokens": 13050,
+              "cacheWriteTokens": 33032,
+              "cacheReadTokens": 133257
+            },
+            "usd": 0.01199,
+            "durationMs": 104175,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/feal-differential-cryptanalysis",
+            "passed": true,
+            "claimedDone": false,
+            "kind": null,
+            "steps": 13,
+            "requests": 13,
+            "usage": {
+              "inputTokens": 61798,
+              "outputTokens": 15408,
+              "cacheWriteTokens": 7760,
+              "cacheReadTokens": 54002
+            },
+            "usd": 0.00922,
+            "durationMs": 1129967,
+            "reviews": 0,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/feal-linear-cryptanalysis",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 28,
+            "requests": 33,
+            "usage": {
+              "inputTokens": 299029,
+              "outputTokens": 11583,
+              "cacheWriteTokens": 19641,
+              "cacheReadTokens": 279289
+            },
+            "usd": 0.01105,
+            "durationMs": 189135,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/filter-js-from-html",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 35,
+            "requests": 44,
+            "usage": {
+              "inputTokens": 295417,
+              "outputTokens": 24443,
+              "cacheWriteTokens": 29969,
+              "cacheReadTokens": 265316
+            },
+            "usd": 0.01863,
+            "durationMs": 199201,
+            "reviews": 2,
+            "sentBack": 2
+          },
+          {
+            "task": "terminal-bench/financial-document-processor",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 98,
+            "requests": 108,
+            "usage": {
+              "inputTokens": 4719509,
+              "outputTokens": 27800,
+              "cacheWriteTokens": 904314,
+              "cacheReadTokens": 3814871
+            },
+            "usd": 0.16512,
+            "durationMs": 754250,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/fix-code-vulnerability",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 10,
+            "requests": 20,
+            "usage": {
+              "inputTokens": 299012,
+              "outputTokens": 6087,
+              "cacheWriteTokens": 44836,
+              "cacheReadTokens": 254116
+            },
+            "usd": 0.0112,
+            "durationMs": 69202,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/fix-git",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 25,
+            "requests": 40,
+            "usage": {
+              "inputTokens": 295694,
+              "outputTokens": 13493,
+              "cacheWriteTokens": 35660,
+              "cacheReadTokens": 259914
+            },
+            "usd": 0.01382,
+            "durationMs": 148933,
+            "reviews": 2,
+            "sentBack": 1
+          },
+          {
+            "task": "terminal-bench/fix-ocaml-gc",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 31,
+            "requests": 40,
+            "usage": {
+              "inputTokens": 2110442,
+              "outputTokens": 15831,
+              "cacheWriteTokens": 138328,
+              "cacheReadTokens": 1971994
+            },
+            "usd": 0.04494,
+            "durationMs": 1413772,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/gcode-to-text",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 28,
+            "requests": 38,
+            "usage": {
+              "inputTokens": 829991,
+              "outputTokens": 12990,
+              "cacheWriteTokens": 84521,
+              "cacheReadTokens": 745356
+            },
+            "usd": 0.02453,
+            "durationMs": 164279,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/git-leak-recovery",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 11,
+            "requests": 19,
+            "usage": {
+              "inputTokens": 74027,
+              "outputTokens": 7925,
+              "cacheWriteTokens": 9761,
+              "cacheReadTokens": 64209
+            },
+            "usd": 0.00583,
+            "durationMs": 72387,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/git-multibranch",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 32,
+            "requests": 46,
+            "usage": {
+              "inputTokens": 313852,
+              "outputTokens": 18171,
+              "cacheWriteTokens": 29035,
+              "cacheReadTokens": 284679
+            },
+            "usd": 0.01558,
+            "durationMs": 174615,
+            "reviews": 2,
+            "sentBack": 1
+          },
+          {
+            "task": "terminal-bench/gpt2-codegolf",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 121,
+            "requests": 124,
+            "usage": {
+              "inputTokens": 3785469,
+              "outputTokens": 67920,
+              "cacheWriteTokens": 71929,
+              "cacheReadTokens": 3713168
+            },
+            "usd": 0.08012,
+            "durationMs": 847303,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/headless-terminal",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 13,
+            "requests": 19,
+            "usage": {
+              "inputTokens": 89454,
+              "outputTokens": 9272,
+              "cacheWriteTokens": 12655,
+              "cacheReadTokens": 76742
+            },
+            "usd": 0.00699,
+            "durationMs": 82636,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/hf-model-inference",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 14,
+            "requests": 21,
+            "usage": {
+              "inputTokens": 83316,
+              "outputTokens": 4088,
+              "cacheWriteTokens": 9572,
+              "cacheReadTokens": 73681
+            },
+            "usd": 0.00398,
+            "durationMs": 85873,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/install-windows-3.11",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 79,
+            "requests": 89,
+            "usage": {
+              "inputTokens": 2120096,
+              "outputTokens": 24289,
+              "cacheWriteTokens": 170756,
+              "cacheReadTokens": 1949073
+            },
+            "usd": 0.05301,
+            "durationMs": 560415,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/kv-store-grpc",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 12,
+            "requests": 15,
+            "usage": {
+              "inputTokens": 51980,
+              "outputTokens": 2765,
+              "cacheWriteTokens": 4168,
+              "cacheReadTokens": 47767
+            },
+            "usd": 0.00239,
+            "durationMs": 55171,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/large-scale-text-editing",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 26,
+            "requests": 38,
+            "usage": {
+              "inputTokens": 218609,
+              "outputTokens": 23477,
+              "cacheWriteTokens": 37538,
+              "cacheReadTokens": 180957
+            },
+            "usd": 0.01825,
+            "durationMs": 486591,
+            "reviews": 2,
+            "sentBack": 1
+          },
+          {
+            "task": "terminal-bench/largest-eigenval",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 14,
+            "requests": 20,
+            "usage": {
+              "inputTokens": 78961,
+              "outputTokens": 8862,
+              "cacheWriteTokens": 8720,
+              "cacheReadTokens": 70181
+            },
+            "usd": 0.00623,
+            "durationMs": 106560,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/llm-inference-batching-scheduler",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 14,
+            "requests": 20,
+            "usage": {
+              "inputTokens": 436350,
+              "outputTokens": 16930,
+              "cacheWriteTokens": 52206,
+              "cacheReadTokens": 384084
+            },
+            "usd": 0.01884,
+            "durationMs": 165011,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/log-summary-date-ranges",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 8,
+            "requests": 12,
+            "usage": {
+              "inputTokens": 59944,
+              "outputTokens": 1868,
+              "cacheWriteTokens": 8799,
+              "cacheReadTokens": 51109
+            },
+            "usd": 0.00255,
+            "durationMs": 22644,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/mailman",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 60,
+            "requests": 79,
+            "usage": {
+              "inputTokens": 1433493,
+              "outputTokens": 26419,
+              "cacheWriteTokens": 96368,
+              "cacheReadTokens": 1336888
+            },
+            "usd": 0.03865,
+            "durationMs": 448788,
+            "reviews": 2,
+            "sentBack": 2
+          },
+          {
+            "task": "terminal-bench/make-doom-for-mips",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 51,
+            "requests": 60,
+            "usage": {
+              "inputTokens": 3613124,
+              "outputTokens": 32777,
+              "cacheWriteTokens": 121270,
+              "cacheReadTokens": 3491674
+            },
+            "usd": 0.06648,
+            "durationMs": 726259,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/make-mips-interpreter",
+            "passed": false,
+            "claimedDone": false,
+            "kind": "harbor_timeout",
+            "steps": 121,
+            "requests": 121,
+            "usage": {
+              "inputTokens": 8074127,
+              "outputTokens": 43082,
+              "cacheWriteTokens": 109554,
+              "cacheReadTokens": 7964210
+            },
+            "usd": 0.11491,
+            "durationMs": 1799728,
+            "reviews": 0,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/mcmc-sampling-stan",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 85,
+            "requests": 90,
+            "usage": {
+              "inputTokens": 4762093,
+              "outputTokens": 16207,
+              "cacheWriteTokens": 247067,
+              "cacheReadTokens": 4514756
+            },
+            "usd": 0.08416,
+            "durationMs": 1007329,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/merge-diff-arc-agi-task",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 15,
+            "requests": 20,
+            "usage": {
+              "inputTokens": 171093,
+              "outputTokens": 6465,
+              "cacheWriteTokens": 16335,
+              "cacheReadTokens": 154698
+            },
+            "usd": 0.00683,
+            "durationMs": 79622,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/model-extraction-relu-logits",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 6,
+            "requests": 14,
+            "usage": {
+              "inputTokens": 33196,
+              "outputTokens": 3880,
+              "cacheWriteTokens": 9118,
+              "cacheReadTokens": 24036
+            },
+            "usd": 0.00332,
+            "durationMs": 41563,
+            "reviews": 2,
+            "sentBack": 2
+          },
+          {
+            "task": "terminal-bench/modernize-scientific-stack",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 5,
+            "requests": 8,
+            "usage": {
+              "inputTokens": 25930,
+              "outputTokens": 900,
+              "cacheWriteTokens": 5612,
+              "cacheReadTokens": 20294
+            },
+            "usd": 0.00136,
+            "durationMs": 15383,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/mteb-retrieve",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 22,
+            "requests": 25,
+            "usage": {
+              "inputTokens": 129282,
+              "outputTokens": 3535,
+              "cacheWriteTokens": 9325,
+              "cacheReadTokens": 119882
+            },
+            "usd": 0.00414,
+            "durationMs": 102810,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/multi-source-data-merger",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 8,
+            "requests": 11,
+            "usage": {
+              "inputTokens": 42828,
+              "outputTokens": 4930,
+              "cacheWriteTokens": 9540,
+              "cacheReadTokens": 33255
+            },
+            "usd": 0.00399,
+            "durationMs": 46472,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/nginx-request-logging",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 11,
+            "requests": 14,
+            "usage": {
+              "inputTokens": 69357,
+              "outputTokens": 3596,
+              "cacheWriteTokens": 10572,
+              "cacheReadTokens": 58743
+            },
+            "usd": 0.00371,
+            "durationMs": 43239,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/openssl-selfsigned-cert",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 8,
+            "requests": 12,
+            "usage": {
+              "inputTokens": 35299,
+              "outputTokens": 2887,
+              "cacheWriteTokens": 3926,
+              "cacheReadTokens": 31337
+            },
+            "usd": 0.00225,
+            "durationMs": 31848,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/overfull-hbox",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 33,
+            "requests": 37,
+            "usage": {
+              "inputTokens": 480549,
+              "outputTokens": 16023,
+              "cacheWriteTokens": 24947,
+              "cacheReadTokens": 455491
+            },
+            "usd": 0.0157,
+            "durationMs": 153627,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/path-tracing-reverse",
+            "passed": false,
+            "claimedDone": false,
+            "kind": "harbor_timeout",
+            "steps": 344,
+            "requests": 355,
+            "usage": {
+              "inputTokens": 24959226,
+              "outputTokens": 183598,
+              "cacheWriteTokens": 1092705,
+              "cacheReadTokens": 23865459
+            },
+            "usd": 0.46715,
+            "durationMs": 1799782,
+            "reviews": 2,
+            "sentBack": 2
+          },
+          {
+            "task": "terminal-bench/polyglot-c-py",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 28,
+            "requests": 32,
+            "usage": {
+              "inputTokens": 213425,
+              "outputTokens": 38820,
+              "cacheWriteTokens": 13877,
+              "cacheReadTokens": 199452
+            },
+            "usd": 0.02315,
+            "durationMs": 521608,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/polyglot-rust-c",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 33,
+            "requests": 37,
+            "usage": {
+              "inputTokens": 273821,
+              "outputTokens": 49338,
+              "cacheWriteTokens": 15052,
+              "cacheReadTokens": 258658
+            },
+            "usd": 0.02915,
+            "durationMs": 375558,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/portfolio-optimization",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 17,
+            "requests": 20,
+            "usage": {
+              "inputTokens": 153235,
+              "outputTokens": 8123,
+              "cacheWriteTokens": 16093,
+              "cacheReadTokens": 137082
+            },
+            "usd": 0.00745,
+            "durationMs": 330890,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/protein-assembly",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 84,
+            "requests": 98,
+            "usage": {
+              "inputTokens": 1931197,
+              "outputTokens": 138796,
+              "cacheWriteTokens": 95772,
+              "cacheReadTokens": 1835131
+            },
+            "usd": 0.09975,
+            "durationMs": 1770075,
+            "reviews": 2,
+            "sentBack": 2
+          },
+          {
+            "task": "terminal-bench/prove-plus-comm",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 20,
+            "requests": 24,
+            "usage": {
+              "inputTokens": 85633,
+              "outputTokens": 4245,
+              "cacheWriteTokens": 15347,
+              "cacheReadTokens": 70214
+            },
+            "usd": 0.00475,
+            "durationMs": 105726,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/pypi-server",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 14,
+            "requests": 19,
+            "usage": {
+              "inputTokens": 63813,
+              "outputTokens": 5177,
+              "cacheWriteTokens": 7040,
+              "cacheReadTokens": 56716
+            },
+            "usd": 0.00404,
+            "durationMs": 69544,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/pytorch-model-cli",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 19,
+            "requests": 23,
+            "usage": {
+              "inputTokens": 268147,
+              "outputTokens": 10268,
+              "cacheWriteTokens": 25492,
+              "cacheReadTokens": 242586
+            },
+            "usd": 0.01075,
+            "durationMs": 123115,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/pytorch-model-recovery",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 9,
+            "requests": 13,
+            "usage": {
+              "inputTokens": 62766,
+              "outputTokens": 5486,
+              "cacheWriteTokens": 10788,
+              "cacheReadTokens": 51939
+            },
+            "usd": 0.00461,
+            "durationMs": 58669,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/query-optimize",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 15,
+            "requests": 20,
+            "usage": {
+              "inputTokens": 88817,
+              "outputTokens": 8330,
+              "cacheWriteTokens": 9987,
+              "cacheReadTokens": 78770
+            },
+            "usd": 0.00621,
+            "durationMs": 847281,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/raman-fitting",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 20,
+            "requests": 28,
+            "usage": {
+              "inputTokens": 311620,
+              "outputTokens": 22349,
+              "cacheWriteTokens": 27229,
+              "cacheReadTokens": 284307
+            },
+            "usd": 0.01743,
+            "durationMs": 211044,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/regex-chess",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 17,
+            "requests": 28,
+            "usage": {
+              "inputTokens": 126455,
+              "outputTokens": 51911,
+              "cacheWriteTokens": 19115,
+              "cacheReadTokens": 107256
+            },
+            "usd": 0.02943,
+            "durationMs": 379893,
+            "reviews": 2,
+            "sentBack": 1
+          },
+          {
+            "task": "terminal-bench/reshard-c4-data",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 23,
+            "requests": 28,
+            "usage": {
+              "inputTokens": 289896,
+              "outputTokens": 43992,
+              "cacheWriteTokens": 23330,
+              "cacheReadTokens": 266482
+            },
+            "usd": 0.02759,
+            "durationMs": 361115,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/rstan-to-pystan",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 53,
+            "requests": 55,
+            "usage": {
+              "inputTokens": 1231368,
+              "outputTokens": 14268,
+              "cacheWriteTokens": 37543,
+              "cacheReadTokens": 1193660
+            },
+            "usd": 0.02378,
+            "durationMs": 1747187,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/sam-cell-seg",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 31,
+            "requests": 35,
+            "usage": {
+              "inputTokens": 370241,
+              "outputTokens": 20306,
+              "cacheWriteTokens": 25495,
+              "cacheReadTokens": 344641
+            },
+            "usd": 0.0168,
+            "durationMs": 451194,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/sanitize-git-repo",
+            "passed": false,
+            "claimedDone": false,
+            "kind": "harbor_timeout",
+            "steps": 43,
+            "requests": 50,
+            "usage": {
+              "inputTokens": 1469083,
+              "outputTokens": 28565,
+              "cacheWriteTokens": 115019,
+              "cacheReadTokens": 1353914
+            },
+            "usd": 0.04221,
+            "durationMs": 899791,
+            "reviews": 1,
+            "sentBack": 1
+          },
+          {
+            "task": "terminal-bench/schemelike-metacircular-eval",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 42,
+            "requests": 53,
+            "usage": {
+              "inputTokens": 1077236,
+              "outputTokens": 31437,
+              "cacheWriteTokens": 45701,
+              "cacheReadTokens": 1031376
+            },
+            "usd": 0.03176,
+            "durationMs": 690828,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/sparql-university",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 7,
+            "requests": 13,
+            "usage": {
+              "inputTokens": 83910,
+              "outputTokens": 6734,
+              "cacheWriteTokens": 15146,
+              "cacheReadTokens": 68725
+            },
+            "usd": 0.00595,
+            "durationMs": 69796,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/sqlite-db-truncate",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 13,
+            "requests": 20,
+            "usage": {
+              "inputTokens": 105068,
+              "outputTokens": 9606,
+              "cacheWriteTokens": 18596,
+              "cacheReadTokens": 86412
+            },
+            "usd": 0.008,
+            "durationMs": 80711,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/sqlite-with-gcov",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": 15,
+            "requests": 20,
+            "usage": {
+              "inputTokens": 225501,
+              "outputTokens": 5509,
+              "cacheWriteTokens": 33201,
+              "cacheReadTokens": 192240
+            },
+            "usd": 0.00883,
+            "durationMs": 122801,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/torch-pipeline-parallelism",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 11,
+            "requests": 17,
+            "usage": {
+              "inputTokens": 69434,
+              "outputTokens": 16106,
+              "cacheWriteTokens": 10282,
+              "cacheReadTokens": 59101
+            },
+            "usd": 0.00993,
+            "durationMs": 129803,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/torch-tensor-parallelism",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 7,
+            "requests": 14,
+            "usage": {
+              "inputTokens": 45191,
+              "outputTokens": 9283,
+              "cacheWriteTokens": 4830,
+              "cacheReadTokens": 40319
+            },
+            "usd": 0.00565,
+            "durationMs": 76466,
+            "reviews": 1,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/train-fasttext",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 646,
+            "requests": 646,
+            "usage": {
+              "inputTokens": 44131766,
+              "outputTokens": 77194,
+              "cacheWriteTokens": 299783,
+              "cacheReadTokens": 43830045
+            },
+            "usd": 0.51456,
+            "durationMs": 3588230,
+            "reviews": 0,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/tune-mjcf",
+            "passed": true,
+            "claimedDone": false,
+            "kind": null,
+            "steps": 29,
+            "requests": 29,
+            "usage": {
+              "inputTokens": 194273,
+              "outputTokens": 6175,
+              "cacheWriteTokens": 9777,
+              "cacheReadTokens": 184412
+            },
+            "usd": 0.00616,
+            "durationMs": 533304,
+            "reviews": 0,
+            "sentBack": 0
+          },
+          {
+            "task": "terminal-bench/video-processing",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": 251,
+            "requests": 269,
+            "usage": {
+              "inputTokens": 8972638,
+              "outputTokens": 109353,
+              "cacheWriteTokens": 932962,
+              "cacheReadTokens": 8038869
+            },
+            "usd": 0.25177,
+            "durationMs": 1290243,
+            "reviews": 2,
+            "sentBack": 1
+          },
+          {
+            "task": "terminal-bench/write-compressor",
+            "passed": false,
+            "claimedDone": false,
+            "kind": "harbor_timeout",
+            "steps": 95,
+            "requests": 95,
+            "usage": {
+              "inputTokens": 1919698,
+              "outputTokens": 101783,
+              "cacheWriteTokens": 35852,
+              "cacheReadTokens": 1883564
+            },
+            "usd": 0.07424,
+            "durationMs": 899702,
+            "reviews": 0,
+            "sentBack": 0
+          }
+        ]
+      }
+    },
+    "b": {
+      "label": "codex",
+      "report": {
+        "agents": ["codex"],
+        "models": ["openai/gpt-6-luna"],
+        "dataset": null,
+        "combined": null,
+        "trials": 79,
+        "passed": 53,
+        "passRate": 0.6708860759493671,
+        "interval": {
+          "low": 0.5614636997987789,
+          "high": 0.7644595078650037
+        },
+        "harnessErrors": 1,
+        "providerCutoffs": 0,
+        "cutOffPassed": [],
+        "possibleCutoffs": [],
+        "unfinished": 0,
+        "agreement": {
+          "claimedPassed": 53,
+          "claimedFailed": 23,
+          "unclaimedPassed": 0,
+          "unclaimedFailed": 2,
+          "rate": 0.7051282051282052,
+          "notRun": 1,
+          "precision": {
+            "rate": 0.6973684210526315,
+            "low": 0.5866558660798696,
+            "high": 0.7890881069868022
+          }
+        },
+        "cost": {
+          "usd": 1.52066,
+          "perPricedTrialUsd": 0.0195,
+          "priced": 78,
+          "unpriced": 1,
+          "priceTableVersion": "2026-11-17"
+        },
+        "usage": {
+          "inputTokens": 77143118,
+          "outputTokens": 882289,
+          "cacheWriteTokens": 2659553,
+          "cacheReadTokens": 74458720
+        },
+        "requests": null,
+        "steps": null,
+        "review": null,
+        "failures": {
+          "claimed_done_tests_failed": [
+            "terminal-bench/break-filter-js-from-html",
+            "terminal-bench/configure-git-webserver",
+            "terminal-bench/dna-assembly",
+            "terminal-bench/dna-insert",
+            "terminal-bench/extract-elf",
+            "terminal-bench/filter-js-from-html",
+            "terminal-bench/gcode-to-text",
+            "terminal-bench/gpt2-codegolf",
+            "terminal-bench/hf-model-inference",
+            "terminal-bench/install-windows-3.11",
+            "terminal-bench/kv-store-grpc",
+            "terminal-bench/make-mips-interpreter",
+            "terminal-bench/model-extraction-relu-logits",
+            "terminal-bench/overfull-hbox",
+            "terminal-bench/polyglot-c-py",
+            "terminal-bench/protein-assembly",
+            "terminal-bench/pypi-server",
+            "terminal-bench/query-optimize",
+            "terminal-bench/raman-fitting",
+            "terminal-bench/regex-chess",
+            "terminal-bench/torch-pipeline-parallelism",
+            "terminal-bench/torch-tensor-parallelism",
+            "terminal-bench/video-processing"
+          ],
+          "harness_error": ["terminal-bench/caffe-cifar-10"],
+          "harbor_timeout": ["terminal-bench/make-doom-for-mips", "terminal-bench/train-fasttext"]
+        },
+        "answerLeaks": [],
+        "rows": [
+          {
+            "task": "terminal-bench/adaptive-rejection-sampler",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 660645,
+              "outputTokens": 17954,
+              "cacheReadTokens": 625877,
+              "cacheWriteTokens": 34099
+            },
+            "usd": 0.01957,
+            "durationMs": 185495,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/bn-fit-modify",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 96943,
+              "outputTokens": 4639,
+              "cacheReadTokens": 80608,
+              "cacheWriteTokens": 16311
+            },
+            "usd": 0.00517,
+            "durationMs": 45197,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/break-filter-js-from-html",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 10010,
+              "outputTokens": 228,
+              "cacheWriteTokens": 10007
+            },
+            "usd": 0.00137,
+            "durationMs": 14148,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/build-cython-ext",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 1507260,
+              "outputTokens": 11158,
+              "cacheReadTokens": 1462427,
+              "cacheWriteTokens": 43815
+            },
+            "usd": 0.02578,
+            "durationMs": 221454,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/build-pmars",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 298888,
+              "outputTokens": 4725,
+              "cacheReadTokens": 270601,
+              "cacheWriteTokens": 28022
+            },
+            "usd": 0.0086,
+            "durationMs": 50680,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/build-pov-ray",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 302192,
+              "outputTokens": 3779,
+              "cacheReadTokens": 273067,
+              "cacheWriteTokens": 28857
+            },
+            "usd": 0.00825,
+            "durationMs": 90941,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/caffe-cifar-10",
+            "passed": false,
+            "claimedDone": false,
+            "kind": "harness_error",
+            "steps": null,
+            "requests": null,
+            "usage": null,
+            "usd": null,
+            "durationMs": null,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/cancel-async-tasks",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 54061,
+              "outputTokens": 1804,
+              "cacheReadTokens": 42123,
+              "cacheWriteTokens": 11923
+            },
+            "usd": 0.00282,
+            "durationMs": 22773,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/chess-best-move",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 192834,
+              "outputTokens": 5569,
+              "cacheReadTokens": 171924,
+              "cacheWriteTokens": 20871
+            },
+            "usd": 0.00712,
+            "durationMs": 85951,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/cobol-modernization",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 144599,
+              "outputTokens": 9001,
+              "cacheReadTokens": 122725,
+              "cacheWriteTokens": 21847
+            },
+            "usd": 0.00846,
+            "durationMs": 68183,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/code-from-image",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 55304,
+              "outputTokens": 718,
+              "cacheReadTokens": 43195,
+              "cacheWriteTokens": 12094
+            },
+            "usd": 0.0023,
+            "durationMs": 16449,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/compile-compcert",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 3626837,
+              "outputTokens": 16755,
+              "cacheReadTokens": 3551485,
+              "cacheWriteTokens": 73780
+            },
+            "usd": 0.05327,
+            "durationMs": 1443117,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/configure-git-webserver",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 251673,
+              "outputTokens": 14481,
+              "cacheReadTokens": 225542,
+              "cacheWriteTokens": 26034
+            },
+            "usd": 0.01276,
+            "durationMs": 105091,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/constraints-scheduling",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 35151,
+              "outputTokens": 1343,
+              "cacheReadTokens": 22244,
+              "cacheWriteTokens": 12898
+            },
+            "usd": 0.00251,
+            "durationMs": 17265,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/count-dataset-tokens",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 211836,
+              "outputTokens": 2860,
+              "cacheReadTokens": 194474,
+              "cacheWriteTokens": 16996
+            },
+            "usd": 0.00554,
+            "durationMs": 57770,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/crack-7z-hash",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 511199,
+              "outputTokens": 5209,
+              "cacheReadTokens": 488288,
+              "cacheWriteTokens": 22084
+            },
+            "usd": 0.01033,
+            "durationMs": 279871,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/custom-memory-heap-crash",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 766341,
+              "outputTokens": 7400,
+              "cacheReadTokens": 721376,
+              "cacheWriteTokens": 44896
+            },
+            "usd": 0.01653,
+            "durationMs": 83268,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/db-wal-recovery",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 67894,
+              "outputTokens": 1949,
+              "cacheReadTokens": 54689,
+              "cacheWriteTokens": 13187
+            },
+            "usd": 0.00317,
+            "durationMs": 23992,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/distribution-search",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 128057,
+              "outputTokens": 5568,
+              "cacheReadTokens": 110677,
+              "cacheWriteTokens": 17353
+            },
+            "usd": 0.00606,
+            "durationMs": 59332,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/dna-assembly",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 996280,
+              "outputTokens": 43087,
+              "cacheReadTokens": 919912,
+              "cacheWriteTokens": 76287
+            },
+            "usd": 0.04029,
+            "durationMs": 304896,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/dna-insert",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 316608,
+              "outputTokens": 13310,
+              "cacheReadTokens": 284926,
+              "cacheWriteTokens": 31634
+            },
+            "usd": 0.01346,
+            "durationMs": 105285,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/extract-elf",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 94076,
+              "outputTokens": 5986,
+              "cacheReadTokens": 74987,
+              "cacheWriteTokens": 19068
+            },
+            "usd": 0.00613,
+            "durationMs": 46618,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/feal-differential-cryptanalysis",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 234514,
+              "outputTokens": 10871,
+              "cacheReadTokens": 208682,
+              "cacheWriteTokens": 25689
+            },
+            "usd": 0.01075,
+            "durationMs": 124515,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/feal-linear-cryptanalysis",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 311371,
+              "outputTokens": 10713,
+              "cacheReadTokens": 286155,
+              "cacheWriteTokens": 24954
+            },
+            "usd": 0.01136,
+            "durationMs": 90395,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/filter-js-from-html",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 102590,
+              "outputTokens": 12012,
+              "cacheReadTokens": 78971,
+              "cacheWriteTokens": 23601
+            },
+            "usd": 0.00975,
+            "durationMs": 80731,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/financial-document-processor",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 346965,
+              "outputTokens": 4618,
+              "cacheReadTokens": 316407,
+              "cacheWriteTokens": 30281
+            },
+            "usd": 0.00929,
+            "durationMs": 107846,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/fix-code-vulnerability",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 212445,
+              "outputTokens": 2098,
+              "cacheReadTokens": 184372,
+              "cacheWriteTokens": 28043
+            },
+            "usd": 0.0064,
+            "durationMs": 30005,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/fix-git",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 197325,
+              "outputTokens": 4490,
+              "cacheReadTokens": 176867,
+              "cacheWriteTokens": 20422
+            },
+            "usd": 0.00657,
+            "durationMs": 45327,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/fix-ocaml-gc",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 1459056,
+              "outputTokens": 5522,
+              "cacheReadTokens": 1381947,
+              "cacheWriteTokens": 76698
+            },
+            "usd": 0.02621,
+            "durationMs": 551042,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/gcode-to-text",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 591053,
+              "outputTokens": 22587,
+              "cacheReadTokens": 542417,
+              "cacheWriteTokens": 48573
+            },
+            "usd": 0.0228,
+            "durationMs": 156552,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/git-leak-recovery",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 56138,
+              "outputTokens": 1722,
+              "cacheReadTokens": 43527,
+              "cacheWriteTokens": 12596
+            },
+            "usd": 0.00287,
+            "durationMs": 23160,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/git-multibranch",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 302415,
+              "outputTokens": 13610,
+              "cacheReadTokens": 272208,
+              "cacheWriteTokens": 30162
+            },
+            "usd": 0.0133,
+            "durationMs": 102393,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/gpt2-codegolf",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 95525,
+              "outputTokens": 5153,
+              "cacheReadTokens": 79962,
+              "cacheWriteTokens": 15539
+            },
+            "usd": 0.00532,
+            "durationMs": 45484,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/headless-terminal",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 98955,
+              "outputTokens": 4898,
+              "cacheReadTokens": 82711,
+              "cacheWriteTokens": 16220
+            },
+            "usd": 0.00531,
+            "durationMs": 47141,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/hf-model-inference",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 191666,
+              "outputTokens": 5598,
+              "cacheReadTokens": 173851,
+              "cacheWriteTokens": 17504
+            },
+            "usd": 0.00676,
+            "durationMs": 61054,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/install-windows-3.11",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 1092381,
+              "outputTokens": 11717,
+              "cacheReadTokens": 1048523,
+              "cacheWriteTokens": 43260
+            },
+            "usd": 0.02181,
+            "durationMs": 163506,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/kv-store-grpc",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 166979,
+              "outputTokens": 3816,
+              "cacheReadTokens": 150970,
+              "cacheWriteTokens": 15701
+            },
+            "usd": 0.00541,
+            "durationMs": 43205,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/large-scale-text-editing",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 175035,
+              "outputTokens": 4442,
+              "cacheReadTokens": 159279,
+              "cacheWriteTokens": 15610
+            },
+            "usd": 0.00578,
+            "durationMs": 80608,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/largest-eigenval",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 2192922,
+              "outputTokens": 42225,
+              "cacheReadTokens": 2122043,
+              "cacheWriteTokens": 70720
+            },
+            "usd": 0.05119,
+            "durationMs": 337913,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/llm-inference-batching-scheduler",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 529818,
+              "outputTokens": 17100,
+              "cacheReadTokens": 480419,
+              "cacheWriteTokens": 49351
+            },
+            "usd": 0.01953,
+            "durationMs": 126442,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/log-summary-date-ranges",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 49255,
+              "outputTokens": 852,
+              "cacheReadTokens": 35634,
+              "cacheWriteTokens": 13609
+            },
+            "usd": 0.00248,
+            "durationMs": 15578,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/mailman",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 1900618,
+              "outputTokens": 16891,
+              "cacheReadTokens": 1830860,
+              "cacheWriteTokens": 68981
+            },
+            "usd": 0.03545,
+            "durationMs": 235287,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/make-doom-for-mips",
+            "passed": false,
+            "claimedDone": false,
+            "kind": "harbor_timeout",
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 27996932,
+              "outputTokens": 95292,
+              "cacheReadTokens": 27734930,
+              "cacheWriteTokens": 258934
+            },
+            "usd": 0.35767,
+            "durationMs": 902132,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/make-mips-interpreter",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 7315132,
+              "outputTokens": 58684,
+              "cacheReadTokens": 7154044,
+              "cacheWriteTokens": 160340
+            },
+            "usd": 0.121,
+            "durationMs": 462466,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/mcmc-sampling-stan",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 2449741,
+              "outputTokens": 11871,
+              "cacheReadTokens": 2388552,
+              "cacheWriteTokens": 60400
+            },
+            "usd": 0.03745,
+            "durationMs": 885149,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/merge-diff-arc-agi-task",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 153637,
+              "outputTokens": 3232,
+              "cacheReadTokens": 137639,
+              "cacheWriteTokens": 15965
+            },
+            "usd": 0.00499,
+            "durationMs": 42211,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/model-extraction-relu-logits",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 10033,
+              "outputTokens": 285,
+              "cacheWriteTokens": 10030
+            },
+            "usd": 0.0014,
+            "durationMs": 10612,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/modernize-scientific-stack",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 44447,
+              "outputTokens": 1125,
+              "cacheReadTokens": 32193,
+              "cacheWriteTokens": 12242
+            },
+            "usd": 0.00242,
+            "durationMs": 16662,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/mteb-retrieve",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 262767,
+              "outputTokens": 3613,
+              "cacheReadTokens": 244683,
+              "cacheWriteTokens": 17560
+            },
+            "usd": 0.0065,
+            "durationMs": 127972,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/multi-source-data-merger",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 45872,
+              "outputTokens": 2760,
+              "cacheReadTokens": 32186,
+              "cacheWriteTokens": 13674
+            },
+            "usd": 0.00341,
+            "durationMs": 26965,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/nginx-request-logging",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 79945,
+              "outputTokens": 2897,
+              "cacheReadTokens": 64259,
+              "cacheWriteTokens": 15668
+            },
+            "usd": 0.00405,
+            "durationMs": 33159,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/openssl-selfsigned-cert",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 22622,
+              "outputTokens": 1410,
+              "cacheReadTokens": 10198,
+              "cacheWriteTokens": 12418
+            },
+            "usd": 0.00236,
+            "durationMs": 18864,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/overfull-hbox",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 425437,
+              "outputTokens": 14189,
+              "cacheReadTokens": 392195,
+              "cacheWriteTokens": 33188
+            },
+            "usd": 0.01517,
+            "durationMs": 116009,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/path-tracing-reverse",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 2638266,
+              "outputTokens": 27956,
+              "cacheReadTokens": 2543640,
+              "cacheWriteTokens": 94494
+            },
+            "usd": 0.05124,
+            "durationMs": 229206,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/polyglot-c-py",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 49854,
+              "outputTokens": 5405,
+              "cacheReadTokens": 35237,
+              "cacheWriteTokens": 14605
+            },
+            "usd": 0.00488,
+            "durationMs": 46557,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/polyglot-rust-c",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 133740,
+              "outputTokens": 9295,
+              "cacheReadTokens": 113997,
+              "cacheWriteTokens": 19719
+            },
+            "usd": 0.00825,
+            "durationMs": 72137,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/portfolio-optimization",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 141763,
+              "outputTokens": 3557,
+              "cacheReadTokens": 125112,
+              "cacheWriteTokens": 16514
+            },
+            "usd": 0.00511,
+            "durationMs": 83225,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/protein-assembly",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 928308,
+              "outputTokens": 29409,
+              "cacheReadTokens": 868307,
+              "cacheWriteTokens": 59905
+            },
+            "usd": 0.03089,
+            "durationMs": 250881,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/prove-plus-comm",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 90028,
+              "outputTokens": 1806,
+              "cacheReadTokens": 77545,
+              "cacheWriteTokens": 12459
+            },
+            "usd": 0.00324,
+            "durationMs": 24626,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/pypi-server",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 167448,
+              "outputTokens": 3900,
+              "cacheReadTokens": 151869,
+              "cacheWriteTokens": 15378
+            },
+            "usd": 0.00541,
+            "durationMs": 54112,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/pytorch-model-cli",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 174018,
+              "outputTokens": 5489,
+              "cacheReadTokens": 154338,
+              "cacheWriteTokens": 19644
+            },
+            "usd": 0.00675,
+            "durationMs": 55767,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/pytorch-model-recovery",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 68930,
+              "outputTokens": 3976,
+              "cacheReadTokens": 52325,
+              "cacheWriteTokens": 16590
+            },
+            "usd": 0.00459,
+            "durationMs": 43028,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/query-optimize",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 219429,
+              "outputTokens": 6068,
+              "cacheReadTokens": 200196,
+              "cacheWriteTokens": 19074
+            },
+            "usd": 0.00744,
+            "durationMs": 242695,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/raman-fitting",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 359300,
+              "outputTokens": 15682,
+              "cacheReadTokens": 325181,
+              "cacheWriteTokens": 34071
+            },
+            "usd": 0.01536,
+            "durationMs": 136661,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/regex-chess",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 2410556,
+              "outputTokens": 40978,
+              "cacheReadTokens": 2333900,
+              "cacheWriteTokens": 75951
+            },
+            "usd": 0.05339,
+            "durationMs": 391108,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/reshard-c4-data",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 376763,
+              "outputTokens": 19046,
+              "cacheReadTokens": 342000,
+              "cacheWriteTokens": 34611
+            },
+            "usd": 0.01728,
+            "durationMs": 149021,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/rstan-to-pystan",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 1236616,
+              "outputTokens": 12834,
+              "cacheReadTokens": 1196677,
+              "cacheWriteTokens": 39272
+            },
+            "usd": 0.02336,
+            "durationMs": 712051,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/sam-cell-seg",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 78248,
+              "outputTokens": 11825,
+              "cacheReadTokens": 53719,
+              "cacheWriteTokens": 24514
+            },
+            "usd": 0.00952,
+            "durationMs": 80145,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/sanitize-git-repo",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 443395,
+              "outputTokens": 10536,
+              "cacheReadTokens": 409251,
+              "cacheWriteTokens": 33986
+            },
+            "usd": 0.01362,
+            "durationMs": 183535,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/schemelike-metacircular-eval",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 840109,
+              "outputTokens": 13053,
+              "cacheReadTokens": 796549,
+              "cacheWriteTokens": 43381
+            },
+            "usd": 0.01993,
+            "durationMs": 121845,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/sparql-university",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 51739,
+              "outputTokens": 2568,
+              "cacheReadTokens": 36139,
+              "cacheWriteTokens": 15588
+            },
+            "usd": 0.0036,
+            "durationMs": 27088,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/sqlite-db-truncate",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 82752,
+              "outputTokens": 2606,
+              "cacheReadTokens": 63665,
+              "cacheWriteTokens": 19069
+            },
+            "usd": 0.00433,
+            "durationMs": 31134,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/sqlite-with-gcov",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 319824,
+              "outputTokens": 3638,
+              "cacheReadTokens": 295835,
+              "cacheWriteTokens": 23718
+            },
+            "usd": 0.00777,
+            "durationMs": 84977,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/torch-pipeline-parallelism",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 116217,
+              "outputTokens": 9304,
+              "cacheReadTokens": 95643,
+              "cacheWriteTokens": 20550
+            },
+            "usd": 0.00818,
+            "durationMs": 68112,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/torch-tensor-parallelism",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 73266,
+              "outputTokens": 3631,
+              "cacheReadTokens": 58391,
+              "cacheWriteTokens": 14857
+            },
+            "usd": 0.00426,
+            "durationMs": 33662,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/train-fasttext",
+            "passed": false,
+            "claimedDone": false,
+            "kind": "harbor_timeout",
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 5470837,
+              "outputTokens": 21801,
+              "cacheReadTokens": 5409623,
+              "cacheWriteTokens": 54291
+            },
+            "usd": 0.07248,
+            "durationMs": 3610035,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/tune-mjcf",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 246169,
+              "outputTokens": 9809,
+              "cacheReadTokens": 221536,
+              "cacheWriteTokens": 24377
+            },
+            "usd": 0.01019,
+            "durationMs": 216370,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/video-processing",
+            "passed": false,
+            "claimedDone": true,
+            "kind": "claimed_done_tests_failed",
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 655718,
+              "outputTokens": 17090,
+              "cacheReadTokens": 613287,
+              "cacheWriteTokens": 42362
+            },
+            "usd": 0.01998,
+            "durationMs": 166354,
+            "reviews": null,
+            "sentBack": null
+          },
+          {
+            "task": "terminal-bench/write-compressor",
+            "passed": true,
+            "claimedDone": true,
+            "kind": null,
+            "steps": null,
+            "requests": null,
+            "usage": {
+              "inputTokens": 327546,
+              "outputTokens": 17211,
+              "cacheReadTokens": 296927,
+              "cacheWriteTokens": 30577
+            },
+            "usd": 0.0154,
+            "durationMs": 130337,
+            "reviews": null,
+            "sentBack": null
+          }
+        ]
+      }
+    },
+    "paired": 79,
+    "bothPassed": [
+      "terminal-bench/adaptive-rejection-sampler",
+      "terminal-bench/bn-fit-modify",
+      "terminal-bench/build-cython-ext",
+      "terminal-bench/build-pmars",
+      "terminal-bench/build-pov-ray",
+      "terminal-bench/cancel-async-tasks",
+      "terminal-bench/chess-best-move",
+      "terminal-bench/cobol-modernization",
+      "terminal-bench/code-from-image",
+      "terminal-bench/compile-compcert",
+      "terminal-bench/constraints-scheduling",
+      "terminal-bench/count-dataset-tokens",
+      "terminal-bench/crack-7z-hash",
+      "terminal-bench/custom-memory-heap-crash",
+      "terminal-bench/db-wal-recovery",
+      "terminal-bench/distribution-search",
+      "terminal-bench/feal-differential-cryptanalysis",
+      "terminal-bench/feal-linear-cryptanalysis",
+      "terminal-bench/financial-document-processor",
+      "terminal-bench/fix-code-vulnerability",
+      "terminal-bench/fix-ocaml-gc",
+      "terminal-bench/git-leak-recovery",
+      "terminal-bench/git-multibranch",
+      "terminal-bench/headless-terminal",
+      "terminal-bench/large-scale-text-editing",
+      "terminal-bench/largest-eigenval",
+      "terminal-bench/llm-inference-batching-scheduler",
+      "terminal-bench/log-summary-date-ranges",
+      "terminal-bench/mailman",
+      "terminal-bench/mcmc-sampling-stan",
+      "terminal-bench/merge-diff-arc-agi-task",
+      "terminal-bench/modernize-scientific-stack",
+      "terminal-bench/mteb-retrieve",
+      "terminal-bench/multi-source-data-merger",
+      "terminal-bench/nginx-request-logging",
+      "terminal-bench/openssl-selfsigned-cert",
+      "terminal-bench/polyglot-rust-c",
+      "terminal-bench/portfolio-optimization",
+      "terminal-bench/prove-plus-comm",
+      "terminal-bench/pytorch-model-cli",
+      "terminal-bench/pytorch-model-recovery",
+      "terminal-bench/reshard-c4-data",
+      "terminal-bench/rstan-to-pystan",
+      "terminal-bench/schemelike-metacircular-eval",
+      "terminal-bench/sparql-university",
+      "terminal-bench/sqlite-db-truncate",
+      "terminal-bench/sqlite-with-gcov",
+      "terminal-bench/tune-mjcf"
+    ],
+    "onlyA": [
+      "terminal-bench/caffe-cifar-10",
+      "terminal-bench/dna-insert",
+      "terminal-bench/hf-model-inference",
+      "terminal-bench/install-windows-3.11",
+      "terminal-bench/kv-store-grpc",
+      "terminal-bench/overfull-hbox",
+      "terminal-bench/polyglot-c-py",
+      "terminal-bench/pypi-server"
+    ],
+    "onlyB": [
+      "terminal-bench/fix-git",
+      "terminal-bench/path-tracing-reverse",
+      "terminal-bench/sam-cell-seg",
+      "terminal-bench/sanitize-git-repo",
+      "terminal-bench/write-compressor"
+    ],
+    "neither": [
+      "terminal-bench/break-filter-js-from-html",
+      "terminal-bench/configure-git-webserver",
+      "terminal-bench/dna-assembly",
+      "terminal-bench/extract-elf",
+      "terminal-bench/filter-js-from-html",
+      "terminal-bench/gcode-to-text",
+      "terminal-bench/gpt2-codegolf",
+      "terminal-bench/make-doom-for-mips",
+      "terminal-bench/make-mips-interpreter",
+      "terminal-bench/model-extraction-relu-logits",
+      "terminal-bench/protein-assembly",
+      "terminal-bench/query-optimize",
+      "terminal-bench/raman-fitting",
+      "terminal-bench/regex-chess",
+      "terminal-bench/torch-pipeline-parallelism",
+      "terminal-bench/torch-tensor-parallelism",
+      "terminal-bench/train-fasttext",
+      "terminal-bench/video-processing"
+    ],
+    "unpairedA": [],
+    "unpairedB": [],
+    "pValue": 0.5810546875
+  }
+}
