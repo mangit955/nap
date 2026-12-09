@@ -28,6 +28,9 @@ RESULT_FILENAME = "nap-result.json"
 TRAJECTORY_FILENAME = "trajectory.jsonl"
 #: The entrypoint's stderr: what it printed while the turn ran.
 LOG_FILENAME = "nap.log"
+#: Written by the agent after the turn: the two files above as ATIF, which Harbor uploads as the
+#: trial's trajectory (``atif.py``).
+ATIF_FILENAME = "trajectory.json"
 
 #: The model the run uses when Harbor's ``--model`` names none. Free, because spending is
 #: something somebody asks for by name; see ``--spend`` in the entrypoint.

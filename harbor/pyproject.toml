@@ -4,9 +4,9 @@ version = "0.1.0"
 description = "Nap's agent as a Harbor agent, run inside each Terminal-Bench task's own machine."
 requires-python = ">=3.12"
 # Harbor itself is not a dependency of the package's *tested* half on purpose: everything a
-# test drives lives in `trial.py`, which imports nothing but the standard library, so the
-# suite runs on a checkout with no evaluation framework installed. `agent.py` is the thin
-# part that needs it, and `[project.optional-dependencies]` is where that is asked for.
+# test drives lives in modules like `trial.py`, `channel.py` and `atif.py`, which import
+# nothing but the standard library, so the suite runs on a checkout with no evaluation
+# framework installed. `agent.py` is the thin part that needs it, and `[project.optional-dependencies]` is where that is asked for.
 dependencies = []
 
 [project.optional-dependencies]

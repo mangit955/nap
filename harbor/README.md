@@ -16,6 +16,7 @@ harbor/
 ├── nap_harbor/
 │   ├── channel.py   # answers the agent's commands with environment.exec; standard library only
 │   ├── trial.py     # the entrypoint's command line and its result file; standard library only
+│   ├── atif.py      # the trial's events as the ATIF trajectory.json Harbor Hub shows; standard library only
 │   ├── agent.py     # the BaseAgent — starts the entrypoint and relays its channel
 │   ├── apt.py       # repoints a retired Debian's security source before any agent's setup
 │   ├── others.py    # Harbor's Codex and Claude Code adapters, run after that repair

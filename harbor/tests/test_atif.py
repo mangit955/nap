@@ -10,17 +10,20 @@ from pathlib import Path
 import pytest
 
 from nap_harbor.atif import (
-    ATIF_FILENAME,
     EVENT_PLACEMENT,
     REDACTED,
+    REVIEW_ATTEMPTS_PER_CLAIM,
     build_trajectory,
+    claim_reviews,
     redact,
     secrets_from_environment,
     write_trajectory,
 )
-from nap_harbor.trial import RESULT_FILENAME, TRAJECTORY_FILENAME
+from nap_harbor.trial import ATIF_FILENAME, RESULT_FILENAME, TRAJECTORY_FILENAME
 
-EVENTS_TS = Path(__file__).resolve().parents[2] / "packages" / "shared" / "src" / "events.ts"
+REPO = Path(__file__).resolve().parents[2]
+EVENTS_TS = REPO / "packages" / "shared" / "src" / "events.ts"
+TASK_TURN_TS = REPO / "packages" / "runtime" / "src" / "task-turn.ts"
 
 USAGE = {"inputTokens": 100, "outputTokens": 10, "cacheWriteTokens": 0, "cacheReadTokens": 50}
 REVIEW_USAGE = {"inputTokens": 40, "outputTokens": 4, "cacheWriteTokens": 0, "cacheReadTokens": 20}
@@ -55,11 +58,13 @@ def reviewed_then_cut_off() -> tuple[list[dict], dict]:
         ev(
             6, "context.usage", inputTokens=11, source="reported", budgetTokens=9, windowTokens=None
         ),
+        # One response's two calls, in the order Nap records them: each runs and is answered
+        # before the next call is written.
         ev(7, "tool.call", toolCallId="c1", toolName="run_command", input={"command": "ls"}),
-        ev(8, "tool.call", toolCallId="c2", toolName="todo_write", input={"todos": []}),
-        ev(9, "command.output", toolCallId="c1", stream="stdout", chunk="a\n"),
-        ev(10, "plan.updated", toolCallId="c2", items=[]),
-        ev(11, "tool.result", toolCallId="c1", toolName="run_command", ok=True, output="exit 0\na"),
+        ev(8, "command.output", toolCallId="c1", stream="stdout", chunk="a\n"),
+        ev(9, "tool.result", toolCallId="c1", toolName="run_command", ok=True, output="exit 0\na"),
+        ev(10, "tool.call", toolCallId="c2", toolName="todo_write", input={"todos": []}),
+        ev(11, "plan.updated", toolCallId="c2", items=[]),
         ev(12, "tool.result", toolCallId="c2", toolName="todo_write", ok=True, output="Plan set"),
         ev(
             13,
@@ -172,6 +177,12 @@ class TestEventContract:
         assert declared, f"no event types found in {EVENTS_TS}"
         assert set(EVENT_PLACEMENT) == declared
 
+    def test_retries_a_claims_review_as_often_as_nap_does(self):
+        found = re.search(r"REVIEW_ATTEMPTS_PER_CLAIM = (\d+);", TASK_TURN_TS.read_text())
+
+        assert found, f"REVIEW_ATTEMPTS_PER_CLAIM not found in {TASK_TURN_TS}"
+        assert int(found.group(1)) == REVIEW_ATTEMPTS_PER_CLAIM
+
 
 class TestBuildTrajectory:
     def test_keeps_every_event_exactly_once(self):
@@ -265,6 +276,85 @@ class TestBuildTrajectory:
         document = build_trajectory(events, result)
 
         assert_every_event_kept_once(events, document)
+
+    def test_a_new_request_starts_a_new_step_even_with_only_thinking(self):
+        usage = {"budgetTokens": 9, "windowTokens": None}
+        events = [
+            ev(1, "user.message", text="go"),
+            ev(2, "context.usage", inputTokens=1, source="estimated", **usage),
+            ev(3, "agent.thinking", text="one"),
+            ev(4, "context.usage", inputTokens=2, source="reported", **usage),
+            ev(5, "context.usage", inputTokens=3, source="estimated", **usage),
+            ev(6, "agent.thinking", text="two"),
+            ev(7, "context.usage", inputTokens=4, source="reported", **usage),
+            ev(8, "turn.completed", usage=USAGE, durationMs=1, commitSha=None),
+        ]
+
+        document = build_trajectory(events, None)
+        agent = [s for s in document["steps"] if s["source"] == "agent"]
+
+        assert [s["reasoning_content"] for s in agent] == ["one", "two"]
+        assert_every_event_kept_once(events, document)
+
+    def test_without_a_budget_text_after_a_result_is_a_new_response(self):
+        events = [
+            ev(1, "user.message", text="go"),
+            ev(2, "tool.call", toolCallId="c1", toolName="run_command", input={}),
+            ev(3, "tool.result", toolCallId="c1", toolName="run_command", ok=True, output="x"),
+            ev(4, "agent.message", text="done"),
+        ]
+
+        agent = [s for s in build_trajectory(events, None)["steps"] if s["source"] == "agent"]
+
+        assert [(len(s.get("tool_calls", [])), s["message"]) for s in agent] == [
+            (1, ""),
+            (0, "done"),
+        ]
+
+    def test_an_event_about_a_call_after_its_result_is_kept_on_it(self):
+        events = [
+            ev(1, "user.message", text="go"),
+            ev(2, "tool.call", toolCallId="c1", toolName="run_command", input={}),
+            ev(3, "tool.result", toolCallId="c1", toolName="run_command", ok=True, output="x"),
+            ev(4, "command.output", toolCallId="c1", stream="stdout", chunk="late"),
+        ]
+
+        document = build_trajectory(events, None)
+        result = document["steps"][1]["observation"]["results"][0]
+
+        assert result["extra"]["nap_events"][0]["chunk"] == "late"
+        assert_every_event_kept_once(events, document)
+
+    def test_a_retried_review_stays_with_the_turn_it_reviewed(self):
+        events, result = reviewed_then_cut_off()
+        events[-1] = ev(27, "turn.completed", turn="t2", usage=USAGE, durationMs=5, commitSha=None)
+        failed = {**result["reviews"][0], "status": "failed", "failure": "provider error",
+                  "sentBack": False, "blocking": 0, "findings": []}  # fmt: skip
+        passed = {**result["reviews"][0], "sentBack": False, "blocking": 0, "findings": []}
+        result["reviews"] = [failed, result["reviews"][0], passed]
+
+        steps = build_trajectory(events, result)["steps"]
+        second_prompt = next(
+            i for i, s in enumerate(steps) if s["message"] == "A reviewer found problems."
+        )
+        reviews_before = [s for s in steps[:second_prompt] if "nap_review" in s.get("extra", {})]
+
+        assert [r["extra"]["nap_review"]["status"] for r in reviews_before] == [
+            "failed",
+            "completed",
+        ]
+        assert reviews_before[-1]["extra"]["nap_review"]["sentBack"] is True
+        assert "nap_review" in steps[-1]["extra"]
+        assert steps[-1]["message"].startswith("Review 3: completed")
+
+    def test_groups_attempts_by_the_claim_they_reviewed(self):
+        failed = {"status": "failed", "failure": "x", "sentBack": False}
+        decided = {"status": "completed", "failure": None, "sentBack": False}
+        sent_back = {"status": "failed", "failure": "x", "sentBack": True}
+
+        assert claim_reviews([failed, sent_back, decided]) == [[failed, sent_back], [decided]]
+        assert claim_reviews([failed, failed, decided]) == [[failed, failed], [decided]]
+        assert claim_reviews([failed]) == [[failed]]
 
     def test_nothing_recorded_is_no_trajectory(self):
         assert build_trajectory([], None) is None

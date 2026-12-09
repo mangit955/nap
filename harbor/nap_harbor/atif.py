@@ -16,7 +16,9 @@ How each event is placed (``EVENT_PLACEMENT``; ``tests/test_atif.py`` fails when
 - ``user``: its own user step. ``user.message`` is the prompt, including a reviewer's send-back,
   which Nap gives the agent as its next prompt; ``steer.applied`` is a message read mid-turn.
 - ``agent``: thinking, text and tool calls, grouped into one agent step per model response, as
-  Harbor's own adapters do. Thinking and text arrive as deltas and are joined.
+  Harbor's own adapters do. Thinking and text arrive as deltas and are joined. A response's calls
+  run one after another, each answered before the next is recorded, so a result does not end the
+  response; the ``context.usage`` written before the next model request does (``_Builder``).
 - ``result``: ``tool.result`` becomes the observation of the step that made the call.
 - ``system``: its own system step, because a reader of the transcript needs to see it: a notice
   the agent was shown, a compaction, and a turn that failed, which is where a trial cut off by the
@@ -24,11 +26,11 @@ How each event is placed (``EVENT_PLACEMENT``; ``tests/test_atif.py`` fails when
 - ``call_extra``: an event about one tool call (its streamed output, the plan it set) goes in the
   ``extra`` of that call's observation result, under ``nap_events``.
 - ``step_extra``: anything else goes in the ``extra`` of the step it happened during, under
-  ``nap_events``. ``context.usage`` is the exception: it is written just before a model request,
-  so it goes with the step that request produced.
+  ``nap_events``. ``context.usage`` is the exception: a request writes one before it and one after
+  it, and both go with the step that request produced.
 
-Reviews have no events (the reviewer's turn is not in the stream); each is a system step placed
-after the turn it reviewed, from ``nap-result.json``. Totals in ``final_metrics`` are
+Reviews have no events (the reviewer's turn is not in the stream); each attempt is a system step
+from ``nap-result.json``, placed after the turn whose claim of done it reviewed. Totals in ``final_metrics`` are
 ``nap-result.json``'s, which include the reviews' tokens, as Harbor's own figures for the trial do.
 """
 
@@ -43,10 +45,13 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
-from nap_harbor.trial import AGENT_NAME, AGENT_VERSION, TRAJECTORY_FILENAME, read_result
-
-#: What Harbor reads as the trial's trajectory, beside Nap's own files in the agent directory.
-ATIF_FILENAME = "trajectory.json"
+from nap_harbor.trial import (
+    AGENT_NAME,
+    AGENT_VERSION,
+    ATIF_FILENAME,
+    TRAJECTORY_FILENAME,
+    read_result,
+)
 
 #: The newest ATIF the Harbor this package pins can read; Codex's adapter writes v1.7 too.
 SCHEMA_VERSION = "ATIF-v1.7"
@@ -112,38 +117,101 @@ _MIN_SECRET_LENGTH = 12
 NOTES = (
     "Converted from Nap's event stream (trajectory.jsonl) and nap-result.json by "
     "nap_harbor/atif.py. One agent step per model response. A user step whose turn started from "
-    "'verification' is a reviewer sending the agent back. Review rounds are system steps after "
+    "'verification' is a reviewer sending the agent back. Review attempts are system steps after "
     "the turn they reviewed. Nap events with no ATIF field are kept under extra.nap_events. "
     "final_metrics are nap-result.json's totals, which include the reviews' tokens; Nap records no "
     "dollar cost per trial, so none is given."
 )
 
 
+#: How many times Nap reviews one claim of done before giving up on it, as ``task-turn.ts``'s
+#: ``REVIEW_ATTEMPTS_PER_CLAIM``; ``tests/test_atif.py`` fails when the two differ.
+REVIEW_ATTEMPTS_PER_CLAIM = 2
+
+#: A model request writes one ``context.usage`` before it and, usually, one after it, when the turn
+#: has a context budget (``packages/agent/src/agent-service.ts``); a third is the next request's.
+_USAGES_PER_RESPONSE = 2
+
+
 class _Builder:
     def __init__(self) -> None:
         self.steps: list[dict[str, Any]] = []
         self.call_step: dict[str, dict[str, Any]] = {}
+        self.call_result: dict[str, dict[str, Any]] = {}
         self.call_extras: dict[str, list[dict[str, Any]]] = {}
-        self.pending_usage: list[dict[str, Any]] = []
-        # The agent step still taking a model response's thinking, text and calls; closed by a
-        # tool result (the response is over) or by any other kind of step.
+        # Events that belong to a step not made yet: the usage written before a model request,
+        # and anything recorded before the first step.
+        self.pending_extra: list[dict[str, Any]] = []
+        # The agent step still taking one model response: its thinking and text, then its tool
+        # calls, which Nap runs one after another, each answered before the next is recorded.
         self.open_agent: dict[str, Any] | None = None
+        self.open_usages = 0
+        self.open_answered = False
 
     def add(self, source: str, timestamp: str | None, message: str, **fields: Any) -> dict:
         step = {"source": source, "timestamp": timestamp, "message": message, **fields}
-        if self.pending_usage:
-            step.setdefault("extra", {}).setdefault("nap_events", []).extend(self.pending_usage)
-            self.pending_usage = []
+        usages = sum(1 for e in self.pending_extra if e.get("type") == "context.usage")
+        if self.pending_extra:
+            step.setdefault("extra", {}).setdefault("nap_events", []).extend(self.pending_extra)
+            self.pending_extra = []
         self.steps.append(step)
         self.open_agent = step if source == "agent" else None
+        self.open_usages = usages
+        self.open_answered = False
         return step
 
-    def agent_step(self, timestamp: str | None) -> dict[str, Any]:
-        return self.open_agent or self.add("agent", timestamp, "")
+    def agent_step(self, timestamp: str | None, *, text: bool) -> dict[str, Any]:
+        """The step this response's event belongs to, opening one when a new response began.
+
+        Text after a tool result is a new response: a model's thinking and text stream before its
+        calls run. That is the only boundary a turn without a context budget records.
+        """
+        if self.open_agent is None or (text and self.open_answered):
+            return self.add("agent", timestamp, "")
+        return self.open_agent
+
+    def usage(self, entry: dict[str, Any]) -> None:
+        in_response = not self.open_answered and self.open_usages < _USAGES_PER_RESPONSE
+        if self.open_agent is not None and in_response:
+            self.open_agent.setdefault("extra", {}).setdefault("nap_events", []).append(entry)
+            self.open_usages += 1
+            return
+        # The usage before the next request: the response in hand is over. Its calls answered is
+        # enough to know, as a request can end without writing the usage after it.
+        self.open_agent = None
+        self.pending_extra.append(entry)
+
+    def result(self, event: dict[str, Any]) -> None:
+        payload = event.get("payload") or {}
+        call_id = payload.get("toolCallId")
+        entry: dict[str, Any] = {
+            "content": payload.get("output"),
+            "extra": {"ok": payload.get("ok")},
+        }
+        if call_id in self.call_extras:
+            entry["extra"]["nap_events"] = self.call_extras.pop(call_id)
+        step = self.call_step.get(call_id)
+        if step is None:
+            # A result for a call the stream never recorded: kept, but not linked to one.
+            message = f"A result for a tool call that was not recorded ({call_id})."
+            self.add("system", event.get("createdAt"), message, observation={"results": [entry]})
+            return
+        entry["source_call_id"] = call_id
+        step.setdefault("observation", {"results": []})["results"].append(entry)
+        self.call_result[call_id] = entry
+        if step is self.open_agent:
+            self.open_answered = True
+
+    def call_extra(self, call_id: str, entry: dict[str, Any]) -> None:
+        answered = self.call_result.get(call_id)
+        if answered is not None:
+            answered["extra"].setdefault("nap_events", []).append(entry)
+        else:
+            self.call_extras.setdefault(call_id, []).append(entry)
 
     def extra_on_last(self, entry: dict[str, Any]) -> None:
         if not self.steps:
-            self.pending_usage.append(entry)
+            self.pending_extra.append(entry)
             return
         self.steps[-1].setdefault("extra", {}).setdefault("nap_events", []).append(entry)
 
@@ -162,7 +230,34 @@ def _system_message(event_type: str, payload: dict[str, Any]) -> str:
     if event_type == "compaction.completed":
         before, after = payload.get("beforeTokens"), payload.get("afterTokens")
         return f"Context compacted: {before} tokens before, {after} after."
-    return f"Compaction failed: {payload.get('message', '')}"
+    if event_type == "compaction.failed":
+        return f"Compaction failed: {payload.get('message', '')}"
+    return event_type
+
+
+def _decides(review: dict[str, Any]) -> bool:
+    """Whether one attempt settled its claim, as ``reviewOnce`` in ``task-turn.ts`` decides."""
+    return bool(review.get("sentBack")) or (
+        review.get("status") == "completed" and review.get("failure") is None
+    )
+
+
+def claim_reviews(reviews: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+    """The reviews grouped by the claim of done they reviewed, in order.
+
+    Nap tries a claim's review again when an attempt neither finished cleanly nor proved a
+    problem, up to ``REVIEW_ATTEMPTS_PER_CLAIM`` attempts, and records every attempt.
+    """
+    claims: list[list[dict[str, Any]]] = []
+    current: list[dict[str, Any]] = []
+    for review in reviews:
+        current.append(review)
+        if _decides(review) or len(current) == REVIEW_ATTEMPTS_PER_CLAIM:
+            claims.append(current)
+            current = []
+    if current:
+        claims.append(current)
+    return claims
 
 
 def _review_message(number: int, review: dict[str, Any]) -> str:
@@ -186,9 +281,19 @@ def build_trajectory(events: list[dict[str, Any]], result: dict[str, Any] | None
     if not events:
         return None
     b = _Builder()
-    reviews = list((result or {}).get("reviews") or [])
+    # Each turn but the first exists because a review sent the agent back, so the n-th claim's
+    # reviews follow the n-th turn's end.
+    claims = claim_reviews(list((result or {}).get("reviews") or []))
+    reviews_shown = 0
     turn_ends = 0
     turn_open = False
+
+    def show_reviews(claim: list[dict[str, Any]]) -> None:
+        nonlocal reviews_shown
+        for review in claim:
+            reviews_shown += 1
+            message = _review_message(reviews_shown, review)
+            b.add("system", None, message, extra={"nap_review": review})
 
     for event in events:
         kind = event.get("type", "")
@@ -199,49 +304,31 @@ def build_trajectory(events: list[dict[str, Any]], result: dict[str, Any] | None
         if placement == "user":
             b.add("user", at, str(payload.get("text", "")), extra={"nap_event": _entry(event)})
         elif placement == "agent":
-            step = b.agent_step(at)
+            step = b.agent_step(at, text=kind != "tool.call")
             if kind == "agent.thinking":
                 step["reasoning_content"] = step.get("reasoning_content", "") + payload["text"]
             elif kind == "agent.message":
                 step["message"] += payload["text"]
             else:
-                call_id = payload["toolCallId"]
                 arguments = payload.get("input")
                 step.setdefault("tool_calls", []).append(
                     {
-                        "tool_call_id": call_id,
+                        "tool_call_id": payload["toolCallId"],
                         "function_name": payload["toolName"],
                         "arguments": arguments
                         if isinstance(arguments, dict)
                         else {"input": arguments},
                     }
                 )
-                b.call_step[call_id] = step
+                b.call_step[payload["toolCallId"]] = step
         elif placement == "result":
-            call_id = payload.get("toolCallId")
-            step = b.call_step.get(call_id)
-            result_entry: dict[str, Any] = {"content": payload.get("output")}
-            extra = {"ok": payload.get("ok")}
-            if call_id in b.call_extras:
-                extra["nap_events"] = b.call_extras.pop(call_id)
-            result_entry["extra"] = extra
-            if step is None:
-                # A result for a call the stream never recorded: kept, but not linked to one.
-                b.add("system", at, "", observation={"results": [result_entry]})
-                continue
-            result_entry["source_call_id"] = call_id
-            step.setdefault("observation", {"results": []})["results"].append(result_entry)
-            if step is b.open_agent:
-                b.open_agent = None
+            b.result(event)
         elif placement == "system":
             b.add("system", at, _system_message(kind, payload), extra={"nap_event": _entry(event)})
         elif placement == "call_extra" and payload.get("toolCallId") in b.call_step:
-            b.call_extras.setdefault(payload["toolCallId"], []).append(_entry(event))
+            b.call_extra(payload["toolCallId"], _entry(event))
         elif kind == "context.usage":
-            if b.open_agent is not None:
-                b.extra_on_last(_entry(event))
-            else:
-                b.pending_usage.append(_entry(event))
+            b.usage(_entry(event))
         else:
             b.extra_on_last(_entry(event))
 
@@ -249,23 +336,14 @@ def build_trajectory(events: list[dict[str, Any]], result: dict[str, Any] | None
             turn_open = True
         if kind in ("turn.completed", "turn.failed"):
             turn_open = False
-            if turn_ends < len(reviews):
-                review = reviews[turn_ends]
-                b.add(
-                    "system",
-                    None,
-                    _review_message(turn_ends + 1, review),
-                    extra={"nap_review": review},
-                )
+            if turn_ends < len(claims):
+                show_reviews(claims[turn_ends])
             turn_ends += 1
 
     # A tool call whose result never arrived: the trial stopped while it ran. What it streamed
     # is its output so far.
     for call_id, step in b.call_step.items():
-        answered = {
-            r.get("source_call_id") for r in (step.get("observation") or {}).get("results", [])
-        }
-        if call_id in answered:
+        if call_id in b.call_result:
             continue
         streamed = b.call_extras.pop(call_id, [])
         output = "".join(e.get("chunk", "") for e in streamed if e.get("type") == "command.output")
@@ -277,8 +355,8 @@ def build_trajectory(events: list[dict[str, Any]], result: dict[str, Any] | None
             }
         )
 
-    for number, review in enumerate(reviews[turn_ends:], start=turn_ends + 1):
-        b.add("system", None, _review_message(number, review), extra={"nap_review": review})
+    for claim in claims[turn_ends:]:
+        show_reviews(claim)
     if turn_open:
         b.add(
             "system",
@@ -290,7 +368,7 @@ def build_trajectory(events: list[dict[str, Any]], result: dict[str, Any] | None
         b.add("system", None, f"The last turn was not reviewed: {unreviewed}.")
     if not b.steps:
         return None
-    for entry in b.pending_usage:
+    for entry in b.pending_extra:
         b.steps[-1].setdefault("extra", {}).setdefault("nap_events", []).append(entry)
 
     steps = []
@@ -451,7 +529,7 @@ def main(argv: list[str] | None = None) -> int:
             continue
         try:
             path = write_trajectory(agent_dir, validate, secrets)
-        except Exception as error:  # noqa: BLE001 - one bad trial must not stop the job
+        except Exception as error:  # one bad trial must not stop the job
             failed += 1
             print(f"FAIL  {label}: {error}", file=sys.stderr)
             continue

@@ -136,6 +136,12 @@ bun run packages/runtime/scripts/harbor-compare.ts <job-a> <job-b> <out-dir>
                           # comparison.md and .json: two agents' jobs on the same tasks, side by
                           # side and task by task — free, reads files only. harbor/README.md,
                           # "Comparing agents"
+uv run --directory harbor --extra harbor python -m nap_harbor.atif <job-dir> [--overwrite]
+                          # agent/trajectory.json (ATIF) for each Nap trial of a job run before
+                          # trials wrote it — free, reads and writes files only
+uv run --directory harbor --extra harbor harbor upload <job-dir>
+                          # the job to Harbor Hub, private unless --public: publishes, so ask
+                          # first. harbor/README.md, "Transcripts on Harbor Hub"
 bun run lint:py           # ruff over harbor/ — the Python no other gate here can see. Needs uv
 bun run test:py           # pytest over harbor/ — no evaluation framework required. Needs uv
 bun run typecheck         # turbo: tsc --noEmit per workspace, then a root pass for test/ + configs
