@@ -73,7 +73,6 @@ jobs:
     timeout-minutes: 10
     outputs:
       shards: ${{ steps.split.outputs.shards }}
-      split: ${{ steps.split.outputs.split }}
     steps:
       # Inputs arrive as environment variables, never spliced into a script, and are checked
       # before anything is installed: a model that costs money without spend set would otherwise
@@ -125,7 +124,6 @@ jobs:
         run: |
           shards="$(uv run --directory harbor python -m nap_harbor.shards "$SET" "$CONCURRENCY")"
           echo "shards=$shards" >> "$GITHUB_OUTPUT"
-          if [[ "$shards" == "[0]" ]]; then echo "split=false"; else echo "split=true"; fi >> "$GITHUB_OUTPUT"
           echo "$SET runs as shards $shards"
 
   terminal-bench:
@@ -139,7 +137,7 @@ jobs:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     env:
       SHARD: ${{ matrix.shard }}
-      SHARD_SUFFIX: ${{ needs.plan.outputs.split == 'true' && format('-shard-{0}', matrix.shard) || '' }}
+      SHARD_SUFFIX: ${{ needs.plan.outputs.shards != '[0]' && format('-shard-{0}', matrix.shard) || '' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -214,7 +212,7 @@ jobs:
 
       # A shard's report would be a part of the run's; the report job writes the whole.
       - name: Write the report
-        if: always() && needs.plan.outputs.split != 'true'
+        if: always() && needs.plan.outputs.shards == '[0]'
         run: bun run packages/runtime/scripts/harbor-report.ts "$RUNNER_TEMP/jobs/$JOB_NAME"
 
       - uses: actions/upload-artifact@v7
@@ -229,7 +227,7 @@ jobs:
   # shard lost, is counted as a trial that never finished.
   report:
     needs: [plan, terminal-bench]
-    if: always() && needs.plan.result == 'success' && needs.plan.outputs.split == 'true'
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.shards != '[0]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

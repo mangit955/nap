@@ -29,7 +29,13 @@ import sys
 import tomllib
 from pathlib import Path
 
-from nap_harbor.task_sets import SET_FILES, TASK_SETS_DIR, include_flags, read_ids
+from nap_harbor.task_sets import (
+    POPULATION_FILE,
+    SET_FILES,
+    TASK_SETS_DIR,
+    include_flags,
+    read_ids,
+)
 
 LIMITS_FILE = TASK_SETS_DIR / "terminal-bench-2-1-limits.txt"
 
@@ -80,13 +86,13 @@ def split(ids: list[str], limits: dict[str, float], slots: int) -> list[list[str
     order = sorted(ids, key=lambda task: (-limits[task], task))
     for count in range(1, len(ids) + 1):
         shards: list[list[str]] = [[] for _ in range(count)]
+        minutes: list[list[float]] = [[] for _ in range(count)]
         for task in order:
-            target = min(
-                range(count),
-                key=lambda n: (worst_case([limits[t] for t in [*shards[n], task]], slots), n),
-            )
+            # min keeps the first of equal shards, so a tie goes to the lowest-numbered one.
+            target = min(range(count), key=lambda n: worst_case([*minutes[n], limits[task]], slots))
             shards[target].append(task)
-        if all(worst_case([limits[t] for t in s], slots) <= BUDGET_MINUTES for s in shards):
+            minutes[target].append(limits[task])
+        if all(worst_case(shard, slots) <= BUDGET_MINUTES for shard in minutes):
             position = {task: n for n, task in enumerate(ids)}
             ordered = [sorted(shard, key=position.__getitem__) for shard in shards]
             return sorted(ordered, key=lambda shard: position[shard[0]])
@@ -119,14 +125,14 @@ def main(argv: list[str]) -> int:
         if len(argv) == 2:
             print(json.dumps(list(range(len(shards)))))
             return 0
-        if int(argv[2]) >= len(shards):
+        shard = int(argv[2])
+        if shard >= len(shards):
             print(f"{argv[0]} has {len(shards)} shards", file=sys.stderr)
             return 2
-        print(" ".join(include_flags(shards[int(argv[2])])))
+        print(" ".join(include_flags(shards[shard])))
         return 0
     if len(argv) == 2 and argv[0] == "--write-limits":
-        population = read_ids(TASK_SETS_DIR / "terminal-bench-2-1.txt")
-        LIMITS_FILE.write_text(write_limits(Path(argv[1]), population))
+        LIMITS_FILE.write_text(write_limits(Path(argv[1]), read_ids(POPULATION_FILE)))
         return 0
     print(
         "usage: python -m nap_harbor.shards <set> <slots> [<shard>] | --write-limits <dataset-dir>",
