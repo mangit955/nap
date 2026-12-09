@@ -130,8 +130,10 @@ describe("the Benchmark workflow's shards", () => {
   // take twice as long as it was sized for.
   it("splits the set and picks a shard at the concurrency the run uses", () => {
     const split = Workflow.jobs.plan?.steps.find((step) => step.name === "Split the set")?.run;
-    expect(split).toContain('nap_harbor.shards "$SET" "$CONCURRENCY" "${only[@]}")');
-    expect(run?.run).toContain('nap_harbor.shards "$SET" "$CONCURRENCY" "$SHARD" "${only[@]}")');
+    // Bash's expansion of the task-list array, spelled so it does not read as a JS template.
+    const only = ["$", "{only[@]}"].join("");
+    expect(split).toContain(`nap_harbor.shards "$SET" "$CONCURRENCY" "${only}")`);
+    expect(run?.run).toContain(`nap_harbor.shards "$SET" "$CONCURRENCY" "$SHARD" "${only}")`);
     expect(run?.run).toContain('-n "$CONCURRENCY"');
   });
 

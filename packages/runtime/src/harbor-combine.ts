@@ -20,7 +20,13 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { Result } from "@nap/shared/result";
-import { type CombinedRuns, failureKind, readJob, type TrialRecord } from "./harbor-report.ts";
+import {
+  type CombinedRuns,
+  failureKind,
+  readJob,
+  type TrialRecord,
+  trialModel,
+} from "./harbor-report.ts";
 
 /**
  * The kind of run a workflow job name stands for: `<agent>-<set>[-review][-uncapped]`, without
@@ -39,24 +45,25 @@ function runUrl(job: string, repo: string): string | null {
   return id === undefined ? null : `https://github.com/${repo}/actions/runs/${id}`;
 }
 
-/** Each finished trial by task, or the tasks planned more than once. */
-function byTask(trials: readonly TrialRecord[]): Result<Map<string, TrialRecord>, string[]> {
+/** Each finished trial of the `which` run by task, or the error naming tasks planned twice. */
+function byTask(
+  trials: readonly TrialRecord[],
+  which: string,
+): Result<Map<string, TrialRecord>, string> {
   const counts = new Map<string, number>();
   for (const { task } of trials) counts.set(task, (counts.get(task) ?? 0) + 1);
   const twice = [...counts].filter(([, n]) => n > 1).map(([task]) => task);
-  if (twice.length > 0) return { ok: false, error: twice.sort() };
+  if (twice.length > 0)
+    return { ok: false, error: `more than one trial in the ${which}: ${twice.sort().join(", ")}` };
   return {
     ok: true,
     value: new Map(trials.flatMap((t) => (t.trial === null ? [] : [[t.task, t]]))),
   };
 }
 
-/**
- * Every model a run's trials name, as the agent recorded it and as Harbor did, so a trial that
- * left no agent result is still checked by Harbor's record.
- */
+/** Every model a run's trials ran, by the same rule a comparison checks (`trialModel`). */
 const modelsOf = (trials: readonly TrialRecord[]) =>
-  [...new Set(trials.flatMap((t) => [t.run?.model, t.model].filter((m) => m != null)))].sort();
+  [...new Set(trials.flatMap((t) => trialModel(t) ?? []))].sort();
 
 /**
  * Writes `originalDir` with its cut-offs replaced by `rerunDir`'s trials into `outDir`, which must
@@ -80,20 +87,13 @@ export function combineRuns(
       ok: false,
       error: `${rerunJob} is a ${runKind(rerunJob)} run, the original a ${runKind(originalJob)} run`,
     };
-  const firstTrials = byTask(original.trials);
-  if (!firstTrials.ok)
-    return {
-      ok: false,
-      error: `more than one trial in the original: ${firstTrials.error.join(", ")}`,
-    };
-  const rerunTrials = byTask(rerun.trials);
-  if (!rerunTrials.ok)
-    return {
-      ok: false,
-      error: `more than one trial in the rerun: ${rerunTrials.error.join(", ")}`,
-    };
+  const firstTrials = byTask(original.trials, "original");
+  if (!firstTrials.ok) return firstTrials;
+  const rerunTrials = byTask(rerun.trials, "rerun");
+  if (!rerunTrials.ok) return rerunTrials;
   const planned = new Set(original.trials.map((t) => t.task));
-  const stray = [...new Set(rerun.trials.map((t) => t.task))].filter((task) => !planned.has(task));
+  const rerunTasks = new Set(rerun.trials.map((t) => t.task));
+  const stray = [...rerunTasks].filter((task) => !planned.has(task));
   if (stray.length > 0)
     return { ok: false, error: `not in the original run: ${stray.sort().join(", ")}` };
   const [firstModels, rerunModels] = [modelsOf(original.trials), modelsOf(rerun.trials)];
@@ -108,7 +108,6 @@ export function combineRuns(
       error: `the rerun ran ${rerun.dataset}, the original ${original.dataset}`,
     };
 
-  const rerunTasks = new Set(rerun.trials.map((t) => t.task));
   const combined: CombinedRuns = {
     original: { job: originalJob, run: runUrl(originalJob, repo) },
     rerun: { job: rerunJob, run: runUrl(rerunJob, repo) },
@@ -126,7 +125,7 @@ export function combineRuns(
       continue;
     }
     const again = rerunTrials.value.get(trial.task);
-    if (kind === "provider_cutoff" && again?.trial != null) {
+    if (kind === "provider_cutoff" && again !== undefined && again.trial !== null) {
       combined.replaced.push({ task: trial.task, original: trial.trial, rerun: again.trial });
       copies.push({ from: rerunDir, trial: again.trial });
       continue;

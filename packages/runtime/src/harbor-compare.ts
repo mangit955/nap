@@ -16,6 +16,7 @@ import {
   renderAnswerLeaks,
   summarise,
   type TrialRecord,
+  trialModel,
 } from "./harbor-report.ts";
 
 export type ComparisonSide = {
@@ -81,12 +82,7 @@ function oneTrialATask(
 function comparable(a: readonly TrialRecord[], b: readonly TrialRecord[]): Result<void, string> {
   // The agent's own record first (a scripted Nap run names its scripted model), Harbor's when the
   // agent left nothing readable, so a side that failed every trial is still checked.
-  const models = new Set(
-    [...a, ...b].flatMap((trial) => {
-      const model = trial.run?.model ?? trial.model?.replace(/^openrouter\//, "");
-      return model ? [model] : [];
-    }),
-  );
+  const models = new Set([...a, ...b].flatMap((trial) => trialModel(trial) ?? []));
   if (models.size > 1)
     return {
       ok: false,

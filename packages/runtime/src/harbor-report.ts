@@ -26,7 +26,12 @@ import { estimateCost, PRICE_TABLE_VERSION } from "@nap/shared/pricing";
 import { addUsage, type TokenUsage } from "@nap/shared/usage";
 import { z } from "zod";
 import { type AnswerLeak, findAnswerLeaks } from "./answer-leaks.ts";
-import { type AgentRun, HarborAgentResultSchema, readAgentRun } from "./harbor-agents.ts";
+import {
+  type AgentRun,
+  HarborAgentResultSchema,
+  mentionsBilling,
+  readAgentRun,
+} from "./harbor-agents.ts";
 import { SCRIPTED_MODEL } from "./harbor-task-args.ts";
 import type { Unreviewed } from "./task-turn.ts";
 
@@ -102,13 +107,6 @@ export function failureKind(trial: TrialRecord): FailureKind | null {
  */
 const cutOffByProvider = (trial: TrialRecord) => trial.run?.stop === "provider_cutoff";
 
-/**
- * Words a billing refusal might use, wider than `harbor-agents.ts`'s known refusals. A failure
- * that has them but is not a known refusal stays the agent's, and is named in the report for a
- * person to look at: a guess never moves a failure off the agent.
- */
-const BILLING_WORDS = /credit|billing|quota|payment|spend|key limit|\b402\b/i;
-
 /** Failed trials that may have been a cut-off this report cannot confirm, with why. */
 function possibleCutoffs(trials: readonly TrialRecord[]): BenchmarkReport["possibleCutoffs"] {
   return trials.flatMap((trial) => {
@@ -117,7 +115,7 @@ function possibleCutoffs(trials: readonly TrialRecord[]): BenchmarkReport["possi
     if (trial.exception === "ApiUsageLimitError")
       return [{ task: trial.task, failure: "Harbor filed the agent's exit as a usage limit" }];
     const failure = trial.run?.failure ?? null;
-    return failure !== null && BILLING_WORDS.test(failure) ? [{ task: trial.task, failure }] : [];
+    return failure !== null && mentionsBilling(failure) ? [{ task: trial.task, failure }] : [];
   });
 }
 
@@ -263,6 +261,12 @@ const testsPassed = (trial: TrialRecord) => trial.reward !== null && trial.rewar
  * agent, say) disqualifies that. One rule, so the pass count and the failures never disagree.
  */
 export const passedTrial = (trial: TrialRecord) => failureKind(trial) === null;
+/**
+ * The model a trial ran: the agent's own record first (a scripted Nap run names its scripted
+ * model), Harbor's without its routing prefix when the agent left nothing readable.
+ */
+export const trialModel = (trial: TrialRecord): string | null =>
+  trial.run?.model ?? trial.model?.replace(/^openrouter\//, "") ?? null;
 /** Kinds where the agent's claim was never judged by the tests, so there is nothing to agree. */
 const NOT_JUDGED: ReadonlySet<FailureKind> = new Set([
   "harness_error",
@@ -523,7 +527,7 @@ function renderCutoffs(report: BenchmarkReport): string[] {
 
 /** Which runs a combined report is made of, and every trial it took from the rerun. */
 function renderCombined(combined: CombinedRuns): string[] {
-  const link = ({ job, run }: CombinedRuns["original"]) =>
+  const link = ({ job, run }: z.infer<typeof RunRefSchema>) =>
     run === null ? job : `[run ${run.split("/").at(-1)}](${run})`;
   const list = (items: string[]) => (items.length === 0 ? "none" : items.join(", "));
   return [
@@ -701,9 +705,11 @@ export const HarborJobLockSchema = z.looseObject({
  * What `harbor-combine.ts` records in a combined job's `combined.json`: the two runs, and what it
  * did with each cut-off and each rerun trial.
  */
+/** A run by its workflow job name, and its Actions run's link when the name gives one. */
+const RunRefSchema = z.object({ job: z.string(), run: z.string().nullable() });
 export const CombinedRunsSchema = z.object({
-  original: z.object({ job: z.string(), run: z.string().nullable() }),
-  rerun: z.object({ job: z.string(), run: z.string().nullable() }),
+  original: RunRefSchema,
+  rerun: RunRefSchema,
   /** A cut-off of the original's, replaced by the rerun's trial of that task. */
   replaced: z.array(z.object({ task: z.string(), original: z.string(), rerun: z.string() })),
   /** A cut-off left as it was: the rerun planned it but never finished it, or never ran it. */

@@ -83,6 +83,17 @@ export function isProviderRefusal(text: string | null | undefined): boolean {
 }
 
 /**
+ * Words a billing refusal might use, wider than `PROVIDER_REFUSAL`. A failure with them that is
+ * not a known refusal stays the agent's; the report names it for a person to check, as a guess
+ * never moves a failure off the agent. Kept beside the known refusals so the two grow together.
+ */
+const BILLING_WORDS = /credit|billing|quota|payment|spend|key limit|\b402\b/i;
+
+export function mentionsBilling(text: string): boolean {
+  return BILLING_WORDS.test(text);
+}
+
+/**
  * Nap's `budget_exceeded` covers three limits, told apart by the turn's `budget`: a step cap and a
  * token budget are caps the harness set, which a comparison refuses; a full context is the agent
  * failing at its job, which counts against it like any other failure. A result written before

@@ -65,7 +65,8 @@ env:
   UNCAPPED: ${{ inputs.uncapped }}
   TASKS: ${{ inputs.tasks }}
   # The run's name, and its report's: a shard's job adds -shard-<n> to it, and a run of only some
-  # tasks -rerun before the run id, which is how harbor-combine.ts knows it for a rerun of its kind.
+  # tasks -rerun before the run id, a label for readers; harbor-combine.ts ignores it when it checks
+  # that a rerun is of the original's kind.
   JOB_NAME: ${{ inputs.agent }}-${{ inputs.set }}${{ inputs.review && '-review' || '' }}${{ inputs.uncapped && '-uncapped' || '' }}${{ inputs.tasks != '' && '-rerun' || '' }}-${{ github.run_id }}
 
 jobs:

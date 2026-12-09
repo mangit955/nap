@@ -188,7 +188,7 @@ describe("combineRuns", () => {
     [
       "a different model",
       (root) => rerun(root, [{ task: "crack-7z-hash", model: "openai/gpt-6-sol" }]),
-      "the rerun ran openai/gpt-6-sol, the original gpt-6-luna, openai/gpt-6-luna",
+      "the rerun ran openai/gpt-6-sol, the original openai/gpt-6-luna",
     ],
     [
       "a run of a different kind",
