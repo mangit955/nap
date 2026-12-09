@@ -1,0 +1,29 @@
+{
+  "trials": [
+    {
+      "task": {
+        "name": "terminal-bench/sanitize-git-repo"
+      }
+    },
+    {
+      "task": {
+        "name": "terminal-bench/tune-mjcf"
+      }
+    },
+    {
+      "task": {
+        "name": "terminal-bench/break-filter-js-from-html"
+      }
+    },
+    {
+      "task": {
+        "name": "terminal-bench/adaptive-rejection-sampler"
+      }
+    },
+    {
+      "task": {
+        "name": "terminal-bench/crack-7z-hash"
+      }
+    }
+  ]
+}

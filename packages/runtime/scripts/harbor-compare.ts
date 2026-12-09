@@ -22,8 +22,8 @@ if (jobA === undefined || jobB === undefined || outDir === undefined || args.len
   process.exit(2);
 }
 
-const a = readJob(resolve(jobA)).trials;
-const b = readJob(resolve(jobB)).trials;
+const jobs = [readJob(resolve(jobA)), readJob(resolve(jobB))] as const;
+const [a, b] = [jobs[0].trials, jobs[1].trials];
 for (const [dir, trials] of [
   [jobA, a],
   [jobB, b],
@@ -41,6 +41,21 @@ if (!comparison.ok) {
   process.exit(1);
 }
 mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, "comparison.md"), renderComparison(comparison.value));
+// A side combined from a run and its rerun (harbor-combine.ts) says so, so its figures are not read
+// as one run's; its own report.md names every replaced trial.
+const combinedNotes = jobs.flatMap(({ combined }, n) =>
+  combined === null
+    ? []
+    : [
+        `**${n === 0 ? comparison.value.a.label : comparison.value.b.label} is a combined run:** ` +
+          `${combined.original.job} with ${combined.replaced.length} provider cut-offs replaced by ` +
+          `${combined.rerun.job}; its report.md names each.`,
+        "",
+      ],
+);
+writeFileSync(
+  join(outDir, "comparison.md"),
+  [renderComparison(comparison.value), ...combinedNotes].join("\n"),
+);
 writeFileSync(join(outDir, "comparison.json"), `${JSON.stringify(comparison.value, null, 2)}\n`);
 console.error(`Comparison written to ${join(outDir, "comparison.md")} and comparison.json`);

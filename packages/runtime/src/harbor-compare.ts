@@ -16,6 +16,7 @@ import {
   renderAnswerLeaks,
   summarise,
   type TrialRecord,
+  trialModel,
 } from "./harbor-report.ts";
 
 export type ComparisonSide = {
@@ -81,12 +82,7 @@ function oneTrialATask(
 function comparable(a: readonly TrialRecord[], b: readonly TrialRecord[]): Result<void, string> {
   // The agent's own record first (a scripted Nap run names its scripted model), Harbor's when the
   // agent left nothing readable, so a side that failed every trial is still checked.
-  const models = new Set(
-    [...a, ...b].flatMap((trial) => {
-      const model = trial.run?.model ?? trial.model?.replace(/^openrouter\//, "");
-      return model ? [model] : [];
-    }),
-  );
+  const models = new Set([...a, ...b].flatMap((trial) => trialModel(trial) ?? []));
   if (models.size > 1)
     return {
       ok: false,
@@ -168,7 +164,8 @@ function headline({ label, report }: ComparisonSide): string {
   return (
     `| ${label} | ${report.models.join(", ") || "?"} | ${report.passed} of ${report.trials} ` +
     `(${percent(report.passRate)}) | ${percent(interval.low)} to ${percent(interval.high)} | ` +
-    `${precision} | ${usd} (${cost.priced} priced) | ${report.harnessErrors} and ${report.unfinished} |`
+    `${precision} | ${usd} (${cost.priced} priced) | ${report.harnessErrors}, ${report.providerCutoffs} and ` +
+    `${report.unfinished} |`
   );
 }
 
@@ -177,15 +174,17 @@ export function renderComparison(comparison: PairedComparison): string {
   return [
     "# Terminal-Bench: two agents compared",
     "",
-    "| Agent | Model | Passed | 95% interval | Done-precision, 95% interval | Cost a trial | Harness errors and unfinished |",
+    "| Agent | Model | Passed | 95% interval | Done-precision, 95% interval | Cost a trial | Harness errors, provider cut-offs and unfinished |",
     "|---|---|---|---|---|---|---|",
     headline(a),
     headline(b),
     "",
     "Intervals are Wilson's. Done-precision is, of the agent's claims of done, the share the " +
       "hidden tests agreed with. Cost is each agent's tokens priced by one table, never an " +
-      "adapter's own dollar figure. A harness error or an unfinished trial counts as a failure, " +
-      "here as in each report, and is not rerun: the last column says how many there were. " +
+      "adapter's own dollar figure. A harness error, a trial the model provider cut off, or an " +
+      "unfinished trial counts as a failure, here as in each report: the last column says how " +
+      "many there were. Only a cut-off can be rerun and combined into its job (harbor/README.md, " +
+      '"Rerunning what the provider cut off"). ' +
       "So is a trial where the task's published answer reached the agent, listed below when there " +
       "is one. Each job's `report.md` has the rest.",
     "",

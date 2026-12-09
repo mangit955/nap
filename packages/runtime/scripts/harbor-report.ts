@@ -19,7 +19,7 @@ if (jobDir === undefined || process.argv.length > 4) {
   process.exit(2);
 }
 
-const { trials, dataset } = readJob(resolve(jobDir));
+const { trials, dataset, combined } = readJob(resolve(jobDir));
 if (trials.length === 0) {
   console.error(
     `No trials in ${jobDir}: expected one subdirectory per trial, each with result.json.`,
@@ -28,7 +28,7 @@ if (trials.length === 0) {
 }
 
 const outDir = out ?? jobDir;
-const report = summarise(trials, dataset);
+const report = summarise(trials, dataset, combined);
 mkdirSync(outDir, { recursive: true });
 writeFileSync(join(outDir, "report.md"), renderReport(report));
 writeFileSync(join(outDir, "report.json"), `${JSON.stringify(report, null, 2)}\n`);

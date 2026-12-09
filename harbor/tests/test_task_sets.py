@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 
+import pytest
+
 from nap_harbor.task_sets import (
     COMPARE_SIZE,
     DEV_SIZE,
@@ -16,6 +18,7 @@ from nap_harbor.task_sets import (
     main,
     read_ids,
     render,
+    select,
 )
 
 
@@ -89,3 +92,37 @@ def test_a_set_becomes_harbor_include_flags(capsys):
     assert main(["compare"]) == 0
     assert capsys.readouterr().out.split()[0::2] == ["-i"] * COMPARE_SIZE
     assert main(["nope"]) == 2
+
+
+#: Of the compare set, in its file's order: crack-7z-hash comes after query-optimize there.
+CUT_OFF = ["terminal-bench/query-optimize", "terminal-bench/crack-7z-hash"]
+
+
+def test_select_keeps_the_named_tasks_in_the_sets_order():
+    compare = read_ids(SET_FILES["compare"])
+    chosen = select("compare", "crack-7z-hash, terminal-bench/query-optimize")
+    assert sorted(chosen) == sorted(CUT_OFF)
+    assert chosen == [task for task in compare if task in CUT_OFF]
+
+
+@pytest.mark.parametrize(
+    ("only", "refusal"),
+    [
+        ("", "names no task"),
+        (" , ", "names no task"),
+        ("crack-7z-hash nope", "not in the compare set: terminal-bench/nope"),
+        # A dev task is in the dataset but not in compare: the rerun of a compare run stays in it.
+        (f"{read_ids(SET_FILES['dev'])[0]}", "not in the compare set"),
+        ("crack-7z-hash terminal-bench/crack-7z-hash", "named twice: terminal-bench/crack-7z-hash"),
+    ],
+)
+def test_select_refuses_a_list_that_is_not_a_subset_of_the_set(only, refusal):
+    with pytest.raises(ValueError, match=refusal):
+        select("compare", only)
+
+
+def test_the_cli_prints_a_chosen_subset_one_id_a_line(capsys):
+    assert main(["compare", "--only", "crack-7z-hash query-optimize"]) == 0
+    assert sorted(capsys.readouterr().out.split()) == sorted(CUT_OFF)
+    assert main(["compare", "--only", "nope"]) == 2
+    assert "not in the compare set" in capsys.readouterr().err

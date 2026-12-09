@@ -12,16 +12,26 @@
  * up on the trial) is the agent not claiming it. Nothing reads the agent's prose: a run that
  * hands back saying it could not do the task still counts as a claim, which makes the claim
  * generous and any agreement it earns an upper bound.
+ *
+ * **A provider cut-off** (`harbor-agents.ts`) is a failure that is nobody's: the model provider
+ * refused the calls on billing grounds. It still counts in the pass rate, as a harness error does,
+ * so a cut-short run never reports a rate over fewer tasks than it set out to run, but it is
+ * counted apart, and `harbor-combine.ts` can replace exactly those trials with a rerun's.
  */
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { isFreeModel } from "@nap/shared/model-capabilities";
 import { estimateCost, PRICE_TABLE_VERSION } from "@nap/shared/pricing";
 import { addUsage, type TokenUsage } from "@nap/shared/usage";
 import { z } from "zod";
 import { type AnswerLeak, findAnswerLeaks } from "./answer-leaks.ts";
-import { type AgentRun, HarborAgentResultSchema, readAgentRun } from "./harbor-agents.ts";
+import {
+  type AgentRun,
+  HarborAgentResultSchema,
+  mentionsBilling,
+  readAgentRun,
+} from "./harbor-agents.ts";
 import { SCRIPTED_MODEL } from "./harbor-task-args.ts";
 import type { Unreviewed } from "./task-turn.ts";
 
@@ -63,6 +73,8 @@ export const FAILURE_KINDS = {
   unfinished: "The job stopped before the trial finished",
   answer_leak: "The task's published answer reached the agent, so its result does not count",
   harbor_timeout: "Harbor's time limit for the task ran out",
+  provider_cutoff:
+    "The model provider refused the calls on billing grounds, a key's limit or no credit (no fault of the agent)",
   harness_error: "The harness failed before or around the agent (no fault of the agent)",
   step_budget: "The agent's step or token budget ran out",
   context_full: "The agent's context stayed full after compaction",
@@ -79,11 +91,32 @@ export function failureKind(trial: TrialRecord): FailureKind | null {
   if (tainted(trial)) return "answer_leak";
   if (testsPassed(trial)) return null;
   if (trial.exception === "AgentTimeoutError") return "harbor_timeout";
+  if (cutOffByProvider(trial)) return "provider_cutoff";
   if (trial.exception !== null) return "harness_error";
   if (trial.reward === null) return "not_scored";
   if (trial.run === null) return "no_agent_result";
   if (trial.run.claimedDone) return "claimed_done_tests_failed";
   return trial.run.stop ?? "turn_failed";
+}
+
+/**
+ * The provider refused the agent's calls on billing grounds, as the agent's own harness recorded
+ * it (`harbor-agents.ts`). Harbor's `ApiUsageLimitError` is not enough: Harbor files rate limits
+ * and plan windows under it too, so such a trial stays a harness error and is flagged for a person
+ * instead. Harbor's exception message is never read: for Claude Code it holds model text too.
+ */
+const cutOffByProvider = (trial: TrialRecord) => trial.run?.stop === "provider_cutoff";
+
+/** Failed trials that may have been a cut-off this report cannot confirm, with why. */
+function possibleCutoffs(trials: readonly TrialRecord[]): BenchmarkReport["possibleCutoffs"] {
+  return trials.flatMap((trial) => {
+    const kind = failureKind(trial);
+    if (kind === null || kind === "provider_cutoff") return [];
+    if (trial.exception === "ApiUsageLimitError")
+      return [{ task: trial.task, failure: "Harbor filed the agent's exit as a usage limit" }];
+    const failure = trial.run?.failure ?? null;
+    return failure !== null && mentionsBilling(failure) ? [{ task: trial.task, failure }] : [];
+  });
 }
 
 /**
@@ -108,11 +141,25 @@ export type BenchmarkReport = {
   models: string[];
   /** The dataset and its content ref, as Harbor resolved them, when the job recorded them. */
   dataset: string | null;
+  /** The run and rerun this report combines (`harbor-combine.ts`), or `null` for one run. */
+  combined: CombinedRuns | null;
   trials: number;
   passed: number;
   passRate: number;
   interval: { low: number; high: number };
   harnessErrors: number;
+  /** Trials the model provider cut off (`provider_cutoff`); counted as failures above. */
+  providerCutoffs: number;
+  /**
+   * Trials the provider refused too, but only after the work was done: the tests passed them, so
+   * they are passes, and a combine never replaces them.
+   */
+  cutOffPassed: string[];
+  /**
+   * Failed trials whose harness's failure reads like billing without being a known refusal: left
+   * as the agent's failures, and named for a person to check.
+   */
+  possibleCutoffs: Array<{ task: string; failure: string }>;
   /** Planned trials the job never finished; counted as failures above. */
   unfinished: number;
   agreement: {
@@ -214,9 +261,16 @@ const testsPassed = (trial: TrialRecord) => trial.reward !== null && trial.rewar
  * agent, say) disqualifies that. One rule, so the pass count and the failures never disagree.
  */
 export const passedTrial = (trial: TrialRecord) => failureKind(trial) === null;
+/**
+ * The model a trial ran: the agent's own record first (a scripted Nap run names its scripted
+ * model), Harbor's without its routing prefix when the agent left nothing readable.
+ */
+export const trialModel = (trial: TrialRecord): string | null =>
+  trial.run?.model ?? trial.model?.replace(/^openrouter\//, "") ?? null;
 /** Kinds where the agent's claim was never judged by the tests, so there is nothing to agree. */
 const NOT_JUDGED: ReadonlySet<FailureKind> = new Set([
   "harness_error",
+  "provider_cutoff",
   "unfinished",
   "answer_leak",
 ]);
@@ -233,6 +287,7 @@ function trialCost(run: AgentRun | null): number | null {
 export function summarise(
   trials: readonly TrialRecord[],
   dataset: string | null = null,
+  combined: CombinedRuns | null = null,
 ): BenchmarkReport {
   const sorted = [...trials].sort((a, b) => a.task.localeCompare(b.task));
   const rows = sorted.map((trial) => {
@@ -293,11 +348,15 @@ export function summarise(
     agents: [...new Set(results.map((result) => result.agent))].sort(),
     models: [...new Set(results.map((result) => result.model))].sort(),
     dataset,
+    combined,
     trials: rows.length,
     passed,
     passRate: rows.length === 0 ? 0 : passed / rows.length,
     interval: wilsonInterval(passed, rows.length),
     harnessErrors: count((row) => row.kind === "harness_error"),
+    providerCutoffs: count((row) => row.kind === "provider_cutoff"),
+    cutOffPassed: sorted.filter((t) => cutOffByProvider(t) && passedTrial(t)).map((t) => t.task),
+    possibleCutoffs: possibleCutoffs(sorted),
     unfinished: count((row) => row.kind === "unfinished"),
     agreement: {
       claimedPassed,
@@ -422,6 +481,80 @@ export function renderAnswerLeaks(
   ];
 }
 
+/**
+ * The trials the provider cut off, beside the pass rate, so nobody reads them as the agent's, and
+ * the failures that only might have been. Nothing when there were neither.
+ */
+function renderCutoffs(report: BenchmarkReport): string[] {
+  const { providerCutoffs: cut, possibleCutoffs: possible, cutOffPassed, trials, passed } = report;
+  // The rate over the trials the provider never refused: a refused trial the tests passed anyway
+  // is left out too, so the refusals cannot tilt the rate either way.
+  const ran = trials - cut - cutOffPassed.length;
+  const ranPassed = passed - cutOffPassed.length;
+  return [
+    ...(cut === 0
+      ? []
+      : [
+          `**The model provider cut off ${cut} of ${trials} trials**, refusing the calls on billing ` +
+            "grounds (a key's spending limit, or no credit). They count as failures above but are " +
+            `not the agent's: ${ranPassed} of the ${ran} trials it never refused passed ` +
+            `(${percent(ran === 0 ? 0 : ranPassed / ran)}). A rerun of just those tasks can replace ` +
+            'them: harbor/README.md, "Rerunning what the provider cut off".',
+          "",
+        ]),
+    ...(cutOffPassed.length === 0
+      ? []
+      : [
+          (cutOffPassed.length === 1
+            ? "The provider refused one more trial, and the tests passed it anyway, so it counts " +
+              "as a pass and is"
+            : `The provider refused ${cutOffPassed.length} more trials, and the tests passed them ` +
+              "anyway, so they count as passes and are") +
+            ` never rerun: ${cutOffPassed.join(", ")}.`,
+          "",
+        ]),
+    ...(possible.length === 0
+      ? []
+      : [
+          "**Failures that mention billing but are not a refusal this report knows**, left as the " +
+            "agent's; check each before rerunning it:",
+          "",
+          ...possible.map(({ task, failure }) => `- ${task}: ${failure}`),
+          "",
+        ]),
+  ];
+}
+
+/** Which runs a combined report is made of, and every trial it took from the rerun. */
+function renderCombined(combined: CombinedRuns): string[] {
+  const link = ({ job, run }: z.infer<typeof RunRefSchema>) =>
+    run === null ? job : `[run ${run.split("/").at(-1)}](${run})`;
+  const list = (items: string[]) => (items.length === 0 ? "none" : items.join(", "));
+  return [
+    "## Combined from a rerun",
+    "",
+    `${link(combined.original)} (${combined.original.job}), with the trials the model provider ` +
+      `cut off replaced by ${link(combined.rerun)} (${combined.rerun.job}). Only a cut-off is ` +
+      "ever replaced; a trial that passed or failed on its own keeps its first result.",
+    "",
+    `- **Replaced** (${combined.replaced.length}): ${list(
+      combined.replaced.map((r) => `${r.task} (${r.original} → ${r.rerun})`),
+    )}`,
+    `- **Cut off and not replaced** (${combined.notReplaced.length}): ${list(
+      combined.notReplaced.map(
+        (r) => `${r.task} (${r.why === "not_rerun" ? "not rerun" : "the rerun never finished it"})`,
+      ),
+    )}`,
+    `- **Rerun but kept from the first run**, which was no cut-off (${combined.ignored.length}): ${list(
+      combined.ignored.map((r) => `${r.task} (${r.original})`),
+    )}`,
+    "",
+    "The cost above is the trials kept: what a replaced cut-off spent before the refusal is in the " +
+      "first run's own report, under runs/original.",
+    "",
+  ];
+}
+
 const percent = (rate: number) => `${(rate * 100).toFixed(1)}%`;
 const dollars = (usd: number | null) => (usd === null ? "—" : `$${usd.toFixed(4)}`);
 
@@ -435,6 +568,7 @@ export function renderReport(report: BenchmarkReport): string {
     `Model: ${report.models.join(", ") || "none recorded"}`,
     ...(report.dataset === null ? [] : [`Dataset: ${report.dataset}`]),
     "",
+    ...(report.combined === null ? [] : renderCombined(report.combined)),
     ...(report.models.includes(SCRIPTED_MODEL)
       ? ["**A wiring check on a scripted model: these figures say nothing about the agent.**", ""]
       : []),
@@ -450,9 +584,10 @@ export function renderReport(report: BenchmarkReport): string {
           "",
         ]
       : []),
+    ...renderCutoffs(report),
     ...renderAnswerLeaks(report.agents.join(", ") || "the agent", report.answerLeaks),
-    "Every planned trial counts, a harness error or an unfinished trial as a failure " +
-      `(${report.harnessErrors} and ${report.unfinished} here). On a few dozen tasks the interval ` +
+    "Every planned trial counts, a harness error, a provider cut-off or an unfinished trial as a " +
+      `failure (${report.harnessErrors}, ${report.providerCutoffs} and ${report.unfinished} here). On a few dozen tasks the interval ` +
       "is wide: at 25 tasks it spans up to about 37 points (7 of 25 is 14% to 48%), so one run " +
       "cannot tell apart two agents a few points apart.",
     "",
@@ -566,11 +701,33 @@ export const HarborJobLockSchema = z.looseObject({
   trials: z.array(z.looseObject({ task: z.looseObject({ name: z.string().min(1) }) })),
 });
 
+/**
+ * What `harbor-combine.ts` records in a combined job's `combined.json`: the two runs, and what it
+ * did with each cut-off and each rerun trial.
+ */
+/** A run by its workflow job name, and its Actions run's link when the name gives one. */
+const RunRefSchema = z.object({ job: z.string(), run: z.string().nullable() });
+export const CombinedRunsSchema = z.object({
+  original: RunRefSchema,
+  rerun: RunRefSchema,
+  /** A cut-off of the original's, replaced by the rerun's trial of that task. */
+  replaced: z.array(z.object({ task: z.string(), original: z.string(), rerun: z.string() })),
+  /** A cut-off left as it was: the rerun planned it but never finished it, or never ran it. */
+  notReplaced: z.array(
+    z.object({ task: z.string(), why: z.enum(["rerun_unfinished", "not_rerun"]) }),
+  ),
+  /** A task the rerun ran whose original trial was no cut-off, so its first result stands. */
+  ignored: z.array(z.object({ task: z.string(), original: z.string() })),
+});
+export type CombinedRuns = z.infer<typeof CombinedRunsSchema>;
+
 export type JobRecord = {
   /** Every planned task: a finished trial, or a record that it never finished. */
   trials: TrialRecord[];
   /** `name@ref` of each dataset the job ran, as Harbor resolved it, or `null`. */
   dataset: string | null;
+  /** How the job was combined from a run and its rerun, or `null` for a run as it ran. */
+  combined: CombinedRuns | null;
 };
 
 /**
@@ -626,7 +783,23 @@ export function readJob(jobDir: string): JobRecord {
   const named = datasets.flatMap((dataset) =>
     dataset.name ? [dataset.ref ? `${dataset.name}@${dataset.ref}` : dataset.name] : [],
   );
-  return { trials, dataset: named.length === 0 ? null : named.join(", ") };
+  return {
+    trials,
+    dataset: named.length === 0 ? null : named.join(", "),
+    combined: readCombined(jobDir),
+  };
+}
+
+/**
+ * The job's `combined.json`, or `null` when it has none. One that does not parse throws: a report
+ * that dropped it would present a combined run as one that ran whole.
+ */
+function readCombined(jobDir: string): CombinedRuns | null {
+  const path = join(jobDir, "combined.json");
+  if (!existsSync(path)) return null;
+  const parsed = CombinedRunsSchema.safeParse(readJson(path));
+  if (!parsed.success) throw new Error(`${path} is not a combined run's record: ${parsed.error}`);
+  return parsed.data;
 }
 
 /** A JSON file's value, or `undefined` when it is missing or does not parse. */

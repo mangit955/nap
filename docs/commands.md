@@ -115,10 +115,10 @@ uv run --directory harbor --extra harbor harbor run -d terminal-bench/terminal-b
                           # See harbor/README.md
 uv run --directory harbor python -m nap_harbor.task_sets <dev|test|compare>
                           # the -i flags of a locked task set, for the command above — free
-uv run --directory harbor python -m nap_harbor.shards <set> <trials-at-once> [<shard>]
+uv run --directory harbor python -m nap_harbor.shards <set> <trials-at-once> [<shard>] [--only <tasks>]
                           # how the Benchmark workflow splits a set across runners: the shard
-                          # numbers, or one shard's -i flags — free. harbor/README.md, "The
-                          # compare set runs as shards"
+                          # numbers, or one shard's -i flags; --only, just those tasks of the set
+                          # — free. harbor/README.md, "The compare set runs as shards"
 bun run packages/runtime/scripts/harbor-report.ts <jobs-dir>/<job-name>
                           # report.md and report.json for one Terminal-Bench job: pass rate and
                           # its interval, claimed done against the tests and done-precision,
@@ -128,6 +128,10 @@ bun run packages/runtime/scripts/harbor-report.ts <jobs-dir>/<job-name>
 bun run packages/runtime/scripts/harbor-merge.ts <set-file> <out-dir> <shard-job-dir>...
                           # one job directory from a split set's shards, every task planned once,
                           # for the two scripts around it — free, reads and copies files only
+bun run packages/runtime/scripts/harbor-combine.ts <original-job> <rerun-job> <out-dir>
+                          # a run with the trials the provider cut off replaced by a rerun's, and
+                          # its report — free, reads and copies files only. harbor/README.md,
+                          # "Rerunning what the provider cut off"
 bun run packages/runtime/scripts/harbor-compare.ts <job-a> <job-b> <out-dir>
                           # comparison.md and .json: two agents' jobs on the same tasks, side by
                           # side and task by task — free, reads files only. harbor/README.md,

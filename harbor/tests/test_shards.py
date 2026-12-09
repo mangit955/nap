@@ -116,6 +116,30 @@ def test_an_unsplit_set_prints_one_shard_with_the_whole_set(capsys):
     assert capsys.readouterr().out.split() == include_flags(read_ids(SET_FILES["dev"]))
 
 
+@pytest.mark.parametrize("slots", CONCURRENCIES)
+def test_a_subset_of_a_split_set_is_split_too_and_fits_the_budget(slots):
+    only = "crack-7z-hash install-windows-3.11 make-mips-interpreter train-fasttext rstan-to-pystan"
+    limits = read_limits()
+    shards = shards_of("compare", slots, only)
+    flat = sorted(task for shard in shards for task in shard)
+    assert flat == sorted(f"terminal-bench/{task}" for task in only.split())
+    for shard in shards:
+        assert worst_case([limits[task] for task in shard], slots) <= BUDGET_MINUTES
+
+
+def test_the_cli_runs_only_the_named_tasks(capsys):
+    only = ["--only", "crack-7z-hash,query-optimize"]
+    assert shards_main(["compare", "4", *only]) == 0
+    assert json.loads(capsys.readouterr().out) == [0]
+    assert shards_main(["compare", "4", "0", *only]) == 0
+    assert sorted(capsys.readouterr().out.split()[1::2]) == [
+        "terminal-bench/crack-7z-hash",
+        "terminal-bench/query-optimize",
+    ]
+    assert shards_main(["compare", "4", "--only", "nope"]) == 2
+    assert "not in the compare set" in capsys.readouterr().err
+
+
 def test_write_limits_reads_each_tasks_agent_limit_from_its_task_toml(tmp_path):
     for short, seconds in (("a", 900.0), ("b", 12000.0)):
         (tmp_path / short).mkdir()
