@@ -197,8 +197,9 @@ exceeded", "Insufficient credits" and "requires more credits", and a few other p
 wordings. A rate limit is not one. Harbor's own `ApiUsageLimitError` is not enough either, as it
 also covers rate limits and plan windows: such a trial stays a harness error. That trial, and a
 failure that mentions billing in other words, stay the agent's, and the report names them for a
-person to check. A trial the provider refused only after its work was done, which the tests
-passed, is a pass; the report names it too, and it is never rerun.
+person to check. A trial the provider refused which the tests passed anyway is a pass; the report
+names it too, and it is never rerun. The rate the report gives beside the headline leaves out every
+refused trial, passed or not.
 
 The workflow's `tasks` input runs only the named tasks of the set, comma or space separated, with
 or without the `terminal-bench/` prefix, split into shards the way the set is. A task outside the

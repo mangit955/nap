@@ -483,15 +483,18 @@ export function renderAnswerLeaks(
  */
 function renderCutoffs(report: BenchmarkReport): string[] {
   const { providerCutoffs: cut, possibleCutoffs: possible, cutOffPassed, trials, passed } = report;
-  const ran = trials - cut;
+  // The rate over the trials the provider never refused: a refused trial the tests passed anyway
+  // is left out too, so the refusals cannot tilt the rate either way.
+  const ran = trials - cut - cutOffPassed.length;
+  const ranPassed = passed - cutOffPassed.length;
   return [
     ...(cut === 0
       ? []
       : [
           `**The model provider cut off ${cut} of ${trials} trials**, refusing the calls on billing ` +
             "grounds (a key's spending limit, or no credit). They count as failures above but are " +
-            `not the agent's: ${passed} of the ${ran} trials it let run passed ` +
-            `(${percent(ran === 0 ? 0 : passed / ran)}). A rerun of just those tasks can replace ` +
+            `not the agent's: ${ranPassed} of the ${ran} trials it never refused passed ` +
+            `(${percent(ran === 0 ? 0 : ranPassed / ran)}). A rerun of just those tasks can replace ` +
             'them: harbor/README.md, "Rerunning what the provider cut off".',
           "",
         ]),
@@ -499,10 +502,10 @@ function renderCutoffs(report: BenchmarkReport): string[] {
       ? []
       : [
           (cutOffPassed.length === 1
-            ? "The provider refused one more trial only after its work was done, and the tests " +
-              "passed it, so it counts as a pass and is"
-            : `The provider refused ${cutOffPassed.length} more trials only after their work was ` +
-              "done, and the tests passed them, so they count as passes and are") +
+            ? "The provider refused one more trial, and the tests passed it anyway, so it counts " +
+              "as a pass and is"
+            : `The provider refused ${cutOffPassed.length} more trials, and the tests passed them ` +
+              "anyway, so they count as passes and are") +
             ` never rerun: ${cutOffPassed.join(", ")}.`,
           "",
         ]),

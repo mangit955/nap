@@ -595,7 +595,7 @@ completes by saying it failed still counts as a claim.
 **Provider cut-off** — a trial where the model provider refused the agent's calls on billing
 grounds (a key's spending limit, no credit left), as the agent's own harness recorded it. No fault
 of the agent: reported apart from its failures, though still a failure in the headline rate. A
-trial the tests passed despite a late refusal is a pass. Not a rate limit, which the agent's harness
+trial the tests passed despite a refusal is a pass. Not a rate limit, which the agent's harness
 rides out.
 
 **Rerun** — a Benchmark run of only some tasks of a locked set, named `-rerun`, made to replace a

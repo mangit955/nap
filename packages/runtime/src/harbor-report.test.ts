@@ -339,13 +339,23 @@ describe("provider cut-offs", () => {
     expect(late.passed).toBe(1);
     expect(late.cutOffPassed).toEqual(["terminal-bench/late"]);
     expect(renderReport(late)).toContain("never rerun: terminal-bench/late");
+    // Left out of the rate over the trials never refused, as the refused failures are.
+    const mixed = renderReport(
+      summarise([
+        trial({ task: "terminal-bench/a" }),
+        trial({ task: "terminal-bench/b", reward: 0 }),
+        trial({ task: "terminal-bench/late", reward: 1, nap: cutOff() }),
+        trial({ task: "terminal-bench/cut", reward: 0, nap: cutOff() }),
+      ]),
+    );
+    expect(mixed).toContain("1 of the 2 trials it never refused passed (50.0%)");
   });
 
   it("says so beside the pass rate, with the rate over the trials the provider let run", () => {
     const text = renderReport(report);
     expect(text).toContain("1 of 4 passed (25.0%)");
     expect(text).toContain("**The model provider cut off 1 of 4 trials**");
-    expect(text).toContain("1 of the 3 trials it let run passed (33.3%)");
+    expect(text).toContain("1 of the 3 trials it never refused passed (33.3%)");
     expect(text).toContain("Rerunning what the provider cut off");
     expect(text).toContain("terminal-bench/d: OpenRouter: spending limit for this workspace");
     expect(renderReport(summarise([trial()]))).not.toContain("cut off");
