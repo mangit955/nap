@@ -1,0 +1,16 @@
+{
+  "job_name": "nap-compare-review-uncapped-48222762578",
+  "datasets": [
+    {
+      "name": "terminal-bench/terminal-bench-2-1",
+      "ref": "sha256:7d7bdc1cbedad549fc1140404bd4dc45e5fd0ea7c4186773687d177ad3a0699a",
+      "task_names": [
+        "terminal-bench/sanitize-git-repo",
+        "terminal-bench/tune-mjcf",
+        "terminal-bench/break-filter-js-from-html",
+        "terminal-bench/adaptive-rejection-sampler",
+        "terminal-bench/crack-7z-hash"
+      ]
+    }
+  ]
+}

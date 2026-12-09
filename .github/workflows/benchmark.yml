@@ -41,6 +41,10 @@ on:
         description: "No step cap and no token budget for Nap, the task's timeout the only limit, as for every other agent here. On for a comparison. Nap only"
         type: boolean
         default: false
+      tasks:
+        description: "Only these tasks of the set, comma or space separated, to rerun what the provider cut off; empty runs the whole set. Each must be in the set"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -59,8 +63,10 @@ env:
   SCRIPTED: ${{ inputs.scripted }}
   REVIEW: ${{ inputs.review }}
   UNCAPPED: ${{ inputs.uncapped }}
-  # The run's name, and its report's: a shard's job adds -shard-<n> to it.
-  JOB_NAME: ${{ inputs.agent }}-${{ inputs.set }}${{ inputs.review && '-review' || '' }}${{ inputs.uncapped && '-uncapped' || '' }}-${{ github.run_id }}
+  TASKS: ${{ inputs.tasks }}
+  # The run's name, and its report's: a shard's job adds -shard-<n> to it, and a run of only some
+  # tasks -rerun before the run id, which is how harbor-combine.ts knows it for a rerun of its kind.
+  JOB_NAME: ${{ inputs.agent }}-${{ inputs.set }}${{ inputs.review && '-review' || '' }}${{ inputs.uncapped && '-uncapped' || '' }}${{ inputs.tasks != '' && '-rerun' || '' }}-${{ github.run_id }}
 
 jobs:
   # Checks the inputs and splits the set. A hosted job is stopped at 360 minutes, and the compare
@@ -73,6 +79,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       shards: ${{ steps.split.outputs.shards }}
+      tasks: ${{ steps.split.outputs.tasks }}
     steps:
       # Inputs arrive as environment variables, never spliced into a script, and are checked
       # before anything is installed: a model that costs money without spend set would otherwise
@@ -119,10 +126,19 @@ jobs:
         with:
           version: "0.12.5"
 
+      # A task list is checked against the set here, before any runner starts: a task outside it
+      # is refused (harbor/README.md, "Rerunning what the provider cut off").
       - name: Split the set
         id: split
         run: |
-          shards="$(uv run --directory harbor python -m nap_harbor.shards "$SET" "$CONCURRENCY")"
+          only=()
+          if [[ -n "$TASKS" ]]; then
+            chosen="$(uv run --directory harbor python -m nap_harbor.task_sets "$SET" --only "$TASKS")"
+            only=(--only "$TASKS")
+            echo "tasks=$(echo $chosen)" >> "$GITHUB_OUTPUT"
+            echo "running only these tasks of $SET: $(echo $chosen)"
+          fi
+          shards="$(uv run --directory harbor python -m nap_harbor.shards "$SET" "$CONCURRENCY" "${only[@]}")"
           echo "shards=$shards" >> "$GITHUB_OUTPUT"
           echo "$SET runs as shards $shards"
 
@@ -193,7 +209,9 @@ jobs:
           # Assigned on its own line so a failure stops the step (inside a here-string it would
           # not), and checked non-empty: an empty list would let Harbor run the whole dataset
           # under this set's name.
-          flags_for_set="$(uv run --directory harbor python -m nap_harbor.shards "$SET" "$CONCURRENCY" "$SHARD")"
+          only=()
+          if [[ -n "$TASKS" ]]; then only=(--only "$TASKS"); fi
+          flags_for_set="$(uv run --directory harbor python -m nap_harbor.shards "$SET" "$CONCURRENCY" "$SHARD" "${only[@]}")"
           read -ra include <<< "$flags_for_set"
           if (( ${#include[@]} == 0 )); then
             echo "::error::could not read the $SET task set"; exit 1
@@ -246,14 +264,23 @@ jobs:
           pattern: terminal-bench-${{ env.JOB_NAME }}-shard-*
           path: ${{ runner.temp }}/shards
 
+      # A run of only some tasks is checked against those, not the whole set, so the others are not
+      # counted as never finished.
       - name: Merge the shards
+        env:
+          CHOSEN: ${{ needs.plan.outputs.tasks }}
         run: |
           shopt -s nullglob
           mkdir -p "$RUNNER_TEMP/jobs"
           for log in "$RUNNER_TEMP"/shards/*/harbor.log; do
             cp "$log" "$RUNNER_TEMP/jobs/harbor-$(basename "$(dirname "$log")").log"
           done
-          bun run packages/runtime/scripts/harbor-merge.ts "harbor/task-sets/terminal-bench-$SET.txt" \
+          set_file="harbor/task-sets/terminal-bench-$SET.txt"
+          if [[ -n "$CHOSEN" ]]; then
+            set_file="$RUNNER_TEMP/tasks.txt"
+            tr ' ' '\n' <<< "$CHOSEN" > "$set_file"
+          fi
+          bun run packages/runtime/scripts/harbor-merge.ts "$set_file" \
             "$RUNNER_TEMP/jobs/$JOB_NAME" "$RUNNER_TEMP"/shards/*/"$JOB_NAME"-shard-*
 
       - name: Write the report

@@ -13,6 +13,12 @@
  * adapter's dollar figure is read: Claude Code prices tokens by Anthropic's list whatever model
  * served them, and Codex's adapter has no price for most OpenRouter ids. The report prices every
  * agent's tokens by one table instead, so the cost comparison is the tokens' comparison.
+ *
+ * **A provider cut-off** is the model provider refusing every call on billing grounds: the key's
+ * spending limit reached, or no credit left. The agent never got to try, so the report files it
+ * apart from the agent's own failures, and a rerun may replace it (`harbor-combine.ts`). It is read
+ * from the harness's own record of why the run failed, never from what the model wrote: Nap's
+ * `failure`, a Codex `turn.failed` or `error` event, a Claude Code result flagged `is_error`.
  */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -35,7 +41,12 @@ export type AgentRun = {
    * Nap's context staying full after compaction: the agent's own failure, where `step_budget` is a
    * cap the harness imposed.
    */
-  stop: "step_budget" | "context_full" | "model_unavailable" | null;
+  stop: "step_budget" | "context_full" | "model_unavailable" | "provider_cutoff" | null;
+  /**
+   * The harness's own words for why the run failed, when it failed and said so: Nap's failure
+   * message, Codex's error, Claude Code's API error. Never the model's text.
+   */
+  failure: string | null;
   /** `null` when the agent's adapter recorded no token counts. */
   usage: TokenUsage | null;
   /** The agent's model calls and HTTP requests, where the agent counts them itself. */
@@ -58,12 +69,29 @@ export const HarborAgentResultSchema = z.looseObject({
 export type HarborAgentResult = z.infer<typeof HarborAgentResultSchema>;
 
 /**
+ * A model provider's refusal on billing grounds, in its own words: OpenRouter's for a key over its
+ * spending limit ("Key limit exceeded") and for an account out of credit ("Insufficient credits",
+ * "requires more credits"), and the wordings Harbor's adapters file as a usage limit for the
+ * providers behind them. Narrow on purpose: a rate limit passes on its own and is the agent's
+ * harness to ride out, so it is not here, and anything not matched stays the agent's failure.
+ */
+const PROVIDER_REFUSAL =
+  /key limit exceeded|insufficient credits|requires more credits|no credits remaining|credit balance is too low|unpaid invoice/i;
+
+export function isProviderRefusal(text: string | null | undefined): boolean {
+  return typeof text === "string" && PROVIDER_REFUSAL.test(text);
+}
+
+/**
  * Nap's `budget_exceeded` covers three limits, told apart by the turn's `budget`: a step cap and a
  * token budget are caps the harness set, which a comparison refuses; a full context is the agent
  * failing at its job, which counts against it like any other failure. A result written before
  * `budget` was recorded cannot say, and reads as a cap, which is what it meant then.
  */
 function napStop(failure: TaskTurnResult["failure"]): AgentRun["stop"] {
+  // Nap files a refusal as `internal` when the provider says not to retry, `model_unavailable`
+  // when it does; either way the provider stopped the run.
+  if (isProviderRefusal(failure?.message)) return "provider_cutoff";
   if (failure?.reason === "model_unavailable") return "model_unavailable";
   if (failure?.reason !== "budget_exceeded") return null;
   return failure.budget === "context" ? "context_full" : "step_budget";
@@ -75,6 +103,7 @@ export function napRun(nap: TaskTurnResult): AgentRun {
     model: nap.model,
     claimedDone: nap.status === "completed",
     stop: napStop(nap.failure),
+    failure: nap.failure?.message ?? null,
     usage: nap.usage,
     steps: nap.steps,
     requests: nap.requests,
@@ -120,7 +149,7 @@ export function readAgentRun(
   };
 }
 
-type Ending = Pick<AgentRun, "claimedDone" | "stop">;
+type Ending = Pick<AgentRun, "claimedDone" | "stop" | "failure">;
 type AgentEvents = readonly Record<string, unknown>[];
 
 /**
@@ -130,7 +159,29 @@ type AgentEvents = readonly Record<string, unknown>[];
  */
 function codexEnding(events: AgentEvents): Ending {
   const endings = events.filter((e) => e.type === "turn.completed" || e.type === "turn.failed");
-  return { claimedDone: endings.at(-1)?.type === "turn.completed", stop: null };
+  const claimedDone = endings.at(-1)?.type === "turn.completed";
+  // Only codex's own error events, never an `item.*`, which carries the model's text.
+  const failure = claimedDone
+    ? null
+    : (events
+        .flatMap((e) => {
+          const message =
+            e.type === "turn.failed"
+              ? field(e.error, "message")
+              : e.type === "error"
+                ? e.message
+                : null;
+          return typeof message === "string" ? [message] : [];
+        })
+        .at(-1) ?? null);
+  return { claimedDone, stop: isProviderRefusal(failure) ? "provider_cutoff" : null, failure };
+}
+
+/** `value[key]` when `value` is an object, else `undefined`. */
+function field(value: unknown, key: string): unknown {
+  return typeof value === "object" && value !== null
+    ? (value as Record<string, unknown>)[key]
+    : undefined;
 }
 
 /**
@@ -140,9 +191,18 @@ function codexEnding(events: AgentEvents): Ending {
  */
 function claudeCodeEnding(events: AgentEvents): Ending {
   const result = events.filter((e) => e.type === "result").at(-1);
+  // A result's text is the model's answer unless the session flagged it an error.
+  const failure =
+    result?.is_error === true && typeof result.result === "string" ? result.result : null;
   return {
     claimedDone: result?.subtype === "success" && result.is_error !== true,
-    stop: result?.subtype === "error_max_turns" ? "step_budget" : null,
+    stop:
+      result?.subtype === "error_max_turns"
+        ? "step_budget"
+        : isProviderRefusal(failure)
+          ? "provider_cutoff"
+          : null,
+    failure,
   };
 }
 

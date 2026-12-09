@@ -1,0 +1,19 @@
+{
+  "status": "failed",
+  "failure": {
+    "reason": "internal",
+    "message": "Key limit exceeded (monthly limit). Manage it using https://openrouter.ai/workspaces/default/keys/19f73186f35aa695c3968b15de747e2f2a8d5307c7e87d0971d72be1c8a2a9c8 $5.01 of $5.00 used; resets 2027-01-01T00:00:00.000Z. Limit: Per-API key limit."
+  },
+  "model": "openai/gpt-6-luna",
+  "requests": 1,
+  "steps": 1,
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0
+  },
+  "reviews": [],
+  "unreviewed": null,
+  "timeLimitSeconds": 1800,
+  "durationMs": 637,
+  "workdir": "/app"
+}

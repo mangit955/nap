@@ -19,7 +19,9 @@ The agent limits come from ``task-sets/terminal-bench-2-1-limits.txt``, read fro
 
 Standard library only. ``python -m nap_harbor.shards <set> <slots>`` prints the shard numbers as
 a JSON list for the workflow's matrix; ``python -m nap_harbor.shards <set> <slots> <n>`` prints
-Harbor's ``-i`` flags for shard ``n``. ``<slots>`` is the trials at once on each runner.
+Harbor's ``-i`` flags for shard ``n``. ``<slots>`` is the trials at once on each runner. Either
+takes ``--only <tasks>`` to run just those tasks of the set (``task_sets.select``), split the same
+way, and refuses a task outside it.
 """
 
 from __future__ import annotations
@@ -35,6 +37,7 @@ from nap_harbor.task_sets import (
     TASK_SETS_DIR,
     include_flags,
     read_ids,
+    select,
 )
 
 LIMITS_FILE = TASK_SETS_DIR / "terminal-bench-2-1-limits.txt"
@@ -99,11 +102,14 @@ def split(ids: list[str], limits: dict[str, float], slots: int) -> list[list[str
     raise ValueError(f"a single task's worst case is over {BUDGET_MINUTES} minutes")
 
 
-def shards_of(name: str, slots: int) -> list[list[str]]:
-    """A set's shards at ``slots`` trials at once: the whole set unless it is in ``SPLIT_SETS``."""
+def shards_of(name: str, slots: int, only: str | None = None) -> list[list[str]]:
+    """A set's shards at ``slots`` trials at once: the whole set unless it is in ``SPLIT_SETS``.
+
+    With ``only``, just the tasks it names (``task_sets.select``), split as the set would be.
+    """
     if not 1 <= slots <= MAX_SLOTS:
         raise ValueError(f"slots must be 1 to {MAX_SLOTS}, not {slots}")
-    ids = read_ids(SET_FILES[name])
+    ids = read_ids(SET_FILES[name]) if only is None else select(name, only)
     return split(ids, read_limits(), slots) if name in SPLIT_SETS else [ids]
 
 
@@ -120,8 +126,15 @@ def write_limits(dataset_dir: Path, population: list[str]) -> str:
 
 
 def main(argv: list[str]) -> int:
+    only = None
+    if len(argv) >= 2 and argv[-2] == "--only":
+        argv, only = argv[:-2], argv[-1]
     if len(argv) in (2, 3) and argv[0] in SET_FILES and all(a.isdigit() for a in argv[1:]):
-        shards = shards_of(argv[0], int(argv[1]))
+        try:
+            shards = shards_of(argv[0], int(argv[1]), only)
+        except ValueError as refusal:
+            print(refusal, file=sys.stderr)
+            return 2
         if len(argv) == 2:
             print(json.dumps(list(range(len(shards)))))
             return 0
@@ -131,11 +144,12 @@ def main(argv: list[str]) -> int:
             return 2
         print(" ".join(include_flags(shards[shard])))
         return 0
-    if len(argv) == 2 and argv[0] == "--write-limits":
+    if len(argv) == 2 and argv[0] == "--write-limits" and only is None:
         LIMITS_FILE.write_text(write_limits(Path(argv[1]), read_ids(POPULATION_FILE)))
         return 0
     print(
-        "usage: python -m nap_harbor.shards <set> <slots> [<shard>] | --write-limits <dataset-dir>",
+        "usage: python -m nap_harbor.shards <set> <slots> [<shard>] [--only <tasks>]"
+        " | --write-limits <dataset-dir>",
         file=sys.stderr,
     )
     return 2

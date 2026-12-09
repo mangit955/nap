@@ -2,7 +2,12 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { type HarborAgentResult, napRun, readAgentRun } from "./harbor-agents.ts";
+import {
+  type HarborAgentResult,
+  isProviderRefusal,
+  napRun,
+  readAgentRun,
+} from "./harbor-agents.ts";
 import type { TaskTurnResult } from "./task-turn.ts";
 
 function trialDir(files: Record<string, string>): string {
@@ -35,6 +40,33 @@ const nap: TaskTurnResult = {
   workdir: "/app",
 };
 
+/** OpenRouter's refusal once the benchmark key's monthly limit ran out, as run 48222762578 hit it. */
+const KEY_LIMIT =
+  "Key limit exceeded (monthly limit). Manage it using https://openrouter.ai/workspaces/default/keys/19f7 " +
+  "$5.01 of $5.00 used; resets 2027-01-01T00:00:00.000Z. Limit: Per-API key limit.";
+
+describe("isProviderRefusal", () => {
+  it.each([
+    KEY_LIMIT,
+    "Insufficient credits. Add more using https://openrouter.ai/settings/credits",
+    "This request requires more credits, or fewer max_tokens. You requested up to 32000 tokens",
+    "Your credit balance is too low to access the Anthropic API.",
+    "You have no credits remaining",
+  ])("knows a billing refusal: %s", (text) => {
+    expect(isProviderRefusal(text)).toBe(true);
+  });
+
+  it.each([
+    "Rate limit exceeded: free-models-per-min",
+    "stream disconnected",
+    "The turn was cancelled.",
+    "",
+    null,
+  ])("leaves anything else to the agent: %s", (text) => {
+    expect(isProviderRefusal(text)).toBe(false);
+  });
+});
+
 describe("napRun", () => {
   it("claims done exactly when the turn completed", () => {
     expect(napRun(nap)).toMatchObject({ agent: "nap", claimedDone: true, stop: null, steps: 8 });
@@ -46,6 +78,17 @@ describe("napRun", () => {
       napRun({ ...failed, failure: { reason: "model_unavailable", message: "" } }),
     ).toMatchObject({ claimedDone: false, stop: "model_unavailable" });
     expect(napRun({ ...failed, failure: { reason: "internal", message: "" } }).stop).toBeNull();
+  });
+
+  it("files a provider's billing refusal as a cut-off, whichever reason Nap gave it", () => {
+    const failed = { ...nap, status: "failed" as const };
+    for (const reason of ["internal", "model_unavailable"])
+      expect(napRun({ ...failed, failure: { reason, message: KEY_LIMIT } })).toMatchObject({
+        claimedDone: false,
+        stop: "provider_cutoff",
+        failure: KEY_LIMIT,
+      });
+    expect(napRun(nap).failure).toBeNull();
   });
 
   it("tells a full context, the agent's own failure, from a cap the harness set", () => {
@@ -84,6 +127,7 @@ describe("readAgentRun for Codex", () => {
       model: "openai/gpt-6-luna",
       claimedDone: true,
       stop: null,
+      failure: null,
       usage: { inputTokens: 120_000, cacheReadTokens: 90_000, outputTokens: 4_000 },
       steps: null,
       requests: null,
@@ -108,6 +152,32 @@ describe("readAgentRun for Codex", () => {
       "codex.txt": lines({ type: "turn.completed" }, { type: "turn.failed", error: {} }),
     });
     expect(readAgentRun("codex", model, then, harborUsage, null)?.claimedDone).toBe(false);
+  });
+
+  it("files a turn that failed on a billing refusal as a cut-off, with the refusal", () => {
+    const dir = trialDir({
+      "codex.txt": lines(
+        { type: "turn.started" },
+        { type: "error", message: KEY_LIMIT },
+        { type: "turn.failed", error: { message: KEY_LIMIT } },
+      ),
+    });
+    expect(readAgentRun("codex", model, dir, harborUsage, null)).toMatchObject({
+      claimedDone: false,
+      stop: "provider_cutoff",
+      failure: KEY_LIMIT,
+    });
+    // Model text inside an item is never read: an agent message quoting a refusal is no cut-off.
+    const quoted = trialDir({
+      "codex.txt": lines(
+        { type: "item.completed", item: { type: "agent_message", text: KEY_LIMIT } },
+        { type: "turn.failed", error: { message: "stream disconnected" } },
+      ),
+    });
+    expect(readAgentRun("codex", model, quoted, harborUsage, null)).toMatchObject({
+      stop: null,
+      failure: "stream disconnected",
+    });
   });
 
   it("takes the agent's wall time from Harbor's timing, as codex keeps none", () => {
@@ -201,6 +271,23 @@ describe("readAgentRun for Claude Code", () => {
     );
     const cut = trialDir({ "claude-code.txt": lines({ type: "system", subtype: "init" }) });
     expect(readAgentRun("claude-code", model, cut, harborUsage, null)?.claimedDone).toBe(false);
+  });
+
+  it("files an API error that is a billing refusal as a cut-off", () => {
+    const refused = { ...result("success", true), result: `API Error: 403 ${KEY_LIMIT}` };
+    const dir = trialDir({ "claude-code.txt": lines(refused) });
+    expect(readAgentRun("claude-code", model, dir, harborUsage, null)).toMatchObject({
+      claimedDone: false,
+      stop: "provider_cutoff",
+    });
+    // A successful session's answer is the model's text, and never read.
+    const answered = { ...result("success", false), result: KEY_LIMIT };
+    const ok = trialDir({ "claude-code.txt": lines(answered) });
+    expect(readAgentRun("claude-code", model, ok, harborUsage, null)).toMatchObject({
+      claimedDone: true,
+      stop: null,
+      failure: null,
+    });
   });
 
   it("files a turn limit as the step budget", () => {

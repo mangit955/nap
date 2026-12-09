@@ -9,6 +9,7 @@ function run(agent: string, claimedDone = true, model = "openai/gpt-6-luna"): Ag
     model,
     claimedDone,
     stop: null,
+    failure: null,
     usage: { inputTokens: 1_000, outputTokens: 100 },
     steps: null,
     requests: null,
@@ -156,10 +157,25 @@ describe("renderComparison", () => {
     if (!result.ok) throw new Error(result.error);
     const text = renderComparison(result.value);
     expect(text).toContain("| nap | openai/gpt-6-luna | 2 of 3 (66.7%)");
-    expect(text).toContain("| 0 and 0 |");
+    expect(text).toContain("| 0, 0 and 0 |");
     expect(text).toContain("| codex | openai/gpt-6-luna | 1 of 3 (33.3%)");
     expect(text).toContain("Passed by nap only (1): terminal-bench/b");
     expect(text).toContain("Passed by codex only (0): none");
     expect(text).toContain("exact McNemar");
+  });
+
+  it("counts a trial the provider cut off apart from the agent's failures", () => {
+    const nap = job("nap", "a+", "b-");
+    const [, b] = nap;
+    if (b?.run == null) throw new Error("no trial b");
+    b.run = {
+      ...b.run,
+      claimedDone: false,
+      stop: "provider_cutoff",
+      failure: "Key limit exceeded",
+    };
+    const result = comparePaired(nap, job("codex", "a+", "b-"));
+    if (!result.ok) throw new Error(result.error);
+    expect(renderComparison(result.value)).toContain("| 0, 1 and 0 |");
   });
 });

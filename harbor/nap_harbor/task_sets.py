@@ -12,8 +12,13 @@ redraws both sets and fails if a committed list differs, so a list edited by han
 to get a friendlier draw, or a population edited and redrawn is caught. Changing either on
 purpose means a new set and a new baseline, never a quiet edit.
 
+A run may also take a named part of a set (``select``), to rerun the trials a provider cut off
+(harbor/README.md, "Rerunning what the provider cut off"). It stays inside the set: the part is
+checked against the set's file, so a rerun can only repeat tasks the locked set already holds.
+
 Standard library only. ``python -m nap_harbor.task_sets <dev|test|compare>`` prints Harbor's ``-i`` flags
-for a set, for a local run; the benchmark workflow passes a set through ``nap_harbor.shards``.
+for a set, for a local run; ``... <set> --only <tasks>`` prints the chosen part's ids, one a line,
+or refuses it. The benchmark workflow passes a set through ``nap_harbor.shards``.
 """
 
 from __future__ import annotations
@@ -60,6 +65,28 @@ def draw(population: list[str], seed: int = SEED) -> dict[str, list[str]]:
     }
 
 
+def select(name: str, only: str) -> list[str]:
+    """The tasks of set ``name`` that ``only`` names, in the set's order.
+
+    ``only`` is task ids separated by commas or whitespace, each with or without the dataset's
+    ``terminal-bench/`` prefix. Raises ``ValueError`` for an empty list, a task outside the set,
+    or one named twice: each would make the run something other than a part of the locked set.
+    """
+    named = [
+        task if "/" in task else f"terminal-bench/{task}" for task in only.replace(",", " ").split()
+    ]
+    if not named:
+        raise ValueError("the task list names no task")
+    twice = sorted({task for task in named if named.count(task) > 1})
+    if twice:
+        raise ValueError(f"named twice: {', '.join(twice)}")
+    ids = read_ids(SET_FILES[name])
+    outside = [task for task in named if task not in ids]
+    if outside:
+        raise ValueError(f"not in the {name} set: {', '.join(outside)}")
+    return [task for task in ids if task in named]
+
+
 def include_flags(ids: list[str]) -> list[str]:
     """Harbor's ``-i`` flags for a set, one pair per task."""
     return [flag for task in ids for flag in ("-i", task)]
@@ -78,11 +105,21 @@ def main(argv: list[str]) -> int:
     if len(argv) == 1 and argv[0] in SET_FILES:
         print(" ".join(include_flags(read_ids(SET_FILES[argv[0]]))))
         return 0
+    if len(argv) == 3 and argv[0] in SET_FILES and argv[1] == "--only":
+        try:
+            print("\n".join(select(argv[0], argv[2])))
+        except ValueError as refusal:
+            print(refusal, file=sys.stderr)
+            return 2
+        return 0
     if argv == ["--write"]:
         for name, ids in draw(read_ids(POPULATION_FILE)).items():
             SET_FILES[name].write_text(render(name, ids))
         return 0
-    print("usage: python -m nap_harbor.task_sets <dev|test|compare> | --write", file=sys.stderr)
+    print(
+        "usage: python -m nap_harbor.task_sets <dev|test|compare> [--only <tasks>] | --write",
+        file=sys.stderr,
+    )
     return 2
 
 

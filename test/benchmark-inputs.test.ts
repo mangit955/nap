@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
@@ -129,9 +130,51 @@ describe("the Benchmark workflow's shards", () => {
   // take twice as long as it was sized for.
   it("splits the set and picks a shard at the concurrency the run uses", () => {
     const split = Workflow.jobs.plan?.steps.find((step) => step.name === "Split the set")?.run;
-    expect(split).toContain('nap_harbor.shards "$SET" "$CONCURRENCY")');
-    expect(run?.run).toContain('nap_harbor.shards "$SET" "$CONCURRENCY" "$SHARD")');
+    expect(split).toContain('nap_harbor.shards "$SET" "$CONCURRENCY" "${only[@]}")');
+    expect(run?.run).toContain('nap_harbor.shards "$SET" "$CONCURRENCY" "$SHARD" "${only[@]}")');
     expect(run?.run).toContain('-n "$CONCURRENCY"');
+  });
+
+  // The task list reaches the split as one argument, never spliced into the script, and the plan
+  // hands the checked list on; a run with no list is the whole set, as before.
+  it("passes a task list to the split as it was typed, and the whole set without one", () => {
+    const split = Workflow.jobs.plan?.steps.find((step) => step.name === "Split the set")?.run;
+    const bin = mkdtempSync(join(tmpdir(), "fake-uv-"));
+    // Stands in for uv: records each call's arguments, one a line, and answers as the modules do.
+    writeFileSync(
+      join(bin, "uv"),
+      '#!/bin/bash\nprintf "%s\\n" "$@" >> "$CALLS"; echo ---- >> "$CALLS"\n' +
+        'if [[ "$6" == nap_harbor.task_sets ]]; then printf "t/a\\nt/b\\n"; else echo "[0]"; fi\n',
+    );
+    chmodSync(join(bin, "uv"), 0o755);
+    const plan = (tasks: string) => {
+      const out = join(bin, `out-${tasks.length}`);
+      const calls = join(bin, `calls-${tasks.length}`);
+      const ran = spawnSync("bash", ["-e", "-c", split ?? "exit 99"], {
+        env: {
+          PATH: `${bin}:${process.env.PATH ?? ""}`,
+          SET: "compare",
+          CONCURRENCY: "4",
+          TASKS: tasks,
+          GITHUB_OUTPUT: out,
+          CALLS: calls,
+        },
+        encoding: "utf8",
+      });
+      expect(ran.status, ran.stderr).toBe(0);
+      return {
+        output: readFileSync(out, "utf8"),
+        calls: readFileSync(calls, "utf8").split("----\n"),
+      };
+    };
+    const subset = plan("a, b; $(exit 7)");
+    expect(subset.output).toBe("tasks=t/a t/b\nshards=[0]\n");
+    expect(subset.calls[0]).toContain("--only\na, b; $(exit 7)\n");
+    expect(subset.calls[1]).toContain("4\n--only\na, b; $(exit 7)\n");
+    const whole = plan("");
+    expect(whole.output).toBe("shards=[0]\n");
+    expect(whole.calls).toHaveLength(2);
+    expect(whole.calls[0]).not.toContain("--only");
   });
 
   it("downloads, in the report job, every artifact a shard uploads", () => {

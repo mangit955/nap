@@ -50,6 +50,16 @@ function trial({
   };
 }
 
+/** OpenRouter's refusal once the benchmark key's monthly limit ran out (run 48222762578). */
+const KEY_LIMIT = "Key limit exceeded (monthly limit). $5.01 of $5.00 used; resets 2027-01-01.";
+const cutOff = (reason = "internal"): TaskTurnResult =>
+  nap({ status: "failed", failure: { reason, message: KEY_LIMIT } });
+
+/** Run 48222762578, cut to five of its trials, as its artifact holds them. */
+const CUT_OFF_RUN = fileURLToPath(
+  new URL("../fixtures/provider-cutoff/nap-compare-review-uncapped-48222762578", import.meta.url),
+);
+
 const failedOn = (
   reason: string,
   budget?: NonNullable<TaskTurnResult["failure"]>["budget"],
@@ -108,6 +118,23 @@ describe("failureKind", () => {
     ["any other failed turn", { reward: 0, nap: failedOn("internal") }, "turn_failed"],
     ["no result from the agent", { reward: 0, nap: null }, "no_agent_result"],
     ["no reward and no exception", { reward: null }, "not_scored"],
+    ["the provider refusing the key", { reward: 0, nap: cutOff() }, "provider_cutoff"],
+    [
+      "the provider refusing the key, filed by Nap as worth a retry",
+      { reward: 0, nap: cutOff("model_unavailable") },
+      "provider_cutoff",
+    ],
+    [
+      "Harbor filing an agent's exit as a usage limit",
+      { reward: null, exception: "ApiUsageLimitError", nap: null },
+      "provider_cutoff",
+    ],
+    ["a cut-off after the work was already done", { reward: 1, nap: cutOff() }, null],
+    [
+      "Harbor's timeout, even when the provider had refused too",
+      { reward: 0, exception: "AgentTimeoutError", nap: cutOff() },
+      "harbor_timeout",
+    ],
   ])("files %s", (_name, overrides, kind) => {
     expect(failureKind(trial(overrides))).toBe(kind);
   });
@@ -161,6 +188,7 @@ describe("summarise", () => {
       model: MODEL,
       claimedDone,
       stop: null,
+      failure: null,
       usage,
       steps: null,
       requests: null,
@@ -266,6 +294,59 @@ describe("renderReport", () => {
     );
     expect(text).toContain("1 of 2 passed");
     expect(text).toContain("Incomplete: 1 of 2 planned trials never finished");
+  });
+});
+
+describe("provider cut-offs", () => {
+  const report = summarise([
+    trial({ task: "terminal-bench/a" }),
+    trial({ task: "terminal-bench/b", reward: 0, nap: cutOff() }),
+    trial({ task: "terminal-bench/c", reward: 0, nap: failedOn("internal") }),
+    trial({
+      task: "terminal-bench/d",
+      reward: 0,
+      nap: nap({
+        status: "failed",
+        failure: { reason: "internal", message: "OpenRouter: spending limit for this workspace" },
+      }),
+    }),
+  ]);
+
+  it("counts them as failures in the rate, but apart from the agent's own, and outside the agreement", () => {
+    expect(report.passed).toBe(1);
+    expect(report.trials).toBe(4);
+    expect(report.providerCutoffs).toBe(1);
+    expect(report.failures.provider_cutoff).toEqual(["terminal-bench/b"]);
+    expect(report.failures.turn_failed).toEqual(["terminal-bench/c", "terminal-bench/d"]);
+    expect(report.agreement.notRun).toBe(1);
+  });
+
+  it("flags a failure that reads like billing but is not a known refusal, and leaves it the agent's", () => {
+    expect(report.possibleCutoffs).toEqual([
+      { task: "terminal-bench/d", failure: "OpenRouter: spending limit for this workspace" },
+    ]);
+  });
+
+  it("says so beside the pass rate, with the rate over the trials the provider let run", () => {
+    const text = renderReport(report);
+    expect(text).toContain("1 of 4 passed (25.0%)");
+    expect(text).toContain("**The model provider cut off 1 of 4 trials**");
+    expect(text).toContain("1 of the 3 trials it let run passed (33.3%)");
+    expect(text).toContain("Rerunning what the provider cut off");
+    expect(text).toContain("terminal-bench/d: OpenRouter: spending limit for this workspace");
+    expect(renderReport(summarise([trial()]))).not.toContain("cut off");
+  });
+
+  it("finds the cut-offs in run 48222762578's own artifacts, and only those", () => {
+    const real = summarise(readJob(CUT_OFF_RUN).trials);
+    expect(real.failures).toEqual({
+      provider_cutoff: ["terminal-bench/crack-7z-hash"],
+      claimed_done_tests_failed: ["terminal-bench/break-filter-js-from-html"],
+      harbor_timeout: ["terminal-bench/sanitize-git-repo"],
+    });
+    // tune-mjcf hit the key limit too, after its work was done: the tests passed it.
+    expect(real.rows.find((row) => row.task === "terminal-bench/tune-mjcf")?.passed).toBe(true);
+    expect(real.possibleCutoffs).toEqual([]);
   });
 });
 
