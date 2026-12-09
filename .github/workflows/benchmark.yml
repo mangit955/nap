@@ -162,7 +162,7 @@ jobs:
       # Stopped before the job is, so the steps after it still run: a shard's worst case is
       # under 300 minutes (harbor/nap_harbor/shards.py), and a trial cut off counts as a failure.
       - name: Run the task set
-        timeout-minutes: 330
+        timeout-minutes: 1
         env:
           OPENROUTER_API_KEY: ${{ secrets.BENCHMARK_OPENROUTER_API_KEY }}
         run: |
