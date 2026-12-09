@@ -139,7 +139,8 @@ describe("the Benchmark workflow's shards", () => {
     );
     // A shard's suffix, as the expression in its job's env gives it for a split set.
     expect(shardJob?.env?.SHARD_SUFFIX).toContain("format('-shard-{0}', matrix.shard)");
-    const uploaded = upload?.with?.name?.replace("${{ env.SHARD_SUFFIX }}", "-shard-3");
+    const suffix = ["$", "{{ env.SHARD_SUFFIX }}"].join("");
+    const uploaded = upload?.with?.name?.replace(suffix, "-shard-3");
     // The pattern is a fixed prefix and one trailing star, which the shard number fills.
     const pattern = download?.with?.pattern ?? "";
     expect(pattern).toMatch(/^[^*]+-shard-\*$/);
