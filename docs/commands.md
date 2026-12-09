@@ -115,12 +115,19 @@ uv run --directory harbor --extra harbor harbor run -d terminal-bench/terminal-b
                           # See harbor/README.md
 uv run --directory harbor python -m nap_harbor.task_sets <dev|test|compare>
                           # the -i flags of a locked task set, for the command above — free
+uv run --directory harbor python -m nap_harbor.shards <set> [<shard>]
+                          # how the Benchmark workflow splits a set across runners: the shard
+                          # numbers, or one shard's -i flags — free. harbor/README.md, "The
+                          # compare set runs as shards"
 bun run packages/runtime/scripts/harbor-report.ts <jobs-dir>/<job-name>
                           # report.md and report.json for one Terminal-Bench job: pass rate and
                           # its interval, claimed done against the tests and done-precision,
                           # cost, failures by kind — free, reads files only. Reads Nap's, Codex's
                           # or Claude Code's trials. The Benchmark workflow runs both on GitHub,
                           # manually; harbor/README.md, "Scoring a task set"
+bun run packages/runtime/scripts/harbor-merge.ts <set-file> <out-dir> <shard-job-dir>...
+                          # one job directory from a split set's shards, every task planned once,
+                          # for the two scripts around it — free, reads and copies files only
 bun run packages/runtime/scripts/harbor-compare.ts <job-a> <job-b> <out-dir>
                           # comparison.md and .json: two agents' jobs on the same tasks, side by
                           # side and task by task — free, reads files only. harbor/README.md,

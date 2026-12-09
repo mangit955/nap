@@ -12,7 +12,13 @@ import { parse } from "yaml";
 const WORKFLOW = join(import.meta.dirname, "..", ".github", "workflows", "benchmark.yml");
 
 const Workflow = parse(readFileSync(WORKFLOW, "utf8")) as {
-  jobs: Record<string, { steps: { name?: string; run?: string }[] }>;
+  jobs: Record<
+    string,
+    {
+      "timeout-minutes"?: number;
+      steps: { name?: string; run?: string; "timeout-minutes"?: number }[];
+    }
+  >;
 };
 const check = Object.values(Workflow.jobs)
   .flatMap((job) => job.steps)
@@ -69,9 +75,40 @@ describe("the Benchmark workflow's input check", () => {
     ).toBe(true);
   });
 
+  it("refuses a free model on the compare set, whose shards would share its quota", () => {
+    const refused = dispatch({
+      ...NAP_COMPARE,
+      MODEL: "nvidia/nemotron-3-ultra-550b-a55b:free",
+      SPEND: "false",
+    });
+    expect(refused.ok).toBe(false);
+    expect(refused.output).toContain("past a free model's quota");
+  });
+
+  it("lets a free model run the dev set, which is one runner", () => {
+    expect(
+      dispatch({
+        ...NAP_COMPARE,
+        SET: "dev",
+        MODEL: "nvidia/nemotron-3-ultra-550b-a55b:free",
+        SPEND: "false",
+      }).ok,
+    ).toBe(true);
+  });
+
   it("lets a scripted wiring check run the compare set either way", () => {
     expect(dispatch({ ...NAP_COMPARE, SCRIPTED: "true", SPEND: "false", REVIEW: "false" }).ok).toBe(
       true,
     );
+  });
+});
+
+describe("the Benchmark workflow's run step", () => {
+  // A job stopped at its own limit may not run the steps after it; a step stopped at its limit
+  // fails, and the report and the upload after it, `if: always()`, still run.
+  it("is stopped before its job is, so the report is still written", () => {
+    const job = Workflow.jobs["terminal-bench"];
+    const run = job?.steps.find((step) => step.name === "Run the task set");
+    expect(run?.["timeout-minutes"]).toBeLessThan(job?.["timeout-minutes"] ?? 0);
   });
 });
