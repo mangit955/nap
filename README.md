@@ -290,7 +290,10 @@ report, including what it did not show.
   passed 56 and OpenAI's Codex CLI 53. That is a statistical tie, and nap cost about twice as much
   a task. It is a self-run comparison, not an official leaderboard entry. The
   [write-up](docs/napbench-terminal-bench-compare.md) has every run behind it, including one the
-  provider cut short, and where nap fell down.
+  provider cut short, and where nap fell down. Every step both agents took is public on Harbor Hub:
+  [nap](https://hub.harborframework.com/jobs/581336da-cc46-4600-8b88-45b52fe637d5) (and its
+  [rerun](https://hub.harborframework.com/jobs/dde6b83d-7fd1-4192-8a9b-565851a8764a)),
+  [Codex CLI](https://hub.harborframework.com/jobs/39260511-b509-4194-90de-7c6aaf0c07ed).
 - **The reviewer.** On 25 locked Terminal-Bench 2.1 tasks, when nap said "done" the hidden tests
   agreed about three times in four with the reviewer, up from three in eight without it. The pass
   rate did not measurably move (24% across two baselines, 29% across three runs with the reviewer,

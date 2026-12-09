@@ -20,9 +20,28 @@ harnesses on one model, not as a score to set beside other agents.
 | Harness errors | 0 | 1 (counted as a failure) |
 | Model cost a task | $0.0375 | $0.0195 |
 | GitHub runs | [48222762578](https://github.com/mangit955/nap/actions/runs/48222762578), with 11 cut-off trials rerun in [48238823064](https://github.com/mangit955/nap/actions/runs/48238823064) | [48238892164](https://github.com/mangit955/nap/actions/runs/48238892164) |
+| Every step, on Harbor Hub | [first run](https://hub.harborframework.com/jobs/581336da-cc46-4600-8b88-45b52fe637d5) and [rerun](https://hub.harborframework.com/jobs/dde6b83d-7fd1-4192-8a9b-565851a8764a) | [run](https://hub.harborframework.com/jobs/39260511-b509-4194-90de-7c6aaf0c07ed) |
 
 Intervals are 95% Wilson. A task passes when Terminal-Bench's hidden tests pass. A harness error
 and a trial that ran out of time count as failures.
+
+## Reading every step yourself
+
+All three runs are public on [Harbor Hub](https://hub.harborframework.com), the platform Harbor's
+maintainers run, with each trial's full transcript: the prompt, the agent's reasoning and messages,
+every command and what came back, and for Nap each review. Codex's transcripts are the ones its
+Harbor adapter writes; Nap's are converted from its own event log by `harbor/nap_harbor/atif.py`,
+which adds nothing and drops nothing. What the Hub shows differs from the table above in three
+ways, none of them a different result:
+
+- **Nap is two jobs there**, the first run and the rerun. 56 of 79 is the first run with its 11
+  cut-off trials replaced by the rerun's, as "The run that went wrong" below explains.
+- **The Hub's mean reward leaves errored trials out.** It shows 0.679 for Codex (53 of 78), where
+  this page counts the trial that never set up as a failure (53 of 79).
+- **Nap's jobs show no cost.** Nap prices its own tokens rather than reporting them to Harbor; its
+  cost is in this page and its report JSON.
+
+These are self-run results uploaded by this project, not a leaderboard entry.
 
 **It is a tie.** Pairing the two runs task by task, 48 tasks were passed by both and 18 by neither.
 Those 66 say nothing about which agent is better. The other 13 split 8 to Nap and 5 to Codex. An
