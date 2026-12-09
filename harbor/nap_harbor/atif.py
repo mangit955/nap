@@ -483,12 +483,16 @@ def redact(value: Any, secrets: Iterable[str] = ()) -> tuple[Any, int]:
 
 
 def read_events(agent_dir: Path) -> list[dict[str, Any]]:
-    """Every event the trial recorded, in the order it was written; a torn last line is skipped."""
+    """Every event the trial recorded, in the order it was written; a line that is not JSON is skipped."""
     path = agent_dir / TRAJECTORY_FILENAME
     if not path.exists():
         return []
     events = []
-    for line in path.read_text().splitlines():
+    # Split on newlines alone: JSON strings may hold U+0085 or U+2028 raw, which ``splitlines``
+    # would also break on, losing a whole event.
+    for line in path.read_text().split("\n"):
+        if not line.strip():
+            continue
         try:
             event = json.loads(line)
         except json.JSONDecodeError:

@@ -15,6 +15,7 @@ from nap_harbor.atif import (
     REVIEW_ATTEMPTS_PER_CLAIM,
     build_trajectory,
     claim_reviews,
+    read_events,
     redact,
     secrets_from_environment,
     write_trajectory,
@@ -442,6 +443,15 @@ class TestWriteTrajectory:
         with pytest.raises(ValueError):
             write_trajectory(tmp_path, refuse)
         assert not (tmp_path / ATIF_FILENAME).exists()
+
+    def test_reads_an_event_holding_a_character_splitlines_would_break_on(self, tmp_path: Path):
+        event = ev(1, "tool.result", toolCallId="c1", toolName="read_file", ok=True,
+                   output="jpeg \u0085 bytes \u2028 here")  # fmt: skip
+        (tmp_path / TRAJECTORY_FILENAME).write_text(
+            json.dumps(event, ensure_ascii=False) + "\n" + '{"torn":'
+        )
+
+        assert read_events(tmp_path) == [event]
 
     def test_a_trial_with_no_events_gets_no_file(self, tmp_path: Path):
         assert write_trajectory(tmp_path, lambda _: None) is None
