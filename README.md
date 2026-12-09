@@ -283,7 +283,7 @@ report, including what it did not show.
 | Job, turn and verification completion | **100%** |
 | Sequence gaps and duplicate events | **0** |
 | Event delivery at 100 concurrent turns | **20 ms p95** |
-| Terminal-Bench 2.1 tasks passed, nap → Codex CLI on the same model (a statistical tie) | **56 → 53 of 79** |
+| Terminal-Bench 2.1 tasks passed by nap and by Codex CLI on the same model (a statistical tie) | **56 and 53 of 79** |
 | False final "done" claims on Terminal-Bench 2.1, without → with the reviewer | **15 in 24 → 5 in 19** |
 | Fast local suite (`bun run test:fast`) at this revision | **7,645 passing tests in 504 files** |
 

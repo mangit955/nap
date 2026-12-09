@@ -5,8 +5,8 @@ Nap passed 56 and Codex passed 53. That difference is a statistical tie. Nap cos
 much a task.
 
 **This is not an official Terminal-Bench leaderboard entry.** It covers 79 of the dataset's 89
-tasks, one trial per task, and we ran it ourselves on GitHub's runners. The leaderboard asks for
-the whole dataset and several trials per task. Read it as a paired comparison of two agent
+tasks, one trial per task, and we ran it ourselves on GitHub's runners. A leaderboard entry
+normally covers the whole dataset over several trials. Read it as a paired comparison of two agent
 harnesses on one model, not as a score to set beside other agents.
 
 ## The headline
@@ -30,6 +30,12 @@ exact McNemar test on that split gives p = 0.581: a split at least that lopsided
 than half the time if the two agents were equally good on these tasks. Telling a three-task gap
 from chance would take many more tasks or several trials of each.
 
+One of the eight tasks only Nap passed, `caffe-cifar-10`, is a task Codex never attempted: Harbor's
+install of Codex in that task's machine timed out after 18 minutes, before the model was called.
+By the rules set beforehand it counts as Codex's failure and was not rerun, unlike Nap's cut-off
+trials below. Leaving that task out, the split is 7 to 5 and the scores 55 and 53 of 78. It is a
+tie either way.
+
 **Nap cost about twice as much.** By the same price table, Nap's 79 trials cost $2.96 and Codex's
 78 priced trials $1.52. Nap read 137 million input tokens and wrote 1.8 million, against Codex's
 77 million and 0.9 million. Nap's reviewer accounts for $0.23 of its total; without it Nap still
@@ -44,18 +50,24 @@ repository's `Benchmark` workflow. [`harbor/README.md`](../harbor/README.md) des
 full, under "Scoring a task set" and "Comparing agents".
 
 - **Tasks.** The locked **compare** set: the 79 tasks of
-  `terminal-bench/terminal-bench-2-1@sha256:7d7bdc1c…` left after taking out the 10-task dev set.
+  `terminal-bench/terminal-bench-2-1@sha256:7d7bdc1c…` left after taking out the dev set, the
+  10 tasks Nap was debugged on.
   It is drawn by a fixed seed (`harbor/nap_harbor/task_sets.py`), not picked by hand.
 - **Model.** `openai/gpt-6-luna` through OpenRouter at medium reasoning effort, for both.
 - **Limits.** No step cap for either agent. Each task's own time limit was the only limit. Harbor's
   Codex adapter has no turn limit, so Nap's step cap and token budget were lifted (`uncapped`) to
   match.
 - **One trial each.** Each task ran once for each agent, in its published image on GitHub-hosted
-  x86 runners, four at a time on each runner, with the set split across six runners.
+  x86 runners, four at a time on each runner. Each full run was split across six runners; the
+  rerun of 11 tasks used one.
 - **The agents.** Nap at commit `b7c202f9` (the rerun at `508d1b8e`, which changed only the
-  report and rerun scripts, not the agent), with its reviewer on because that is how Nap ships
+  report and rerun scripts, not the agent), with its reviewer on, as it is in the product
   ([ADR-0036](adr/0036-a-reviewer-checks-the-claim-and-only-what-it-ran-can-block.md)). Codex
   CLI 0.175.0 through Harbor's own adapter, at `508d1b8e`.
+- **Nap's benchmark mode.** On a task's machine Nap does not run exactly as the product does. Its
+  command guard allows installing packages and writing `/tmp`, its prompt gives the time limit and
+  says to put a best-effort answer in place early, it is reminded as time runs out, and it can look
+  at an image file. The product's prompt and tools are otherwise the same.
 - **Claimed done.** For Nap, the turn ended `completed`. For Codex, `codex exec` ended its turn
   with `turn.completed`. Neither agent's prose is read.
 - **Published answers.** Terminal-Bench's tasks and solutions are public. Codex's web search was
@@ -86,13 +98,13 @@ We raised the key's limit and reran exactly those 11 tasks once, in
 $1.33. `packages/runtime/scripts/harbor-combine.ts` then put the two runs together, with strict
 rules:
 
-- Only a trial the provider cut off is replaced. Every trial that passed or failed on its own keeps
-  its first result.
+- Only a cut-off trial that failed is replaced. The two that passed anyway keep their pass, and
+  every trial that passed or failed on its own keeps its first result.
 - The first rerun is the one used. No task was rerun twice to pick the better result.
 - The agent's code did not change between the two runs.
 
 The combined run is the 56 of 79 above. Both runs, and the original 50 of 79, stay published.
-Two of Nap's eight wins over Codex, `install-windows-3.11` and `polyglot-c-py`, come from the
+Two of the eight tasks only Nap passed, `install-windows-3.11` and `polyglot-c-py`, come from the
 rerun. Each was that task's first attempt that the provider let finish.
 
 What the measurement cost in real money: $2.67 for the first run and $1.33 for the rerun, $4.00 for
@@ -109,7 +121,8 @@ Before the 79-task runs, three rules were set, and they were followed:
    includes the 25 test tasks that earlier write-ups
    ([baseline](napbench-terminal-bench-baseline.md), [reviewer](napbench-terminal-bench-reviewer.md))
    ran and studied in November 2026. Nothing was tuned on them, but they were not unseen.
-3. **Codex ran once.** Its compare run is the one above. Its result was not rerun or replaced.
+3. **Codex ran once.** Its compare run is the one above. Its result was not rerun or replaced,
+   including `caffe-cifar-10`, where its install timed out.
 
 ## Where Nap is weak
 
@@ -119,8 +132,9 @@ of those 19 tasks too, 15 of them with a wrong claim of its own, so they are mos
 finds hard: `configure-git-webserver`, `torch-pipeline-parallelism`, `regex-chess` and others. On
 `fix-git` and `sam-cell-seg` Nap claimed done and failed where Codex passed.
 
-**11 claims reached the tests unreviewed.** The reviewer checked 74 claims and sent 16 back with a
-problem it had proved. Of those 16, 6 passed in the end, 8 were claimed done again and still
+**11 claims reached the tests unreviewed.** The reviewer looked at Nap's claims on 74 tasks (89
+reviews in all) and sent the work back at least once on 16, each time with a problem it had proved.
+Of those 16, 6 passed in the end, 8 were claimed done again and still
 failed, and 2 ran out of time. But 11 final claims got no review: in 6 the reviewer had already
 used its two reviews on the task, and in 5 the claim came within the last minute, too late to
 review. Three of the 11 passed; eight failed.
@@ -133,8 +147,8 @@ three of the four.
 directory so it can undo whatever the review's commands write. `caffe-cifar-10`'s directory was
 over the 200 MB copy limit, and the review wrote one file there: the lock file of a database it
 opened (`cifar10_test_lmdb/lock.mdb`). The review approved the work and found nothing. A lock file
-is unlikely to change the result, but this was not proved. `caffe-cifar-10` is one of Nap's eight
-wins. Counting it as a loss makes the split 7 to 5, still a tie.
+is unlikely to change the result, but this was not proved. This is the same `caffe-cifar-10` that
+Codex never attempted; leaving it out gives the 7 to 5 split above.
 
 ## What this does and does not show
 
@@ -155,7 +169,7 @@ compare set and are not results.
 
 | Run | What | Model | Result |
 |---|---|---|---|
-| [47822033389](https://github.com/mangit955/nap/actions/runs/47822033389) | Codex, dev set, wiring check | free model | 3 of 10; 3 harness errors from Codex's install |
+| [47822033389](https://github.com/mangit955/nap/actions/runs/47822033389) | Codex, dev set, wiring check | free model | 3 of 10; 3 harness errors, 2 from Codex's install and 1 from the free model's rate limit |
 | [47822039551](https://github.com/mangit955/nap/actions/runs/47822039551) | Nap, dev set, wiring check | free model | 0 of 10 |
 | [47963308658](https://github.com/mangit955/nap/actions/runs/47963308658) | Codex, dev set | `gpt-6-luna` | 10 of 10, one of them from the published answer (below) |
 | [47968925778](https://github.com/mangit955/nap/actions/runs/47968925778) | Nap, dev set | `gpt-6-luna` | 4 of 10 |
@@ -163,7 +177,7 @@ compare set and are not results.
 | [48067638748](https://github.com/mangit955/nap/actions/runs/48067638748) | Nap, dev set, reviewer on | `gpt-6-luna` | 6 of 10 |
 | [48109332463](https://github.com/mangit955/nap/actions/runs/48109332463) | Nap, dev set, reviewer on | `gpt-6-luna` | 7 of 10 |
 | [48207901738](https://github.com/mangit955/nap/actions/runs/48207901738) | Nap, compare set | — | refused by the workflow's input check; nothing ran |
-| [48209251008](https://github.com/mangit955/nap/actions/runs/48209251008), [48209290206](https://github.com/mangit955/nap/actions/runs/48209290206), [48211001164](https://github.com/mangit955/nap/actions/runs/48211001164), [48213570975](https://github.com/mangit955/nap/actions/runs/48213570975), [48213622793](https://github.com/mangit955/nap/actions/runs/48213622793) | Splitting the compare set across runners | scripted, no model | wiring checks; score nothing |
+| [48209251008](https://github.com/mangit955/nap/actions/runs/48209251008), [48209290206](https://github.com/mangit955/nap/actions/runs/48209290206), [48211001164](https://github.com/mangit955/nap/actions/runs/48211001164), [48213570975](https://github.com/mangit955/nap/actions/runs/48213570975), [48213622793](https://github.com/mangit955/nap/actions/runs/48213622793) | Splitting the compare set across runners | scripted, no model | wiring checks that score nothing; one ran the dev set, and 48209290206 failed on purpose, to show a stuck step is stopped |
 | [48222762578](https://github.com/mangit955/nap/actions/runs/48222762578) | **Nap, compare set** | `gpt-6-luna` | 50 of 79; 11 cut off by the key's limit |
 | [48233625505](https://github.com/mangit955/nap/actions/runs/48233625505) | Rerunning cut-off trials | scripted, no model | wiring check |
 | [48238823064](https://github.com/mangit955/nap/actions/runs/48238823064) | **Nap, rerun of the 11 cut-off trials** | `gpt-6-luna` | 6 of 11 |
@@ -171,26 +185,27 @@ compare set and are not results.
 
 What changed along the way:
 
-- **Codex's install.** In the first wiring check Codex's install failed on three dev tasks. Two
-  are built on a Debian release whose security packages are no longer served; every agent's setup
-  now repairs that first (`harbor/nap_harbor/apt.py`). Codex is also installed without relying on
-  a packaged Node.
+- **Codex's install.** In the first wiring check Codex's install failed on two dev tasks built on
+  a Debian release whose security packages are no longer served. Every agent's setup now repairs
+  that first (`harbor/nap_harbor/apt.py`).
 - **Published answers.** On the first paid dev run, Codex passed `mteb-leaderboard` by searching
-  the web, finding the task's README, and copying the answer it states. Codex's web search is now
-  off. On a later dev run Nap cloned the benchmark's repository and read that task's solution
-  script. Its command guard now refuses that, and a scan flags any trial where an answer source
-  shows up and counts it as a failure. That dev run's 6 of 10 is after the flagged pass was taken
-  away.
+  the web, finding the task's README, and copying the answer it states. Codex's web search was
+  then turned off, and a scan was added that flags any trial where an answer source shows up and
+  counts it as a failure. On the next dev run the scan caught Nap: it had cloned the benchmark's
+  repository and read that task's solution script. That run's 6 of 10 is after the flagged pass
+  was taken away. Nap's command guard now refuses such lookups.
 - **Fixes from the dev rounds.** Nap's command guard was built for a person's sandbox and refused
   installing packages or writing `/tmp`; on a task's machine it now allows them. Nap is told the
-  task's time limit and reminded as it runs out. It can look at an image file. A review that does
+  task's time limit, told to put a best-effort answer in place early, and reminded as time runs
+  out. It can look at an image file. A review that does
   not finish is tried again rather than letting the claim through, and a review stops in time for
   its writes to be undone. None of these were made for a compare task.
 
 ## Every task
 
 "Sent back" means the reviewer proved a problem and returned the work at least once. "Rerun" marks
-the 11 trials replaced from the rerun.
+the 11 trials replaced from the rerun. "Pass (no claim)" is a trial the provider cut off before
+the agent claimed done, which the tests passed anyway.
 
 | Task | Nap | Codex |
 |---|---|---|
@@ -282,11 +297,15 @@ reports of Nap's first run and rerun under `runs`, and the comparison, with the 
 and Codex's report inside it. GitHub deletes the artifacts after 90 days; the JSON stays.
 
 ```bash
-gh run download 48222762578 -n terminal-bench-nap-compare-review-uncapped-48222762578 -D original
-gh run download 48238823064 -n terminal-bench-nap-compare-review-uncapped-rerun-48238823064 -D rerun
-gh run download 48238892164 -n terminal-bench-codex-compare-48238892164 -D codex
+dir=$(mktemp -d)
+gh run download 48222762578 -n terminal-bench-nap-compare-review-uncapped-48222762578 -D "$dir/original"
+gh run download 48238823064 -n terminal-bench-nap-compare-review-uncapped-rerun-48238823064 -D "$dir/rerun"
+gh run download 48238892164 -n terminal-bench-codex-compare-48238892164 -D "$dir/codex"
+# The first run's own report.json predates the cut-off counting; this rewrites it as runs[0] has it.
+bun run packages/runtime/scripts/harbor-report.ts "$dir/original/nap-compare-review-uncapped-48222762578"
 bun run packages/runtime/scripts/harbor-combine.ts \
-  original/nap-compare-review-uncapped-48222762578 \
-  rerun/nap-compare-review-uncapped-rerun-48238823064 combined
-bun run packages/runtime/scripts/harbor-compare.ts combined codex/codex-compare-48238892164 out
+  "$dir/original/nap-compare-review-uncapped-48222762578" \
+  "$dir/rerun/nap-compare-review-uncapped-rerun-48238823064" "$dir/combined"
+bun run packages/runtime/scripts/harbor-compare.ts "$dir/combined" \
+  "$dir/codex/codex-compare-48238892164" "$dir/out"
 ```
