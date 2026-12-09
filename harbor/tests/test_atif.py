@@ -296,6 +296,26 @@ class TestBuildTrajectory:
         assert [s["reasoning_content"] for s in agent] == ["one", "two"]
         assert_every_event_kept_once(events, document)
 
+    def test_a_notice_between_a_usage_and_its_response_leaves_them_together(self):
+        usage = {"budgetTokens": 9, "windowTokens": None}
+        events = [
+            ev(1, "user.message", text="go"),
+            ev(2, "context.usage", inputTokens=1, source="estimated", **usage),
+            ev(3, "system.notice", level="info", text="A third of the time has gone."),
+            ev(4, "context.usage", inputTokens=2, source="estimated", **usage),
+            ev(5, "agent.thinking", text="1"),
+            ev(6, "context.usage", inputTokens=3, source="reported", **usage),
+            ev(7, "agent.thinking", text="2"),
+            ev(8, "context.usage", inputTokens=4, source="reported", **usage),
+            ev(9, "turn.completed", usage=USAGE, durationMs=1, commitSha=None),
+        ]
+
+        document = build_trajectory(events, None)
+        agent = [s for s in document["steps"] if s["source"] == "agent"]
+
+        assert [s["reasoning_content"] for s in agent] == ["1", "2"]
+        assert_every_event_kept_once(events, document)
+
     def test_without_a_budget_text_after_a_result_is_a_new_response(self):
         events = [
             ev(1, "user.message", text="go"),

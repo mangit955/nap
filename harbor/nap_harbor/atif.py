@@ -30,8 +30,9 @@ How each event is placed (``EVENT_PLACEMENT``; ``tests/test_atif.py`` fails when
   it, and both go with the step that request produced.
 
 Reviews have no events (the reviewer's turn is not in the stream); each attempt is a system step
-from ``nap-result.json``, placed after the turn whose claim of done it reviewed. Totals in ``final_metrics`` are
-``nap-result.json``'s, which include the reviews' tokens, as Harbor's own figures for the trial do.
+from ``nap-result.json``, placed after the turn whose claim of done it reviewed. Totals in
+``final_metrics`` are ``nap-result.json``'s, which include the reviews' tokens, as Harbor's own
+figures for the trial do.
 """
 
 from __future__ import annotations
@@ -148,8 +149,21 @@ class _Builder:
         self.open_usages = 0
         self.open_answered = False
 
-    def add(self, source: str, timestamp: str | None, message: str, **fields: Any) -> dict:
+    def add(
+        self,
+        source: str,
+        timestamp: str | None,
+        message: str,
+        *,
+        between_requests: bool = False,
+        **fields: Any,
+    ) -> dict:
+        """A new step, taking what was waiting for one, unless it only sits between a request's
+        usage and its response (a notice): then the response still takes it."""
         step = {"source": source, "timestamp": timestamp, "message": message, **fields}
+        if between_requests:
+            self.steps.append(step)
+            return step
         usages = sum(1 for e in self.pending_extra if e.get("type") == "context.usage")
         if self.pending_extra:
             step.setdefault("extra", {}).setdefault("nap_events", []).extend(self.pending_extra)
@@ -236,7 +250,11 @@ def _system_message(event_type: str, payload: dict[str, Any]) -> str:
 
 
 def _decides(review: dict[str, Any]) -> bool:
-    """Whether one attempt settled its claim, as ``reviewOnce`` in ``task-turn.ts`` decides."""
+    """Whether one attempt settled its claim, as ``reviewOnce`` in ``task-turn.ts`` decides.
+
+    A copy of that rule with no test tying the two together (only the attempt count has one):
+    ``nap-result.json`` does not record which claim an attempt reviewed. Change both at once.
+    """
     return bool(review.get("sentBack")) or (
         review.get("status") == "completed" and review.get("failure") is None
     )
@@ -324,7 +342,13 @@ def build_trajectory(events: list[dict[str, Any]], result: dict[str, Any] | None
         elif placement == "result":
             b.result(event)
         elif placement == "system":
-            b.add("system", at, _system_message(kind, payload), extra={"nap_event": _entry(event)})
+            b.add(
+                "system",
+                at,
+                _system_message(kind, payload),
+                between_requests=kind == "system.notice" and bool(b.pending_extra),
+                extra={"nap_event": _entry(event)},
+            )
         elif placement == "call_extra" and payload.get("toolCallId") in b.call_step:
             b.call_extra(payload["toolCallId"], _entry(event))
         elif kind == "context.usage":
@@ -361,7 +385,8 @@ def build_trajectory(events: list[dict[str, Any]], result: dict[str, Any] | None
         b.add(
             "system",
             None,
-            "The recorded events stop here, mid-turn: no turn.completed or turn.failed was written.",
+            "The recorded events stop here, mid-turn: "
+            "no turn.completed or turn.failed was written.",
         )
     unreviewed = (result or {}).get("unreviewed")
     if unreviewed:
