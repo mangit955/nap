@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   type AnthropicClient,
   type AnthropicMessage,
@@ -189,6 +191,14 @@ function compose(overrides: Partial<NapDeps> = {}) {
 }
 
 describe("composeNap", () => {
+  it("composes the product's reviewer so its last call can only report", () => {
+    // `NapReviewer` is tested with the option on, but `composeNap` builds its reviewer itself and
+    // offers no handle on it: a composition that drops the option passes every test of the parts.
+    // Without it, a review that spends its steps running commands ends `failed` and blocks nothing.
+    const source = readFileSync(join(import.meta.dirname, "compose.ts"), "utf8");
+    expect(source).toMatch(/new NapReviewer\(\{[^}]*reportAfterLastStep: true[^}]*\}\)/);
+  });
+
   it("mounts the routes the API serves", async () => {
     const { app } = compose();
 

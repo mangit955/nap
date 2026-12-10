@@ -45,7 +45,13 @@ import { z } from "zod";
 import { COMPACTION_FALLBACK_BUDGET_TOKENS, contextCompactor } from "./compaction.ts";
 import { compactionHistoryFile } from "./compaction-history.ts";
 import { repairPrompt } from "./repair-prompt.ts";
-import { changedFilesOf, renderFinding, reviewCheck } from "./review-round.ts";
+import {
+  changedFilesOf,
+  REVIEW_ATTEMPTS_PER_CLAIM,
+  renderFinding,
+  reviewCheck,
+  reviewDecided,
+} from "./review-round.ts";
 import { TaskDeadline } from "./task-deadline.ts";
 import {
   afterReview,
@@ -68,13 +74,6 @@ const FINDING_CHARS = 1_000;
  * without one.
  */
 export const REVIEW_STOPS_BEFORE_DEADLINE_MS = 60_000;
-
-/**
- * Reviews one claim of done may have. A review that does not finish, from a model error or an
- * unreadable report, says nothing either way, so the claim gets one more before it is let through
- * unreviewed. Retries of one claim are not rounds: `MAX_REVIEW_ROUNDS` counts claims reviewed.
- */
-export const REVIEW_ATTEMPTS_PER_CLAIM = 2;
 
 /**
  * Why the agent's last claim of done went to the tests without a review that finished.
@@ -543,10 +542,7 @@ export async function runTaskTurn(options: TaskTurnOptions): Promise<TaskTurnRes
       wrote,
       restored,
     });
-    // A review that finished cleanly decided the claim, and so did one that proved a problem,
-    // however it ended: a `Reviewer` may report blocking findings with a failure beside them.
-    if ((review.status === "completed" && review.failure === null) || failure !== null)
-      return { failure, unreviewed: null };
+    if (reviewDecided(review)) return { failure, unreviewed: null };
     if (options.signal?.aborted === true) return { failure, unreviewed: "cancelled" };
     if (deadline?.aborted === true) return { failure, unreviewed: "too_late" };
     return { failure, unreviewed: "review_failed" };

@@ -140,6 +140,14 @@ reviewed. On a benchmark task, then:
 Failing open stays the rule: none of these lets a review block without proof. The product's review
 is unchanged; whether its last call should also only report is its own decision.
 
+*Amended 2026-12-10:* decided for the product too. An imported repository's job is reviewed as a
+benchmark claim is: the review's last call can only report (`reportAfterLastStep`), and a review
+that does not finish is tried once more on the same commit (`REVIEW_ATTEMPTS_PER_CLAIM`), with the
+workspace put back after each attempt. The retry is not a round and spends no repair: the job's log
+records one `review.completed`, with every attempt's tokens, and one review check. A review that
+fails twice still blocks nothing and never fails the turn. The benchmark's own rules (the deadline
+stop, the `unreviewed` reasons, the task machine's command guard) stay the benchmark's.
+
 The measure is the pass rate on the same tasks, with false claims of done beside it. Fewer false
 claims alone is not a gain: a sent-back task that then runs out of steps stops being a false claim
 without passing, and the report counts those separately.

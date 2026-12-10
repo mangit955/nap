@@ -19,7 +19,7 @@ import {
   type ReviewResult,
 } from "@nap/shared/ports/reviewer";
 import type { SandboxManager } from "@nap/shared/ports/sandbox-manager";
-import type { TokenUsage } from "@nap/shared/usage";
+import { addUsage, type TokenUsage } from "@nap/shared/usage";
 import type { CheckFailure } from "./verify-turn.ts";
 
 export type JobReviewRequest = {
@@ -47,41 +47,80 @@ export type JobReviewRequest = {
 export type JobReview = {
   /**
    * `null` when the job has had its `MAX_REVIEW_ROUNDS`, counted from the log so a restart cannot
-   * reset the count, and when the review throws or the workspace cannot be put back: a review that
-   * did not happen cleanly blocks nothing, and the job goes on as its checks decided.
+   * reset the count, and when every attempt throws or the workspace cannot be put back: a review
+   * that did not happen cleanly blocks nothing, and the job goes on as its checks decided.
    */
   verdict: ReturnType<typeof reviewCheck> | null;
-  /** `null` when no review ran, or one threw and so reported nothing. */
+  /** What every attempt cost together; `null` when none reported a cost. */
   usage: TokenUsage | null;
 };
 
 const NO_REVIEW: JobReview = { verdict: null, usage: null };
 
 /**
- * One review of a product job.
+ * Reviews one claim of done may have. A review that does not finish, from a model error or an
+ * unreadable report, says nothing either way, so the claim gets one more before it is let through
+ * unreviewed. Retries of one claim are not rounds: `MAX_REVIEW_ROUNDS` counts claims reviewed, and
+ * a job's log records one review however many attempts it took.
+ */
+export const REVIEW_ATTEMPTS_PER_CLAIM = 2;
+
+/**
+ * Whether a review decided the claim: it finished cleanly, or it proved a problem however it
+ * ended, since a `Reviewer` may report blocking findings with a failure beside them. Anything else
+ * is worth another attempt (`REVIEW_ATTEMPTS_PER_CLAIM`).
+ */
+export function reviewDecided(result: ReviewResult): boolean {
+  return (result.status === "completed" && result.failure === null) || result.blocking.length > 0;
+}
+
+/**
+ * One review of a product job, tried once more on the same commit when it does not finish.
  *
- * The workspace is put back to the checked commit if the review changed it. The reviewer has no
- * tool that writes, but a command it runs can (ADR-0036 D2), and nothing it left may reach the
- * next turn or the pull request.
+ * The workspace is put back to the checked commit after every attempt if the review changed it.
+ * The reviewer has no tool that writes, but a command it runs can (ADR-0036 D2), and nothing it
+ * left may reach the next attempt, the next turn or the pull request.
  */
 export async function reviewJob(request: JobReviewRequest): Promise<JobReview> {
   if (reviewRounds(request.history, request.jobId) >= MAX_REVIEW_ROUNDS) return NO_REVIEW;
   // The ports report rather than throw, but the job's checks have already passed by now, and a
   // review must never turn that into a failed turn.
   try {
-    return await reviewAndPutBack(request);
+    return await reviewWithRetry(request);
   } catch (error) {
     getLogger().warn({ err: error }, "the review could not be run");
     return NO_REVIEW;
   }
 }
 
-async function reviewAndPutBack(request: JobReviewRequest): Promise<JobReview> {
-  const { sandbox, sandboxId, commitSha, jobId, history } = request;
+async function reviewWithRetry(request: JobReviewRequest): Promise<JobReview> {
   // Read before anything is spent: without the branch, nothing a review's commands changed could
   // be put back safely, so there is no review.
-  const branch = await checkedOutBranch(sandbox, sandboxId);
+  const branch = await checkedOutBranch(request.sandbox, request.sandboxId);
   if (!branch.ok) return NO_REVIEW;
+  let usage: TokenUsage | null = null;
+  let result: ReviewResult | null = null;
+  for (let attempt = 1; attempt <= REVIEW_ATTEMPTS_PER_CLAIM; attempt += 1) {
+    const reviewed = await reviewAndPutBack(request, branch.value);
+    // Every attempt's tokens were billed, so all of them are counted, whatever the verdict.
+    if (reviewed.result !== null)
+      usage = usage === null ? reviewed.result.usage : addUsage(usage, reviewed.result.usage);
+    // A workspace that could not be put back is not one to review again, nor to trust a review of.
+    if (!reviewed.putBack) return { verdict: null, usage };
+    // An attempt that threw reported nothing, so the one before it, if any, is what is known.
+    result = reviewed.result ?? result;
+    if (result !== null && reviewDecided(result)) break;
+    if (request.signal?.aborted === true) break;
+  }
+  return { verdict: result === null ? null : reviewCheck(result), usage };
+}
+
+/** One attempt, and whether the workspace is as the checks left it afterwards. */
+async function reviewAndPutBack(
+  request: JobReviewRequest,
+  branch: string | null,
+): Promise<{ result: ReviewResult | null; putBack: boolean }> {
+  const { sandbox, sandboxId, commitSha, jobId, history } = request;
   const before = await workspaceState(sandbox, sandboxId);
   let result: ReviewResult | null = null;
   try {
@@ -109,11 +148,8 @@ async function reviewAndPutBack(request: JobReviewRequest): Promise<JobReview> {
   } catch (error) {
     getLogger().warn({ err: error }, "the review could not be run");
   }
-  // Whether or not the review finished: its commands may have run either way. Dropped if that
-  // cannot be done, but what it cost is kept: those tokens were billed whatever happens next.
-  if (!(await putBack(request, branch.value, before)))
-    return { verdict: null, usage: result?.usage ?? null };
-  return result === null ? NO_REVIEW : { verdict: reviewCheck(result), usage: result.usage };
+  // Whether or not the review finished: its commands may have run either way.
+  return { result, putBack: await putBack(request, branch, before) };
 }
 
 /**
