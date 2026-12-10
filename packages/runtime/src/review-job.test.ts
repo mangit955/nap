@@ -17,6 +17,8 @@ import { foldJobs, MAX_REPAIR_ATTEMPTS } from "@nap/shared/job-state";
 import type { RepositorySource, RepositoryWorkspace } from "@nap/shared/ports/repository-workspace";
 import {
   MAX_REVIEW_ROUNDS,
+  REVIEW_ATTEMPTS_PER_CLAIM,
+  REVIEW_MAX_STEPS,
   REVIEW_REPAIRS_LEFT,
   type Reviewer,
   type ReviewResult,
@@ -54,12 +56,35 @@ const BLOCK: ReviewResult = {
   usage: { inputTokens: 700, outputTokens: 40, cacheReadTokens: 500 },
 };
 
+const UNFINISHED: ReviewResult = {
+  status: "failed",
+  blocking: [],
+  notes: [],
+  failure: "provider returned 502",
+  steps: 1,
+  usage: { inputTokens: 40, outputTokens: 0 },
+};
+
 /** The turns' own totals, which a review's spend is added to. */
 function turnsUsage(events: readonly NapEvent[]): TokenUsage {
   return events.reduce<TokenUsage>(
     (total, event) =>
       event.type === "turn.completed" ? addUsage(total, event.payload.usage) : total,
     { inputTokens: 0, outputTokens: 0 },
+  );
+}
+
+/** The review check's outcome in each `verification.completed`, in order. */
+function reviewOutcomes(events: readonly NapEvent[]): (string | undefined)[] {
+  return events
+    .filter((event) => event.type === "verification.completed")
+    .map((event) => event.payload.checks.find((check) => check.name === "review")?.outcome);
+}
+
+/** What each `review.completed` recorded, in order. */
+function reviewUsages(events: readonly NapEvent[]): TokenUsage[] {
+  return events.flatMap((event) =>
+    event.type === "review.completed" ? [event.payload.usage] : [],
   );
 }
 
@@ -106,8 +131,9 @@ async function fixture(options: {
     bus: new InMemoryEventBus(),
     memory: new NoopMemoryProvider(),
   });
-  const run = () =>
+  const run = (signal?: AbortSignal) =>
     runtime.runTurn({
+      ...(signal === undefined ? {} : { signal }),
       sessionId,
       turnId: crypto.randomUUID(),
       message: "Make parse return 3",
@@ -153,10 +179,7 @@ describe("the review in an imported repository's job", () => {
     expect(repair?.userMessage).toContain("expected 3, got 2");
     expect(repair?.job?.attempts.map((attempt) => attempt.check)).toEqual(["review"]);
     const events = await f.events.readFrom(sessionId, 0);
-    const outcomes = events
-      .filter((event) => event.type === "verification.completed")
-      .map((event) => event.payload.checks.find((check) => check.name === "review")?.outcome);
-    expect(outcomes).toEqual(["failed", "passed"]);
+    expect(reviewOutcomes(events)).toEqual(["failed", "passed"]);
     expect(f.finishJob).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ outcome: "verified" }),
     );
@@ -332,9 +355,7 @@ describe("the review in an imported repository's job", () => {
     f.sandbox.script(/git reset --quiet --hard/, { exitCode: 1, stderr: "locked" });
     expect(await f.run()).toMatchObject({ ok: true });
     const events = await f.events.readFrom(sessionId, 0);
-    expect(
-      events.flatMap((event) => (event.type === "review.completed" ? [event.payload.usage] : [])),
-    ).toEqual([BLOCK.usage]);
+    expect(reviewUsages(events)).toEqual([BLOCK.usage]);
     expect(sessionUsage(events)).toEqual(addUsage(turnsUsage(events), BLOCK.usage));
     expect(f.agent.calls).toBe(1);
   });
@@ -352,9 +373,7 @@ describe("the review in an imported repository's job", () => {
     });
     expect(await f.run()).toMatchObject({ ok: true });
     const events = await f.events.readFrom(sessionId, 0);
-    expect(
-      events.flatMap((event) => (event.type === "review.completed" ? [event.payload.usage] : [])),
-    ).toEqual([BLOCK.usage]);
+    expect(reviewUsages(events)).toEqual([BLOCK.usage]);
     expect(f.agent.calls).toBe(1);
   });
 
@@ -415,5 +434,177 @@ describe("the review in an imported repository's job", () => {
     expect(f.finishJob).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ outcome: "verified" }),
     );
+  });
+
+  it("tries a review that did not finish once more, on the same commit, as one review", async () => {
+    const f = await fixture({ results: [UNFINISHED, BLOCK, PASS] });
+    expect(await f.run()).toMatchObject({ ok: true });
+
+    // The retry decided the first claim and sent the agent back; the repair's review passed.
+    expect(f.review).toHaveBeenCalledTimes(3);
+    expect(f.agent.calls).toBe(2);
+    expect(f.context.requests[1]?.userMessage).toContain("expected 3, got 2");
+    expect(f.context.requests[1]?.job?.attempts.map((attempt) => attempt.check)).toEqual([
+      "review",
+    ]);
+    const events = await f.events.readFrom(sessionId, 0);
+    const jobId = events.find((event) => event.type === "job.started")?.payload.jobId;
+    expect(reviewOutcomes(events)).toEqual(["failed", "passed"]);
+    // One record per review, holding what both of its attempts were billed.
+    expect(
+      events.flatMap((event) => (event.type === "review.completed" ? [event.payload] : [])),
+    ).toEqual([
+      { jobId, usage: addUsage(UNFINISHED.usage, BLOCK.usage) },
+      { jobId, usage: PASS.usage },
+    ]);
+    expect(f.finishJob).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ outcome: "verified" }),
+    );
+  });
+
+  it("does not count a retry as a round: each of the job's reviews gets its own", async () => {
+    const f = await fixture({ results: [UNFINISHED, BLOCK, UNFINISHED, BLOCK] });
+    expect(await f.run()).toMatchObject({ ok: true });
+
+    expect(f.review).toHaveBeenCalledTimes(MAX_REVIEW_ROUNDS * REVIEW_ATTEMPTS_PER_CLAIM);
+    expect(f.agent.calls).toBe(MAX_REVIEW_ROUNDS + 1);
+    const events = await f.events.readFrom(sessionId, 0);
+    expect(events.filter((event) => event.type === "review.completed")).toHaveLength(
+      MAX_REVIEW_ROUNDS,
+    );
+  });
+
+  it("tries a review that threw once more", async () => {
+    const f = await fixture({ results: [] });
+    f.review.mockRejectedValueOnce(new Error("provider down")).mockResolvedValueOnce(BLOCK);
+    expect(await f.run()).toMatchObject({ ok: true });
+    expect(f.agent.calls).toBe(2);
+    expect(f.context.requests[1]?.userMessage).toContain("expected 3, got 2");
+  });
+
+  it(`blocks nothing after ${REVIEW_ATTEMPTS_PER_CLAIM} attempts that did not finish, and says so`, async () => {
+    const f = await fixture({ results: [UNFINISHED, UNFINISHED] });
+    expect(await f.run()).toMatchObject({ ok: true });
+
+    expect(f.review).toHaveBeenCalledTimes(REVIEW_ATTEMPTS_PER_CLAIM);
+    expect(f.agent.calls).toBe(1);
+    const events = await f.events.readFrom(sessionId, 0);
+    const verification = events.find((event) => event.type === "verification.completed");
+    expect(verification?.payload.checks.at(-1)).toMatchObject({
+      name: "review",
+      outcome: "passed",
+      findings: [
+        { summary: "The review did not finish cleanly:", observed: "provider returned 502" },
+      ],
+    });
+    expect(reviewUsages(events)).toEqual([addUsage(UNFINISHED.usage, UNFINISHED.usage)]);
+    expect(foldJobs(events).jobs.at(-1)?.phase).toBe("verified");
+  });
+
+  it("puts back what the first attempt's commands wrote before the second attempt starts", async () => {
+    const f = await fixture({ results: [] });
+    let dirty = false;
+    const resetsBeforeAttempt: number[] = [];
+    const resets = () =>
+      f.sandbox
+        .commands(f.sandboxId)
+        .filter((command) => command.includes("git reset --quiet --hard")).length;
+    f.review.mockImplementation(async () => {
+      resetsBeforeAttempt.push(resets());
+      dirty = true;
+      return resetsBeforeAttempt.length === 1 ? UNFINISHED : PASS;
+    });
+    f.sandbox.script(/git rev-parse HEAD && git --no-optional-locks status/, () => ({
+      exitCode: 0,
+      stdout: dirty ? `${FAKE_COMMIT_SHA}\n?? stray.txt\n` : `${FAKE_COMMIT_SHA}\n`,
+    }));
+    f.sandbox.script(/git reset --quiet --hard/, () => {
+      dirty = false;
+      return { exitCode: 0 };
+    });
+    expect(await f.run()).toMatchObject({ ok: true });
+    expect(resetsBeforeAttempt).toEqual([0, 1]);
+    expect(resets()).toBe(2);
+  });
+
+  it("keeps the first attempt's failure when the second throws, so the check still says why", async () => {
+    const f = await fixture({ results: [] });
+    f.review.mockResolvedValueOnce(UNFINISHED).mockRejectedValueOnce(new Error("provider down"));
+    expect(await f.run()).toMatchObject({ ok: true });
+    expect(f.review).toHaveBeenCalledTimes(2);
+    const events = await f.events.readFrom(sessionId, 0);
+    const verification = events.find((event) => event.type === "verification.completed");
+    expect(verification?.payload.checks.at(-1)).toMatchObject({
+      name: "review",
+      outcome: "passed",
+      findings: [{ observed: "provider returned 502" }],
+    });
+  });
+
+  it("does not try again once the turn is cancelled", async () => {
+    const f = await fixture({ results: [] });
+    const cancel = new AbortController();
+    f.review.mockImplementation(async () => {
+      cancel.abort();
+      return UNFINISHED;
+    });
+    await f.run(cancel.signal);
+    expect(f.review).toHaveBeenCalledOnce();
+  });
+
+  it("does not try again when the workspace could not be put back after a failed attempt", async () => {
+    const f = await fixture({ results: [] });
+    let reviewing = false;
+    f.review.mockImplementation(async () => {
+      reviewing = true;
+      return UNFINISHED;
+    });
+    f.sandbox.script(/git rev-parse HEAD && git --no-optional-locks status/, () => ({
+      exitCode: 0,
+      stdout: reviewing ? `${FAKE_COMMIT_SHA}\n?? stray.txt\n` : `${FAKE_COMMIT_SHA}\n`,
+    }));
+    f.sandbox.script(/git reset --quiet --hard/, { exitCode: 1, stderr: "locked" });
+    expect(await f.run()).toMatchObject({ ok: true });
+    expect(f.review).toHaveBeenCalledOnce();
+    const events = await f.events.readFrom(sessionId, 0);
+    expect(reviewUsages(events)).toEqual([UNFINISHED.usage]);
+  });
+
+  it("with the real reviewer, reaches a verdict when the model keeps running commands through its last step", async () => {
+    // Every step asks to run the tests; only the report after the last step can answer, and what
+    // the earlier runs printed is the proof it quotes.
+    const busy = Array.from({ length: REVIEW_MAX_STEPS }, (_, step) => ({
+      toolCalls: [{ id: `t${step}`, name: "run_command", input: { command: "pytest -q" } }],
+    }));
+    const provider = new ScriptedLLMProvider([
+      [
+        ...busy,
+        {
+          text: JSON.stringify({
+            problems: [
+              { summary: "parse returns 2", command: "pytest -q", observed: "expected 3, got 2" },
+            ],
+          }),
+        },
+      ],
+      [{ text: JSON.stringify({ problems: [], notes: [] }) }],
+    ]);
+    const reviewer = new NapReviewer({
+      provider,
+      prompts: REVIEW_PROMPTS,
+      reportAfterLastStep: true,
+    });
+    const f = await fixture({ results: [], reviewer });
+    f.sandbox.script(/pytest -q/, {
+      exitCode: 1,
+      stdout: "FAILED test_parse - expected 3, got 2\n",
+    });
+
+    expect(await f.run()).toMatchObject({ ok: true });
+
+    expect(f.agent.calls).toBe(2);
+    expect(f.context.requests[1]?.userMessage).toContain("expected 3, got 2");
+    const events = await f.events.readFrom(sessionId, 0);
+    expect(reviewOutcomes(events)).toEqual(["failed", "passed"]);
   });
 });

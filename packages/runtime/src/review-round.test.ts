@@ -7,6 +7,7 @@ import {
   changedFilesOf,
   renderFinding,
   reviewCheck,
+  reviewDecided,
   reviewJob,
   reviewRounds,
 } from "./review-round.ts";
@@ -67,6 +68,25 @@ describe("reviewCheck", () => {
       detail: "1 problem shown by commands the reviewer ran",
       output: renderFinding(proved),
     });
+  });
+});
+
+describe("reviewDecided", () => {
+  it("is decided by a review that finished cleanly, whatever it found", () => {
+    expect(reviewDecided(result_({}))).toBe(true);
+  });
+
+  it("is decided by a proved problem even when the review then failed", () => {
+    expect(
+      reviewDecided(result_({ status: "failed", failure: "provider down", blocking: [proved] })),
+    ).toBe(true);
+  });
+
+  it("is not decided by a review that failed, or finished with a failure, and proved nothing", () => {
+    expect(reviewDecided(result_({ status: "failed", failure: "provider down" }))).toBe(false);
+    expect(reviewDecided(result_({ failure: "The reviewer's report could not be read" }))).toBe(
+      false,
+    );
   });
 });
 

@@ -482,8 +482,14 @@ export function composeNap(deps: NapDeps): ComposedNap {
           ? undefined
           : { explore: config.NAP_SUBAGENT_MODEL },
     }),
-    // On the agent's provider, so a review runs on the turn's model and account (ADR-0036 D5).
-    reviewer: new NapReviewer({ provider: deps.provider, prompts: REVIEW_PROMPTS }),
+    // On the agent's provider, so a review runs on the turn's model and account (ADR-0036 D5). A
+    // review still running commands on its last step is asked for its report instead of ending
+    // `failed`, which would block nothing (ADR-0036, amended 2026-12-10).
+    reviewer: new NapReviewer({
+      provider: deps.provider,
+      prompts: REVIEW_PROMPTS,
+      reportAfterLastStep: true,
+    }),
     events: deps.events,
     bus: deps.bus,
     memory: new NoopMemoryProvider(),

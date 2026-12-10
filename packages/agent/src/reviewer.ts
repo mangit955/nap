@@ -123,8 +123,8 @@ export type NapReviewerOptions = {
   maxSteps?: number;
   /**
    * Whether a call made on the last step is answered unrun and followed by one request for the
-   * report alone (`NOT_RUN`). Set by the benchmark's composition; the product's review keeps ending
-   * as `failed` there until that is decided for it.
+   * report alone (`NOT_RUN`). Set by both compositions, the product's and the benchmark's; left
+   * off, a call on the last step ends the review `failed`, which blocks nothing.
    */
   reportAfterLastStep?: boolean;
   now?: () => string;
