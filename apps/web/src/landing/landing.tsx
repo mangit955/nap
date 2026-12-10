@@ -18,6 +18,7 @@
  */
 
 import { type ReactNode, useRef } from "react";
+import { Benchmark } from "./benchmark.tsx";
 import { Changelog } from "./changelog.tsx";
 import { Features } from "./features.tsx";
 import { LandingFooter } from "./landing-footer.tsx";
@@ -47,6 +48,7 @@ export function Landing({ auth, hero }: { auth: AuthState; hero: ReactNode }) {
       <main>
         {hero}
         <Features />
+        <Benchmark />
         <Changelog />
         <StartNow />
       </main>
