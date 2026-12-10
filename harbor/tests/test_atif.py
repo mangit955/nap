@@ -24,7 +24,7 @@ from nap_harbor.trial import ATIF_FILENAME, RESULT_FILENAME, TRAJECTORY_FILENAME
 
 REPO = Path(__file__).resolve().parents[2]
 EVENTS_TS = REPO / "packages" / "shared" / "src" / "events.ts"
-TASK_TURN_TS = REPO / "packages" / "runtime" / "src" / "task-turn.ts"
+REVIEW_ROUND_TS = REPO / "packages" / "runtime" / "src" / "review-round.ts"
 AGENT_SERVICE_TS = REPO / "packages" / "agent" / "src" / "agent-service.ts"
 
 USAGE = {"inputTokens": 100, "outputTokens": 10, "cacheWriteTokens": 0, "cacheReadTokens": 50}
@@ -188,9 +188,9 @@ class TestEventContract:
         assert emits == 3, f"{AGENT_SERVICE_TS} now writes context.usage {emits} times"
 
     def test_retries_a_claims_review_as_often_as_nap_does(self):
-        found = re.search(r"REVIEW_ATTEMPTS_PER_CLAIM = (\d+);", TASK_TURN_TS.read_text())
+        found = re.search(r"REVIEW_ATTEMPTS_PER_CLAIM = (\d+);", REVIEW_ROUND_TS.read_text())
 
-        assert found, f"REVIEW_ATTEMPTS_PER_CLAIM not found in {TASK_TURN_TS}"
+        assert found, f"REVIEW_ATTEMPTS_PER_CLAIM not found in {REVIEW_ROUND_TS}"
         assert int(found.group(1)) == REVIEW_ATTEMPTS_PER_CLAIM
 
 

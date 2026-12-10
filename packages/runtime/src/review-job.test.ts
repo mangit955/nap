@@ -117,8 +117,9 @@ async function fixture(options: {
     bus: new InMemoryEventBus(),
     memory: new NoopMemoryProvider(),
   });
-  const run = () =>
+  const run = (signal?: AbortSignal) =>
     runtime.runTurn({
+      ...(signal === undefined ? {} : { signal }),
       sessionId,
       turnId: crypto.randomUUID(),
       message: "Make parse return 3",
@@ -522,6 +523,31 @@ describe("the review in an imported repository's job", () => {
     expect(await f.run()).toMatchObject({ ok: true });
     expect(resetsBeforeAttempt).toEqual([0, 1]);
     expect(resets()).toBe(2);
+  });
+
+  it("keeps the first attempt's failure when the second throws, so the check still says why", async () => {
+    const f = await fixture({ results: [] });
+    f.review.mockResolvedValueOnce(UNFINISHED).mockRejectedValueOnce(new Error("provider down"));
+    expect(await f.run()).toMatchObject({ ok: true });
+    expect(f.review).toHaveBeenCalledTimes(2);
+    const events = await f.events.readFrom(sessionId, 0);
+    const verification = events.find((event) => event.type === "verification.completed");
+    expect(verification?.payload.checks.at(-1)).toMatchObject({
+      name: "review",
+      outcome: "passed",
+      findings: [{ observed: "provider returned 502" }],
+    });
+  });
+
+  it("does not try again once the turn is cancelled", async () => {
+    const f = await fixture({ results: [] });
+    const cancel = new AbortController();
+    f.review.mockImplementation(async () => {
+      cancel.abort();
+      return UNFINISHED;
+    });
+    await f.run(cancel.signal);
+    expect(f.review).toHaveBeenCalledOnce();
   });
 
   it("does not try again when the workspace could not be put back after a failed attempt", async () => {

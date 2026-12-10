@@ -126,7 +126,7 @@ NOTES = (
 )
 
 
-#: How many times Nap reviews one claim of done before giving up on it, as ``task-turn.ts``'s
+#: How many times Nap reviews one claim of done before giving up on it, as ``review-round.ts``'s
 #: ``REVIEW_ATTEMPTS_PER_CLAIM``; ``tests/test_atif.py`` fails when the two differ.
 REVIEW_ATTEMPTS_PER_CLAIM = 2
 
@@ -274,7 +274,7 @@ def _system_message(event_type: str, payload: dict[str, Any]) -> str:
 
 
 def _decides(review: dict[str, Any]) -> bool:
-    """Whether one attempt settled its claim, as ``reviewOnce`` in ``task-turn.ts`` decides.
+    """Whether one attempt settled its claim, as ``reviewDecided`` in ``review-round.ts`` decides.
 
     A copy of that rule with no test tying the two together (only the attempt count has one):
     ``nap-result.json`` does not record which claim an attempt reviewed. Change both at once.

@@ -47,11 +47,12 @@ export type JobReviewRequest = {
 export type JobReview = {
   /**
    * `null` when the job has had its `MAX_REVIEW_ROUNDS`, counted from the log so a restart cannot
-   * reset the count, and when every attempt throws or the workspace cannot be put back: a review
-   * that did not happen cleanly blocks nothing, and the job goes on as its checks decided.
+   * reset the count, and when the branch cannot be read, every attempt throws or the workspace
+   * cannot be put back: a review that did not happen cleanly blocks nothing, and the job goes on
+   * as its checks decided.
    */
   verdict: ReturnType<typeof reviewCheck> | null;
-  /** What every attempt cost together; `null` when none reported a cost. */
+  /** What every attempt that returned cost together; `null` when none did. */
   usage: TokenUsage | null;
 };
 
