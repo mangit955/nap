@@ -23,6 +23,7 @@ export const GLANCE_MS = 3300;
 
 const LINKS = [
   { href: "#product", label: "Product" },
+  { href: "#benchmark", label: "Benchmark" },
   { href: "#changelog", label: "Changelog" },
   { href: "/docs", label: "Docs" },
 ] as const;

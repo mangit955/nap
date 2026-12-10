@@ -1,0 +1,97 @@
+/**
+ * The Terminal-Bench 2.1 comparison the landing page draws, copied by hand from
+ * `docs/napbench-terminal-bench-compare.report.json` (its `comparison`) so the page does not ship
+ * a 160 KB report. `benchmark-tasks.test.ts` rebuilds all of it from the report and fails on any
+ * difference, order included.
+ */
+
+/** The model both agents ran on. */
+export const MODEL = "openai/gpt-6-luna";
+/** The exact two-sided sign test on the tasks only one agent passed. */
+export const P_VALUE = 0.5810546875;
+
+/** A task as [name, nap passed, Codex passed]. */
+export type Task = readonly [name: string, nap: boolean, codex: boolean];
+
+/** Every task, ordered both passed, only nap, only Codex, neither, as the report lists them. */
+export const TASKS: readonly Task[] = [
+  ["adaptive-rejection-sampler", true, true],
+  ["bn-fit-modify", true, true],
+  ["build-cython-ext", true, true],
+  ["build-pmars", true, true],
+  ["build-pov-ray", true, true],
+  ["cancel-async-tasks", true, true],
+  ["chess-best-move", true, true],
+  ["cobol-modernization", true, true],
+  ["code-from-image", true, true],
+  ["compile-compcert", true, true],
+  ["constraints-scheduling", true, true],
+  ["count-dataset-tokens", true, true],
+  ["crack-7z-hash", true, true],
+  ["custom-memory-heap-crash", true, true],
+  ["db-wal-recovery", true, true],
+  ["distribution-search", true, true],
+  ["feal-differential-cryptanalysis", true, true],
+  ["feal-linear-cryptanalysis", true, true],
+  ["financial-document-processor", true, true],
+  ["fix-code-vulnerability", true, true],
+  ["fix-ocaml-gc", true, true],
+  ["git-leak-recovery", true, true],
+  ["git-multibranch", true, true],
+  ["headless-terminal", true, true],
+  ["large-scale-text-editing", true, true],
+  ["largest-eigenval", true, true],
+  ["llm-inference-batching-scheduler", true, true],
+  ["log-summary-date-ranges", true, true],
+  ["mailman", true, true],
+  ["mcmc-sampling-stan", true, true],
+  ["merge-diff-arc-agi-task", true, true],
+  ["modernize-scientific-stack", true, true],
+  ["mteb-retrieve", true, true],
+  ["multi-source-data-merger", true, true],
+  ["nginx-request-logging", true, true],
+  ["openssl-selfsigned-cert", true, true],
+  ["polyglot-rust-c", true, true],
+  ["portfolio-optimization", true, true],
+  ["prove-plus-comm", true, true],
+  ["pytorch-model-cli", true, true],
+  ["pytorch-model-recovery", true, true],
+  ["reshard-c4-data", true, true],
+  ["rstan-to-pystan", true, true],
+  ["schemelike-metacircular-eval", true, true],
+  ["sparql-university", true, true],
+  ["sqlite-db-truncate", true, true],
+  ["sqlite-with-gcov", true, true],
+  ["tune-mjcf", true, true],
+  ["caffe-cifar-10", true, false],
+  ["dna-insert", true, false],
+  ["hf-model-inference", true, false],
+  ["install-windows-3.11", true, false],
+  ["kv-store-grpc", true, false],
+  ["overfull-hbox", true, false],
+  ["polyglot-c-py", true, false],
+  ["pypi-server", true, false],
+  ["fix-git", false, true],
+  ["path-tracing-reverse", false, true],
+  ["sam-cell-seg", false, true],
+  ["sanitize-git-repo", false, true],
+  ["write-compressor", false, true],
+  ["break-filter-js-from-html", false, false],
+  ["configure-git-webserver", false, false],
+  ["dna-assembly", false, false],
+  ["extract-elf", false, false],
+  ["filter-js-from-html", false, false],
+  ["gcode-to-text", false, false],
+  ["gpt2-codegolf", false, false],
+  ["make-doom-for-mips", false, false],
+  ["make-mips-interpreter", false, false],
+  ["model-extraction-relu-logits", false, false],
+  ["protein-assembly", false, false],
+  ["query-optimize", false, false],
+  ["raman-fitting", false, false],
+  ["regex-chess", false, false],
+  ["torch-pipeline-parallelism", false, false],
+  ["torch-tensor-parallelism", false, false],
+  ["train-fasttext", false, false],
+  ["video-processing", false, false],
+];

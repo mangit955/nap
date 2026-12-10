@@ -29,6 +29,10 @@
     --lp-menu-rim: #ffffff0e;
     --lp-menu-top: #ffffff05;
     --lp-menu-shadow: #0008;
+    /* The benchmark's bars (`benchmark.css`): an empty track, a pass, and nap's glow. */
+    --lp-bench-track: #ffffff0f;
+    --lp-bench-pass: #ffffff59;
+    --lp-bench-glow: #8cacff66;
     /* The page's one ease, shared with the demos' arrivals (`use-arrivals.ts`). */
     --lp-ease: cubic-bezier(0.22, 1, 0.36, 1);
     background: var(--lp-ground);

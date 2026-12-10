@@ -34,7 +34,9 @@ branch (`bun run pr-assets`), never under `docs/`.
 **`README.md` and `/docs` divide one subject.** The README states *consequences* and links onward;
 `apps/web/src/docs/` states *mechanisms*, and mechanism numbers (the repair bound, the ceilings)
 live only there. A funded run's headline figures live in `docs/napbench-*.md`
-and may be quoted in the README, never beside mechanism numbers. Nothing enforces this.
+and may be quoted in the README and on the landing page (linking to the write-up), never beside
+mechanism numbers. Only the landing page's figures are enforced, against their report, by
+`apps/web/src/landing/benchmark-tasks.test.ts`.
 
 **Frozen areas.** Load testing and the Kubernetes deployment keep their code and reports but are
 not being built on: see `docs/scaling-baseline.md` and `docs/scaling-cluster.md` (load and cluster
