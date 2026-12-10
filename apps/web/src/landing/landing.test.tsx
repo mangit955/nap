@@ -158,6 +158,7 @@ describe("the bar's links", () => {
       .map((link) => [link.textContent, link.getAttribute("href")]);
     expect(links).toEqual([
       ["Product", "#product"],
+      ["Benchmark", "#benchmark"],
       ["Changelog", "#changelog"],
       ["Docs", "/docs"],
     ]);
@@ -195,7 +196,7 @@ describe("the frame", () => {
     const sections = [...screen.getByRole("main").querySelectorAll(":scope > section")].map(
       (section) => section.id,
     );
-    expect(sections).toEqual(["product", "changelog", "start"]);
+    expect(sections).toEqual(["product", "benchmark", "changelog", "start"]);
   });
 
   // The hero is a stub here, so this covers the frame around it: the bar, the sections and the
@@ -250,6 +251,7 @@ describe("the footer", () => {
       .getAllByRole("link")
       .map((link) => [link.textContent, link.getAttribute("href")]);
     expect(links).toEqual([
+      ["Benchmark", "#benchmark"],
       ["Changelog", "#changelog"],
       ["Watch a real session", FEATURED_REPLAY_PATH],
       ["Get started", "/sign-up"],

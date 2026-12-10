@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * The front page's frame: the bar, the hero, what nap does, what changed lately, one last way in,
- * and the footer.
+ * The front page's frame: the bar, the hero, what nap does, how it measured against Codex, what
+ * changed lately, one last way in, and the footer.
  *
  * The hero arrives as a slot so this can be mounted and asserted on without a router, a session or
  * a network — the same split the panes and the sign-in form already use. The sections below it do

@@ -8,13 +8,6 @@
   .lp-bench-panel {
     max-width: 1000px;
     margin-inline: auto;
-    transition:
-      opacity 700ms var(--lp-ease),
-      transform 700ms var(--lp-ease);
-  }
-  .lp-bench-wall[data-reveal="pending"] .lp-bench-panel {
-    opacity: 0;
-    transform: translateY(16px);
   }
   .lp-bench-body {
     display: grid;
@@ -47,17 +40,19 @@
     letter-spacing: -0.04em;
     font-variant-numeric: tabular-nums;
   }
+  /* Two digits wide from the start, so "/ 79" stays put while the score counts up. */
+  .lp-bench-count {
+    display: inline-block;
+    min-width: 2ch;
+    text-align: right;
+  }
   .lp-bench-score small {
     color: var(--color-muted);
     font-size: 14px;
     letter-spacing: 0;
   }
-  /* One column a task, with a gap between the four groups; the labels below share the columns. */
-  .lp-bench-agent,
-  .lp-bench-groups {
-    --bench-columns: repeat(48, minmax(0, 1fr)) 10px repeat(8, minmax(0, 1fr)) 10px
-      repeat(5, minmax(0, 1fr)) 10px repeat(18, minmax(0, 1fr));
-  }
+  /* One column a task, with a gap between the four groups, set by `benchmark.tsx` from the
+     tasks as `--bench-columns`; the labels below share the columns. */
   .lp-bench-bars {
     display: grid;
     grid-template-columns: var(--bench-columns);
@@ -71,37 +66,29 @@
   .lp-bench-bars li[data-group-start] {
     grid-column-start: var(--column);
   }
+  /* A bar is its empty track; a pass is a fill laid over it, so it can fade in on its own. */
   .lp-bench-bars li {
+    position: relative;
     border-radius: 2px;
-    background: #ffffff0f;
-    transition:
-      background-color 420ms var(--lp-ease),
-      box-shadow 420ms var(--lp-ease);
+    background: var(--lp-bench-track);
+    transform-origin: 50% 100%;
   }
-  .lp-bench-bars li[data-passed] {
-    background: #ffffff59;
+  .lp-bench-bars li[data-passed]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--lp-bench-pass);
   }
-  [data-agent="nap"] .lp-bench-bars li[data-passed] {
+  [data-agent="nap"] .lp-bench-bars li[data-passed]::after {
     background: var(--color-accent-ink);
-    box-shadow: 0 0 12px -2px #8cacff66;
+    box-shadow: 0 0 12px -2px var(--lp-bench-glow);
   }
   .lp-bench-groups {
     display: grid;
     grid-template-columns: var(--bench-columns);
     column-gap: 3px;
     margin-left: 156px;
-  }
-  .lp-bench-groups span:nth-child(1) {
-    grid-column: 1 / span 48;
-  }
-  .lp-bench-groups span:nth-child(2) {
-    grid-column: 50 / span 8;
-  }
-  .lp-bench-groups span:nth-child(3) {
-    grid-column: 59 / span 5;
-  }
-  .lp-bench-groups span:nth-child(4) {
-    grid-column: 65 / span 18;
   }
   .lp-bench-groups span {
     display: flex;
@@ -122,6 +109,52 @@
     color: var(--color-muted);
     font-style: normal;
     line-height: 1.35;
+  }
+  /* The reveal (`benchmark.tsx`, which sets the times). While waiting the panel is down and
+     faded, every bar is flat on its baseline and every label is out. Transitions are declared
+     only once the section is `in`, so arming it hides everything at once instead of playing the
+     reveal backwards. Then the panel rises, the bars grow in a wave, each pass fades its colour
+     in as its bar lands, and a group's label follows its last bar. */
+  .lp-bench-wall[data-reveal="pending"] .lp-bench-panel {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  .lp-bench-wall[data-reveal="pending"] .lp-bench-bars li {
+    transform: scaleY(0);
+  }
+  .lp-bench-wall[data-reveal="pending"] .lp-bench-bars li::after,
+  .lp-bench-wall[data-reveal="pending"] .lp-bench-groups span {
+    opacity: 0;
+  }
+  .lp-bench-wall[data-reveal="pending"] .lp-bench-groups span {
+    transform: translateY(6px);
+  }
+  .lp-bench-wall[data-reveal="in"] .lp-bench-panel {
+    transition:
+      opacity 700ms var(--lp-ease),
+      transform 700ms var(--lp-ease);
+  }
+  .lp-bench-wall[data-reveal="in"] .lp-bench-bars li {
+    transition: transform var(--bench-grow) var(--lp-ease) var(--delay);
+  }
+  .lp-bench-wall[data-reveal="in"] .lp-bench-bars li::after {
+    transition: opacity 320ms var(--lp-ease) var(--land);
+  }
+  .lp-bench-wall[data-reveal="in"] .lp-bench-groups span {
+    transition:
+      opacity 500ms var(--lp-ease) var(--delay),
+      transform 500ms var(--lp-ease) var(--delay);
+  }
+  /* Belt and braces with `useReveal`, as in `landing.css`: every rule above that hides is
+     answered here. */
+  @media (prefers-reduced-motion: reduce) {
+    .lp-bench-wall[data-reveal="pending"] .lp-bench-panel,
+    .lp-bench-wall[data-reveal="pending"] .lp-bench-bars li,
+    .lp-bench-wall[data-reveal="pending"] .lp-bench-bars li::after,
+    .lp-bench-wall[data-reveal="pending"] .lp-bench-groups span {
+      opacity: 1;
+      transform: none;
+    }
   }
   .lp-bench-foot {
     display: grid;

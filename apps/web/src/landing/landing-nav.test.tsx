@@ -101,8 +101,9 @@ describe("the front page's bar, as the page moves", () => {
       },
     );
     const product = Object.assign(document.createElement("section"), { id: "product" });
+    const benchmark = Object.assign(document.createElement("section"), { id: "benchmark" });
     const changelog = Object.assign(document.createElement("section"), { id: "changelog" });
-    document.body.append(product, changelog);
+    document.body.append(product, benchmark, changelog);
     render(<LandingNav auth="signed-out" />);
     const nav = within(screen.getByRole("navigation", { name: "Front page" }));
     const current = () =>
@@ -118,6 +119,9 @@ describe("the front page's bar, as the page moves", () => {
     cross(product, true);
     expect(current().map((link) => link.textContent)).toEqual(["Product"]);
     cross(product, false);
+    cross(benchmark, true);
+    expect(current().map((link) => link.textContent)).toEqual(["Benchmark"]);
+    cross(benchmark, false);
     cross(changelog, true);
     expect(current().map((link) => link.textContent)).toEqual(["Changelog"]);
     cross(changelog, false);

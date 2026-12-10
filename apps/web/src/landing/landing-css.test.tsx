@@ -102,14 +102,20 @@ describe("the landing page's colours", () => {
   });
 
   it("writes no colour at all in the rows' own stylesheets", () => {
-    for (const file of ["features.css", "computer-art.css"])
+    for (const file of ["features.css", "computer-art.css", "benchmark.css"])
       expect(sheet(file).match(COLOUR), file).toBeNull();
   });
 });
 
 /** Every stylesheet the landing page's own motion is written in. The example apps' sheets
  *  (`ledger-app.css`, `launch-preview.css`) are pictures of somebody else's app, and keep its motion. */
-const MOTION_SHEETS = ["landing.css", "features.css", "demo.css", "computer-art.css"];
+const MOTION_SHEETS = [
+  "landing.css",
+  "features.css",
+  "demo.css",
+  "computer-art.css",
+  "benchmark.css",
+];
 const sheet = (file: string) =>
   readFileSync(join(import.meta.dirname, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 
@@ -170,7 +176,7 @@ describe("the landing page's motion", () => {
     // Colours may change on hover; nothing else may move, and what moves uses the one curve.
     // The booking page is somebody's app, with its own.
     const colour = ["color", "background-color", "border-color"];
-    for (const file of ["landing.css", "computer-art.css"]) {
+    for (const file of ["landing.css", "computer-art.css", "benchmark.css"]) {
       const sheetRules = [...sheet(file).matchAll(/([^{}]+)\{([^{}]*)\}/g)];
       for (const [, selector = "", body = ""] of sheetRules) {
         if (/\.lp-booking/.test(selector)) continue;
@@ -187,21 +193,36 @@ describe("the landing page's motion", () => {
   });
 
   it("shows, under reduced motion, everything it hides while waiting to reveal", () => {
-    const css = sheet("landing.css");
-    const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
-    const hiding = rules
-      .filter(({ selector }) => selector.includes('[data-reveal="pending"]'))
-      .filter(({ body }) => /opacity:\s*0\b/.test(body));
-    expect(hiding.length).toBeGreaterThan(1);
-    for (const { selector } of hiding) {
-      const answer = rules.find(
-        (rule) =>
-          rule.selector.includes(selector) &&
-          /opacity:\s*1\b/.test(rule.body) &&
-          reduced.includes(rule.selector),
-      );
-      expect(answer, `${selector} has no reduced-motion answer`).toBeDefined();
+    // Hidden means faded out or flattened to nothing; each needs a rule under the query that
+    // puts it back, selector by selector.
+    let hidden = 0;
+    for (const file of ["landing.css", "benchmark.css"]) {
+      const text = sheet(file);
+      const reducedAt = text.indexOf("@media (prefers-reduced-motion: reduce)");
+      const sheetRules = [...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((match) => ({
+        selectors: (match[1] ?? "").split(",").map((part) => part.trim()),
+        body: match[2] ?? "",
+        reduced: reducedAt >= 0 && (match.index ?? 0) > reducedAt,
+      }));
+      for (const { selectors, body, reduced } of sheetRules) {
+        if (reduced) continue;
+        const faded = /opacity:\s*0\b/.test(body);
+        const flat = /transform:[^;]*scaleY?\(0\)/.test(body);
+        if (!faded && !flat) continue;
+        for (const selector of selectors.filter((s) => s.includes('[data-reveal="pending"]'))) {
+          hidden++;
+          const answer = sheetRules.find(
+            (rule) =>
+              rule.reduced &&
+              rule.selectors.includes(selector) &&
+              (!faded || /opacity:\s*1\b/.test(rule.body)) &&
+              (!flat || /transform:\s*none\b/.test(rule.body)),
+          );
+          expect(answer, `${file} ${selector} has no reduced-motion answer`).toBeDefined();
+        }
+      }
     }
+    expect(hidden).toBeGreaterThan(5);
   });
 
   it("wakes the mark only once the hero has settled, for as long as one glance takes", () => {

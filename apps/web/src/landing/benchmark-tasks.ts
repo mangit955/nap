@@ -1,8 +1,20 @@
 /**
- * Each compare-set task as [name, Nap passed, Codex passed], read from
- * docs/napbench-terminal-bench-compare.report.json, ordered both, only Nap, only Codex, neither.
+ * The Terminal-Bench 2.1 comparison the landing page draws, copied by hand from
+ * `docs/napbench-terminal-bench-compare.report.json` (its `comparison`) so the page does not ship
+ * a 160 KB report. `benchmark-tasks.test.ts` rebuilds all of it from the report and fails on any
+ * difference, order included.
  */
-export const TASKS: readonly (readonly [string, boolean, boolean])[] = [
+
+/** The model both agents ran on. */
+export const MODEL = "openai/gpt-6-luna";
+/** The exact two-sided sign test on the tasks only one agent passed. */
+export const P_VALUE = 0.5810546875;
+
+/** A task as [name, nap passed, Codex passed]. */
+export type Task = readonly [name: string, nap: boolean, codex: boolean];
+
+/** Every task, ordered both passed, only nap, only Codex, neither, as the report lists them. */
+export const TASKS: readonly Task[] = [
   ["adaptive-rejection-sampler", true, true],
   ["bn-fit-modify", true, true],
   ["build-cython-ext", true, true],
