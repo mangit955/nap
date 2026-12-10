@@ -9,16 +9,19 @@
     max-width: 1000px;
     margin-inline: auto;
   }
+  /* The name-and-score column beside the bars; the group labels start past it. */
   .lp-bench-body {
+    --bench-who: 132px;
+    --bench-who-gap: 24px;
     display: grid;
     gap: 22px;
     padding: 30px 32px 26px;
   }
   .lp-bench-agent {
     display: grid;
-    grid-template-columns: 132px minmax(0, 1fr);
+    grid-template-columns: var(--bench-who) minmax(0, 1fr);
     align-items: center;
-    gap: 24px;
+    gap: var(--bench-who-gap);
   }
   .lp-bench-who {
     display: grid;
@@ -88,7 +91,7 @@
     display: grid;
     grid-template-columns: var(--bench-columns);
     column-gap: 3px;
-    margin-left: 156px;
+    margin-left: calc(var(--bench-who) + var(--bench-who-gap));
   }
   .lp-bench-groups span {
     display: flex;
@@ -122,11 +125,11 @@
   .lp-bench-wall[data-reveal="pending"] .lp-bench-bars li {
     transform: scaleY(0);
   }
-  .lp-bench-wall[data-reveal="pending"] .lp-bench-bars li::after,
-  .lp-bench-wall[data-reveal="pending"] .lp-bench-groups span {
+  .lp-bench-wall[data-reveal="pending"] .lp-bench-bars li::after {
     opacity: 0;
   }
   .lp-bench-wall[data-reveal="pending"] .lp-bench-groups span {
+    opacity: 0;
     transform: translateY(6px);
   }
   .lp-bench-wall[data-reveal="in"] .lp-bench-panel {
@@ -179,15 +182,11 @@
     line-height: 1.6;
     letter-spacing: -0.005em;
   }
-  @media (max-width: 860px) {
+  /* Too narrow for a column beside the bars: the score goes above its row, as on a phone, so
+     the bars keep the whole width and the groups and their labels stay. */
+  @media (max-width: 1100px) {
     .lp-bench-wall {
-      padding: 28px 16px;
-    }
-    .lp-bench-panel .lp-panel-aside {
-      display: none;
-    }
-    .lp-bench-body {
-      padding: 20px 16px;
+      padding: 40px 32px;
     }
     .lp-bench-agent {
       grid-template-columns: minmax(0, 1fr);
@@ -197,6 +196,24 @@
       display: flex;
       align-items: baseline;
       justify-content: space-between;
+    }
+    .lp-bench-bars,
+    .lp-bench-groups {
+      column-gap: 2px;
+    }
+    .lp-bench-groups {
+      margin-left: 0;
+    }
+  }
+  @media (max-width: 860px) {
+    .lp-bench-wall {
+      padding: 28px 16px;
+    }
+    .lp-bench-panel .lp-panel-aside {
+      display: none;
+    }
+    .lp-bench-body {
+      padding: 20px 16px;
     }
     /* Two rows of 40 and 39, so a bar stays wide enough to read on a phone. */
     .lp-bench-bars li[data-group-start] {

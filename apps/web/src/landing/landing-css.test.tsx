@@ -119,6 +119,19 @@ const MOTION_SHEETS = [
 const sheet = (file: string) =>
   readFileSync(join(import.meta.dirname, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 
+/** Where the block opened by `opening` starts and ends in `text`, by counting braces; [-1, -1]
+ *  when there is none. */
+function blockOf(text: string, opening: string): [number, number] {
+  const start = text.indexOf(opening);
+  if (start < 0) return [-1, -1];
+  let depth = 0;
+  for (let at = text.indexOf("{", start); at < text.length; at++) {
+    if (text[at] === "{") depth++;
+    if (text[at] === "}" && --depth === 0) return [start, at];
+  }
+  return [start, text.length];
+}
+
 describe("the landing page's motion", () => {
   it("moves only opacity and transform in any animation it defines", () => {
     // Anything else animates layout or paint: a shift a reader sees as the page jumping.
@@ -198,11 +211,12 @@ describe("the landing page's motion", () => {
     let hidden = 0;
     for (const file of ["landing.css", "benchmark.css"]) {
       const text = sheet(file);
-      const reducedAt = text.indexOf("@media (prefers-reduced-motion: reduce)");
+      const [from, to] = blockOf(text, "@media (prefers-reduced-motion: reduce)");
       const sheetRules = [...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((match) => ({
-        selectors: (match[1] ?? "").split(",").map((part) => part.trim()),
+        // A selector list, split on the commas between selectors but not those inside `:is()`.
+        selectors: (match[1] ?? "").split(/,(?![^(]*\))/).map((part) => part.trim()),
         body: match[2] ?? "",
-        reduced: reducedAt >= 0 && (match.index ?? 0) > reducedAt,
+        reduced: (match.index ?? 0) > from && (match.index ?? 0) < to,
       }));
       for (const { selectors, body, reduced } of sheetRules) {
         if (reduced) continue;

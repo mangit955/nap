@@ -68,6 +68,12 @@ describe("the landing page's benchmark numbers", () => {
     expect(P_VALUE).toBe(comparison.pValue);
   });
 
+  it("still support the page's claim of a tie, not a win or a loss", () => {
+    // The copy says "level with" and "a statistical tie" in words no number feeds; a rerun whose
+    // split is significant has to change those words, not just this file.
+    expect(P_VALUE).toBeGreaterThan(0.05);
+  });
+
   it("catches a copy that has drifted by a single task", () => {
     const drifted = structuredClone(report);
     drifted.comparison.onlyA = drifted.comparison.onlyA.slice(1);

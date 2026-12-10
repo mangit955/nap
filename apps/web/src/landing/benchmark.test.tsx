@@ -1,4 +1,5 @@
 import { act, render, screen, within } from "@testing-library/react";
+import { Profiler } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Benchmark, growDelay, landDelay, landedBy, MOTION } from "./benchmark.tsx";
 import { TASKS } from "./benchmark-tasks.ts";
@@ -105,17 +106,52 @@ describe("the benchmark section", () => {
   it("waits at zero, then counts each score up as its passes land, without rendering a frame", () => {
     vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance"] });
     reducedMotion(false);
-    render(<Benchmark />);
+    let commits = 0;
+    render(
+      <Profiler id="benchmark" onRender={() => commits++}>
+        <Benchmark />
+      </Profiler>,
+    );
     expect(wall()).toHaveAttribute("data-reveal", "pending");
     expect(scores()).toEqual(["0", "0"]);
 
     reach();
     expect(wall()).toHaveAttribute("data-reveal", "in");
-    vi.advanceTimersByTime(landDelay(10, 0));
+    const settled = commits;
+    act(() => vi.advanceTimersByTime(landDelay(10, 0)));
     const [nap = "", codex = ""] = scores();
     expect(Number(nap)).toBeGreaterThan(0);
     expect(Number(nap)).toBeLessThan(56);
     expect(Number(codex)).toBeLessThan(Number(nap));
+    act(() => vi.advanceTimersByTime(5000));
+    expect(scores()).toEqual(["56", "53"]);
+    // Some 150 frames went by, flushed by `act`, and both scores climbed through every value
+    // with no commit.
+    expect(commits).toBe(settled);
+  });
+
+  it("shows the final scores at once when reduced motion is turned on mid-reveal", () => {
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance"] });
+    // One query object that can change under the page, as the operating system's setting does.
+    const listeners = new Set<() => void>();
+    const query = {
+      matches: false,
+      media: "(prefers-reduced-motion: reduce)",
+      addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+      removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+    };
+    vi.spyOn(window, "matchMedia").mockReturnValue(query as unknown as MediaQueryList);
+    render(<Benchmark />);
+    reach();
+    vi.advanceTimersByTime(landDelay(10, 0));
+    expect(scores()).not.toEqual(["56", "53"]);
+
+    query.matches = true;
+    act(() => {
+      for (const listener of listeners) listener();
+    });
+    expect(wall()).not.toHaveAttribute("data-reveal");
+    expect(scores()).toEqual(["56", "53"]);
     vi.advanceTimersByTime(5000);
     expect(scores()).toEqual(["56", "53"]);
   });

@@ -16,17 +16,21 @@ type Agent = (typeof AGENTS)[number];
 
 /** The four groups the bars stand in, in the order `TASKS` lists them, so the tie shows. */
 const GROUPS = [
-  { label: "Both passed", spoken: "both passed", nap: true, codex: true },
-  { label: "Only nap", spoken: "only nap", nap: true, codex: false },
-  { label: "Only Codex", spoken: "only Codex", nap: false, codex: true },
-  { label: "Neither", spoken: "neither", nap: false, codex: false },
+  { key: "both", label: "Both passed", spoken: "both passed", nap: true, codex: true },
+  { key: "nap", label: "Only nap", spoken: "only nap", nap: true, codex: false },
+  { key: "codex", label: "Only Codex", spoken: "only Codex", nap: false, codex: true },
+  { key: "neither", label: "Neither", spoken: "neither", nap: false, codex: false },
 ].map((group) => {
   const first = TASKS.findIndex(([, nap, codex]) => nap === group.nap && codex === group.codex);
   const count = TASKS.filter(([, nap, codex]) => nap === group.nap && codex === group.codex).length;
   return { ...group, first, count };
 });
 const groupOf = (index: number) => GROUPS.findLastIndex((group) => group.first <= index);
-const countOf = (label: string) => GROUPS.find((group) => group.label === label)?.count;
+/** The tasks only one agent passed, which decide the comparison. */
+const SPLIT = {
+  nap: TASKS.filter(([, nap, codex]) => nap && !codex).length,
+  codex: TASKS.filter(([, nap, codex]) => !nap && codex).length,
+};
 
 const score = (agent: Agent) => TASKS.filter(agent.passed).length;
 const percent = (agent: Agent) => ((score(agent) / TASKS.length) * 100).toFixed(1);
@@ -49,7 +53,8 @@ export const MOTION = {
   groupPauseMs: 70,
   rowLagMs: 90,
   growMs: 560,
-  /** How far into its growth a bar has landed, near enough, on the page's ease: past 90%. */
+  /** Half its grow time in, `--lp-ease` has carried a bar past 90% of its height, so it reads
+   *  as landed: its colour fades in and its score counts it. */
   landsAt: 0.5,
 } as const;
 
@@ -90,10 +95,11 @@ export function Benchmark() {
   const counters = useRef<(HTMLElement | null)[]>([]);
 
   // The scores count up as their passes land. Written straight to the two numbers rather than
-  // through state: a React render a frame for two digits is what this replaced.
+  // through state: a React render a frame for two digits is what this replaced. Turning reduced
+  // motion on mid-reveal needs nothing here: `useReveal` drops back to `idle`, which cancels the
+  // loop and renders the final scores.
   useLayoutEffect(() => {
     if (state !== "in") return;
-    const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
     const start = performance.now();
     let frame = 0;
     const show = (elapsed: number) => {
@@ -109,18 +115,8 @@ export function Benchmark() {
     const tick = (now: number) => {
       if (!show(now - start)) frame = requestAnimationFrame(tick);
     };
-    // Turning reduced motion on mid-reveal ends it where it would have finished, as the bars do.
-    const still = (event: { matches: boolean }) => {
-      if (!event.matches) return;
-      cancelAnimationFrame(frame);
-      show(Number.POSITIVE_INFINITY);
-    };
     frame = requestAnimationFrame(tick);
-    motion?.addEventListener?.("change", still);
-    return () => {
-      cancelAnimationFrame(frame);
-      motion?.removeEventListener?.("change", still);
-    };
+    return () => cancelAnimationFrame(frame);
   }, [state]);
 
   return (
@@ -204,7 +200,7 @@ export function Benchmark() {
             <div className="lp-bench-groups" aria-hidden="true">
               {GROUPS.map((group) => (
                 <span
-                  key={group.label}
+                  key={group.key}
                   style={
                     {
                       gridColumn: `${columnOf(group.first)} / span ${group.count}`,
@@ -227,9 +223,9 @@ export function Benchmark() {
           <span>Same model, same tasks, and every run is public.</span>
         </h3>
         <p>
-          nap {percent(NAP)}%, Codex {percent(CODEX)}%. The {countOf("Only nap")} to{" "}
-          {countOf("Only Codex")} split on tasks only one of them passed is a statistical tie (p ={" "}
-          {P_VALUE.toFixed(2)}). Self-run, not an official leaderboard entry.
+          nap {percent(NAP)}%, Codex {percent(CODEX)}%. The {SPLIT.nap} to {SPLIT.codex} split on
+          tasks only one of them passed is a statistical tie (p = {P_VALUE.toFixed(2)}). Self-run,
+          not an official leaderboard entry.
         </p>
       </div>
     </section>
