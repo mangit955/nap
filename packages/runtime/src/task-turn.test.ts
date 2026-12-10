@@ -12,9 +12,13 @@ import type { NapEvent } from "@nap/shared/events";
 import { PROJECT_ROOT_PATH } from "@nap/shared/files-protocol";
 import type { AgentTurnRequest } from "@nap/shared/ports/agent-service";
 import type { LLMProvider, LLMRequest } from "@nap/shared/ports/llm-provider";
-import { MAX_REVIEW_ROUNDS, type Reviewer, type ReviewRequest } from "@nap/shared/ports/reviewer";
+import {
+  MAX_REVIEW_ROUNDS,
+  REVIEW_ATTEMPTS_PER_CLAIM,
+  type Reviewer,
+  type ReviewRequest,
+} from "@nap/shared/ports/reviewer";
 import { describe, expect, it } from "vitest";
-import { REVIEW_ATTEMPTS_PER_CLAIM } from "./review-round.ts";
 import { REVIEW_COMMAND_KILL_GRACE_MS } from "./task-review-guard.ts";
 import {
   linkWorkspaceCommand,

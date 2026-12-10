@@ -37,7 +37,11 @@ import type {
 import type { PendingEvent } from "@nap/shared/ports/event-store";
 import type { LLMProvider, LLMTurn } from "@nap/shared/ports/llm-provider";
 import type { MemoryProvider } from "@nap/shared/ports/memory-provider";
-import { MAX_REVIEW_ROUNDS, type Reviewer } from "@nap/shared/ports/reviewer";
+import {
+  MAX_REVIEW_ROUNDS,
+  REVIEW_ATTEMPTS_PER_CLAIM,
+  type Reviewer,
+} from "@nap/shared/ports/reviewer";
 import type { SandboxManager } from "@nap/shared/ports/sandbox-manager";
 import { shellQuote } from "@nap/shared/shell";
 import { addUsage, type TokenUsage, TokenUsageSchema } from "@nap/shared/usage";
@@ -45,13 +49,7 @@ import { z } from "zod";
 import { COMPACTION_FALLBACK_BUDGET_TOKENS, contextCompactor } from "./compaction.ts";
 import { compactionHistoryFile } from "./compaction-history.ts";
 import { repairPrompt } from "./repair-prompt.ts";
-import {
-  changedFilesOf,
-  REVIEW_ATTEMPTS_PER_CLAIM,
-  renderFinding,
-  reviewCheck,
-  reviewDecided,
-} from "./review-round.ts";
+import { changedFilesOf, renderFinding, reviewCheck, reviewDecided } from "./review-round.ts";
 import { TaskDeadline } from "./task-deadline.ts";
 import {
   afterReview,

@@ -17,6 +17,7 @@ import { foldJobs, MAX_REPAIR_ATTEMPTS } from "@nap/shared/job-state";
 import type { RepositorySource, RepositoryWorkspace } from "@nap/shared/ports/repository-workspace";
 import {
   MAX_REVIEW_ROUNDS,
+  REVIEW_ATTEMPTS_PER_CLAIM,
   REVIEW_MAX_STEPS,
   REVIEW_REPAIRS_LEFT,
   type Reviewer,
@@ -26,7 +27,6 @@ import { sessionUsage } from "@nap/shared/session-usage";
 import { addUsage, type TokenUsage } from "@nap/shared/usage";
 import { InMemoryObjectStore } from "@nap/storage/testing/in-memory-object-store";
 import { describe, expect, it, vi } from "vitest";
-import { REVIEW_ATTEMPTS_PER_CLAIM } from "./review-round.ts";
 import { SingleAgentRuntime } from "./single-agent-runtime.ts";
 
 const sessionId = "2a3f8a24-6c1b-4e0e-9b6f-3a5c0a1d9e77";
@@ -71,6 +71,20 @@ function turnsUsage(events: readonly NapEvent[]): TokenUsage {
     (total, event) =>
       event.type === "turn.completed" ? addUsage(total, event.payload.usage) : total,
     { inputTokens: 0, outputTokens: 0 },
+  );
+}
+
+/** The review check's outcome in each `verification.completed`, in order. */
+function reviewOutcomes(events: readonly NapEvent[]): (string | undefined)[] {
+  return events
+    .filter((event) => event.type === "verification.completed")
+    .map((event) => event.payload.checks.find((check) => check.name === "review")?.outcome);
+}
+
+/** What each `review.completed` recorded, in order. */
+function reviewUsages(events: readonly NapEvent[]): TokenUsage[] {
+  return events.flatMap((event) =>
+    event.type === "review.completed" ? [event.payload.usage] : [],
   );
 }
 
@@ -165,10 +179,7 @@ describe("the review in an imported repository's job", () => {
     expect(repair?.userMessage).toContain("expected 3, got 2");
     expect(repair?.job?.attempts.map((attempt) => attempt.check)).toEqual(["review"]);
     const events = await f.events.readFrom(sessionId, 0);
-    const outcomes = events
-      .filter((event) => event.type === "verification.completed")
-      .map((event) => event.payload.checks.find((check) => check.name === "review")?.outcome);
-    expect(outcomes).toEqual(["failed", "passed"]);
+    expect(reviewOutcomes(events)).toEqual(["failed", "passed"]);
     expect(f.finishJob).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ outcome: "verified" }),
     );
@@ -344,9 +355,7 @@ describe("the review in an imported repository's job", () => {
     f.sandbox.script(/git reset --quiet --hard/, { exitCode: 1, stderr: "locked" });
     expect(await f.run()).toMatchObject({ ok: true });
     const events = await f.events.readFrom(sessionId, 0);
-    expect(
-      events.flatMap((event) => (event.type === "review.completed" ? [event.payload.usage] : [])),
-    ).toEqual([BLOCK.usage]);
+    expect(reviewUsages(events)).toEqual([BLOCK.usage]);
     expect(sessionUsage(events)).toEqual(addUsage(turnsUsage(events), BLOCK.usage));
     expect(f.agent.calls).toBe(1);
   });
@@ -364,9 +373,7 @@ describe("the review in an imported repository's job", () => {
     });
     expect(await f.run()).toMatchObject({ ok: true });
     const events = await f.events.readFrom(sessionId, 0);
-    expect(
-      events.flatMap((event) => (event.type === "review.completed" ? [event.payload.usage] : [])),
-    ).toEqual([BLOCK.usage]);
+    expect(reviewUsages(events)).toEqual([BLOCK.usage]);
     expect(f.agent.calls).toBe(1);
   });
 
@@ -442,10 +449,7 @@ describe("the review in an imported repository's job", () => {
     ]);
     const events = await f.events.readFrom(sessionId, 0);
     const jobId = events.find((event) => event.type === "job.started")?.payload.jobId;
-    const outcomes = events
-      .filter((event) => event.type === "verification.completed")
-      .map((event) => event.payload.checks.find((check) => check.name === "review")?.outcome);
-    expect(outcomes).toEqual(["failed", "passed"]);
+    expect(reviewOutcomes(events)).toEqual(["failed", "passed"]);
     // One record per review, holding what both of its attempts were billed.
     expect(
       events.flatMap((event) => (event.type === "review.completed" ? [event.payload] : [])),
@@ -493,9 +497,7 @@ describe("the review in an imported repository's job", () => {
         { summary: "The review did not finish cleanly:", observed: "provider returned 502" },
       ],
     });
-    expect(
-      events.flatMap((event) => (event.type === "review.completed" ? [event.payload.usage] : [])),
-    ).toEqual([addUsage(UNFINISHED.usage, UNFINISHED.usage)]);
+    expect(reviewUsages(events)).toEqual([addUsage(UNFINISHED.usage, UNFINISHED.usage)]);
     expect(foldJobs(events).jobs.at(-1)?.phase).toBe("verified");
   });
 
@@ -565,9 +567,7 @@ describe("the review in an imported repository's job", () => {
     expect(await f.run()).toMatchObject({ ok: true });
     expect(f.review).toHaveBeenCalledOnce();
     const events = await f.events.readFrom(sessionId, 0);
-    expect(
-      events.flatMap((event) => (event.type === "review.completed" ? [event.payload.usage] : [])),
-    ).toEqual([UNFINISHED.usage]);
+    expect(reviewUsages(events)).toEqual([UNFINISHED.usage]);
   });
 
   it("with the real reviewer, reaches a verdict when the model keeps running commands through its last step", async () => {
@@ -605,9 +605,6 @@ describe("the review in an imported repository's job", () => {
     expect(f.agent.calls).toBe(2);
     expect(f.context.requests[1]?.userMessage).toContain("expected 3, got 2");
     const events = await f.events.readFrom(sessionId, 0);
-    const outcomes = events
-      .filter((event) => event.type === "verification.completed")
-      .map((event) => event.payload.checks.find((check) => check.name === "review")?.outcome);
-    expect(outcomes).toEqual(["failed", "passed"]);
+    expect(reviewOutcomes(events)).toEqual(["failed", "passed"]);
   });
 });

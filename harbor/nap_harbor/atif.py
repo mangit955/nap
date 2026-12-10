@@ -126,7 +126,7 @@ NOTES = (
 )
 
 
-#: How many times Nap reviews one claim of done before giving up on it, as ``review-round.ts``'s
+#: How many times Nap reviews one claim of done before giving up on it, as ``ports/reviewer.ts``'s
 #: ``REVIEW_ATTEMPTS_PER_CLAIM``; ``tests/test_atif.py`` fails when the two differ.
 REVIEW_ATTEMPTS_PER_CLAIM = 2
 

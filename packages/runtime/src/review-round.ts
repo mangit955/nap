@@ -13,6 +13,7 @@ import type { Effort } from "@nap/shared/model-lines";
 import type { ModelCredentials } from "@nap/shared/ports/llm-provider";
 import {
   MAX_REVIEW_ROUNDS,
+  REVIEW_ATTEMPTS_PER_CLAIM,
   REVIEW_CHECK_NAME,
   type Reviewer,
   type ReviewFinding,
@@ -59,14 +60,6 @@ export type JobReview = {
 const NO_REVIEW: JobReview = { verdict: null, usage: null };
 
 /**
- * Reviews one claim of done may have. A review that does not finish, from a model error or an
- * unreadable report, says nothing either way, so the claim gets one more before it is let through
- * unreviewed. Retries of one claim are not rounds: `MAX_REVIEW_ROUNDS` counts claims reviewed, and
- * a job's log records one review however many attempts it took.
- */
-export const REVIEW_ATTEMPTS_PER_CLAIM = 2;
-
-/**
  * Whether a review decided the claim: it finished cleanly, or it proved a problem however it
  * ended, since a `Reviewer` may report blocking findings with a failure beside them. Anything else
  * is worth another attempt (`REVIEW_ATTEMPTS_PER_CLAIM`).
@@ -99,30 +92,31 @@ async function reviewWithRetry(request: JobReviewRequest): Promise<JobReview> {
   // be put back safely, so there is no review.
   const branch = await checkedOutBranch(request.sandbox, request.sandboxId);
   if (!branch.ok) return NO_REVIEW;
-  let usage: TokenUsage | null = null;
-  let result: ReviewResult | null = null;
+  // As the checks left it; every attempt is put back to this, so one read serves them all.
+  const before = await workspaceState(request.sandbox, request.sandboxId);
+  // The attempts that returned, oldest first. One that threw reported nothing, so the last of
+  // these is what is known, and every one of them was billed.
+  const results: ReviewResult[] = [];
+  const spent = () => (results.length === 0 ? null : results.map((r) => r.usage).reduce(addUsage));
   for (let attempt = 1; attempt <= REVIEW_ATTEMPTS_PER_CLAIM; attempt += 1) {
-    const reviewed = await reviewAndPutBack(request, branch.value);
-    // Every attempt's tokens were billed, so all of them are counted, whatever the verdict.
-    if (reviewed.result !== null)
-      usage = usage === null ? reviewed.result.usage : addUsage(usage, reviewed.result.usage);
+    const reviewed = await reviewAndPutBack(request, branch.value, before);
+    if (reviewed.result !== null) results.push(reviewed.result);
     // A workspace that could not be put back is not one to review again, nor to trust a review of.
-    if (!reviewed.putBack) return { verdict: null, usage };
-    // An attempt that threw reported nothing, so the one before it, if any, is what is known.
-    result = reviewed.result ?? result;
-    if (result !== null && reviewDecided(result)) break;
+    if (!reviewed.putBack) return { verdict: null, usage: spent() };
+    if (reviewed.result !== null && reviewDecided(reviewed.result)) break;
     if (request.signal?.aborted === true) break;
   }
-  return { verdict: result === null ? null : reviewCheck(result), usage };
+  const result = results.at(-1);
+  return { verdict: result === undefined ? null : reviewCheck(result), usage: spent() };
 }
 
 /** One attempt, and whether the workspace is as the checks left it afterwards. */
 async function reviewAndPutBack(
   request: JobReviewRequest,
   branch: string | null,
+  before: Awaited<ReturnType<typeof workspaceState>>,
 ): Promise<{ result: ReviewResult | null; putBack: boolean }> {
   const { sandbox, sandboxId, commitSha, jobId, history } = request;
-  const before = await workspaceState(sandbox, sandboxId);
   let result: ReviewResult | null = null;
   try {
     result = await request.reviewer.review({
