@@ -209,7 +209,7 @@ describe("the landing page's motion", () => {
     // Hidden means faded out or flattened to nothing; each needs a rule under the query that
     // puts it back, selector by selector.
     let hidden = 0;
-    for (const file of ["landing.css", "benchmark.css"]) {
+    for (const file of MOTION_SHEETS) {
       const text = sheet(file);
       const [from, to] = blockOf(text, "@media (prefers-reduced-motion: reduce)");
       const sheetRules = [...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((match) => ({

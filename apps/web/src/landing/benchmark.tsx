@@ -14,23 +14,24 @@ const AGENTS = [
 ] as const;
 type Agent = (typeof AGENTS)[number];
 
+/** A group of tasks by who passed them, and where in `TASKS` it sits. */
+function group(key: string, label: string, nap: boolean, codex: boolean) {
+  const member = ([, passedNap, passedCodex]: Task) => passedNap === nap && passedCodex === codex;
+  return { key, label, first: TASKS.findIndex(member), count: TASKS.filter(member).length };
+}
+/** The tasks only one agent passed decide the comparison. */
+const ONLY_NAP = group("nap", "Only nap", true, false);
+const ONLY_CODEX = group("codex", "Only Codex", false, true);
 /** The four groups the bars stand in, in the order `TASKS` lists them, so the tie shows. */
 const GROUPS = [
-  { key: "both", label: "Both passed", spoken: "both passed", nap: true, codex: true },
-  { key: "nap", label: "Only nap", spoken: "only nap", nap: true, codex: false },
-  { key: "codex", label: "Only Codex", spoken: "only Codex", nap: false, codex: true },
-  { key: "neither", label: "Neither", spoken: "neither", nap: false, codex: false },
-].map((group) => {
-  const first = TASKS.findIndex(([, nap, codex]) => nap === group.nap && codex === group.codex);
-  const count = TASKS.filter(([, nap, codex]) => nap === group.nap && codex === group.codex).length;
-  return { ...group, first, count };
-});
-const groupOf = (index: number) => GROUPS.findLastIndex((group) => group.first <= index);
-/** The tasks only one agent passed, which decide the comparison. */
-const SPLIT = {
-  nap: TASKS.filter(([, nap, codex]) => nap && !codex).length,
-  codex: TASKS.filter(([, nap, codex]) => !nap && codex).length,
-};
+  group("both", "Both passed", true, true),
+  ONLY_NAP,
+  ONLY_CODEX,
+  group("neither", "Neither", false, false),
+];
+const groupOf = (index: number) => GROUPS.findLastIndex((g) => g.first <= index);
+/** "Only Codex" as said in a sentence: "only Codex". */
+const spoken = (label: string) => label.charAt(0).toLowerCase() + label.slice(1);
 
 const score = (agent: Agent) => TASKS.filter(agent.passed).length;
 const percent = (agent: Agent) => ((score(agent) / TASKS.length) * 100).toFixed(1);
@@ -153,7 +154,7 @@ export function Benchmark() {
               {AGENTS.map(
                 (agent) => `${agent.name} passed ${score(agent)} of ${TASKS.length} tasks`,
               ).join(", ")}
-              . {GROUPS.map((group) => `${group.count} ${group.spoken}`).join(", ")}.
+              . {GROUPS.map((group) => `${group.count} ${spoken(group.label)}`).join(", ")}.
             </p>
             {AGENTS.map((agent, row) => (
               <div key={agent.key} className="lp-bench-agent" data-agent={agent.key}>
@@ -173,18 +174,19 @@ export function Benchmark() {
                 </div>
                 <ol className="lp-bench-bars" aria-label={`${agent.name}, task by task`}>
                   {TASKS.map((task, index) => {
-                    const verdict = `${task[0]}: ${agent.passed(task) ? "passed" : "failed"}`;
+                    const passed = agent.passed(task);
+                    const verdict = `${task[0]}: ${passed ? "passed" : "failed"}`;
+                    // Only a group's first bar is placed, past the gap; the rest follow it.
+                    const starts = index > 0 && groupOf(index) !== groupOf(index - 1);
                     return (
                       <li
                         key={task[0]}
                         title={verdict}
-                        data-group-start={
-                          index > 0 && groupOf(index) !== groupOf(index - 1) ? "" : undefined
-                        }
-                        data-passed={agent.passed(task) ? "" : undefined}
+                        data-group-start={starts ? "" : undefined}
+                        data-passed={passed ? "" : undefined}
                         style={
                           {
-                            "--column": columnOf(index),
+                            ...(starts && { "--column": columnOf(index) }),
                             "--delay": `${growDelay(index, row)}ms`,
                             "--land": `${landDelay(index, row)}ms`,
                           } as CSSProperties
@@ -223,9 +225,9 @@ export function Benchmark() {
           <span>Same model, same tasks, and every run is public.</span>
         </h3>
         <p>
-          nap {percent(NAP)}%, Codex {percent(CODEX)}%. The {SPLIT.nap} to {SPLIT.codex} split on
-          tasks only one of them passed is a statistical tie (p = {P_VALUE.toFixed(2)}). Self-run,
-          not an official leaderboard entry.
+          nap {percent(NAP)}%, Codex {percent(CODEX)}%. The {ONLY_NAP.count} to {ONLY_CODEX.count}{" "}
+          split on tasks only one of them passed is a statistical tie (p = {P_VALUE.toFixed(2)}).
+          Self-run, not an official leaderboard entry.
         </p>
       </div>
     </section>

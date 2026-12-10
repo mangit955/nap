@@ -56,10 +56,13 @@
   }
   /* One column a task, with a gap between the four groups, set by `benchmark.tsx` from the
      tasks as `--bench-columns`; the labels below share the columns. */
-  .lp-bench-bars {
+  .lp-bench-bars,
+  .lp-bench-groups {
     display: grid;
     grid-template-columns: var(--bench-columns);
     column-gap: 3px;
+  }
+  .lp-bench-bars {
     height: 52px;
     margin: 0;
     padding: 0;
@@ -88,9 +91,6 @@
     box-shadow: 0 0 12px -2px var(--lp-bench-glow);
   }
   .lp-bench-groups {
-    display: grid;
-    grid-template-columns: var(--bench-columns);
-    column-gap: 3px;
     margin-left: calc(var(--bench-who) + var(--bench-who-gap));
   }
   .lp-bench-groups span {
