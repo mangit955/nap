@@ -234,11 +234,11 @@ describe("inspectCommand — on a task's machine", () => {
     expect(inspectCommand(command, "task")).toEqual({ allowed: true });
   });
 
-  it("refuses nothing on a task that a person's sandbox allows", () => {
+  it("refuses in a person's sandbox every machine-ending command a task refuses", () => {
     // The task machine's refusals are a subset of the sandbox's, so the two rule sets cannot drift
     // into contradiction. Looking up a published answer is the one rule a task machine adds; see
-    // the block below.
-    for (const { command } of [...TASK_MACHINE_BLOCKED, ...HIDDEN_MACHINE_ENDING])
+    // the block below. The forms hidden behind flags are checked on both machines further down.
+    for (const { command } of TASK_MACHINE_BLOCKED)
       expect(inspectCommand(command, "sandbox").allowed, command).toBe(false);
   });
 });
@@ -260,16 +260,31 @@ const HIDDEN_MACHINE_ENDING: ReadonlyArray<{ command: string; rule: CommandRule 
   { command: "bash -c -- 'rm -rf /'", rule: "destructive-filesystem" },
   { command: "bash -eo pipefail -c 'rm -rf /'", rule: "destructive-filesystem" },
   { command: "bash -O extglob -c 'rm -rf /'", rule: "destructive-filesystem" },
+  { command: "bash -oc pipefail 'rm -rf /'", rule: "destructive-filesystem" },
+  { command: "bash -oO pipefail extglob -c 'rm -rf /'", rule: "destructive-filesystem" },
+  { command: "bash -eoc pipefail 'rm -rf /'", rule: "destructive-filesystem" },
   { command: "bash --norc -lc 'rm -rf /'", rule: "destructive-filesystem" },
+  { command: "bash --rcfile dev.rc -c 'rm -rf /'", rule: "destructive-filesystem" },
   { command: "bash <<< 'rm -rf /'", rule: "destructive-filesystem" },
   { command: "eval 'rm -rf /'", rule: "destructive-filesystem" },
   { command: "eval rm -rf /", rule: "destructive-filesystem" },
+  { command: "eval -- 'rm -rf /'", rule: "destructive-filesystem" },
+  { command: "builtin eval 'rm -rf /'", rule: "destructive-filesystem" },
+  { command: "<<< 'rm -rf /' bash", rule: "destructive-filesystem" },
+  { command: ">log.txt rm -rf /", rule: "destructive-filesystem" },
   { command: "sudo -u root rm -rf /", rule: "destructive-filesystem" },
   { command: "sudo -u root bash -lc 'rm -rf /'", rule: "destructive-filesystem" },
+  { command: "sudo -iu root rm -rf /", rule: "destructive-filesystem" },
+  { command: "sudo -nu root bash -lc 'rm -rf /'", rule: "destructive-filesystem" },
   { command: "timeout -s KILL 5 rm -rf /", rule: "destructive-filesystem" },
   { command: "env -u PATH rm -rf /", rule: "destructive-filesystem" },
   { command: "env -S 'rm -rf /'", rule: "destructive-filesystem" },
+  { command: "env -S'rm -rf /'", rule: "destructive-filesystem" },
+  { command: "env -iS 'rm -rf /'", rule: "destructive-filesystem" },
+  { command: "env --split-string='rm -rf /'", rule: "destructive-filesystem" },
+  { command: "env --split-string 'rm -rf /'", rule: "destructive-filesystem" },
   { command: "xargs -I {} rm -rf /", rule: "destructive-filesystem" },
+  { command: "xargs -0I {} rm -rf /", rule: "destructive-filesystem" },
   { command: "zsh -fc 'rm -rf /'", rule: "destructive-filesystem" },
   { command: "kill -9 -1", rule: "host-control" },
   { command: "kill -- -1", rule: "host-control" },
@@ -281,6 +296,8 @@ const HIDDEN_MACHINE_ENDING: ReadonlyArray<{ command: string; rule: CommandRule 
   { command: "kill 1234 -1", rule: "host-control" },
   { command: "kill -9 01", rule: "host-control" },
   { command: "kill -9 -01", rule: "host-control" },
+  { command: 'kill -9 " -1"', rule: "host-control" },
+  { command: "bash -c 'ls' > /dev/sda", rule: "destructive-filesystem" },
   { command: "pkill -9 -1", rule: "host-control" },
   { command: "bash -lc 'kill -9 -1'", rule: "host-control" },
   { command: "sudo kill -9 -1", rule: "host-control" },
@@ -295,6 +312,13 @@ const HARMLESS_LOOKALIKES: readonly string[] = [
   "bash script.sh -c rm",
   "bash -eo pipefail -c 'bun run test | tee test.log'",
   "bash -c 'echo ok' > out.txt",
+  "bash -euxo pipefail -c 'bun run test'",
+  "bash -O globstar -c 'ls src/**/*.ts'",
+  'grep -q main <<< "$branch"',
+  "<package.json grep version",
+  "env -S 'bun run test'",
+  "sudo -iu postgres psql -c 'select 1'",
+  "xargs -0I {} rm -rf {}",
   'eval "$(fnm env)"',
   "sudo -u root ls",
   "timeout -s KILL 30 bun run test",
