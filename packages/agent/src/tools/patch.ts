@@ -176,8 +176,9 @@ type Ending = "\r\n" | "\n" | "";
  *
  * Only `-` and `+` lines change the file. A context line is written as the file has it, since the
  * hunk may have matched it only once whitespace was set aside. A line the hunk adds takes the
- * ending of the lines it replaces or sits beside, so a CRLF file stays CRLF: patch text reaches
- * here with its own CRLFs already turned to LF.
+ * ending its `-` lines share, or, when it removes none, the ending of the context it sits in or
+ * the line it is inserted beside; where those disagree, the file's commoner ending. So a CRLF
+ * file stays CRLF: patch text reaches here with its own CRLFs already turned to LF.
  *
  * A leading BOM is the file's, not its first line's, so it is set aside while hunks are placed
  * and put back in front: a hunk that replaces line one would otherwise drop it. No text read
@@ -205,9 +206,10 @@ export function applyHunks(text: string, hunks: readonly Hunk[]): Result<string,
     let at: number;
     let neighbours: readonly Line[];
     if (hunk.before.length === 0) {
-      // A pure insertion with no context goes where the anchor put it, or at the end.
+      // A pure insertion with no context goes where the anchor put it, or at the end, and takes
+      // the ending of the line before it, or of the line after when it opens the file.
       at = hunk.anchor === null || hunk.atEnd ? lines.length : from;
-      neighbours = lines.slice(Math.max(at - 1, 0), Math.max(at, 1));
+      neighbours = at === 0 ? lines.slice(0, 1) : lines.slice(at - 1, at);
     } else {
       const found = find(keys, hunk.before, from, hunk.atEnd);
       if (found === undefined)
@@ -216,7 +218,10 @@ export function applyHunks(text: string, hunks: readonly Hunk[]): Result<string,
           error: `Hunk ${index + 1}: these lines are not in the file${hunk.anchor === null ? "" : ` after "${hunk.anchor}"`}:\n${hunk.before.join("\n")}`,
         };
       at = found;
-      neighbours = lines.slice(at, at + hunk.before.length);
+      const matched = lines.slice(at, at + hunk.before.length);
+      const quoted = new Set(hunk.context);
+      const removed = matched.filter((_, offset) => !quoted.has(offset));
+      neighbours = removed.length > 0 ? removed : matched;
     }
     const ending = sharedEnding(neighbours) ?? commonest;
     const written = hunk.after.map((typed, offset): Line => {
@@ -229,16 +234,18 @@ export function applyHunks(text: string, hunks: readonly Hunk[]): Result<string,
     cursor = at + written.length;
   }
   const last = lines.length - 1;
-  // The file keeps ending with a newline or without one, whichever line now comes last; a line
-  // that was last without one and now has lines after it takes the file's commonest ending.
+  // The file keeps ending with a newline or without one, whichever line now comes last. A line
+  // that was last without one and now has lines after it takes the file's commoner ending, unless
+  // it already ends in a lone `\r`: then only the `\n` is missing, and adding a whole CRLF
+  // would write `\r\r\n`.
+  const terminator = (line: Line): string =>
+    line.ending || (line.text.endsWith("\r") ? "\n" : commonest);
   return {
     ok: true,
     value:
       bom +
       lines
-        .map((line, i) =>
-          i === last && !finalNewline ? line.text : line.text + (line.ending || commonest),
-        )
+        .map((line, i) => (i === last && !finalNewline ? line.text : line.text + terminator(line)))
         .join(""),
   };
 }
@@ -278,6 +285,7 @@ function withoutBom(line: string): string {
   while (line.startsWith(BOM, start)) start += BOM.length;
   return line.slice(start);
 }
+
 /**
  * The first place at or after `from` where `wanted` appears, at the strictest level that finds
  * it. `atEnd` requires the match to finish on the file's last line.

@@ -505,6 +505,30 @@ describe("apply_patch", () => {
       "a\r\nB\nc\r\n",
     ],
     [
+      "gives a replaced LF line its own ending when the hunk quotes a CRLF line as context",
+      "a\r\nb\nc\r\n",
+      [" a", "-b", "+B"],
+      "a\r\nB\nc\r\n",
+    ],
+    [
+      "gives a replaced CRLF line its own ending when the hunk quotes an LF line as context",
+      "a\nb\r\nc\n",
+      [" a", "-b", "+B"],
+      "a\nB\r\nc\n",
+    ],
+    [
+      "completes a lone \\r that ends the file, rather than doubling it, when a line follows it",
+      "x\r\ny\r",
+      [" y", "+z"],
+      "x\r\ny\r\nz",
+    ],
+    [
+      "completes a lone \\r that ends the file when a line is appended with no context",
+      "a\r\nb\r",
+      ["+x"],
+      "a\r\nb\r\nx",
+    ],
+    [
       "gives lines added among mixed endings the file's commoner one",
       "a\r\nb\nc\r\n",
       [" a", " b", "+x"],
