@@ -234,14 +234,105 @@ describe("inspectCommand — on a task's machine", () => {
     expect(inspectCommand(command, "task")).toEqual({ allowed: true });
   });
 
-  it("refuses nothing listed here on a task that a person's sandbox allows, but its known gaps", () => {
+  it("refuses nothing on a task that a person's sandbox allows", () => {
     // The task machine's refusals are a subset of the sandbox's, so the two rule sets cannot drift
-    // into contradiction. The sandbox guard misses these today, and changing it was out of
-    // this change's scope: mangit955/nap#420. Remove each from here when it is fixed. Looking up a
-    // published answer is the one rule a task machine adds; see the block below.
-    const sandboxGaps = new Set(["kill -9 -1", "kill -- -1", "bash -lc 'rm -rf /'"]);
-    for (const { command } of TASK_MACHINE_BLOCKED)
-      expect(inspectCommand(command, "sandbox").allowed, command).toBe(sandboxGaps.has(command));
+    // into contradiction. Looking up a published answer is the one rule a task machine adds; see
+    // the block below.
+    for (const { command } of [...TASK_MACHINE_BLOCKED, ...HIDDEN_MACHINE_ENDING])
+      expect(inspectCommand(command, "sandbox").allowed, command).toBe(false);
+  });
+});
+
+/**
+ * What ends a machine, written the ways that hide it from a guard reading flags loosely: a shell's
+ * `-c` inside a cluster or followed by more options, a wrapper's option that takes a value, `eval`,
+ * a here-string, and `kill`'s every-process target after a signal or `--`. Both machines refuse
+ * every one.
+ */
+const HIDDEN_MACHINE_ENDING: ReadonlyArray<{ command: string; rule: CommandRule }> = [
+  { command: "bash -lc 'rm -rf /'", rule: "destructive-filesystem" },
+  { command: "sh -ec 'rm -rf /'", rule: "destructive-filesystem" },
+  { command: "bash -xc 'rm -rf /'", rule: "destructive-filesystem" },
+  { command: "bash -Ec 'rm -rf /'", rule: "destructive-filesystem" },
+  { command: "env bash -lc 'rm -rf /'", rule: "destructive-filesystem" },
+  { command: `bash -lc "sh -ec 'rm -rf /'"`, rule: "destructive-filesystem" },
+  { command: "bash -c -e 'rm -rf /'", rule: "destructive-filesystem" },
+  { command: "bash -c -- 'rm -rf /'", rule: "destructive-filesystem" },
+  { command: "bash -eo pipefail -c 'rm -rf /'", rule: "destructive-filesystem" },
+  { command: "bash -O extglob -c 'rm -rf /'", rule: "destructive-filesystem" },
+  { command: "bash --norc -lc 'rm -rf /'", rule: "destructive-filesystem" },
+  { command: "bash <<< 'rm -rf /'", rule: "destructive-filesystem" },
+  { command: "eval 'rm -rf /'", rule: "destructive-filesystem" },
+  { command: "eval rm -rf /", rule: "destructive-filesystem" },
+  { command: "sudo -u root rm -rf /", rule: "destructive-filesystem" },
+  { command: "sudo -u root bash -lc 'rm -rf /'", rule: "destructive-filesystem" },
+  { command: "timeout -s KILL 5 rm -rf /", rule: "destructive-filesystem" },
+  { command: "env -u PATH rm -rf /", rule: "destructive-filesystem" },
+  { command: "env -S 'rm -rf /'", rule: "destructive-filesystem" },
+  { command: "xargs -I {} rm -rf /", rule: "destructive-filesystem" },
+  { command: "zsh -fc 'rm -rf /'", rule: "destructive-filesystem" },
+  { command: "kill -9 -1", rule: "host-control" },
+  { command: "kill -- -1", rule: "host-control" },
+  { command: "kill -9 -- -1", rule: "host-control" },
+  { command: "kill -s KILL -1", rule: "host-control" },
+  { command: "kill -KILL -1", rule: "host-control" },
+  { command: "kill --signal KILL -1", rule: "host-control" },
+  { command: "kill -n 9 -1", rule: "host-control" },
+  { command: "kill 1234 -1", rule: "host-control" },
+  { command: "kill -9 01", rule: "host-control" },
+  { command: "kill -9 -01", rule: "host-control" },
+  { command: "pkill -9 -1", rule: "host-control" },
+  { command: "bash -lc 'kill -9 -1'", rule: "host-control" },
+  { command: "sudo kill -9 -1", rule: "host-control" },
+];
+
+/** The same shapes doing ordinary work, which neither machine refuses. */
+const HARMLESS_LOOKALIKES: readonly string[] = [
+  "bash -c 'npm test'",
+  "bash -lc 'bun run build'",
+  "sh -ec 'bun install && bun run test'",
+  "bash -l script.sh",
+  "bash script.sh -c rm",
+  "bash -eo pipefail -c 'bun run test | tee test.log'",
+  "bash -c 'echo ok' > out.txt",
+  'eval "$(fnm env)"',
+  "sudo -u root ls",
+  "timeout -s KILL 30 bun run test",
+  "env -u CI bun run test",
+  "kill 123",
+  "kill -9 1234",
+  "kill -1 1234",
+  "kill -HUP 1234",
+  "kill -s 1 1234",
+  "kill --signal 1 1234",
+  "kill -- -1234",
+  "kill -l",
+  "pkill -f vite",
+];
+
+describe("inspectCommand — machine-ending commands hidden behind flags", () => {
+  it.each(HIDDEN_MACHINE_ENDING)(
+    "blocks $command as $rule on both machines",
+    ({ command, rule }) => {
+      for (const machine of ["sandbox", "task"] as const) {
+        const verdict = inspectCommand(command, machine);
+        expect(verdict.allowed, machine).toBe(false);
+        if (verdict.allowed) continue;
+        expect(verdict.rule, machine).toBe(rule);
+      }
+    },
+  );
+
+  it.each(HARMLESS_LOOKALIKES)("allows %s on both machines", (command) => {
+    expect(inspectCommand(command, "sandbox")).toEqual({ allowed: true });
+    expect(inspectCommand(command, "task")).toEqual({ allowed: true });
+  });
+
+  it("still checks where a shell's output goes when its script is allowed", () => {
+    const verdict = inspectCommand("sh -c 'echo hi' > /etc/passwd", "sandbox");
+    expect(verdict.allowed).toBe(false);
+    if (verdict.allowed) return;
+    expect(verdict.rule).toBe("destructive-filesystem");
   });
 });
 
