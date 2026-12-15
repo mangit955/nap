@@ -206,6 +206,8 @@ export type BenchmarkReport = {
     reviewed: number;
     /** Trials the reviewer sent back at least once, and how each ended. */
     sentBack: number;
+    /** Reviews that sent the agent back, across every trial: a trial can be sent back twice. */
+    sendBacks: number;
     sentBackPassed: number;
     sentBackClaimedFailed: number;
     sentBackStepBudget: number;
@@ -424,6 +426,7 @@ function reviewSummary(trials: readonly TrialRecord[]): BenchmarkReport["review"
   return {
     reviewed: withReviewer.filter((trial) => (trial.run?.reviews?.length ?? 0) > 0).length,
     sentBack: sentBack.length,
+    sendBacks: all.filter((review) => review.sentBack).length,
     sentBackPassed: sentBack.filter(passedTrial).length,
     sentBackClaimedFailed: sentBack.filter(
       (trial) => failureKind(trial) === "claimed_done_tests_failed",
@@ -815,12 +818,17 @@ function renderReview(review: NonNullable<BenchmarkReport["review"]>): string[] 
   return [
     "## Review",
     "",
-    `The reviewer checked ${review.reviewed} claims of done and sent ${review.sentBack} back with ` +
-      `a problem it proved. Of those, ${review.sentBackPassed} passed in the end, ` +
-      `${review.sentBackClaimedFailed} were claimed done again and failed, and ` +
+    // Tasks, reviews and send-backs are three different counts: one task can be reviewed, and
+    // sent back, more than once, so a count of tasks must never be called a count of claims.
+    `The reviewer checked the agent's claims of done on ${count(review.reviewed, "task")} ` +
+      `(${count(review.reviews, "review")}) and sent the work back at least once on ` +
+      `${review.sentBack} (${count(review.sendBacks, "send-back")} in all), each time with a ` +
+      `problem it proved. Of those tasks, ${review.sentBackPassed} passed in the end, ` +
+      `${review.sentBackClaimedFailed} ${review.sentBackClaimedFailed === 1 ? "was" : "were"} ` +
+      "claimed done again and failed, and " +
       `${review.sentBackStepBudget} ran out of steps fixing it.`,
     "",
-    `${review.reviews} reviews took ${review.steps} model calls and ${dollars(review.usd)}. Both ` +
+    `${count(review.reviews, "review")} took ${count(review.steps, "model call")} and ${dollars(review.usd)}. Both ` +
       "are inside the totals above, and none of those calls is counted in the agent's steps, " +
       "which stay capped across every round of a task.",
     "",
@@ -835,6 +843,11 @@ function renderReview(review: NonNullable<BenchmarkReport["review"]>): string[] 
         : "Whether each last claim of done was reviewed was not recorded for every trial.",
     "",
   ];
+}
+
+/** `1 task`, `3 tasks`: a count with its noun. */
+function count(n: number, noun: string): string {
+  return `${n} ${noun}${n === 1 ? "" : "s"}`;
 }
 
 /** Where a review's commands wrote in a task's directory, and whether that was put back. */

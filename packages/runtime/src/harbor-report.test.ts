@@ -585,7 +585,9 @@ describe("the reviewer's share", () => {
     const fiveReviews = { inputTokens: 50_000, outputTokens: 2_500 };
     expect(report.review?.usd).toBeCloseTo(estimateCost(MODEL, fiveReviews)?.usd ?? Number.NaN, 5);
     expect(report.rows.find((row) => row.task === "a")).toMatchObject({ reviews: 2, sentBack: 1 });
-    expect(renderReport(report)).toContain("sent 3 back");
+    expect(renderReport(report)).toContain(
+      "on 4 tasks (5 reviews) and sent the work back at least once on 3 (3 send-backs in all)",
+    );
     expect(report.review?.wrote).toEqual([
       { task: "a", files: ["./out.txt"], restored: true },
       { task: "b", files: ["./out.txt"], restored: true },
@@ -595,6 +597,21 @@ describe("the reviewer's share", () => {
       "**Not put back, so the review itself could have changed the answer:** c (./out.txt).",
     );
     expect(report.review?.unknownWrites).toEqual([]);
+  });
+
+  it("counts tasks apart from reviews and send-backs, so two reviews of one task read as one task", () => {
+    const report = summarise([
+      trial({ task: "a", nap: nap({ reviews: [review(true), review(true), review(false)] }) }),
+    ]);
+    expect(report.review).toMatchObject({ reviewed: 1, sentBack: 1, sendBacks: 2, reviews: 3 });
+    const text = renderReport(report);
+    expect(text).toContain(
+      "The reviewer checked the agent's claims of done on 1 task (3 reviews) and sent the work " +
+        "back at least once on 1 (2 send-backs in all), each time with a problem it proved. " +
+        "Of those tasks, 1 passed in the end, 0 were claimed done again and failed",
+    );
+    expect(text).toContain("3 reviews took 9 model calls");
+    expect(text).not.toContain("claims of done and sent");
   });
 
   it("names each trial whose last claim reached the tests unreviewed, and why", () => {

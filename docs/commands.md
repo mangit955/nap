@@ -28,8 +28,9 @@ bun run test:integration [<file>...]  # needs something external. Run it before 
                           # path matching no test, or a suite that skips (the Docker one needs
                           # NAP_RUN_LOCAL_DOCKER_INTEGRATION=1), still exits 0, so check the
                           # selected tests ran and passed. Most of it is real E2B + real model
-                          # calls and costs money — but not all: the browser suites need only a
-                          # Chrome at NAP_CHROME_PATH and skip without one.
+                          # calls and costs money — but not all: the browser suites are free.
+                          # Two need only a Chrome at NAP_CHROME_PATH; the computer-local one also
+                          # needs NAP_COMPUTER_LOCAL_MANIFEST (below). Each skips without them.
 bun run ready             # waits for a worktree setup still running, then runs it once more (quick
                           # when nothing changed) so node_modules matches this commit's lockfile. Run
                           # it first in a fresh worktree or after checking out another commit. Free
