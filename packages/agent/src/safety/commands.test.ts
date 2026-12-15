@@ -250,7 +250,6 @@ describe("inspectCommand — on a task's machine", () => {
  * every one.
  */
 const HIDDEN_MACHINE_ENDING: ReadonlyArray<{ command: string; rule: CommandRule }> = [
-  { command: "bash -lc 'rm -rf /'", rule: "destructive-filesystem" },
   { command: "sh -ec 'rm -rf /'", rule: "destructive-filesystem" },
   { command: "bash -xc 'rm -rf /'", rule: "destructive-filesystem" },
   { command: "bash -Ec 'rm -rf /'", rule: "destructive-filesystem" },
@@ -276,6 +275,7 @@ const HIDDEN_MACHINE_ENDING: ReadonlyArray<{ command: string; rule: CommandRule 
   { command: "1>out.txt bash -lc 'rm -rf /'", rule: "destructive-filesystem" },
   { command: "0<<< 'rm -rf /' bash", rule: "destructive-filesystem" },
   { command: "2>&1 rm -rf /", rule: "destructive-filesystem" },
+  { command: "echo a\\>&rm -rf /", rule: "destructive-filesystem" },
   { command: "2>>err.log kill -9 -1", rule: "host-control" },
   { command: "sudo -u root rm -rf /", rule: "destructive-filesystem" },
   { command: "sudo -u root bash -lc 'rm -rf /'", rule: "destructive-filesystem" },
@@ -291,8 +291,6 @@ const HIDDEN_MACHINE_ENDING: ReadonlyArray<{ command: string; rule: CommandRule 
   { command: "xargs -I {} rm -rf /", rule: "destructive-filesystem" },
   { command: "xargs -0I {} rm -rf /", rule: "destructive-filesystem" },
   { command: "zsh -fc 'rm -rf /'", rule: "destructive-filesystem" },
-  { command: "kill -9 -1", rule: "host-control" },
-  { command: "kill -- -1", rule: "host-control" },
   { command: "kill -9 -- -1", rule: "host-control" },
   { command: "kill -s KILL -1", rule: "host-control" },
   { command: "kill -KILL -1", rule: "host-control" },

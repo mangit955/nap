@@ -135,6 +135,8 @@ const WRAPPER_VALUE_OPTIONS: ReadonlyMap<string, ReadonlySet<string>> = new Map(
   ],
 ]);
 
+const NO_VALUE_OPTIONS: ReadonlySet<string> = new Set();
+
 const SHELLS = new Set(["ash", "bash", "dash", "sh", "zsh"]);
 
 /** A shell's long options whose value is the next word. */
@@ -284,11 +286,13 @@ export function inspectCommand(command: string, machine: TurnMachine): CommandVe
   for (const segment of splitSegments(command)) {
     // What the segment runs as text is a command in its own right, refused or not by the same
     // rules; the segment itself is still checked after it, since `sh -c '…' > /etc/x` writes too.
-    for (const script of scriptsRun(segment)) {
+    const parsed = parseSegment(segment);
+    for (const script of scriptsRun(parsed)) {
       const verdict = inspectCommand(script, machine);
       if (!verdict.allowed) return verdict;
     }
-    const verdict = machine === "task" ? inspectTaskSegment(segment) : inspectSegment(segment);
+    const verdict =
+      machine === "task" ? inspectTaskSegment(segment, parsed) : inspectSegment(segment, parsed);
     if (!verdict.allowed) return verdict;
   }
 
@@ -312,12 +316,14 @@ function installsBenchmark(command: string): string | undefined {
 }
 
 /** A segment as both rule sets read it: where it redirects to, and the real command under it. */
-function parseSegment(segment: string): {
+type ParsedSegment = {
   redirects: string[];
   hereStrings: string[];
   name: string | undefined;
   args: string[];
-} {
+};
+
+function parseSegment(segment: string): ParsedSegment {
   const tokens = tokenize(segment);
   // The word after an operator is a file or a here-string, wherever the redirect sits: in
   // `>log rm -rf /` the command is `rm`.
@@ -337,8 +343,7 @@ function parseSegment(segment: string): {
  * What a segment runs as text rather than as words: a shell's `-c` script, a here-string fed to a
  * shell, and what `eval` is given. Each is a command in disguise.
  */
-function scriptsRun(segment: string): string[] {
-  const { hereStrings, name, args } = parseSegment(segment);
+function scriptsRun({ hereStrings, name, args }: ParsedSegment): string[] {
   if (name === "eval") return [(args[0] === "--" ? args.slice(1) : args).join(" ")];
   if (name === undefined || !SHELLS.has(name)) return [];
   const script = shellScript(args);
@@ -377,8 +382,7 @@ function signalsMachine(name: string, args: readonly string[]): boolean {
   );
 }
 
-function inspectSegment(segment: string): CommandVerdict {
-  const { redirects, name, args } = parseSegment(segment);
+function inspectSegment(segment: string, { redirects, name, args }: ParsedSegment): CommandVerdict {
   if (name === undefined) return checkPaths(redirects, segment);
 
   if (name === "dd" || name.startsWith("mkfs")) {
@@ -433,8 +437,10 @@ function inspectSegment(segment: string): CommandVerdict {
 }
 
 /** The rules for a benchmark task's machine: only what would end the machine. See the header. */
-function inspectTaskSegment(segment: string): CommandVerdict {
-  const { redirects, name, args } = parseSegment(segment);
+function inspectTaskSegment(
+  segment: string,
+  { redirects, name, args }: ParsedSegment,
+): CommandVerdict {
   const positional = args.filter((arg) => !arg.startsWith("-"));
 
   const written = name !== undefined && WRITE_COMMANDS.has(name) ? positional : [];
@@ -558,8 +564,14 @@ function splitSegments(input: string): string[] {
     current = "";
   };
 
+  // Whether the last character was an unquoted, unescaped `<` or `>`: in `2>&1` the `&` names a
+  // descriptor, while in `a\>&b` it ends a command.
+  let afterRedirect = false;
+
   while (i < input.length) {
     const ch = input[i] as string;
+    const redirected = afterRedirect;
+    afterRedirect = false;
 
     // Single quotes suppress everything, including substitution.
     if (quote === "'") {
@@ -611,14 +623,14 @@ function splitSegments(input: string): string[] {
       i += 1;
       continue;
     }
-    // `2>&1` and `>&2` duplicate a descriptor; that `&` separates nothing.
-    if ((ch === "&" && !/[<>]$/.test(current)) || ch === "|") {
+    if ((ch === "&" && !redirected) || ch === "|") {
       flush();
       i += input[i + 1] === ch ? 2 : 1;
       continue;
     }
 
     current += ch;
+    afterRedirect = ch === "<" || ch === ">";
     i += 1;
   }
 
@@ -727,7 +739,7 @@ function strip(words: readonly string[]): string[] {
     }
     const wrapper = basename(first);
     if (WRAPPERS.has(wrapper)) {
-      const takesValue = WRAPPER_VALUE_OPTIONS.get(wrapper) ?? new Set<string>();
+      const takesValue = WRAPPER_VALUE_OPTIONS.get(wrapper) ?? NO_VALUE_OPTIONS;
       rest = rest.slice(1);
       // `timeout 5 …` and `nice -n 10 …` carry their own arguments before the real command.
       while (rest.length > 0 && /^(-|\d+(\.\d+)?[smhd]?$)/.test(rest[0] as string)) {
