@@ -219,8 +219,8 @@ export function applyHunks(text: string, hunks: readonly Hunk[]): Result<string,
         };
       at = found;
       const matched = lines.slice(at, at + hunk.before.length);
-      const quoted = new Set(hunk.context);
-      const removed = matched.filter((_, offset) => !quoted.has(offset));
+      const contextOffsets = new Set(hunk.context);
+      const removed = matched.filter((_, offset) => !contextOffsets.has(offset));
       neighbours = removed.length > 0 ? removed : matched;
     }
     const ending = sharedEnding(neighbours) ?? commonest;
