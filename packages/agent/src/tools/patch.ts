@@ -12,6 +12,10 @@
  * Matching tolerates what models get wrong without changing what they meant — trailing
  * whitespace first, then indentation — and nothing looser. A hunk that matches only after both
  * are ignored is still applied at a unique, ordered location, or not at all.
+ *
+ * What is forgiven in matching is never written back: a context line keeps the file's own text,
+ * and the lines a hunk adds take the file's line ending, so a patch changes only the lines it
+ * meant to change.
  */
 
 import { posix } from "node:path";
@@ -26,6 +30,11 @@ export type Hunk = {
   anchor: string | null;
   before: string[];
   after: string[];
+  /**
+   * For each `after` line, the index of the `before` line it repeats when it is a context line,
+   * or null when the hunk adds it. Absent, every `after` line counts as the hunk's own text.
+   */
+  context?: (number | null)[];
   /** `*** End of File` followed it: the context must be the file's last lines. */
   atEnd: boolean;
 };
@@ -92,11 +101,17 @@ export function parsePatch(text: string): Result<PatchSection[], string> {
         i += 1;
       }
       const hunks: Hunk[] = [];
-      let current: Hunk | null = null;
+      let current: Required<Hunk> | null = null;
       while (i < stop && !isHeader(lines[i] ?? "")) {
         const body = lines[i] ?? "";
         if (body.startsWith("@@")) {
-          current = { anchor: body.slice(2).trim() || null, before: [], after: [], atEnd: false };
+          current = {
+            anchor: body.slice(2).trim() || null,
+            before: [],
+            after: [],
+            context: [],
+            atEnd: false,
+          };
           hunks.push(current);
         } else if (body.trim() === END_OF_FILE) {
           if (current === null)
@@ -106,17 +121,20 @@ export function parsePatch(text: string): Result<PatchSection[], string> {
           // The first hunk may omit its `@@` line; a blank line is unchanged context, since
           // models routinely drop the single space that should prefix it.
           if (current === null) {
-            current = { anchor: null, before: [], after: [], atEnd: false };
+            current = { anchor: null, before: [], after: [], context: [], atEnd: false };
             hunks.push(current);
           }
           const marker = body[0] ?? " ";
           const content = body.slice(1);
           if (marker === " " || body === "") {
+            current.context.push(current.before.length);
             current.before.push(content);
             current.after.push(content);
           } else if (marker === "-") current.before.push(content);
-          else if (marker === "+") current.after.push(content);
-          else
+          else if (marker === "+") {
+            current.context.push(null);
+            current.after.push(content);
+          } else
             return {
               ok: false,
               error: `Hunk lines start with " ", "-" or "+"; got ${JSON.stringify(body)} in ${path}.`,
@@ -146,55 +164,120 @@ const NORMALIZERS: readonly ((line: string) => string)[] = [
   (line) => line.trim(),
 ];
 
+/** A line of the file, its ending held apart so a line the hunk adds can be given the file's. */
+type Line = { text: string; ending: Ending };
+type Ending = "\r\n" | "\n" | "";
+
 /**
  * Applies one file's hunks in order, each searched for after the end of the one before.
  *
  * Returns the new text or which hunk could not be placed, quoting its context so the model can
  * see what it claimed the file said.
  *
+ * Only `-` and `+` lines change the file. A context line is written as the file has it, since the
+ * hunk may have matched it only once whitespace was set aside. A line the hunk adds takes the
+ * ending of the lines it replaces or sits beside, so a CRLF file stays CRLF: patch text reaches
+ * here with its own CRLFs already turned to LF.
+ *
  * A leading BOM is the file's, not its first line's, so it is set aside while hunks are placed
  * and put back in front: a hunk that replaces line one would otherwise drop it. No text read
- * shows the BOM (`readFile` strips it), so hunks are written as given; one that types U+FEFF
- * into line one of a file with a BOM writes a second.
+ * shows the BOM (`readFile` strips it), so a U+FEFF a hunk types at the start of a new first line
+ * is that same BOM copied out of terminal output, and is dropped rather than written twice.
  */
 export function applyHunks(text: string, hunks: readonly Hunk[]): Result<string, string> {
   const bom = text.startsWith(BOM) ? BOM : "";
   const original = text.slice(bom.length);
-  const trailingNewline = original.endsWith("\n");
-  const lines =
-    original === "" ? [] : (trailingNewline ? original.slice(0, -1) : original).split("\n");
+  const finalNewline = original === "" || original.endsWith("\n");
+  const lines = splitLines(original);
+  const commonest = commonestEnding(lines);
   let cursor = 0;
   for (const [index, hunk] of hunks.entries()) {
+    // Matching sees each line as it has always been seen, a CRLF line with its `\r`, so a CRLF
+    // file is matched by the trailing-whitespace level as before.
+    const keys = lines.map((line) => (line.ending === "\r\n" ? `${line.text}\r` : line.text));
     let from = cursor;
     if (hunk.anchor !== null) {
-      const anchor = find(lines, [hunk.anchor], cursor, false);
+      const anchor = find(keys, [hunk.anchor], cursor, false);
       if (anchor === undefined)
         return { ok: false, error: `Hunk ${index + 1}: could not find the line "${hunk.anchor}".` };
       from = anchor + 1;
     }
-    // A pure insertion with no context goes where the anchor put it, or at the end.
+    let at: number;
+    let neighbours: readonly Line[];
     if (hunk.before.length === 0) {
-      const at = hunk.anchor === null || hunk.atEnd ? lines.length : from;
-      lines.splice(at, 0, ...hunk.after);
-      cursor = at + hunk.after.length;
-      continue;
+      // A pure insertion with no context goes where the anchor put it, or at the end.
+      at = hunk.anchor === null || hunk.atEnd ? lines.length : from;
+      neighbours = lines.slice(Math.max(at - 1, 0), Math.max(at, 1));
+    } else {
+      const found = find(keys, hunk.before, from, hunk.atEnd);
+      if (found === undefined)
+        return {
+          ok: false,
+          error: `Hunk ${index + 1}: these lines are not in the file${hunk.anchor === null ? "" : ` after "${hunk.anchor}"`}:\n${hunk.before.join("\n")}`,
+        };
+      at = found;
+      neighbours = lines.slice(at, at + hunk.before.length);
     }
-    const at = find(lines, hunk.before, from, hunk.atEnd);
-    if (at === undefined)
-      return {
-        ok: false,
-        error: `Hunk ${index + 1}: these lines are not in the file${hunk.anchor === null ? "" : ` after "${hunk.anchor}"`}:\n${hunk.before.join("\n")}`,
-      };
-    lines.splice(at, hunk.before.length, ...hunk.after);
-    cursor = at + hunk.after.length;
+    const ending = sharedEnding(neighbours) ?? commonest;
+    const written = hunk.after.map((typed, offset): Line => {
+      const quoted = hunk.context?.[offset];
+      const kept = quoted === null || quoted === undefined ? undefined : lines[at + quoted];
+      if (kept !== undefined) return kept;
+      return { text: bom !== "" && at + offset === 0 ? withoutBom(typed) : typed, ending };
+    });
+    lines.splice(at, hunk.before.length, ...written);
+    cursor = at + written.length;
   }
-  if (lines.length === 0) return { ok: true, value: bom };
+  const last = lines.length - 1;
+  // The file keeps ending with a newline or without one, whichever line now comes last; a line
+  // that was last without one and now has lines after it takes the file's commonest ending.
   return {
     ok: true,
-    value: `${bom}${lines.join("\n")}${trailingNewline || original === "" ? "\n" : ""}`,
+    value:
+      bom +
+      lines
+        .map((line, i) =>
+          i === last && !finalNewline ? line.text : line.text + (line.ending || commonest),
+        )
+        .join(""),
   };
 }
 
+function splitLines(text: string): Line[] {
+  if (text === "") return [];
+  const parts = text.split("\n");
+  const unterminated = parts.pop() ?? "";
+  const lines = parts.map(
+    (part): Line =>
+      part.endsWith("\r")
+        ? { text: part.slice(0, -1), ending: "\r\n" }
+        : { text: part, ending: "\n" },
+  );
+  if (unterminated !== "") lines.push({ text: unterminated, ending: "" });
+  return lines;
+}
+
+/**
+ * The ending a file mostly uses, LF on a tie: a mixed file has no single ending, so a line the
+ * hunk adds where its neighbours disagree follows the file's majority.
+ */
+function commonestEnding(lines: readonly Line[]): Ending {
+  const crlf = lines.filter((line) => line.ending === "\r\n").length;
+  const lf = lines.filter((line) => line.ending === "\n").length;
+  return crlf > lf ? "\r\n" : "\n";
+}
+
+/** The one ending all these lines share, ignoring a last line that has none. */
+function sharedEnding(lines: readonly Line[]): Ending | undefined {
+  const endings = new Set(lines.map((line) => line.ending).filter((ending) => ending !== ""));
+  return endings.size === 1 ? [...endings][0] : undefined;
+}
+
+function withoutBom(line: string): string {
+  let start = 0;
+  while (line.startsWith(BOM, start)) start += BOM.length;
+  return line.slice(start);
+}
 /**
  * The first place at or after `from` where `wanted` appears, at the strictest level that finds
  * it. `atEnd` requires the match to finish on the file's last line.

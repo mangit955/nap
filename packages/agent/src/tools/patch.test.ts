@@ -46,6 +46,7 @@ describe("parsePatch", () => {
               anchor: "function App() {",
               before: ["const a = 1;", "const b = 2;"],
               after: ["const a = 1;", "const b = 3;"],
+              context: [0, null],
               atEnd: true,
             },
           ],
@@ -63,7 +64,7 @@ describe("parsePatch", () => {
       kind: "update",
       path: "a.ts",
       moveTo: null,
-      hunks: [hunk({ before: ["x", "", "y"], after: ["x", "", "z"] })],
+      hunks: [hunk({ before: ["x", "", "y"], after: ["x", "", "z"], context: [0, 1, null] })],
     });
   });
 
@@ -443,6 +444,105 @@ describe("apply_patch", () => {
     expect(await manager.readFileBytes(sandboxId, APP)).toEqual({
       ok: true,
       value: encode("\uFEFFheader\nold\n"),
+    });
+  });
+
+  // Each row: the file on disk, the hunk's lines, and the bytes the file must hold afterwards.
+  // A hunk matched by the whitespace fallback still changes only what it meant to change.
+  it.each([
+    [
+      "keeps a context line's indentation and CRLF when it matched only once trimmed",
+      "  keep\r\nold\r\n",
+      [" keep", "-old", "+new"],
+      "  keep\r\nnew\r\n",
+    ],
+    [
+      "keeps a context line's trailing whitespace",
+      "keep  \nold\n",
+      [" keep", "-old", "+new"],
+      "keep  \nnew\n",
+    ],
+    [
+      "keeps a context line's tabs when the hunk typed spaces",
+      "\tkeep\n\told\n",
+      ["  keep", "-  old", "+  new"],
+      "\tkeep\n  new\n",
+    ],
+    [
+      "gives a replaced line in a CRLF file a CRLF",
+      "one\r\ntwo\r\n",
+      ["-one", "+uno"],
+      "uno\r\ntwo\r\n",
+    ],
+    [
+      "gives lines added at the end of a CRLF file a CRLF",
+      "a\r\nb\r\n",
+      [" b", "+c", "+d"],
+      "a\r\nb\r\nc\r\nd\r\n",
+    ],
+    [
+      "places an end-of-file hunk in a CRLF file with CRLFs",
+      "a\r\nb\r\na\r\nb\r\n",
+      [" a", "-b", "+c", "*** End of File"],
+      "a\r\nb\r\na\r\nc\r\n",
+    ],
+    [
+      "ends lines added after the last line of a CRLF file without a final newline in CRLF, and keeps it without one",
+      "a\r\nb",
+      [" b", "+c"],
+      "a\r\nb\r\nc",
+    ],
+    [
+      "gives a replaced CRLF line in a mixed file a CRLF",
+      "a\r\nb\nc\r\n",
+      ["-c", "+C"],
+      "a\r\nb\nC\r\n",
+    ],
+    [
+      "gives a replaced LF line in a mixed file an LF",
+      "a\r\nb\nc\r\n",
+      ["-b", "+B"],
+      "a\r\nB\nc\r\n",
+    ],
+    [
+      "gives lines added among mixed endings the file's commoner one",
+      "a\r\nb\nc\r\n",
+      [" a", " b", "+x"],
+      "a\r\nb\nx\r\nc\r\n",
+    ],
+    [
+      "does not double a BOM a hunk quotes as context",
+      "﻿header\nold\n",
+      [" ﻿header", "-old", "+new"],
+      "﻿header\nnew\n",
+    ],
+    [
+      "does not double a BOM a hunk types on a new first line",
+      "﻿header\nold\n",
+      ["-header", "+﻿top"],
+      "﻿top\nold\n",
+    ],
+  ])("%s", async (_, before, body, after) => {
+    await manager.writeFileBytes(sandboxId, APP, encode(before));
+
+    const result = await patch(`*** Update File: ${APP}`, "@@", ...body);
+
+    expect(result.ok).toBe(true);
+    expect(await manager.readFileBytes(sandboxId, APP)).toEqual({
+      ok: true,
+      value: encode(after),
+    });
+  });
+
+  it("gives a line inserted with no context into a CRLF file a CRLF", async () => {
+    await manager.writeFileBytes(sandboxId, APP, encode("a\r\n"));
+
+    const result = await patch(`*** Update File: ${APP}`, "+b");
+
+    expect(result.ok).toBe(true);
+    expect(await manager.readFileBytes(sandboxId, APP)).toEqual({
+      ok: true,
+      value: encode("a\r\nb\r\n"),
     });
   });
 
