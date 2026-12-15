@@ -2117,11 +2117,11 @@ details[open] > .nap-float {
   }
   /*
    * The sheet's tab strip starts clear of the toggle, as the chat header's title does. The sheet
-   * is right-aligned and min(540px, 100vw) wide, so on wider phones it already starts past the
-   * toggle and the inset falls back to right-panel.css's own 8px.
+   * is right-aligned, so on wider phones it already starts past the toggle and the inset falls
+   * back to right-panel.css's own 8px.
    */
   .dashboard-frame .t3-workbench > .t3-panel-header {
-    padding-left: max(8px, calc(48px - 100vw + min(540px, 100vw)));
+    padding-left: max(8px, calc(48px - 100vw + var(--t3-sheet-width)));
   }
   .dashboard-home {
     padding: 80px 20px;
