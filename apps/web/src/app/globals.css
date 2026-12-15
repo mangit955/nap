@@ -1600,6 +1600,17 @@ body {
   .dashboard-frame {
     --workspace-header-inset: 48px;
   }
+  /*
+   * At these widths right-panel.css floats the right panel as a sheet (z-index 60) over a dimming
+   * backdrop (59). The sheet stops at the sidebar's edge so it never covers the column or its
+   * toggle, and the toggle sits above the backdrop so a collapsed sidebar can still be opened.
+   */
+  .dashboard-frame .t3-workbench {
+    max-width: calc(100vw - var(--sidebar-visible-width));
+  }
+  .dashboard-frame .desktop-sidebar-toggle {
+    z-index: 61;
+  }
 }
 @media (width > 767px) and (prefers-reduced-motion: no-preference) {
   .dashboard-frame[data-sidebar-motion="true"] {
@@ -2067,27 +2078,42 @@ details[open] > .nap-float {
   .desktop-sidebar-toggle {
     display: none;
   }
+  /*
+   * On a phone the right panel is a sheet over the whole screen (right-panel.css: the sheet at
+   * z-index 60, its backdrop at 59). The sessions toggle stays above it, and the drawer it opens
+   * comes up over the sheet, not beneath it: opening the drawer makes the page behind it inert,
+   * so a drawer painted under the sheet would take every tap while showing none of itself.
+   */
   .mobile-sidebar-toggle {
     display: grid;
     left: 12px;
+    z-index: 61;
   }
   .dashboard-frame[data-navigation-open="true"] .dashboard-sidebar {
     display: block;
     position: fixed;
     inset: 0 auto 0 0;
     width: 260px;
-    z-index: 40;
+    z-index: 63;
   }
   .dashboard-frame[data-navigation-open="true"] .mobile-sidebar-toggle {
     left: 224px;
-    z-index: 50;
+    z-index: 64;
   }
   .sidebar-backdrop {
     display: block;
     position: fixed;
     inset: 0 0 0 260px;
-    z-index: 30;
+    z-index: 62;
     background: #0009;
+  }
+  /*
+   * The sheet's tab strip starts clear of the toggle, as the chat header's title does. The sheet
+   * is right-aligned and min(540px, 100vw) wide, so on wider phones it already starts past the
+   * toggle and the inset falls back to right-panel.css's own 8px.
+   */
+  .dashboard-frame .t3-workbench > .t3-panel-header {
+    padding-left: max(8px, calc(48px - 100vw + min(540px, 100vw)));
   }
   .dashboard-home {
     padding: 80px 20px;
