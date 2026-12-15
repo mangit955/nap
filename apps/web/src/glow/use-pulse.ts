@@ -47,18 +47,16 @@ export type PulseOptions = {
   ref: RefObject<HTMLElement | null>;
   /**
    * Where the colours are written. Custom properties inherit, so a roll onto an ancestor
-   * reaches the rim layers *and* whatever else that ancestor contains — which is how the wash
-   * behind the box is lit by the same arc rather than by a second palette that would drift out
-   * of step with it. Defaults to the box itself.
+   * reaches the rim layers *and* anything else beneath it that reads them, all from one roll
+   * rather than from a second palette that would drift out of step. Defaults to the box itself.
    */
   paletteRef?: RefObject<HTMLElement | null>;
   /** How long one pulse takes. Must match the keyframes in `globals.css`. */
   pulseMs?: number;
   /**
-   * Dark time between pulses. **Derive it from the beats that have to fit inside it** rather
-   * than picking a number: if the handover has not finished when the next pulse starts, the
-   * light runs a rim that is still moving and whose mask is still stale, which is the exact
-   * thing the ordering exists to prevent.
+   * Dark time between pulses. When a caller hangs its own timeline off the light (`onPulse`),
+   * size this so that timeline finishes before the next pulse starts; otherwise it is a matter of
+   * how often the light should come round.
    */
   gapMs?: number;
   /** Called on every beat, so a caller can hang its own timeline off the light. */
@@ -88,13 +86,11 @@ export function useAiPulse({
     const element = ref.current;
     if (element === null) return;
 
-    // The colours are rolled *before* the animation restarts, so the pulse that lights the rim
-    // and the wash that follows it are the same arc rather than one lagging a beat behind.
+    // The colours are rolled *before* the animation restarts, so each pulse runs in its own
+    // colours from its first frame rather than starting in the last one's.
     //
-    // This happens under reduced motion too, and deliberately: the wash crossfading over a
-    // second and a quarter is a colour change, not travel, and freezing it instead would leave
-    // that reader looking at a permanently grey page. What reduced motion withholds is the
-    // light *running the rim*, which is the part that moves.
+    // Rolling under reduced motion too is harmless: a palette is only colour, and what reduced
+    // motion withholds is the light *running the rim*, which is the part that moves.
     rollPalette(paletteRef?.current ?? element);
     if (reducedRef.current) return;
 

@@ -1,20 +1,15 @@
 "use client";
 
 /**
- * A box that holds its shape, with the same pulse of light running its rim.
+ * A box that holds its shape, with a pulse of light running its rim.
  *
- * `MorphCard` is a *picture* of software working, for somebody who has not signed in yet and has
- * nothing of their own to look at. Once there is an account, the thing worth lighting is the box
- * they actually type into — so the light moves onto it and the picture goes away. A page cannot
- * have two of these: the pulse is what makes the rest of the page look lit, and two of them
- * would be two arcs beating out of step in the same room.
+ * The computer pane lights its status cards with it — "Connecting to Nap's computer…" and the
+ * messages shown over the desktop frame — so a wait reads as something working rather than as a
+ * stalled page. Each beat rolls a palette, runs the light once round the rim, and goes dark. The
+ * mask is a raster sized to one box, and this box only changes size when the window does, which
+ * `useRimMask` already debounces.
  *
- * Everything the morph card does *about changing shape* is gone, and with it the reason its
- * timeline is so carefully ordered. What is left is the part that was never about morphing: roll
- * a palette, run the light once, wait. The mask is a raster sized to one box, and this box only
- * changes size when the window does — which `useRimMask` already debounces.
- *
- * It is not `aria-hidden`, unlike the card. There is a real control inside it.
+ * It is not `aria-hidden`: the card's message is inside it, and a screen reader has to reach it.
  */
 
 import { type ReactNode, type RefObject, useRef } from "react";
@@ -26,10 +21,10 @@ import { useRimMask } from "./use-rim-mask.ts";
 const PULSE_MS = 1600;
 
 /**
- * Longer than the card's dark time, and chosen rather than derived: the card's gap is whatever
- * its handover needs, while nothing here has to fit inside this one. What sets it is that this
- * box is a place somebody is *typing* — a light that came round every couple of seconds beside a
- * cursor would be something to look away from rather than atmosphere.
+ * The same dark time as the computer pane's other lights (its live button and the frame's rim
+ * while the agent drives), so lights on one pane keep one rhythm. Long on purpose: these cards
+ * hold a message somebody is reading while they wait, and a light that came round every couple of
+ * seconds beside it would be something to look away from rather than atmosphere.
  */
 const GAP_MS = 3400;
 
@@ -40,9 +35,9 @@ export function LitBox({
   children,
 }: {
   /**
-   * The element the palette is written to — the stage, not this box. Custom properties inherit,
-   * so one roll colours the rim *and* the surface it stands on; rolling onto the box itself
-   * leaves the stage on its initial colour forever, silently.
+   * The element the palette is written to. Custom properties inherit, so writing to an ancestor
+   * — the computer pane passes the frame that holds the card — lets one roll colour everything
+   * beneath it. The rim reads the colours wherever they land, so the box itself also works.
    */
   paletteRef: RefObject<HTMLElement | null>;
   radius?: number;

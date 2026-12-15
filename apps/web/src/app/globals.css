@@ -1353,47 +1353,6 @@ body {
  * turn the light off would eventually disagree with the first.
  */
 
-/*
- * Contents arrive a character at a time: up from below, out of a blur, on a stagger. The
- * stagger is what makes text read as *arriving* rather than as appearing — and the blur is
- * what stops the travel looking like a slide.
- */
-@keyframes ai-char {
-  from {
-    opacity: 0;
-    filter: blur(2px);
-    transform: translateY(16px);
-  }
-  to {
-    opacity: 1;
-    filter: blur(0);
-    transform: translateY(0);
-  }
-}
-
-/* The same arrival with the motion taken out: everything else about the beat is unchanged. */
-@keyframes ai-char-fade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-/* The live step on the workflow track: a ring leaving the node it belongs to. */
-@keyframes ai-ring {
-  0% {
-    opacity: 0.7;
-    transform: scale(1);
-  }
-  70%,
-  100% {
-    opacity: 0;
-    transform: scale(1.7);
-  }
-}
-
 @keyframes ai-spin {
   to {
     transform: rotate(360deg);
