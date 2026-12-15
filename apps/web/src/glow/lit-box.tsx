@@ -36,8 +36,8 @@ export function LitBox({
 }: {
   /**
    * The element the palette is written to. Custom properties inherit, so writing to an ancestor
-   * — the computer pane passes the frame that holds the card — lets one roll colour everything
-   * beneath it. The rim reads the colours wherever they land, so the box itself also works.
+   * — the computer pane passes the frame that holds the card — lets one roll colour every rim
+   * beneath it. Only rims read these colours, so the box itself works as well.
    */
   paletteRef: RefObject<HTMLElement | null>;
   radius?: number;

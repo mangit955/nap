@@ -824,10 +824,11 @@ function renderReview(review: NonNullable<BenchmarkReport["review"]>): string[] 
       `(${count(review.reviews, "review")}) and sent the work back at least once on ` +
       `${review.sentBack} (${count(review.sendBacks, "send-back")} in all), each time with a ` +
       `problem it proved. Of those tasks, ${review.sentBackPassed} passed in the end, ` +
-      `${review.sentBackClaimedFailed} were claimed done again and failed, and ` +
+      `${review.sentBackClaimedFailed} ${review.sentBackClaimedFailed === 1 ? "was" : "were"} ` +
+      "claimed done again and failed, and " +
       `${review.sentBackStepBudget} ran out of steps fixing it.`,
     "",
-    `${review.reviews} reviews took ${review.steps} model calls and ${dollars(review.usd)}. Both ` +
+    `${count(review.reviews, "review")} took ${count(review.steps, "model call")} and ${dollars(review.usd)}. Both ` +
       "are inside the totals above, and none of those calls is counted in the agent's steps, " +
       "which stay capped across every round of a task.",
     "",

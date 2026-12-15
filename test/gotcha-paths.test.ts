@@ -16,6 +16,8 @@ const ILLUSTRATIVE = new Map<string, string>([
   ["bunfig.toml", "sandbox.md lists the install inputs a *project* may have, not this repo"],
   ["apps/api/.env", "each checkout's own secrets, gitignored; apps/api/.env.example is tracked"],
   ["apps/napbench/src/vision-judge.ts", "model.md says it is at tag napbench-v1, not on main"],
+  ["anthropic", "model.md's OpenRouter namespace in a model id, `anthropic/…`, not a folder"],
+  ["vendor", "sandbox.md's example of a folder in a user's project that git does not ignore"],
   ["core/streaming.js", "a file inside the installed `openai` package"],
   ["layout-router.js", "a file inside the installed `next` package"],
   ["client/components/app-router.js", "a file inside the installed `next` package"],
@@ -51,11 +53,15 @@ describe("every path a gotchas file names resolves", () => {
 
   it("allowlists only names that really are missing", () => {
     // An entry whose file came back, or was never missing, is a hole for a real rename to hide in.
+    // Each is cited bare and as a folder, since a folder is allowlisted without its slash.
     const tracked = trackedPaths();
     const stale = [...ILLUSTRATIVE.keys()].filter(
       (name) =>
-        findDeadGotchaPaths([{ path: "x.md", contents: `\`${name}\`` }], tracked, new Map())
-          .length === 0,
+        findDeadGotchaPaths(
+          [{ path: "x.md", contents: `\`${name}\` \`${name}/\`` }],
+          tracked,
+          new Map(),
+        ).length === 0,
     );
     expect(stale).toEqual([]);
   });
@@ -85,6 +91,10 @@ describe("the checker", () => {
       "apps/web/src/liquid",
       "geometry.ts",
     ]);
+  });
+
+  it("reports a shortened folder nothing ends with, as web.md once cited `liquid/`", () => {
+    expect(check("`liquid/` `src/liquid/` `glow/` `src/glow/`")).toEqual(["liquid", "src/liquid"]);
   });
 
   it("accepts files, folders, suffixes and line references that resolve", () => {

@@ -608,8 +608,9 @@ describe("the reviewer's share", () => {
     expect(text).toContain(
       "The reviewer checked the agent's claims of done on 1 task (3 reviews) and sent the work " +
         "back at least once on 1 (2 send-backs in all), each time with a problem it proved. " +
-        "Of those tasks, 1 passed in the end",
+        "Of those tasks, 1 passed in the end, 0 were claimed done again and failed",
     );
+    expect(text).toContain("3 reviews took 9 model calls");
     expect(text).not.toContain("claims of done and sent");
   });
 

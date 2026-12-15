@@ -36,12 +36,16 @@ it("defines every @keyframes name once across the web app's stylesheets", () => 
  * `ai-ring` outlived the morph card that played them, and a reader of `globals.css` had no way to
  * tell. Every name has to appear in some `animation` or `animation-name` declaration. The match
  * is by name across every stylesheet, which a CSS module's scoping does not change, since its own
- * rules name the keyframe as written.
+ * rules name the keyframe as written. An inline `animation` style in a component is not read, so a
+ * keyframe used only that way would be reported; none is, and a class is the house pattern.
  */
 it("uses every @keyframes name in some animation declaration", () => {
   const files = stylesheets();
+  // Comments are dropped first, so a commented-out `animation:` does not count as a use.
   const declarations = files.flatMap(({ css }) =>
-    [...css.matchAll(/animation(?:-name)?\s*:([^;}]*)/g)].map((match) => match[1] ?? ""),
+    [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/animation(?:-name)?\s*:([^;}]*)/g)].map(
+      (match) => match[1] ?? "",
+    ),
   );
   const unused = files.flatMap(({ file, css }) =>
     [...css.matchAll(/@keyframes\s+([\w-]+)/g)]
