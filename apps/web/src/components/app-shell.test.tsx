@@ -466,10 +466,7 @@ describe("AppShell", () => {
       expected: { effort: "high" },
     },
   ] as const)("asks for feedback on what a typed message would use: $case", async (scenario) => {
-    localStorage.setItem(
-      `nap.right-panel.v1:guest:${PROJECT_ID}:pending`,
-      JSON.stringify({ version: 1, tabs: [{ kind: "pr" }], active: "pr", open: true }),
-    );
+    savePanelOpen(PROJECT_ID, "guest", { tabs: [{ kind: "pr" }], active: "pr" });
     if ("handOver" in scenario)
       handOffStartedPrompt({
         projectId: PROJECT_ID,
@@ -515,10 +512,9 @@ describe("AppShell", () => {
           followUpPolicy: "owner_approval",
         });
       if (init?.method === "POST") {
-        posted[url.includes("/github/feedback/") ? "feedback" : "turn"] = JSON.parse(
-          String(init.body),
-        );
-        return url.includes("/github/feedback/")
+        const feedback = url.includes("/github/feedback/");
+        posted[feedback ? "feedback" : "turn"] = JSON.parse(String(init.body));
+        return feedback
           ? Response.json({ requestId: "f7a1c2d3-4b5a-4c6d-8e9f-0a1b2c3d4e5f" }, { status: 202 })
           : Response.json(
               { accepted: true, requestId: "a7a1c2d3-4b5a-4c6d-8e9f-0a1b2c3d4e5f" },
@@ -564,7 +560,7 @@ describe("AppShell", () => {
       fireEvent.click(screen.getByRole("button", { name: "Send" }));
       await waitFor(() => expect(posted.turn).toBeDefined());
       const { model, effort } = posted.turn as { model?: string; effort?: string };
-      expect(JSON.parse(JSON.stringify({ model, effort }))).toEqual(posted.feedback);
+      expect({ model, effort }).toEqual(posted.feedback);
     } finally {
       view.unmount();
       localStorage.clear();
