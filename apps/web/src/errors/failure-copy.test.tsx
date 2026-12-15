@@ -60,6 +60,20 @@ describe("each failure mode says what happened and what to do", () => {
     expect(copy.recovery).not.toBe("retry");
   });
 
+  it("tells a key that ran out of budget to be topped up, never to retry or wait", () => {
+    // The same message on the same key is refused the same way, so a retry button would only
+    // spend a click; the provider's sentence, with its link, is kept as the detail.
+    const copy = turnFailureCopy(
+      "billing_refused",
+      "Key limit exceeded (monthly limit). Manage it using https://openrouter.ai/settings/keys",
+    );
+
+    expect(copy.title).toMatch(/budget/i);
+    expect(copy.action).toMatch(/credit|spending limit/i);
+    expect(copy.recovery).toBe("add-key");
+    expect(copy.detail).toContain("https://openrouter.ai/settings/keys");
+  });
+
   it("says nothing alarming about a turn the user cancelled", () => {
     const copy = turnFailureCopy("cancelled", "");
 

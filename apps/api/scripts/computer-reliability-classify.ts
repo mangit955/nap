@@ -64,6 +64,7 @@ const LEDGER_REFUSALS = [
 const TURN_FAILURES: Record<string, FailureKind> = {
   budget_exceeded: "budget",
   model_unavailable: "model_provider",
+  billing_refused: "model_provider",
   refusal: "model_provider",
   sandbox_unavailable: "sandbox_start",
 };

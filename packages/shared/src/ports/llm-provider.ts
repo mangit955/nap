@@ -151,7 +151,18 @@ export type LLMTurnResult =
       truncated?: boolean;
     }
   | { type: "refusal"; usage: TokenUsage }
-  | { type: "error"; message: string; retryable: boolean; usage: TokenUsage };
+  | {
+      type: "error";
+      message: string;
+      retryable: boolean;
+      /**
+       * The provider refused on billing grounds (a key over its spending limit, an account out of
+       * credit). Never retryable, and no other model is worth trying: it would be billed to the
+       * same key and refused the same way.
+       */
+      billing?: true;
+      usage: TokenUsage;
+    };
 
 /**
  * Whose account pays for a turn.

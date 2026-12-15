@@ -39,7 +39,7 @@ export type ScriptedResponse = {
   toolCalls?: LLMToolCall[];
   usage?: TokenUsage;
   refusal?: boolean;
-  error?: { message: string; retryable: boolean };
+  error?: Omit<Extract<LLMTurnResult, { type: "error" }>, "type" | "usage">;
   /**
    * Summarized reasoning to hand over before the response resolves, one entry per delta.
    *
@@ -74,12 +74,7 @@ function toResult(response: ScriptedResponse): LLMTurnResult {
   const usage = response.usage ?? NO_USAGE;
 
   if (response.error !== undefined) {
-    return {
-      type: "error",
-      message: response.error.message,
-      retryable: response.error.retryable,
-      usage,
-    };
+    return { type: "error", ...response.error, usage };
   }
   if (response.refusal === true) return { type: "refusal", usage };
 

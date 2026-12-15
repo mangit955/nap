@@ -2,12 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  type HarborAgentResult,
-  isProviderRefusal,
-  napRun,
-  readAgentRun,
-} from "./harbor-agents.ts";
+import { type HarborAgentResult, napRun, readAgentRun } from "./harbor-agents.ts";
 import type { TaskTurnResult } from "./task-turn.ts";
 
 function trialDir(files: Record<string, string>): string {
@@ -45,28 +40,6 @@ const KEY_LIMIT =
   "Key limit exceeded (monthly limit). Manage it using https://openrouter.ai/workspaces/default/keys/19f7 " +
   "$5.01 of $5.00 used; resets 2027-01-01T00:00:00.000Z. Limit: Per-API key limit.";
 
-describe("isProviderRefusal", () => {
-  it.each([
-    KEY_LIMIT,
-    "Insufficient credits. Add more using https://openrouter.ai/settings/credits",
-    "This request requires more credits, or fewer max_tokens. You requested up to 32000 tokens",
-    "Your credit balance is too low to access the Anthropic API.",
-    "You have no credits remaining",
-  ])("knows a billing refusal: %s", (text) => {
-    expect(isProviderRefusal(text)).toBe(true);
-  });
-
-  it.each([
-    "Rate limit exceeded: free-models-per-min",
-    "stream disconnected",
-    "The turn was cancelled.",
-    "",
-    null,
-  ])("leaves anything else to the agent: %s", (text) => {
-    expect(isProviderRefusal(text)).toBe(false);
-  });
-});
-
 describe("napRun", () => {
   it("claims done exactly when the turn completed", () => {
     expect(napRun(nap)).toMatchObject({ agent: "nap", claimedDone: true, stop: null, steps: 8 });
@@ -80,7 +53,17 @@ describe("napRun", () => {
     expect(napRun({ ...failed, failure: { reason: "internal", message: "" } }).stop).toBeNull();
   });
 
-  it("files a provider's billing refusal as a cut-off, whichever reason Nap gave it", () => {
+  it("files a billing refusal as a cut-off by its reason, whatever the message says", () => {
+    const failed = { ...nap, status: "failed" as const };
+    const message = "Payment required by the provider.";
+    expect(napRun({ ...failed, failure: { reason: "billing_refused", message } })).toMatchObject({
+      claimedDone: false,
+      stop: "provider_cutoff",
+      failure: message,
+    });
+  });
+
+  it("still finds one in the message of a run recorded before that reason existed", () => {
     const failed = { ...nap, status: "failed" as const };
     for (const reason of ["internal", "model_unavailable"])
       expect(napRun({ ...failed, failure: { reason, message: KEY_LIMIT } })).toMatchObject({

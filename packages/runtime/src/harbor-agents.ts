@@ -23,6 +23,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { isBillingRefusalText } from "@nap/shared/billing-refusal";
 import type { TokenUsage } from "@nap/shared/usage";
 import { z } from "zod";
 import { HARBOR_TASK_FILES } from "./harbor-task-args.ts";
@@ -69,23 +70,9 @@ export const HarborAgentResultSchema = z.looseObject({
 export type HarborAgentResult = z.infer<typeof HarborAgentResultSchema>;
 
 /**
- * A model provider's refusal on billing grounds, in its own words: OpenRouter's for a key over its
- * spending limit ("Key limit exceeded") and for an account out of credit ("Insufficient credits",
- * "requires more credits"), and the wordings Harbor's adapters file as a usage limit for the
- * providers behind them. Narrow on purpose: a rate limit passes on its own and is the agent's
- * harness to ride out, so it is not here, and anything not matched stays the agent's failure.
- */
-const PROVIDER_REFUSAL =
-  /key limit exceeded|insufficient credits|requires more credits|no credits remaining|credit balance is too low|unpaid invoice/i;
-
-export function isProviderRefusal(text: string | null | undefined): boolean {
-  return typeof text === "string" && PROVIDER_REFUSAL.test(text);
-}
-
-/**
- * Words a billing refusal might use, wider than `PROVIDER_REFUSAL`. A failure with them that is
- * not a known refusal stays the agent's; the report names it for a person to check, as a guess
- * never moves a failure off the agent. Kept beside the known refusals so the two grow together.
+ * Words a billing refusal might use, wider than the list in `@nap/shared/billing-refusal`. A
+ * failure with them that is not a known refusal stays the agent's; the report names it for a person
+ * to check, as a guess never moves a failure off the agent. Grow the two together.
  */
 const BILLING_WORDS = /credit|billing|quota|payment|spend|key limit|\b402\b/i;
 
@@ -100,9 +87,10 @@ export function mentionsBilling(text: string): boolean {
  * `budget` was recorded cannot say, and reads as a cap, which is what it meant then.
  */
 function napStop(failure: TaskTurnResult["failure"]): AgentRun["stop"] {
-  // Nap files a refusal as `internal` when the provider says not to retry, `model_unavailable`
-  // when it does; either way the provider stopped the run.
-  if (isProviderRefusal(failure?.message)) return "provider_cutoff";
+  // The reason first. A run recorded before `billing_refused` existed filed the same refusal as
+  // `internal` or `model_unavailable`, and only its message still says what it was.
+  if (failure?.reason === "billing_refused" || isBillingRefusalText(failure?.message))
+    return "provider_cutoff";
   if (failure?.reason === "model_unavailable") return "model_unavailable";
   if (failure?.reason !== "budget_exceeded") return null;
   return failure.budget === "context" ? "context_full" : "step_budget";
@@ -185,7 +173,7 @@ function codexEnding(events: AgentEvents): Ending {
   const failure = typeof message === "string" ? message : null;
   return {
     claimedDone: last?.type === "turn.completed",
-    stop: isProviderRefusal(failure) ? "provider_cutoff" : null,
+    stop: isBillingRefusalText(failure) ? "provider_cutoff" : null,
     failure,
   };
 }
@@ -205,7 +193,7 @@ function claudeCodeEnding(events: AgentEvents): Ending {
     stop:
       result?.subtype === "error_max_turns"
         ? "step_budget"
-        : isProviderRefusal(failure)
+        : isBillingRefusalText(failure)
           ? "provider_cutoff"
           : null,
     failure,

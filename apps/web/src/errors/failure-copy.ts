@@ -35,7 +35,10 @@ export type Recovery =
   | "wait"
   | "close-project"
   | "sign-in"
-  /** Paste an API key. The only recovery that unlocks something rather than undoing it. */
+  /**
+   * Fix the key: paste one, or top up the one in use. The only recovery that unlocks something
+   * rather than undoing it.
+   */
   | "add-key"
   | "none";
 
@@ -53,6 +56,7 @@ export type FailureCopy = {
 const NO_DETAIL: Record<TurnFailureReason, string> = {
   sandbox_unavailable: "The workspace did not report a reason.",
   model_unavailable: "The provider didn't say for how long.",
+  billing_refused: "The provider said the key is over its spending limit or out of credit.",
   internal: "The server did not report a reason.",
   refusal: "The model gave no reason.",
   budget_exceeded: "The turn used its whole allowance of steps.",
@@ -73,6 +77,15 @@ const TURN_COPY: Record<TurnFailureReason, Omit<FailureCopy, "detail">> = {
     // same words again. The waiting is said in the action instead.
     recovery: "retry",
     action: "Give it a few seconds, then send the message again.",
+  },
+  billing_refused: {
+    title: "The API key ran out of budget.",
+    // No retry button: the same message on the same key is refused the same way, and neither
+    // waiting nor another model changes that. The fix is with whoever holds the key; the detail
+    // is the provider's own sentence, which usually links to the page where it is done.
+    recovery: "add-key",
+    action:
+      "On the free model, add your own key to keep going. On your own key, add credit or raise its spending limit with your model provider, then send the message again.",
   },
   internal: {
     title: "The agent stopped partway through.",

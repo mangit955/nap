@@ -36,6 +36,7 @@ import Anthropic, {
   type Middleware,
   RateLimitError,
 } from "@anthropic-ai/sdk";
+import { isBillingRefusalText } from "@nap/shared/billing-refusal";
 import type {
   BilledWeights,
   LLMContentBlock,
@@ -265,6 +266,7 @@ const defaultSleep = (ms: number): Promise<void> =>
  */
 export function isRetryable(cause: unknown): boolean {
   if (cause instanceof StreamStalledError) return true;
+  if (isBillingRefusal(cause)) return false;
   if (cause instanceof RateLimitError) return true;
   if (cause instanceof APIConnectionError) return true;
   if (cause instanceof APIError) {
@@ -275,6 +277,20 @@ export function isRetryable(cause: unknown): boolean {
     return typeof cause.status === "number" && cause.status >= 500;
   }
   return false;
+}
+
+/**
+ * Whether the provider refused on billing grounds: the key is over its spending limit, or the
+ * account is out of credit.
+ *
+ * 402 is OpenRouter's status for an account out of credit. The rest is read from the provider's
+ * own sentence, because the same refusal arrives under other statuses: OpenRouter sends "Key limit
+ * exceeded" as a 403, and Anthropic sends "credit balance is too low" as a 400. A 403 for any other
+ * reason, such as a moderation flag, is not one.
+ */
+function isBillingRefusal(cause: unknown): boolean {
+  if (!(cause instanceof APIError)) return false;
+  return cause.status === 402 || isBillingRefusalText(describeError(cause));
 }
 
 /** Whether the wait before the next attempt should be the throttled one. */
@@ -713,6 +729,7 @@ class ClaudeTurn implements LLMTurn {
       type: "error",
       message: describeError(lastError),
       retryable: isRetryable(lastError),
+      ...(isBillingRefusal(lastError) ? { billing: true as const } : {}),
       usage: NO_USAGE,
     });
   }

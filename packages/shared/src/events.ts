@@ -85,6 +85,13 @@ export const TurnFailureReasonSchema = z.enum([
    * means this system did something wrong and the user can only try.
    */
   "model_unavailable",
+  /**
+   * The model provider refused the call on billing grounds: the key is over its spending limit or
+   * the account is out of credit. Not `model_unavailable`, because waiting does not help and no
+   * other model on the same key would answer either; not `internal`, because nothing here broke.
+   * The answer is the key owner's: add credit or raise the limit.
+   */
+  "billing_refused",
   "internal",
 ]);
 export type TurnFailureReason = z.infer<typeof TurnFailureReasonSchema>;

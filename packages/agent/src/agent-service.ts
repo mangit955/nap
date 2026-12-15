@@ -435,6 +435,10 @@ class Turn {
         return this.#fail("refusal", "The model declined to answer this request.");
       }
       if (result.type === "error") {
+        // Its own reason, never `internal`, and ahead of the wait and the fallback so neither runs
+        // even if a provider calls the refusal retryable: the fallback model is billed to the
+        // same key and would be refused the same way.
+        if (result.billing === true) return this.#fail("billing_refused", result.message);
         // `retryable` here means the provider *already* retried and the model was still not
         // there — a throttle or an overload, which is a different sentence to the user than
         // something in this system going wrong. The provider's waits are seconds, sized for a
