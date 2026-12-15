@@ -787,7 +787,9 @@
     top: 0;
     bottom: 0;
     right: 0;
-    width: min(540px, 100vw);
+    /* Read by the dashboard's phone rules to start the tab strip clear of the sessions toggle. */
+    --t3-sheet-width: min(540px, 100vw);
+    width: var(--t3-sheet-width);
     translate: calc(100% * (1 - var(--nap-right-panel-open)));
     z-index: 60;
     box-shadow: -12px 0 40px #0005;
