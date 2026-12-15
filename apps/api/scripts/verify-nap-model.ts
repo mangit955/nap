@@ -26,8 +26,8 @@ const USAGE = { inputTokens: 1_000, outputTokens: 60 };
 /**
  * A message carrying this makes the model's provider refuse on billing grounds, so the chat's
  * answer to an empty key can be driven in the browser without an empty key. The refusal is the
- * result the real provider hands back for one (`isBillingRefusal` in `@nap/agent`), with
- * OpenRouter's own sentence for a key over its limit.
+ * result the real provider hands back for one (`isBillingRefusal` in `@nap/agent/claude-provider`),
+ * with OpenRouter's own sentence for a key over its limit.
  */
 export const BILLING_REFUSAL_MARKER = "[verify: billing refusal]";
 const KEY_LIMIT_MESSAGE =

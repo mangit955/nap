@@ -35,7 +35,10 @@ export type Recovery =
   | "wait"
   | "close-project"
   | "sign-in"
-  /** Paste an API key. The only recovery that unlocks something rather than undoing it. */
+  /**
+   * Fix the key: paste one, or top up the one in use. The only recovery that unlocks something
+   * rather than undoing it.
+   */
   | "add-key"
   | "none";
 
@@ -82,7 +85,7 @@ const TURN_COPY: Record<TurnFailureReason, Omit<FailureCopy, "detail">> = {
     // is the provider's own sentence, which usually links to the page where it is done.
     recovery: "add-key",
     action:
-      "Add credit or raise the key's spending limit with your model provider, then send the message again. On the free model, add your own key to keep going.",
+      "On the free model, add your own key to keep going. On your own key, add credit or raise its spending limit with your model provider, then send the message again.",
   },
   internal: {
     title: "The agent stopped partway through.",

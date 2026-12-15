@@ -288,7 +288,7 @@ export function isRetryable(cause: unknown): boolean {
  * exceeded" as a 403, and Anthropic sends "credit balance is too low" as a 400. A 403 for any other
  * reason, such as a moderation flag, is not one.
  */
-export function isBillingRefusal(cause: unknown): boolean {
+function isBillingRefusal(cause: unknown): boolean {
   if (!(cause instanceof APIError)) return false;
   return cause.status === 402 || isBillingRefusalText(describeError(cause));
 }

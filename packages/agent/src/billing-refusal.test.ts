@@ -32,6 +32,11 @@ const UNAFFORDABLE = openRouterError(
   402,
   "This request requires more credits, or fewer max_tokens. You requested up to 32000 tokens, but can only afford 1204.",
 );
+/**
+ * A 402 in no wording the text list knows. The status alone is the refusal: OpenRouter's 402 means
+ * the account cannot pay, whatever sentence comes with it.
+ */
+const BARE_PAYMENT_REQUIRED = openRouterError(402, "Payment Required");
 /** Anthropic's own wording, on a person's Anthropic key: a 400, not a 402. */
 const ANTHROPIC_NO_CREDIT = {
   status: 400,
@@ -165,6 +170,7 @@ describe("a provider's billing refusal", () => {
     ["OpenRouter's key limit (403)", KEY_LIMIT],
     ["OpenRouter's empty account (402)", NO_CREDIT],
     ["OpenRouter's reservation it cannot cover (402)", UNAFFORDABLE],
+    ["a 402 in words no list knows", BARE_PAYMENT_REQUIRED],
     ["Anthropic's empty account (400)", ANTHROPIC_NO_CREDIT],
   ])(
     "ends the turn on %s at the first request, with no retry and no fallback",

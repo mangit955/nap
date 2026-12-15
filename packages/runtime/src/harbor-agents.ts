@@ -70,9 +70,9 @@ export const HarborAgentResultSchema = z.looseObject({
 export type HarborAgentResult = z.infer<typeof HarborAgentResultSchema>;
 
 /**
- * Words a billing refusal might use, wider than `isBillingRefusalText`'s. A failure with them that is
- * not a known refusal stays the agent's; the report names it for a person to check, as a guess
- * never moves a failure off the agent. Grow it with `@nap/shared/billing-refusal`.
+ * Words a billing refusal might use, wider than the list in `@nap/shared/billing-refusal`. A
+ * failure with them that is not a known refusal stays the agent's; the report names it for a person
+ * to check, as a guess never moves a failure off the agent. Grow the two together.
  */
 const BILLING_WORDS = /credit|billing|quota|payment|spend|key limit|\b402\b/i;
 

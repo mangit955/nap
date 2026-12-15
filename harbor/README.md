@@ -199,8 +199,8 @@ result flagged `is_error`. A Nap failure whose reason is `billing_refused` is on
 other failure, Nap's from before that reason existed included, must match one of the providers'
 billing refusals (`isBillingRefusalText` in `packages/shared/src/billing-refusal.ts`):
 OpenRouter's "Key limit exceeded", "Insufficient credits" and "requires more credits", and a few
-other providers' credit wordings. A rate limit is not one. Harbor's own `ApiUsageLimitError` is not enough either, as it
-also covers rate limits and plan windows: such a trial stays a harness error. That trial, and a
+other providers' credit wordings. A rate limit is not one. Harbor's own `ApiUsageLimitError` is
+not enough either, as it also covers rate limits and plan windows: such a trial stays a harness error. That trial, and a
 failure that mentions billing in other words, stay the agent's, and the report names them for a
 person to check. A trial the provider refused which the tests passed anyway is a pass; the report
 names it too, and it is never rerun. The rate the report gives beside the headline leaves out every

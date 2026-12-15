@@ -84,6 +84,7 @@ describe("classifyRun", () => {
       classifyRun({ ...base, events: [event("turn.failed", { reason, message: "m" })] }).kind;
     expect(failedWith("budget_exceeded")).toBe("budget");
     expect(failedWith("model_unavailable")).toBe("model_provider");
+    expect(failedWith("billing_refused")).toBe("model_provider");
     expect(failedWith("refusal")).toBe("model_provider");
     expect(failedWith("sandbox_unavailable")).toBe("sandbox_start");
     expect(failedWith("internal")).toBe("internal");
