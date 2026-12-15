@@ -456,9 +456,10 @@ describe("GitHub feedback approval routes", () => {
     expect(await locked.json()).toMatchObject({ code: "byok_required" });
     expect(await f.queue.claim("worker")).toBeNull();
     expect(await keyless.queue.claim("worker")).toBeNull();
-    expect(
-      (await f.store.feedback(f.binding.projectId, FAKE_OWNER, f.feedback.id))?.requestId,
-    ).toBeNull();
+    for (const g of [f, keyless])
+      expect(
+        (await g.store.feedback(g.binding.projectId, FAKE_OWNER, g.feedback.id))?.requestId,
+      ).toBeNull();
   });
 
   it.each(["deleted", "closed", "head moved"] as const)(

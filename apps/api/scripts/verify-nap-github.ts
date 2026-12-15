@@ -15,9 +15,8 @@ import { GitHubApp } from "../src/github/app.ts";
 import type { GitBroker } from "../src/github/git-broker.ts";
 import type { GitHubIntegration } from "../src/github/integration.ts";
 import { GitHubEventProcessor } from "../src/github/webhook.ts";
+import { FAKE_HEAD } from "./fake-turn.ts";
 
-/** What the fake sandbox answers for HEAD; see `fakeSandbox` in `fake-turn.ts`. */
-const HEAD = "0".repeat(40);
 const INSTALLATION_ID = 99;
 const REPOSITORY = { id: 123, fullName: "verify/linked-app", defaultBranch: "main", private: true };
 const PULL_REQUEST = 10;
@@ -31,7 +30,7 @@ export const REVIEW_COMMENT = "/nap Rename the notes heading to Fixture notes";
  */
 export function answerLinkedGit(sandbox: InMemorySandboxManager): InMemorySandboxManager {
   return sandbox
-    .script(/rev-parse HEAD/, { exitCode: 0, stdout: `${HEAD}\n` })
+    .script(/rev-parse HEAD/, { exitCode: 0, stdout: `${FAKE_HEAD}\n` })
     .script(/symbolic-ref --short HEAD/, { exitCode: 0, stdout: `${HEAD_BRANCH}\n` });
 }
 
@@ -77,7 +76,7 @@ export function fakeGitHub(webOrigin: string): { app: GitHubApp; broker: GitBrok
         return Response.json({ permission: "write", user: { id: 7, login: "verify" } });
       if (path === base) return Response.json(repository);
       if (path.startsWith(`${base}/git/ref/heads/`))
-        return Response.json({ object: { sha: HEAD } });
+        return Response.json({ object: { sha: FAKE_HEAD } });
       if (path === `${base}/pulls/${PULL_REQUEST}`)
         return Response.json({
           number: PULL_REQUEST,
@@ -88,7 +87,7 @@ export function fakeGitHub(webOrigin: string): { app: GitHubApp; broker: GitBrok
           html_url: `https://github.com/${REPOSITORY.fullName}/pull/${PULL_REQUEST}`,
           state: "open",
           merged_at: null,
-          head: { sha: HEAD, ref: HEAD_BRANCH, repo: { id: REPOSITORY.id } },
+          head: { sha: FAKE_HEAD, ref: HEAD_BRANCH, repo: { id: REPOSITORY.id } },
           base: { ref: "main", sha: "b".repeat(40), repo: { id: REPOSITORY.id } },
         });
       if (path === `${base}/issues/${PULL_REQUEST}/comments`)
@@ -148,8 +147,8 @@ export async function seedLinkedProject(
     baseBranch: "main",
     headBranch: HEAD_BRANCH,
     baseSha: "b".repeat(40),
-    headSha: HEAD,
-    pushedSha: HEAD,
+    headSha: FAKE_HEAD,
+    pushedSha: FAKE_HEAD,
     pullRequestNumber: PULL_REQUEST,
     pullRequestUrl: `https://github.com/${REPOSITORY.fullName}/pull/${PULL_REQUEST}`,
     pullRequestState: "open",
