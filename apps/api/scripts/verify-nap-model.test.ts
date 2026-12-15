@@ -1,6 +1,6 @@
 import type { LLMRequest } from "@nap/shared/ports/llm-provider";
 import { expect, it } from "vitest";
-import { verifyNapProvider } from "./verify-nap-model.ts";
+import { BILLING_REFUSAL_MARKER, verifyNapProvider } from "./verify-nap-model.ts";
 
 const request = (messages: LLMRequest["messages"], purpose?: LLMRequest["purpose"]) => ({
   systemPrompt: "",
@@ -100,4 +100,12 @@ it("stops waiting when the turn is aborted", async () => {
   });
   controller.abort();
   await expect(pending).rejects.toThrow();
+});
+
+it("refuses on billing grounds when asked to, as the real provider reports an empty key", async () => {
+  const turn = verifyNapProvider({ stepDelayMs: 0 }).startTurn({});
+  const result = await turn.complete(
+    request([{ role: "user", content: `Add a search box ${BILLING_REFUSAL_MARKER}` }]),
+  );
+  expect(result).toMatchObject({ type: "error", retryable: false, billing: true });
 });

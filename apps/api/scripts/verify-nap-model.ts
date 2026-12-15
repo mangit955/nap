@@ -24,6 +24,16 @@ import type {
 const USAGE = { inputTokens: 1_000, outputTokens: 60 };
 
 /**
+ * A message carrying this makes the model's provider refuse on billing grounds, so the chat's
+ * answer to an empty key can be driven in the browser without an empty key. The refusal is the
+ * result the real provider hands back for one (`isBillingRefusal` in `@nap/agent`), with
+ * OpenRouter's own sentence for a key over its limit.
+ */
+export const BILLING_REFUSAL_MARKER = "[verify: billing refusal]";
+const KEY_LIMIT_MESSAGE =
+  "Key limit exceeded (monthly limit). Manage it using https://openrouter.ai/settings/keys";
+
+/**
  * The files a turn writes, in order: one per step, so the file tree changes while it runs. Later
  * turns write new files, because the agent refuses to overwrite a file it has not read this turn.
  */
@@ -133,6 +143,15 @@ export function verifyNapProvider(options: { stepDelayMs: number }): LLMProvider
               text: "The user asked for a notes app; App and NoteList were written.",
               toolCalls: [],
               usage: USAGE,
+            };
+
+          if (newestUserText(request.messages).includes(BILLING_REFUSAL_MARKER))
+            return {
+              type: "error",
+              message: KEY_LIMIT_MESSAGE,
+              retryable: false,
+              billing: true,
+              usage: { inputTokens: 0, outputTokens: 0 },
             };
 
           writes ??= writesFor(++agentTurns);

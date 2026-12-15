@@ -39,7 +39,7 @@ export type ScriptedResponse = {
   toolCalls?: LLMToolCall[];
   usage?: TokenUsage;
   refusal?: boolean;
-  error?: { message: string; retryable: boolean };
+  error?: { message: string; retryable: boolean; billing?: true };
   /**
    * Summarized reasoning to hand over before the response resolves, one entry per delta.
    *
@@ -78,6 +78,7 @@ function toResult(response: ScriptedResponse): LLMTurnResult {
       type: "error",
       message: response.error.message,
       retryable: response.error.retryable,
+      ...(response.error.billing === true ? { billing: true as const } : {}),
       usage,
     };
   }

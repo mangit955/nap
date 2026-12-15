@@ -80,6 +80,14 @@ different here, and why:
   still running; reload open tabs once the deploy is done. A rename served by an old API pod
   during the rollout leaves `name_source` at `seed`, so that name can still be replaced by the
   automatic title.
+- **The release that added the `billing_refused` failure reason needs no ordering, and has one
+  narrow window.** The reason is one more value of a strict enum, so every event written before it
+  still parses, and the web app built in the same release renders it. Until the release finishes,
+  a browser tab opened before it and an API pod not yet rolled do not know the value: a turn the
+  provider refuses on billing grounds in that window reaches such a tab as a frame it drops, so
+  the turn reads as still running until the tab is reloaded, and an old API pod cannot replay
+  that session until it is replaced. Only an empty key during the rollout's minutes meets it;
+  reload open tabs once the deploy is done.
 - **One database URL serves both connections.** Render Postgres has no pooler in front of it, so
   `DATABASE_URL` and `NAP_LISTEN_DATABASE_URL` are the same internal connection string, and the
   database accepts no connections from outside Render.

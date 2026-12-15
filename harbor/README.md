@@ -195,10 +195,11 @@ trials the provider let run. It still counts as a failure in the headline rate, 
 never reports a rate over fewer tasks than it planned. A cut-off is read from the harness's own
 record of how the run ended, never from the model's text: Nap's `failure` in `nap-result.json`,
 the `turn.failed` that ended a Codex run (or an `error` that was its last event), a Claude Code
-result flagged `is_error`. It must match one of the providers' billing refusals
-(`isProviderRefusal` in `packages/runtime/src/harbor-agents.ts`): OpenRouter's "Key limit
-exceeded", "Insufficient credits" and "requires more credits", and a few other providers' credit
-wordings. A rate limit is not one. Harbor's own `ApiUsageLimitError` is not enough either, as it
+result flagged `is_error`. A Nap failure whose reason is `billing_refused` is one outright. Every
+other failure, Nap's from before that reason existed included, must match one of the providers'
+billing refusals (`isBillingRefusalText` in `packages/shared/src/billing-refusal.ts`):
+OpenRouter's "Key limit exceeded", "Insufficient credits" and "requires more credits", and a few
+other providers' credit wordings. A rate limit is not one. Harbor's own `ApiUsageLimitError` is not enough either, as it
 also covers rate limits and plan windows: such a trial stays a harness error. That trial, and a
 failure that mentions billing in other words, stay the agent's, and the report names them for a
 person to check. A trial the provider refused which the tests passed anyway is a pass; the report
