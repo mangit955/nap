@@ -611,7 +611,8 @@ function splitSegments(input: string): string[] {
       i += 1;
       continue;
     }
-    if (ch === "&" || ch === "|") {
+    // `2>&1` and `>&2` duplicate a descriptor; that `&` separates nothing.
+    if ((ch === "&" && !/[<>]$/.test(current)) || ch === "|") {
       flush();
       i += input[i + 1] === ch ? 2 : 1;
       continue;
@@ -677,6 +678,11 @@ function tokenize(segment: string): Token[] {
       continue;
     }
     if (ch === ">" || ch === "<") {
+      // Digits written against a redirect name a descriptor (`2>log`), not a word of the command.
+      if (/^\d+$/.test(current)) {
+        current = "";
+        started = false;
+      }
       push();
       // `<<<` is a here-string; `>>` and `<<` append and start a here-document.
       let run = 1;
