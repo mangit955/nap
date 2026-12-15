@@ -2079,14 +2079,7 @@ details[open] > .nap-float {
   .desktop-sidebar-toggle {
     display: none;
   }
-  /*
-   * On a phone the right panel is a sheet over the whole screen (right-panel.css: the sheet at
-   * z-index 60, its backdrop at 59). The sessions toggle stays above it. The drawer it opens keeps
-   * its own layer, under the sidebar's menus (z-50, portalled to the body) and the toasts (60),
-   * so the sheet steps down beneath the drawer's backdrop while the drawer is open: opening the
-   * drawer makes the page behind it inert, so a drawer drawn under the sheet would take every tap
-   * while showing none of itself.
-   */
+  /* On a phone the right panel is a sheet over the whole screen; the sessions toggle stays above it. */
   .mobile-sidebar-toggle {
     display: grid;
     left: 12px;
@@ -2110,6 +2103,12 @@ details[open] > .nap-float {
     z-index: 30;
     background: #0009;
   }
+  /*
+   * The drawer keeps its own layer, under the sidebar's menus (portalled to the body) and the
+   * toasts, so the sheet steps down beneath the drawer's backdrop while the drawer is open. Opening
+   * the drawer makes the page behind it inert, so a drawer drawn under the sheet would take every
+   * tap while showing none of itself.
+   */
   .dashboard-frame[data-navigation-open="true"] .t3-workbench {
     z-index: 29;
   }
