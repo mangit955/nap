@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { handOffStartedPrompt } from "../chat/started-prompt.ts";
 import { BACKOFF } from "../hooks/use-event-stream.ts";
 import { CommandPalette } from "../palette/command-palette.tsx";
 import { CommandRegistryContext, createCommandRegistry } from "../palette/registry.ts";
@@ -442,6 +443,132 @@ describe("AppShell", () => {
     // Still known to be running, with the prompt not yet in the log: nothing more is taken until
     // it lands, since the composer tracks one submission at a time.
     expect(screen.getByRole("textbox", { name: "Message" })).toBeDisabled();
+  });
+
+  // The feedback follow-up is a turn the GitHub panel starts, and it should run on what a message
+  // typed into the composer would: the same line and effort, dropped and defaulted the same way.
+  const STARTED = "e7a1c2d3-4b5a-4c6d-8e9f-0a1b2c3d4e5f";
+  it.each([
+    {
+      case: "a line and effort picked",
+      key: "openrouter",
+      pick: true,
+      expected: { model: "opus", effort: "high" },
+    },
+    { case: "nothing picked", key: "openrouter", pick: false, expected: {} },
+    // Sol handed over from the dashboard, then an Anthropic key: the line is dropped, as a typed
+    // message drops it, and the effort still goes.
+    {
+      case: "a line this caller cannot run",
+      key: "anthropic",
+      handOver: "sol",
+      pick: false,
+      expected: { effort: "high" },
+    },
+  ] as const)("asks for feedback on what a typed message would use: $case", async (scenario) => {
+    localStorage.setItem(
+      `nap.right-panel.v1:guest:${PROJECT_ID}:pending`,
+      JSON.stringify({ version: 1, tabs: [{ kind: "pr" }], active: "pr", open: true }),
+    );
+    if ("handOver" in scenario)
+      handOffStartedPrompt({
+        projectId: PROJECT_ID,
+        sessionId: SESSION_ID,
+        requestId: STARTED,
+        text: "Started from the dashboard",
+        model: scenario.handOver,
+        effort: "high",
+      });
+    const models = modelList({ key: scenario.key });
+    const posted: Record<string, unknown> = {};
+    const request = async (url: string, init?: RequestInit): Promise<Response> => {
+      if (url.endsWith("/models")) return Response.json(models);
+      if (url.endsWith("/github"))
+        return Response.json({
+          repository: {
+            projectId: PROJECT_ID,
+            sessionId: SESSION_ID,
+            userId: PROJECT_ID,
+            installationId: 42,
+            repository: {
+              id: 101,
+              fullName: "nap-team/site",
+              defaultBranch: "main",
+              private: true,
+            },
+            baseBranch: "main",
+            environment: { setupCommand: null, devCommand: null, previewPort: null },
+            autoPublish: true,
+          },
+          jobs: [],
+          feedback: [
+            {
+              id: "delivery-1",
+              projectId: PROJECT_ID,
+              jobId: PROJECT_ID,
+              kind: "checks",
+              summary: "CI failed on the pull request.",
+              requestId: null,
+              createdAt: "2026-10-19T10:00:00.000Z",
+            },
+          ],
+          followUpPolicy: "owner_approval",
+        });
+      if (init?.method === "POST") {
+        posted[url.includes("/github/feedback/") ? "feedback" : "turn"] = JSON.parse(
+          String(init.body),
+        );
+        return url.includes("/github/feedback/")
+          ? Response.json({ requestId: "f7a1c2d3-4b5a-4c6d-8e9f-0a1b2c3d4e5f" }, { status: 202 })
+          : Response.json(
+              { accepted: true, requestId: "a7a1c2d3-4b5a-4c6d-8e9f-0a1b2c3d4e5f" },
+              { status: 202 },
+            );
+      }
+      return fetchJson(url);
+    };
+    const net = sockets();
+    const view = render(
+      <AppShell projectId={PROJECT_ID} fetchJson={request} createSocket={net.createSocket} />,
+    );
+    try {
+      await waitFor(() => expect(net.opened).toHaveLength(1));
+      await act(async () => {
+        net.latest.open();
+        // The handed-over prompt has run and failed, so the composer is free to type into.
+        if ("handOver" in scenario)
+          for (const event of [
+            ev("user.message", { text: "Started from the dashboard" }, 1, { turnId: STARTED }),
+            ev("turn.started", { source: "user" }, 2, { turnId: STARTED }),
+            ev("turn.failed", { reason: "sandbox_unavailable", message: "no capacity" }, 3, {
+              turnId: STARTED,
+            }),
+          ])
+            net.latest.deliver({ type: "event", event });
+        net.latest.deliver({ type: "ready" });
+      });
+      await screen.findByRole("button", { name: /^Model/ });
+      if (scenario.pick) {
+        fireEvent.click(screen.getByRole("button", { name: /^Model/ }));
+        fireEvent.click(screen.getByRole("button", { name: "Anthropic" }));
+        fireEvent.click(screen.getByRole("button", { name: /Opus/ }));
+        fireEvent.click(screen.getByRole("radio", { name: "High" }));
+      }
+      fireEvent.click(await screen.findByRole("button", { name: "Ask nap to address feedback" }));
+      await waitFor(() => expect(posted.feedback).toBeDefined());
+      expect(posted.feedback).toEqual(scenario.expected);
+
+      fireEvent.change(screen.getByRole("textbox", { name: "Message" }), {
+        target: { value: "A typed message" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+      await waitFor(() => expect(posted.turn).toBeDefined());
+      const { model, effort } = posted.turn as { model?: string; effort?: string };
+      expect(JSON.parse(JSON.stringify({ model, effort }))).toEqual(posted.feedback);
+    } finally {
+      view.unmount();
+      localStorage.clear();
+    }
   });
 
   it("draws no line or card for what happened while the chat was out of view", async () => {

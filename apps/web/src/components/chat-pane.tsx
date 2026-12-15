@@ -37,6 +37,7 @@ import { useModels } from "../chat/use-models.ts";
 import { useTranscriptScroll } from "../chat/use-transcript-scroll.ts";
 import {
   type TurnActivity,
+  type TurnChoice,
   type TurnSubmission,
   useTurnSubmission,
 } from "../chat/use-turn-submission.ts";
@@ -453,6 +454,7 @@ export function LiveChatPane({
   onOpenFile,
   onOpenChanges,
   onActivity,
+  onChoice,
 }: {
   ownerId?: string | undefined;
   active?: boolean;
@@ -468,6 +470,11 @@ export function LiveChatPane({
   onOpenFile?: ((path: string) => void) | undefined;
   onOpenChanges?: (() => void) | undefined;
   onActivity?: ((activity: TurnActivity) => void) | undefined;
+  /**
+   * The line and effort a typed message would go out on now, whenever it changes, for the other
+   * actions in the workspace that start a turn (the GitHub panel's feedback follow-up).
+   */
+  onChoice?: ((choice: TurnChoice) => void) | undefined;
 }) {
   const { events, replayed } = log;
   const injected = fetchJson === undefined ? {} : { fetchJson };
@@ -527,6 +534,10 @@ export function LiveChatPane({
   // What goes on the wire: the choice as a line, never a stale id a draft held.
   const model = sendableModel(options, chosen);
   const choice = { model, effort };
+  const reportChoice = useEffectEvent((next: TurnChoice) => onChoice?.(next));
+  useEffect(() => {
+    reportChoice({ model, effort });
+  }, [model, effort]);
 
   return (
     <>

@@ -4,7 +4,7 @@ import type { ProjectRepository } from "@nap/shared/github-protocol";
 import type { StoredEvent } from "@nap/shared/ports/event-store";
 import { FileDiff, Files, Globe } from "lucide-react";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import type { TurnActivity } from "../chat/use-turn-submission.ts";
+import type { TurnActivity, TurnChoice } from "../chat/use-turn-submission.ts";
 import { foldAppTests } from "../computer/app-test-state.ts";
 import { computerIsBusy } from "../computer/computer-activity.ts";
 import { ComputerPane } from "../computer/computer-pane.tsx";
@@ -188,6 +188,10 @@ export function AppShell({
       event.type === "job.completed",
   )?.seq;
   const announcedCardSeq = useRef<number | undefined>(undefined);
+  // The composer's line and effort, read when the GitHub panel starts a feedback turn so that turn
+  // runs on what a typed message would. A ref, not state: only that click reads it, and a model
+  // pick re-rendering the whole workspace would redraw the transcript for nothing.
+  const composerChoice = useRef<TurnChoice>({});
   useEffect(() => {
     if (!log.replayed) {
       announcedCardSeq.current = undefined;
@@ -335,6 +339,9 @@ export function AppShell({
                 projectId={projectId}
                 log={log}
                 onActivity={setTurnActivity}
+                onChoice={(choice) => {
+                  composerChoice.current = choice;
+                }}
                 files={files.listing?.files}
                 onOpenFile={openFile}
                 onOpenChanges={() => panels.open({ kind: "diff" })}
@@ -450,6 +457,7 @@ export function AppShell({
                 presentation="panel"
                 active={visiblePanel && panels.layout.active === "pr"}
                 refreshKey={githubRevision}
+                turnChoice={() => composerChoice.current}
                 onRepository={receiveRepository}
                 {...(fetchJson === undefined ? {} : { fetchJson })}
               />
