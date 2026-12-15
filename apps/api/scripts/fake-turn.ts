@@ -54,6 +54,9 @@ export function scriptedTurn() {
   ];
 }
 
+/** The commit every fake turn's `git rev-parse HEAD` answers, and every fake commit lands on. */
+export const FAKE_HEAD = "0".repeat(40);
+
 /**
  * An in-memory sandbox answering the commands a turn actually runs, git included.
  *
@@ -68,8 +71,8 @@ export function fakeSandbox(
     serves: [TEMPLATE_DEV_PORT],
     seed: { [`${PROJECT_ROOT_PATH}/package.json`]: JSON.stringify(TEMPLATE_MANIFEST) },
   })
-    .script(COMMIT_COMMAND, committed("0".repeat(40)))
-    .script(/git rev-parse HEAD/, { exitCode: 0, stdout: `${"0".repeat(40)}\n` });
+    .script(COMMIT_COMMAND, committed(FAKE_HEAD))
+    .script(/git rev-parse HEAD/, { exitCode: 0, stdout: `${FAKE_HEAD}\n` });
 }
 
 /**

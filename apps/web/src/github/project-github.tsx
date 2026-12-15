@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { z } from "zod";
 import { credentialedFetch } from "../api/credentialed-fetch.ts";
+import type { TurnChoice } from "../chat/use-turn-submission.ts";
 import type { FetchJson } from "../files/use-project-files.ts";
 import { BUTTON, FOCUS } from "../settings/settings-ui.tsx";
 import { CloseIcon, GithubIcon } from "../ui/icons.tsx";
@@ -49,11 +50,17 @@ export function ProjectGitHubControl({
   onRepository,
   presentation = "dialog",
   active = true,
+  turnChoice,
 }: {
   presentation?: "dialog" | "panel";
   active?: boolean;
   projectId: string;
   refreshKey: number;
+  /**
+   * The line and effort a feedback follow-up runs on: the workspace composer's, read at the click.
+   * Absent, or naming neither, the server's default for the caller applies, as for a typed message.
+   */
+  turnChoice?: () => TurnChoice;
   fetchJson?: FetchJson;
   baseUrl?: string;
   onRepository?: (
@@ -365,7 +372,7 @@ export function ProjectGitHubControl({
                         onClick={() =>
                           void act(
                             `feedback/${encodeURIComponent(item.id)}`,
-                            {},
+                            turnChoice?.() ?? {},
                             () => setQueuedFeedback((current) => new Set(current).add(item.id)),
                             "Follow-up accepted. Track the job and stop it from chat.",
                           )

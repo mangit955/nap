@@ -65,6 +65,8 @@ starts with `Preconditions:`), and `Gotchas`.
   `/docs#<id>` links, and the phone layout.
 - [Model picker](./model-picker.md): the line and effort a turn runs on, the key form a locked line
   opens, and the version a turn is queued on.
+- [Pull request feedback](./pull-request-feedback.md): a linked project's Pull requests tab and
+  the feedback follow-up it queues (needs `verify-nap:up --github`).
 - [Command palette](./command-palette.md): ⌘K over the dashboard and a workspace, filtering,
   running a command, and where focus goes after.
 

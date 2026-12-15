@@ -152,7 +152,12 @@ function fixture(admission: Admission = { freeModel: "free" }) {
       queue,
       webOrigin: config.webOrigin,
       admission: {
-        models: { versionOf: () => "free", freeModel: admission.freeModel, freeEffort: "medium" },
+        models: {
+          // Each line's version is distinguishable, so a test can tell which line a turn runs.
+          versionOf: (line) => `${line}-version`,
+          freeModel: admission.freeModel,
+          freeEffort: "medium",
+        },
         ...(admission.keys === undefined ? {} : { keys: admission.keys }),
       },
     },
@@ -339,8 +344,11 @@ describe("GitHub connection routes", () => {
   });
 });
 
-async function feedbackFixture(kind: "comment" | "checks" = "comment") {
-  const f = fixture();
+async function feedbackFixture(
+  kind: "comment" | "checks" = "comment",
+  admission: Admission = { freeModel: "free" },
+) {
+  const f = fixture(admission);
   await f.bind();
   const binding = await f.store.importRepository({
     userId: FAKE_OWNER,
@@ -421,6 +429,37 @@ describe("GitHub feedback approval routes", () => {
     expect(repeated.status).toBe(200);
     expect(await repeated.json()).toEqual(body);
     expect(await f.queue.claim("worker")).toBeNull();
+  });
+
+  it("runs the follow-up on the line and effort the caller sent, billed to their key", async () => {
+    const key: ModelCredentials = { platform: "anthropic", apiKey: "sk-ant-theirs" };
+    const f = await feedbackFixture("comment", { freeModel: "free", keys: async () => key });
+    const response = await f.request(f.path, { model: "fable", effort: "high" });
+    expect(response.status).toBe(202);
+    expect(await f.queue.claim("worker")).toMatchObject({
+      kind: "turn",
+      model: "fable-version",
+      effort: "high",
+      billsToUser: true,
+    });
+  });
+
+  it("refuses a line the caller may not run, as the turn route does, and leaves the feedback pending", async () => {
+    const key: ModelCredentials = { platform: "anthropic", apiKey: "sk-ant-theirs" };
+    const f = await feedbackFixture("comment", { freeModel: "free", keys: async () => key });
+    const unreachable = await f.request(f.path, { model: "sol", effort: "high" });
+    expect(unreachable.status).toBe(400);
+    expect(await unreachable.json()).toMatchObject({ code: "model_not_allowed" });
+    const keyless = await feedbackFixture();
+    const locked = await keyless.request(keyless.path, { model: "opus" });
+    expect(locked.status).toBe(403);
+    expect(await locked.json()).toMatchObject({ code: "byok_required" });
+    expect(await f.queue.claim("worker")).toBeNull();
+    expect(await keyless.queue.claim("worker")).toBeNull();
+    for (const g of [f, keyless])
+      expect(
+        (await g.store.feedback(g.binding.projectId, FAKE_OWNER, g.feedback.id))?.requestId,
+      ).toBeNull();
   });
 
   it.each(["deleted", "closed", "head moved"] as const)(
