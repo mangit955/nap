@@ -5,6 +5,7 @@ import type { PendingEvent } from "@nap/shared/ports/event-store";
 import { beforeEach, describe, expect, it } from "vitest";
 import { NapAgentService } from "./agent-service.ts";
 import { ClaudeProvider, MAX_ATTEMPTS } from "./claude-provider.ts";
+import { MESSAGE_STREAM } from "./testing/messages-endpoint.ts";
 
 /**
  * A provider's billing refusal, end to end through the real SDK: each answer below is an HTTP
@@ -58,33 +59,11 @@ const MODERATED = openRouterError(
 const OUTAGE = openRouterError(503, "No instances available for this model right now.");
 
 /** A whole successful answer, streamed the way the Messages API streams one. */
-function answered(text: string): Response {
-  const frames = [
-    {
-      type: "message_start",
-      message: {
-        id: "msg_1",
-        type: "message",
-        role: "assistant",
-        model: "m",
-        content: [],
-        stop_reason: null,
-        stop_sequence: null,
-        usage: { input_tokens: 10, output_tokens: 0 },
-      },
-    },
-    { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
-    { type: "content_block_delta", index: 0, delta: { type: "text_delta", text } },
-    { type: "content_block_stop", index: 0 },
-    {
-      type: "message_delta",
-      delta: { stop_reason: "end_turn", stop_sequence: null },
-      usage: { output_tokens: 4 },
-    },
-    { type: "message_stop" },
-  ];
-  const body = frames.map((f) => `event: ${f.type}\ndata: ${JSON.stringify(f)}\n\n`).join("");
-  return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
+function answered(): Response {
+  return new Response(MESSAGE_STREAM, {
+    status: 200,
+    headers: { "content-type": "text/event-stream" },
+  });
 }
 
 /**
@@ -111,7 +90,7 @@ function endpoint(answers: Answer[]) {
     models.push(sent.model);
     const answer = answers[models.length - 1];
     if (answer === undefined) throw new Error(`no answer scripted for request ${models.length}`);
-    if (answer === "answered") return answered("Done.");
+    if (answer === "answered") return answered();
     if ("midStream" in answer) return refusedMidStream(answer.midStream);
     return new Response(JSON.stringify(answer.body), {
       status: answer.status,

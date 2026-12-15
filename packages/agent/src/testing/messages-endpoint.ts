@@ -26,7 +26,7 @@ export type MessagesEndpoint = {
 };
 
 /** The smallest stream the SDK assembles into a finished message. */
-const MESSAGE_STREAM = [
+export const MESSAGE_STREAM = [
   {
     type: "message_start",
     message: {
