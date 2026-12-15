@@ -10,7 +10,7 @@
  * (`apps/verify-nap/scripts/verify-nap.ts`) connects to for every action, so one browser and its
  * sign-in persist across driver commands.
  *
- * Run: bun apps/api/scripts/verify-nap.ts [--port=3057] [--production]
+ * Run: bun apps/api/scripts/verify-nap.ts [--port=3057] [--production] [--github]
  *   web on the port, the API on port+1, the previewed app on port+2, Chrome's DevTools on port+3.
  * Ready when it prints `verify-nap ready` and `<run>/run.json` exists. Stop it with SIGTERM to the pid
  * in run.json (or `bun run verify-nap stop`): it removes everything it started — the web copy, the
@@ -27,6 +27,7 @@ import { createServer } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createDatabase } from "@nap/db/client";
+import { PostgresGitHubStore } from "@nap/db/github-store";
 import { InProcessEventBus } from "@nap/db/in-process-event-bus";
 import { InProcessNotifyTransport } from "@nap/db/in-process-notify-transport";
 import { PostgresEventStore } from "@nap/db/postgres-event-store";
@@ -52,11 +53,13 @@ import { upgradeWebSocket, websocket } from "hono/bun";
 import { encryptionKeyFrom } from "../src/account/secret-box.ts";
 import { createAuth } from "../src/auth/auth.ts";
 import { composeNap } from "../src/compose.ts";
+import { GitHubIntegration } from "../src/github/integration.ts";
 import { HTTP_SERVER_OPTIONS } from "../src/http-options.ts";
 import { createLogger } from "../src/logger.ts";
 import { prepareComputerLocalWeb } from "./computer-local-web.ts";
 import { fakeSandbox } from "./fake-turn.ts";
 import { loadgenConfig } from "./loadgen-composition.ts";
+import { answerLinkedGit, fakeGitHub, seedLinkedProject } from "./verify-nap-github.ts";
 import { verifyNapProvider } from "./verify-nap-model.ts";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -78,6 +81,12 @@ if (!Number.isInteger(ttlMinutes) || ttlMinutes < 1 || ttlMinutes > 24 * 60)
  * a production build, and `next dev` compiles and adds requests a deployed app never makes.
  */
 const production = process.argv.includes("--production");
+/**
+ * Seeds a second project linked to a fake GitHub (`verify-nap-github.ts`): an open pull request
+ * with one review comment waiting, so the Pull requests panel and its feedback follow-up can be
+ * driven. Off by default, so the runs that expect one seeded project still find one.
+ */
+const withGitHub = process.argv.includes("--github");
 const ports = { web: base, api: base + 1, preview: base + 2, cdp: base + 3 };
 const WEB = `http://127.0.0.1:${ports.web}`;
 const API = `http://127.0.0.1:${ports.api}`;
@@ -266,6 +275,7 @@ try {
   // not the generated app. The bundle is scripted so a project can be put away and restored, which
   // is how the put-away screen and a restore are reached through the interface.
   const sandbox = fakeSandbox(() => PREVIEW).script(BUNDLE_COMMAND, bundled());
+  if (withGitHub) answerLinkedGit(sandbox);
 
   const config = {
     ...loadgenConfig(2),
@@ -284,11 +294,23 @@ try {
   const sessionList = new PostgresSessionListChannel(db, new InProcessNotifyTransport(), {
     hearing: () => true,
   });
+  const events = new PostgresEventStore(db);
+  const bus = new InProcessEventBus();
+  const sessions = new PostgresSessionStore(db, { sessionList });
+  const objects = new InMemoryObjectStore();
+  const snapshots = new PostgresSnapshotStore(db);
+  const github = withGitHub
+    ? {
+        store: new PostgresGitHubStore(db, { claims: null, sessionList }),
+        ...fakeGitHub(WEB),
+      }
+    : undefined;
   const composed = composeNap({
+    ...(github === undefined ? {} : { github }),
     config,
     auth,
     logger: createLogger({ level: "warn" }),
-    sessions: new PostgresSessionStore(db, { sessionList }),
+    sessions,
     projects: new PostgresProjectStore(db, { sessionList }),
     titles: new PostgresProjectTitleStore(db, { sessionList }),
     sessionStarts: new PostgresSessionStartStore(db, { claims: null, sessionList }),
@@ -307,15 +329,15 @@ try {
       }),
     },
     queue: new PostgresTurnQueue(db, { claims: null, sessionList }),
-    snapshots: new PostgresSnapshotStore(db),
+    snapshots,
     userKeys: new PostgresUserKeyStore(db),
-    events: new PostgresEventStore(db),
-    bus: new InProcessEventBus(),
+    events,
+    bus,
     cancels: null,
     claims: null,
     sessionList,
     sandbox,
-    objects: new InMemoryObjectStore(),
+    objects,
     provider: verifyNapProvider({ stepDelayMs: STEP_DELAY_MS }),
     encryptionKey: encryptionKeyFrom(randomBytes(32).toString("base64")),
     // One made-up key is accepted, so the picker can be driven as somebody with a key would see
@@ -346,6 +368,12 @@ try {
     signal: abort.signal,
   });
   if (!seedTurn.ok) throw new Error("The seed turn did not finish.");
+  if (github !== undefined)
+    await seedLinkedProject(
+      github.store,
+      new GitHubIntegration({ ...github, sandbox, sessions, objects, snapshots, events, bus }),
+      owner.id,
+    );
 
   const server = Bun.serve({
     hostname: "127.0.0.1",
