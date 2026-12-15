@@ -177,7 +177,7 @@ type Ending = "\r\n" | "\n" | "";
  * Only `-` and `+` lines change the file. A context line is written as the file has it, since the
  * hunk may have matched it only once whitespace was set aside. A line the hunk adds takes the
  * ending its `-` lines share, or, when it removes none, the ending of the context it sits in or
- * the line it is inserted beside; where those disagree, the file's commoner ending. So a CRLF
+ * the line it is inserted after; where those disagree, the file's commoner ending. So a CRLF
  * file stays CRLF: patch text reaches here with its own CRLFs already turned to LF.
  *
  * A leading BOM is the file's, not its first line's, so it is set aside while hunks are placed
@@ -206,10 +206,10 @@ export function applyHunks(text: string, hunks: readonly Hunk[]): Result<string,
     let at: number;
     let neighbours: readonly Line[];
     if (hunk.before.length === 0) {
-      // A pure insertion with no context goes where the anchor put it, or at the end, and takes
-      // the ending of the line before it, or of the line after when it opens the file.
+      // A pure insertion with no context goes after the anchor, or at the end, so it always has
+      // a line before it (none only in an empty file) and takes that line's ending.
       at = hunk.anchor === null || hunk.atEnd ? lines.length : from;
-      neighbours = at === 0 ? lines.slice(0, 1) : lines.slice(at - 1, at);
+      neighbours = lines.slice(at - 1, at);
     } else {
       const found = find(keys, hunk.before, from, hunk.atEnd);
       if (found === undefined)
