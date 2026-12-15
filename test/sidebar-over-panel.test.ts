@@ -6,7 +6,8 @@
  * Both live in one stacking context, so which one takes a tap is decided by two z-indexes in two
  * files. When the sheet won, a phone's "Open sessions" button sat under the sheet's tab strip (a
  * tap closed the Browser tab instead), and the drawer it opened painted beneath the sheet while
- * the page behind it went inert, so the drawer took every tap while showing none of itself.
+ * the page behind it went inert, so the drawer took every tap while showing none of itself. The
+ * drawer must also stay under the menus it opens, which are portalled into the same context.
  *
  * jsdom loads no stylesheet and does no hit-testing, so no component test can see this. This reads
  * the two stylesheets and compares the numbers. The full proof, a browser hit-test of every control
@@ -77,9 +78,32 @@ describe("the sidebar over the right panel's sheet", () => {
   it("opens a phone's drawer over the sheet, with its toggle above the drawer", () => {
     const open = '.dashboard-frame[data-navigation-open="true"]';
     const drawer = zIndex(globals, PHONE, `${open} .dashboard-sidebar`);
-    expect(zIndex(globals, PHONE, ".sidebar-backdrop")).toBeGreaterThan(sheetZ);
-    expect(drawer).toBeGreaterThan(zIndex(globals, PHONE, ".sidebar-backdrop"));
+    const drawerBackdrop = zIndex(globals, PHONE, ".sidebar-backdrop");
+    expect(drawer).toBeGreaterThan(drawerBackdrop);
+    expect(drawerBackdrop).toBeGreaterThan(zIndex(globals, PHONE, `${open} .t3-workbench`));
+    expect(zIndex(globals, PHONE, `${open} .t3-workbench`)).toBeGreaterThan(
+      zIndex(globals, PHONE, `${open} .t3-panel-backdrop`),
+    );
     expect(zIndex(globals, PHONE, `${open} .mobile-sidebar-toggle`)).toBeGreaterThan(drawer);
+  });
+
+  it("keeps a phone's drawer under its own menus and the toasts", () => {
+    // The sidebar's snooze and row menus are portalled to the body, so they share the drawer's
+    // stacking context: a drawer raised past them opens each menu out of sight behind it.
+    const open = '.dashboard-frame[data-navigation-open="true"]';
+    const layer = (path: string, pattern: RegExp) => {
+      const match = readFileSync(join(web, "src", path), "utf8").match(pattern);
+      if (!match?.[1]) throw new Error(`no layer in ${path}`);
+      return Number(match[1]);
+    };
+    const menus = Math.min(
+      layer("dashboard/snooze-menu.tsx", /nap-float fixed z-(\d+)/),
+      layer("dashboard/session-context-menu.tsx", /nap-float fixed z-(\d+)/),
+    );
+    const toasts = layer("ui/toast.tsx", /fixed right-4 bottom-4 z-\[(\d+)\]/);
+    expect(zIndex(globals, PHONE, `${open} .dashboard-sidebar`)).toBeLessThan(menus);
+    expect(zIndex(globals, PHONE, `${open} .mobile-sidebar-toggle`)).toBeLessThanOrEqual(menus);
+    expect(zIndex(globals, PHONE, ".sidebar-backdrop")).toBeLessThan(toasts);
   });
 
   it("starts a phone's sheet tab strip clear of the toggle", () => {

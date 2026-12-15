@@ -1602,8 +1602,9 @@ body {
   }
   /*
    * At these widths right-panel.css floats the right panel as a sheet (z-index 60) over a dimming
-   * backdrop (59). The sheet stops at the sidebar's edge so it never covers the column or its
-   * toggle, and the toggle sits above the backdrop so a collapsed sidebar can still be opened.
+   * backdrop (59) that spans the whole screen, so a tap on the dimmed sidebar dismisses the panel.
+   * The sheet stops at the sidebar's edge so it never draws over the column or its toggle, and the
+   * toggle sits above the backdrop so a collapsed sidebar can still be opened.
    */
   .dashboard-frame .t3-workbench {
     max-width: calc(100vw - var(--sidebar-visible-width));
@@ -2080,9 +2081,11 @@ details[open] > .nap-float {
   }
   /*
    * On a phone the right panel is a sheet over the whole screen (right-panel.css: the sheet at
-   * z-index 60, its backdrop at 59). The sessions toggle stays above it, and the drawer it opens
-   * comes up over the sheet, not beneath it: opening the drawer makes the page behind it inert,
-   * so a drawer painted under the sheet would take every tap while showing none of itself.
+   * z-index 60, its backdrop at 59). The sessions toggle stays above it. The drawer it opens keeps
+   * its own layer, under the sidebar's menus (z-50, portalled to the body) and the toasts (60),
+   * so the sheet steps down beneath the drawer's backdrop while the drawer is open: opening the
+   * drawer makes the page behind it inert, so a drawer drawn under the sheet would take every tap
+   * while showing none of itself.
    */
   .mobile-sidebar-toggle {
     display: grid;
@@ -2094,18 +2097,24 @@ details[open] > .nap-float {
     position: fixed;
     inset: 0 auto 0 0;
     width: 260px;
-    z-index: 63;
+    z-index: 40;
   }
   .dashboard-frame[data-navigation-open="true"] .mobile-sidebar-toggle {
     left: 224px;
-    z-index: 64;
+    z-index: 50;
   }
   .sidebar-backdrop {
     display: block;
     position: fixed;
     inset: 0 0 0 260px;
-    z-index: 62;
+    z-index: 30;
     background: #0009;
+  }
+  .dashboard-frame[data-navigation-open="true"] .t3-workbench {
+    z-index: 29;
+  }
+  .dashboard-frame[data-navigation-open="true"] .t3-panel-backdrop {
+    z-index: 28;
   }
   /*
    * The sheet's tab strip starts clear of the toggle, as the chat header's title does. The sheet
