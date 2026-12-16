@@ -26,7 +26,7 @@ import {
 import { z } from "zod";
 import { isCrossSite } from "./auth/cross-site.ts";
 
-export const MAX_WORKER_FALLBACK_POLL_SECONDS = 30;
+const MAX_WORKER_FALLBACK_POLL_SECONDS = 30;
 
 const BaseSchema = z.object({
   DATABASE_URL: z.string().min(1),
@@ -129,7 +129,7 @@ const BaseSchema = z.object({
    * **Defaults to `in-process`, deliberately**, so the single-container deployment that exists
    * keeps working exactly as it did. Scaling a deployment past one replica means setting this
    * *and* raising the replica count; doing only the second is the failure `docs/DEPLOY.md` used to
-   * forbid outright. The Kubernetes manifests set it. See `docs/adr/0010`.
+   * forbid outright. See `docs/adr/0010`.
    */
   NAP_EVENT_BUS: z.enum(["in-process", "postgres"]).default("in-process"),
   /**
@@ -314,9 +314,9 @@ const BaseSchema = z.object({
    * The default is measured rather than guessed: the load baseline
    * (https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/scaling-baseline.md) derived 25
    * per worker across four workers from the ramp's own arrival rate and mean turn, and it
-   * deliberately sits *below* what that run licenses — its turns cost no CPU and no vendor quota, so a real worker
-   * is bounded by E2B sandboxes and model rate limits long before it is bounded by anything that
-   * run measured. Raising it wants a real-vendor run behind it.
+   * deliberately sits *below* what that run licenses — its turns cost no CPU and no vendor quota,
+   * so a real worker is bounded by E2B sandboxes and model rate limits long before it is bounded by
+   * anything that run measured. Raising it wants a real-vendor run behind it.
    */
   NAP_WORKER_CONCURRENCY: z.coerce.number().int().positive().default(25),
 
@@ -351,9 +351,9 @@ const BaseSchema = z.object({
    * transactions than the hundred-millisecond poll that stands in when the worker cannot hear, and
    * still short beside a turn. See `docs/adr/0027`.
    *
-   * At most thirty, because the loop coming round is also the worker's liveness signal: a probe
-   * on `NAP_WORKER_HEARTBEAT_FILE` restarts a pod silent for 120 seconds, and an idle worker is
-   * silent for this long between ticks.
+   * At most thirty, because the loop coming round is also the worker's liveness signal: an idle
+   * worker is silent this long between ticks, and a probe must allow four ticks
+   * (`worker-heartbeat.ts`).
    */
   NAP_WORKER_FALLBACK_POLL_SECONDS: z.coerce
     .number()

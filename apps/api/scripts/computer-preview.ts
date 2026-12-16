@@ -82,7 +82,7 @@ const preview = Bun.serve({
     ),
 });
 const config = {
-  ...fixtureConfig(2),
+  ...fixtureConfig(),
   NAP_WEB_ORIGIN: WEB,
   NAP_FREE_MODEL: "anthropic/claude-sonnet-5",
   NAP_WORKER_CONCURRENCY: 1,

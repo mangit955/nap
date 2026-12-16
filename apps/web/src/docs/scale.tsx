@@ -132,8 +132,8 @@ export function Scale() {
         The same k6 script was run against one process and then against a Kubernetes cluster — three
         API pods, two-to-four workers, one reaper, KEDA scaling the workers on queue depth and an
         HPA on open sockets. Only the architecture underneath differs; the model and the sandbox are
-        the same fakes at the same recorded speeds, which is why the whole thing costs nothing and
-        can be run again.
+        the same fakes at the same recorded speeds, which is why the whole thing cost nothing. The
+        harness and both reports are archived at tag <Code>pre-slim-2026-12</Code>.
       </P>
 
       <P>

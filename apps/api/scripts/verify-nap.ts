@@ -278,7 +278,7 @@ try {
   if (withGitHub) answerLinkedGit(sandbox);
 
   const config = {
-    ...fixtureConfig(2),
+    ...fixtureConfig(),
     NAP_WEB_ORIGIN: WEB,
     NAP_FREE_MODEL: MODEL,
     NAP_WORKER_CONCURRENCY: 2,

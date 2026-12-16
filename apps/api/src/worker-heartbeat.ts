@@ -4,8 +4,10 @@
  * A worker serves nothing — no port, no route, no Service — so the liveness question a platform
  * can ask is not "does it answer?" but "is its claim loop still going round?". A wedged loop
  * leaves a pod that is up, holds no leases and runs nothing, and every other kind of probe reports
- * it healthy. The claim loop calls this each time round; a liveness probe looks at the file's
- * age and restarts a pod whose loop has been silent for two minutes.
+ * it healthy. The claim loop calls this each time round; a liveness probe reads the file's age.
+ * **A probe must allow at least four ticks**, which at the 30-second cap on
+ * `NAP_WORKER_FALLBACK_POLL_SECONDS` is two minutes: one nearer the tick would restart a healthy
+ * idle worker, mid-turn. No deployment sets the file today; Render has no exec probe.
  *
  * A file rather than a metric or a port, because it needs no second server inside the process and
  * no scrape: `stat` is the whole reader. Kept out of `@nap/runtime`, which knows nothing about

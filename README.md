@@ -345,7 +345,7 @@ expensive to reverse.
 | [`packages/verify`](packages/verify) | Discovering and running a project's checks |
 | [`packages/shared`](packages/shared) | Event contract, schemas, pricing and model lines shared by everything |
 | [`harbor`](harbor) | Python adapter that runs nap's agent on Terminal-Bench under Harbor |
-| [`infra`](infra) | Local Docker services, and the frozen Kubernetes manifests |
+| [`infra`](infra) | Local Docker services |
 
 ## What nap does not do yet
 

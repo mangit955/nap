@@ -50,8 +50,7 @@ different here, and why:
   deletes that cascade into `events` still do. A project deleted during the scans (deleting a
   session deletes its project) holds `projects` until the trailing `ALTER TABLE "projects"`
   deadlocks with it. A user deleted then holds `users` until the `navigation_settings` foreign key
-  does. Postgres aborts one
-  side with `deadlock detected`. Usually it is the migration: it rolls back whole, `0022`
+  does. Postgres aborts one side with `deadlock detected`. Usually it is the migration: it rolls back whole, `0022`
   included, so the worker's pre-deploy command fails, the release stops before anything new takes
   traffic, and the old release keeps serving. Retry it like any failed release (see
   [Release production](#release-production)): run the **CI** workflow on `main`, or the manual
@@ -156,8 +155,11 @@ delay. Waiting for the worker deploy to complete therefore removes old claimers 
 API can admit a plan intent. This relies on Render's lifecycle contract; fakes test the order
 and wait, not the hosted shutdown behavior.
 
-The script verifies each deployed commit and waits for Vercel to reach `READY`. Each deployment
-has a twenty-minute timeout. A failed step stops the release; earlier successful steps remain
+The script verifies each deployed commit, waits for Vercel to reach `READY`, and then waits up to
+two minutes for production to serve that deployment. Each deployment has a twenty-minute timeout.
+**It refuses to start while the Vercel project is rolled back**: after `vercel rollback`, Vercel
+stops giving new production deployments the domain until one is promoted, so a release would
+succeed on an old site. Promote a deployment (`vercel promote <url>`) and retry. A failed step stops the release; earlier successful steps remain
 deployed. Investigate the failed service before retrying. No database rollback runs automatically.
 
 To retry, run the **CI** workflow with **Run workflow**, selecting `main`. Releases on `main`
@@ -324,14 +326,6 @@ know when you do:
   writes (auto-settle, a reclaimed turn) is announced by nobody, and tabs see it at their 5-minute
   read; that ends when the reaper rolls. Those sockets count toward `nap_ws_connections` like any other, so a
   workspace tab now holds two.
-
-### What each process scales on
-
-Not CPU, for either of them, and for the same reason in two shapes: a turn is almost entirely
-waiting on the model and the sandbox, and an idle socket costs a file descriptor.
-
-The retired Kubernetes deployment scaled workers on queue depth (KEDA) and API pods on open
-sockets (`nap_ws_connections`); its manifests are at tag `pre-slim-2026-12` (ADR 0038).
 
 ### What happens when a pod goes away
 
@@ -628,7 +622,7 @@ before that), until #86. **Every process now refuses to boot under `NODE_ENV=pro
 `NAP_API_URL` and `NAP_WEB_ORIGIN` are two sites**, and `test/same-site.test.ts` fails CI when
 `render.yaml` says they are. `apps/api/src/auth/cross-site.ts` decides what counts as one site.
 Both public URLs must use HTTPS. Production images allow HTTP only when both URLs use the same
-loopback host, as the local kind clusters do.
+loopback host, for a production image run on one machine.
 
 **As deployed, the API is published under the web app's own origin.** Both halves are on free
 hosts, and a free `vercel.app` name cannot have an `api.` sibling on Render, so

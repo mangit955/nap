@@ -189,7 +189,7 @@ for (let i = 0; i < 115; i++) {
     .where(eq(projects.id, created.projectId));
 }
 const config = {
-  ...fixtureConfig(2),
+  ...fixtureConfig(),
   NAP_WEB_ORIGIN: WEB,
   NAP_FREE_MODEL: "openai/gpt-5.6-luna",
   NAP_WORKER_CONCURRENCY: 1,

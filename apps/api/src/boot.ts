@@ -390,7 +390,7 @@ export async function bootNap(role: NapRole): Promise<NapProcess> {
     titles: new PostgresProjectTitleStore(db, { sessionList }),
     createProject: (options) => createProjectSession(db, options, { sessionList }),
     upgradeWebSocket,
-    // The file a worker pod's liveness probe reads. Built here rather than in the composition
+    // The file a worker's liveness probe reads, where a deployment runs one. Built here rather than in the composition
     // because writing to a filesystem is a thing a *process* does, and skipped entirely when
     // nothing set the variable — `bun run dev:worker` has nobody watching it.
     ...(env.NAP_WORKER_HEARTBEAT_FILE === undefined

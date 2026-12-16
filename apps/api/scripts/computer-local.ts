@@ -169,7 +169,7 @@ try {
   });
   const desktop = new E2BSandboxDesktop({ sandbox });
   const config = {
-    ...fixtureConfig(2),
+    ...fixtureConfig(),
     NAP_WEB_ORIGIN: WEB,
     NAP_FREE_MODEL: model,
     NAP_WORKER_CONCURRENCY: 1,

@@ -46,8 +46,7 @@ export default defineConfig({
           // test/ holds repo-wide tests that belong to no single package —
           // currently the dependency-direction check in test/architecture.ts.
           // `scripts/` as well as `src/`: the harnesses there are real code with real
-          // logic — the load composition's shared sandbox store is what a whole cluster
-          // run rests on — and a test written beside one is otherwise never collected.
+          // logic, and a test written beside one is otherwise never collected.
           // Every project below globs it too, `types` through `tsconfig.test-d.json` as
           // well, because a suite that covers `scripts` in one project and not the next
           // is the silent-miss trap in a new place.

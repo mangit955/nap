@@ -26,9 +26,9 @@ the landing footer link the two reports at that tag, so their links cannot break
 What stays:
 
 - `docs/scaling-design.md`, the queue and lease design that shipped code and ADRs cite.
-- Everything production runs that the cluster used too: `/livez` and `/readyz`, `/metrics` and its
-  `nap_ws_connections` gauge, `NAP_WORKER_HEARTBEAT_FILE`, and production on plain http at a
-  loopback host. No environment variable is removed.
+- What the cluster used that Render does not, kept so every process behaves exactly as before:
+  `/livez` and `/readyz`, `/metrics` and its `nap_ws_connections` gauge, `NAP_WORKER_HEARTBEAT_FILE`,
+  and a production image on plain http at a loopback host. No environment variable is removed.
 - The fixture scripts' pieces of the harness: `loopingLLMProvider` and the wide-ceiling config
   moved into `apps/api/scripts/` as `looping-llm-provider.ts` and `fixture-config.ts`.
 

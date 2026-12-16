@@ -205,9 +205,8 @@ describe("composeNap", () => {
     const health = await app.request("/health");
     expect(health.status).toBe(200);
 
-    // The two probe endpoints are the composition's, not boot's — a k8s manifest pointing at a
-    // route only `index.ts` knows how to mount would be a deployment that fails on the kubelet's
-    // first poll rather than in a test.
+    // The two probe endpoints are the composition's, not boot's — a probe pointing at a route
+    // only `index.ts` knows how to mount would fail on its first poll rather than in a test.
     expect((await app.request("/livez")).status).toBe(200);
     expect((await app.request("/readyz")).status).toBe(200);
 

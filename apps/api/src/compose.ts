@@ -94,7 +94,7 @@ import { createSessionListHub } from "./ws/session-list-hub.ts";
  * The settings the composition reads, and nothing else.
  *
  * A `Pick` of `Env` rather than a type of its own, so boot passes `env` straight through with no
- * mapping to keep in step — while a caller with no environment at all (a test, a load harness)
+ * mapping to keep in step — while a caller with no environment at all (a test, a local fixture)
  * writes an object literal and is not asked for a database URL or a bucket it will never use.
  */
 export type NapConfig = Pick<
@@ -128,7 +128,7 @@ export type NapConfig = Pick<
  * executes nothing; a worker pod owns executing turns and serves nothing; the reaper owns the
  * periodic tidying — idle projects, orphaned requests, leaked capacity, expired rate events — and
  * neither serves nor executes. `all` is the three in one process, which is what a
- * single-container deployment, the load harness and every test compose.
+ * single-container deployment, the local fixtures and every test compose.
  *
  * **The reaper is one replica and the others are many**, which is the reason it is a role of its
  * own rather than a job the workers share: several sweeps at once would each snapshot and destroy
@@ -358,8 +358,8 @@ export type ComposedNap = {
   /**
    * What this process is holding, exposed at `/metrics` by whichever role serves.
    *
-   * Returned as well as wired, because an autoscaler reads it out of a scrape and a test has to
-   * be able to read it without one. See `metrics.ts`.
+   * Returned as well as wired, because an autoscaler would read it out of a scrape and a test has
+   * to be able to read it without one. See `metrics.ts`.
    */
   metrics: Metrics;
 };

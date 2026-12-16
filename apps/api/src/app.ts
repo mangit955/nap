@@ -105,7 +105,7 @@ export type AppDeps = {
    */
   readiness?: HealthProbe;
   /**
-   * What this pod is holding, for `/metrics` to expose and the API's autoscaler to read.
+   * What this pod is holding, for `/metrics` to expose and an autoscaler to read.
    *
    * Optional, and absent means the route does not exist rather than answering an empty body: a
    * scrape target that returns nothing is indistinguishable from a pod with no sockets, and an
@@ -346,7 +346,7 @@ export function createApp(deps: AppDeps): Hono<{ Variables: AuthVariables }> {
     let stream: ReturnType<typeof openEventStream> | undefined;
     // Counted here rather than inside `openEventStream`, because the gauge is about the socket
     // rather than about the replay: a stream that fails to start still holds a connection, and
-    // that is exactly the pod-level cost the autoscaler is reading.
+    // that is exactly the pod-level cost an autoscaler would read.
     let released: (() => void) | undefined;
     const close = () => {
       released?.();
