@@ -315,14 +315,15 @@ describe("planChecks", () => {
     expect(step(plan(["packages/shared/src/a.ts"]), "python")).toBeUndefined();
   });
 
-  // Biome's default reporter stops at 20 diagnostics and spends lines on code frames, so a
-  // failing run could hide the file that failed it. The hook, CI and an agent must all see it.
-  it("reports Biome failures one per line and uncapped, the same way as `bun run lint`", () => {
-    expect(BIOME_CHECK).toEqual(
-      expect.arrayContaining(["--reporter=concise", "--max-diagnostics=none"]),
-    );
-    const pkg = JSON.parse(readFileSync("package.json", "utf8")) as { scripts: { lint: string } };
-    expect(pkg.scripts.lint).toBe([...BIOME_CHECK.slice(1), "."].join(" "));
+  // Why the flags: see BIOME_CHECK. The hook, CI and `bun run format` must all report alike.
+  it("runs every Biome check through one concise, uncapped script", () => {
+    const { scripts } = JSON.parse(readFileSync("package.json", "utf8")) as {
+      scripts: Record<string, string>;
+    };
+    expect(scripts.biome).toBe("biome check --reporter=concise --max-diagnostics=none");
+    expect(scripts.lint).toBe("bun run biome .");
+    expect(scripts.format).toBe("bun run biome --write .");
+    expect(BIOME_CHECK).toEqual(["bun", "run", "biome"]);
   });
 
   it("hands Biome every present file and lets Biome skip the kinds it cannot read", () => {

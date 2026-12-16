@@ -121,17 +121,12 @@ const GENERIC_NAMES = new Set(["package.json"]);
 // Biome's own configuration, and the ignore file it honours (`vcs.useIgnoreFile`), change what
 // every file is checked against; so does a global file (bun.lock carries a Biome upgrade).
 const BIOME_WIDE = new Set(["biome.json", ".gitignore"]);
-// The same flags as `bun run lint`. Biome's default reporter stops at 20 diagnostics, prints
-// standing warnings in that budget first, and gives each one a multi-line code frame, so a
-// failing run could end in "Diagnostics not shown: 13" with the file that broke it among them.
-// Concise and uncapped, every failure is one line naming its file and rule.
-export const BIOME_CHECK = [
-  "bunx",
-  "biome",
-  "check",
-  "--reporter=concise",
-  "--max-diagnostics=none",
-];
+// The root package.json's `biome` script, which `lint` and `format` also run, so the hook and CI
+// report alike. Its flags exist because Biome's default reporter stops at 20 diagnostics, prints
+// standing warnings in that budget first, and gives each a multi-line code frame: a failing run
+// could end in "Diagnostics not shown: 13" with the file that broke it among them. Concise and
+// uncapped, every failure is one line naming its file and rule.
+export const BIOME_CHECK = ["bun", "run", "biome"];
 // `integration` spends money and `types` is covered by each package's tsc, so neither is here;
 // test files of those kinds are never chosen either. `computer` is chosen by name, not import.
 const TEST_PROJECTS = ["unit", "web"];

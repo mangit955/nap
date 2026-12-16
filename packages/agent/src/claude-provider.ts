@@ -485,7 +485,7 @@ export function toRequestParams(
 }
 
 /** Maps an assembled response onto our result union. */
-export function toTurnResult(message: AnthropicMessage): LLMTurnResult {
+function toTurnResult(message: AnthropicMessage): LLMTurnResult {
   const usage = toTokenUsage(message.usage);
 
   // Before `content` — on a pre-output refusal there is nothing in it to read.
