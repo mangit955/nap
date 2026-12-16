@@ -170,8 +170,9 @@ export type TurnWorkerOptions = {
    *
    * An idle worker that hears wake-ups comes round once per fallback interval, and one that does
    * not, once per poll interval — both far inside the two minutes a worker's liveness probe
-   * must allow (`apps/api/src/worker-heartbeat.ts`). Deliberately synchronous and deliberately unawaited: a slow one should show up as a
-   * slow loop rather than quietly holding up the next claim.
+   * must allow (`apps/api/src/worker-heartbeat.ts`). Deliberately synchronous and deliberately
+   * unawaited: a slow one should show up as a slow loop rather than quietly holding up the next
+   * claim.
    */
   onClaimTick?: () => void;
   /**

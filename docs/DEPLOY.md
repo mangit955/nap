@@ -50,9 +50,9 @@ different here, and why:
   deletes that cascade into `events` still do. A project deleted during the scans (deleting a
   session deletes its project) holds `projects` until the trailing `ALTER TABLE "projects"`
   deadlocks with it. A user deleted then holds `users` until the `navigation_settings` foreign key
-  does. Postgres aborts one side with `deadlock detected`. Usually it is the migration: it rolls back whole, `0022`
-  included, so the worker's pre-deploy command fails, the release stops before anything new takes
-  traffic, and the old release keeps serving. Retry it like any failed release (see
+  does. Postgres aborts one side with `deadlock detected`. Usually it is the migration: it rolls
+  back whole, `0022` included, so the worker's pre-deploy command fails, the release stops before
+  anything new takes traffic, and the old release keeps serving. Retry it like any failed release (see
   [Release production](#release-production)): run the **CI** workflow on `main`, or the manual
   release command. Postgres checks a waiter for deadlock once, `deadlock_timeout` (a second by
   default) after it starts waiting, so a delete that began waiting less than that before those
@@ -159,8 +159,9 @@ The script verifies each deployed commit, waits for Vercel to reach `READY`, and
 two minutes for production to serve that deployment. Each deployment has a twenty-minute timeout.
 **It refuses to start while the Vercel project is rolled back**: after `vercel rollback`, Vercel
 stops giving new production deployments the domain until one is promoted, so a release would
-succeed on an old site. Promote a deployment (`vercel promote <url>`) and retry. A failed step stops the release; earlier successful steps remain
-deployed. Investigate the failed service before retrying. No database rollback runs automatically.
+succeed on an old site. Promote a deployment (`vercel promote <url>`) and retry.
+
+A failed step stops the release; earlier successful steps remain deployed. Investigate the failed service before retrying. No database rollback runs automatically.
 
 To retry, run the **CI** workflow with **Run workflow**, selecting `main`. Releases on `main`
 are serialized and newer merges cannot cancel an active release. A retry reuses a Render

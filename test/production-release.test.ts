@@ -282,6 +282,36 @@ describe("production release", () => {
     expect(reads).toBe(2);
   });
 
+  it("gives the domain its own time when the build finishes near the timeout", async () => {
+    // Ready at 19.5 of the build's 20 minutes, the domain moving a minute later: a wait that
+    // shared the build's deadline would fail a release that is about to be healthy.
+    const minute = 60 * 1000;
+    const io = provider();
+    let clock = 0;
+    await releaseProduction(config, {
+      ...io,
+      now: () => clock,
+      sleep: async () => {
+        clock += minute / 2;
+      },
+      request: async (url, init) => {
+        const response = await io.request(url, init);
+        if (url.includes("/v13/deployments/dpl_web"))
+          return Response.json({
+            id: "dpl_web",
+            readyState: clock >= 19.5 * minute ? "READY" : "BUILDING",
+            meta: { githubCommitSha: commit },
+          });
+        if (url.includes("/v9/projects/") && io.calls.some((c) => c.url.includes("v13"))) {
+          const project = (await response.json()) as { targets: { production: { id: string } } };
+          if (clock < 20.5 * minute) project.targets.production.id = "dpl_old";
+          return Response.json(project);
+        }
+        return response;
+      },
+    });
+  });
+
   it("gates production on both CI jobs and prevents main releases from cancelling each other", () => {
     const workflow = parse(
       readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"),
