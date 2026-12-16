@@ -23,11 +23,11 @@ export const EXTRACT_COMMAND = /tar -xzf/;
 export const PACKAGE_ARCHIVE_COMMAND = /tar -cz -f/;
 export const PACKAGE_EXTRACT_COMMAND = /tar -xz -f/;
 /** The archive's clean-up, spelled differently from anything the archive command itself runs. */
-export const DISCARD_COMMAND = /rm -f -- /;
+const DISCARD_COMMAND = /rm -f -- /;
 
 /** Where `stageDependencyArchive` leaves an archive, and `archiveDependencies` reads one back from. */
 export const INCOMING_ARCHIVE = `${DEPENDENCY_SCRATCH}/incoming.tar.gz`;
-export const OUTGOING_ARCHIVE = `${DEPENDENCY_SCRATCH}/outgoing.tar.gz`;
+const OUTGOING_ARCHIVE = `${DEPENDENCY_SCRATCH}/outgoing.tar.gz`;
 
 /** What `archiveDependencies` reads back. Not a real tarball: nothing in a fake opens one. */
 export const FAKE_DEPENDENCY_ARCHIVE = new TextEncoder().encode("gzipped-node-modules");

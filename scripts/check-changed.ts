@@ -1,7 +1,8 @@
 // Runs CI's checks on what this branch changed, in seconds rather than the minute the full
 // suites take: Biome over the changed files, typecheck of the packages they live in and every
 // package that depends on those, every test in the changed packages and every test elsewhere
-// that imports or reads a changed file, and the Python gates when Python changed. CI still runs everything; this is the inner loop and the pre-commit hook.
+// that imports or reads a changed file, knip's unused-code check when code or a dependency
+// changed, and the Python gates when Python changed. CI still runs everything; this is the inner loop and the pre-commit hook.
 //
 //   bun run check:changed            changes since the merge base with origin/main, committed or not
 //   bun run check:changed <ref>      changes since the merge base with <ref>
@@ -16,7 +17,7 @@ import { pathToFileURL } from "node:url";
 import { z } from "zod";
 
 /** A workspace package, and the workspace packages its package.json depends on. */
-export type Workspace = {
+type Workspace = {
   readonly name: string;
   readonly dir: string;
   readonly dependsOn: readonly string[];
@@ -26,7 +27,7 @@ export type ChangedFile = { readonly path: string; readonly present: boolean };
  * Commands run one after another, every one of them even after a failure, so one run reports
  * every failure; the step fails if any exits non-zero.
  */
-export type Step = { readonly name: string; readonly commands: readonly (readonly string[])[] };
+type Step = { readonly name: string; readonly commands: readonly (readonly string[])[] };
 export type Plan = { readonly steps: readonly Step[]; readonly notes: readonly string[] };
 
 export type PlanInput = {
@@ -114,6 +115,10 @@ export const TREE_READERS = [
       /^packages\/sandbox\/(?:desktop\/|scripts\/desktop-|src\/desktop-)|^packages\/shared\/src\/ports\/(?:desktop-|sandbox-desktop)/,
   },
 ];
+// What knip reads besides code: each workspace's dependencies, its own configuration, and the
+// allowance scripts/unused-code.ts holds its counts to.
+const UNUSED_CODE_INPUTS =
+  /^(?:apps|packages)\/[^/]+\/package\.json$|^knip\.jsonc$|^unused-code-allowance\.json$/;
 // Names too common to mean anything when a test mentions them: dozens of tests write their own
 // package.json into a temporary directory. A change to a real one reaches its tests by typecheck
 // and import instead.
@@ -277,6 +282,14 @@ export function planChecks(input: PlanInput): Plan {
           : []),
       ],
     });
+  }
+
+  // knip walks the whole import graph in about a second, so a change that can add or orphan code,
+  // a file or a dependency runs it over the whole repo. A deleted file counts: it can leave what
+  // only it imported unused. The root package.json is left out as above: a dependency change there
+  // also changes bun.lock, which is global.
+  if (global || paths.some((path) => CODE.test(path) || UNUSED_CODE_INPUTS.test(path))) {
+    steps.push({ name: "unused-code", commands: [["bun", "run", "unused-code"]] });
   }
 
   if (

@@ -30,7 +30,7 @@ export const ExecRequestSchema = z.strictObject({
   /** Whole seconds, because that is what `environment.exec` takes. Absent is no deadline. */
   timeoutSec: z.int().positive().optional(),
 });
-export type ExecRequest = z.infer<typeof ExecRequestSchema>;
+type ExecRequest = z.infer<typeof ExecRequestSchema>;
 
 export const ExecResponseSchema = z.discriminatedUnion("ok", [
   z.strictObject({
@@ -49,7 +49,6 @@ export const ExecResponseSchema = z.discriminatedUnion("ok", [
     message: z.string(),
   }),
 ]);
-export type ExecResponse = z.infer<typeof ExecResponseSchema>;
 
 /** Just enough of a line to know it answers one of this channel's requests. */
 const ExecAddressSchema = z.object({ channel: z.literal(CHANNEL_TAG), id: z.int().nonnegative() });

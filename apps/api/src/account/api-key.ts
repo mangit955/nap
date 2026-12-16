@@ -16,7 +16,7 @@
 /** Which vendor a key belongs to, and therefore which client a turn on it builds. */
 export type KeyPlatform = "openrouter" | "anthropic";
 
-export type ParsedApiKey = { platform: KeyPlatform; apiKey: string };
+type ParsedApiKey = { platform: KeyPlatform; apiKey: string };
 
 export type ParseKeyResult = { ok: true; value: ParsedApiKey } | { ok: false; message: string };
 

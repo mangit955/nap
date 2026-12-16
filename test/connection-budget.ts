@@ -25,10 +25,10 @@
  */
 
 /** Postgres keeps `superuser_reserved_connections`, three by default, out of the ordinary budget. */
-export const POSTGRES_RESERVED_CONNECTIONS = 3;
+const POSTGRES_RESERVED_CONNECTIONS = 3;
 
 /** What the release's migration holds while it runs: one connection. */
-export const MIGRATION_CONNECTIONS = 1;
+const MIGRATION_CONNECTIONS = 1;
 
 export type DeployedProcess = {
   /** How the deployment names it, for the message. */
@@ -40,7 +40,7 @@ export type DeployedProcess = {
 };
 
 /** How many generations of each process one rollout can hold at once: the old and the new. */
-export const ROLLOUT_GENERATIONS = 2;
+const ROLLOUT_GENERATIONS = 2;
 
 /** The most connections the deployment can hold at one moment, during one rollout. */
 export function peakConnections(processes: DeployedProcess[]): number {

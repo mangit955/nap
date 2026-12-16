@@ -28,7 +28,7 @@ import { CommandOutputStream } from "./output-stream.ts";
 export const SHELL_ROOT = "/tmp/nap-shells";
 
 /** How much of a background shell's output one read returns. The rest waits for the next. */
-export const SHELL_READ_BYTES = 20_000;
+const SHELL_READ_BYTES = 20_000;
 
 const STATUS = "__nap_shell_status";
 

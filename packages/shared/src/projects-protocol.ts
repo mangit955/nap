@@ -13,7 +13,7 @@
 
 import { z } from "zod";
 
-export const ProjectStatusSchema = z.enum(["creating", "ready", "idle", "archived", "error"]);
+const ProjectStatusSchema = z.enum(["creating", "ready", "idle", "archived", "error"]);
 
 export const ProjectSummarySchema = z.strictObject({
   projectId: z.uuid(),

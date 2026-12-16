@@ -29,7 +29,7 @@ type TurnFailureReason = NapEventOf<"turn.failed">["payload"]["reason"];
  * `none` is a real answer, not a gap: a turn the user cancelled needs no recovery, and offering
  * one would imply something went wrong when nothing did.
  */
-export type Recovery =
+type Recovery =
   | "retry"
   | "rephrase"
   | "wait"

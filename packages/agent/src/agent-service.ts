@@ -69,10 +69,10 @@ type Payload<T extends NapEvent["type"]> = NapEventOf<T>["payload"];
 export const DEFAULT_RETRY_DELAY_MS = 20_000;
 
 /** How many times one turn may answer a reply cut off at the output limit by asking for more. */
-export const MAX_TRUNCATION_RECOVERIES = 2;
+const MAX_TRUNCATION_RECOVERIES = 2;
 
 /** How many times stop hooks may keep one turn going. Two, so no hook can keep it alive. */
-export const MAX_STOP_REFUSALS = 2;
+const MAX_STOP_REFUSALS = 2;
 
 /**
  * What the loop keeps spare for a steer before taking one: room for the steer itself, which has not

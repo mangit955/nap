@@ -204,7 +204,7 @@ export function chevronsInteractive(width: number): boolean {
 export type PromptBox = { top: number; bottom: number };
 
 /** How far below the top edge a prompt has to reach before its turn counts as the current one. */
-export const CURRENT_INSET = 25;
+const CURRENT_INSET = 25;
 
 /**
  * The turn being read: the first whose prompt is on screen below a small inset at the top, or,

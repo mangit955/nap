@@ -446,7 +446,7 @@ export const PoolEnvSchema = BaseSchema.pick({
  * A `superRefine` rather than two schemas, so one parse still reports every problem at once —
  * which is the whole reason this file validates the way it does.
  */
-export const EnvSchema = BaseSchema.superRefine((env, ctx) => {
+const EnvSchema = BaseSchema.superRefine((env, ctx) => {
   const githubKeys = [
     "NAP_GITHUB_APP_ID",
     "NAP_GITHUB_APP_SLUG",

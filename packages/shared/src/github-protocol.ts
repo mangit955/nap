@@ -69,7 +69,6 @@ export const RepositoryImportSchema = z.object({
   environment: RepositoryEnvironmentSchema,
   autoPublish: z.boolean().default(true),
 });
-export type RepositoryImport = z.infer<typeof RepositoryImportSchema>;
 
 export const ProjectRepositorySchema = z.object({
   projectId: z.uuid(),

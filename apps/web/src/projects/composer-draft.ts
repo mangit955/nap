@@ -4,7 +4,7 @@ import { EffortSchema } from "@nap/shared/model-lines";
 import { SessionStartSchema } from "@nap/shared/session-start-protocol";
 import { z } from "zod";
 
-export const ComposerDraftSchema = z.object({
+const ComposerDraftSchema = z.object({
   id: z.uuid(),
   ownerId: z.uuid(),
   operationId: z.uuid(),

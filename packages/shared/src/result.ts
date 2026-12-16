@@ -9,8 +9,8 @@
  * the `ok` field on the `tool.result` event, which carries the same idea to the client.
  */
 
-export type Ok<T> = { ok: true; value: T };
-export type Err<E> = { ok: false; error: E };
+type Ok<T> = { ok: true; value: T };
+type Err<E> = { ok: false; error: E };
 
 export type Result<T, E> = Ok<T> | Err<E>;
 

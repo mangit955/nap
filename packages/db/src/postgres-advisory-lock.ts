@@ -31,7 +31,7 @@ import type { Sql } from "postgres";
  * ceiling and the rate limiter already use. Collisions map two unrelated names onto one lock, which
  * costs contention and never correctness — and there are three of these in the whole codebase.
  */
-export const SWEEP_LOCK = "nap:reaper-sweep";
+const SWEEP_LOCK = "nap:reaper-sweep";
 
 export class PostgresAdvisoryLock implements SweepLock {
   readonly #sql: Sql;

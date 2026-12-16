@@ -36,6 +36,9 @@ jobs:
 
       - run: bun run typecheck
 
+      # Unused files, exports and dependencies, held to unused-code-allowance.json. About a second.
+      - run: bun run unused-code
+
       - run: bun run test
 
       # Deliberately NOT run here: `bun run test:integration` hits real E2B and

@@ -328,7 +328,7 @@ export function Sidebar({
   );
 }
 
-export function AccountMenu({
+function AccountMenu({
   name,
   email,
   avatarUrl,

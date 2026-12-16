@@ -24,7 +24,7 @@ import type { SandboxError, SandboxManager } from "@nap/shared/ports/sandbox-man
 import type { SnapshotStore } from "@nap/shared/ports/snapshot-store";
 import type { Result } from "@nap/shared/result";
 
-export type TeardownFailureReason =
+type TeardownFailureReason =
   /**
    * The sandbox no longer exists, so there is nothing left to snapshot.
    *

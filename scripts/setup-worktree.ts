@@ -26,7 +26,7 @@ import { dirname, join, relative, resolve } from "node:path";
  * it exists today. A missing one is skipped, so naming it costs nothing, while a file left off
  * this list would leave every worktree silently without it.
  */
-export const ENV_FILES = [
+const ENV_FILES = [
   ".env",
   ".env.local",
   "apps/api/.env",

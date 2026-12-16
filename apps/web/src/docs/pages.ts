@@ -35,7 +35,7 @@ import {
 } from "lucide-react";
 
 export const GROUPS = ["Get started", "Core concepts", "The work", "Operating"] as const;
-export type DocGroup = (typeof GROUPS)[number];
+type DocGroup = (typeof GROUPS)[number];
 
 type PageSpec = {
   /** The route segment, and once the anchor. Kebab-case, and stable: sent links must keep working. */

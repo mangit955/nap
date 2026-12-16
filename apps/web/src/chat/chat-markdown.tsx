@@ -218,7 +218,7 @@ function FramedCode({
  * does nothing. Sized in `em` like T3's `ContextChip`, so it sits in a line of prose or of a
  * heading without towering over either.
  */
-export function FileChip({ path, label }: { path: string; label: string }) {
+function FileChip({ path, label }: { path: string; label: string }) {
   const { onOpenFile } = use(ProjectFiles);
   const content = (
     <>

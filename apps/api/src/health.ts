@@ -20,7 +20,7 @@
  *    reach it can drive unlimited load against the sandbox provider's API at our expense.
  */
 
-export type DependencyStatus = "ok" | "down";
+type DependencyStatus = "ok" | "down";
 
 export type HealthReport = {
   status: "ok" | "degraded";

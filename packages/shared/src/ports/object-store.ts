@@ -18,7 +18,7 @@
 
 import type { Result, VoidResult } from "../result.ts";
 
-export type ObjectStoreErrorCode =
+type ObjectStoreErrorCode =
   /** No object at that key. Distinct from a failure to reach the store at all. */
   | "not_found"
   /** The store could not be reached, or refused the request. */

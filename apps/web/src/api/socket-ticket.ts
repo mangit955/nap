@@ -15,7 +15,7 @@ import { z } from "zod";
 import { credentialedFetch } from "./credentialed-fetch.ts";
 
 export const API_WS_URL = process.env.NEXT_PUBLIC_API_WS_URL ?? "ws://localhost:3001";
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
 
 /** Whether a socket needs a ticket at all: only when it is not on the cookie's host. */
 export const SOCKETS_NEED_TICKETS = new URL(API_URL).host !== new URL(API_WS_URL).host;

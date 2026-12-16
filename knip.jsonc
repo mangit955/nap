@@ -1,0 +1,70 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  // Every workspace package exports `./*` (any file in src). Left to its defaults, knip would take
+  // that as "every file is a public entry" and report neither an unused file nor an unused export
+  // in a package. Nothing outside this repo imports them, so a file or export no file reaches is
+  // dead: `includeSubpathExports` follows the imports through `./*` instead of trusting it, and
+  // `includeEntryExports` reports unused exports in entry files too. `bun run unused-code` runs
+  // this and holds the counts to `unused-code-allowance.json`.
+  "includeEntryExports": true,
+  "includeSubpathExports": true,
+  // Programs the code starts as processes, installed on the machine or in CI, not from npm.
+  "ignoreBinaries": ["ffmpeg", "ffprobe", "uv", "uvx"],
+  "workspaces": {
+    ".": {
+      // Scripts run by package.json, CI and the docs; test/ holds the repo-wide checks and their
+      // helpers. vitest.config.ts names test/integration-setup.ts, which knip does not follow.
+      "entry": ["scripts/*.ts", "test/**/*.ts"],
+      "project": ["scripts/**/*.ts", "test/**/*.ts"],
+      // sidebar-over-panel.test.ts resolves the PostCSS that apps/web installs, from apps/web, so
+      // it reads the stylesheets with the same parser the web build uses.
+      "ignoreDependencies": ["@tailwindcss/postcss"],
+      // setup-worktree.test.ts starts `bun scripts/setup-worktree.ts` inside a temporary copy of
+      // the repo, a path relative to that copy rather than to test/.
+      "ignoreUnresolved": ["scripts/setup-worktree.ts"]
+    },
+    "apps/api": {
+      // The three processes (docs/architecture.md), and the scripts run by hand or by package.json.
+      // computer-local-runtime/*.mjs are copied into the local desktop container and run there.
+      "entry": [
+        "src/index.ts",
+        "src/worker.ts",
+        "src/reaper.ts",
+        "scripts/*.ts",
+        "scripts/computer-local-runtime/*.mjs"
+      ],
+      "project": ["src/**/*.{ts,tsx}", "scripts/**/*.{ts,mjs}"],
+      // Small apps the agent is asked to change during computer-use reliability runs: test data,
+      // copied into a sandbox, never imported.
+      "ignore": ["fixtures/**", "scripts/fixtures/**"]
+    },
+    "apps/web": {
+      // check-landing.js runs in a browser against the real page; sidebar-fixture.tsx is bundled
+      // by sidebar-drag.integration.test.ts from its path.
+      "entry": ["scripts/check-landing.js", "src/testing/sidebar-fixture.tsx"],
+      "project": ["src/**/*.{ts,tsx}"],
+      // Replays are prebuilt bundles served as static files.
+      "ignore": ["public/**"],
+      // tailwindcss is imported by src/app/globals.css (`@import "tailwindcss"`), which knip does
+      // not read. jsdom is the web test project's environment, named in the root vitest.config.ts.
+      // @nap/api: use-session-activity.test.tsx imports apps/api's app by relative path, and this
+      // edge is what tells turbo and check:changed that an api change reaches web's tests.
+      "ignoreDependencies": ["tailwindcss", "jsdom", "@nap/api"]
+    },
+    "apps/verify-nap": {
+      "entry": ["scripts/*.ts"],
+      "project": ["scripts/**/*.ts", "src/**/*.ts"]
+    },
+    "packages/*": {
+      "entry": ["scripts/*.ts"],
+      "project": ["src/**/*.{ts,tsx}", "scripts/**/*.ts"]
+    },
+    "packages/sandbox": {
+      "entry": ["scripts/*.ts"],
+      "project": ["src/**/*.{ts,tsx}", "scripts/**/*.ts"],
+      // The starter app copied into every new sandbox: its own Vite project with its own
+      // package.json, installed and built inside the sandbox image, not in this workspace.
+      "ignore": ["template/**"]
+    }
+  }
+}

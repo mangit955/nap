@@ -33,7 +33,7 @@ import type { Result } from "@nap/shared/result";
 import { dependenciesKey } from "./restore.ts";
 import { thumbnailKey } from "./turn-thumbnail.ts";
 
-export type DeleteFailureReason =
+type DeleteFailureReason =
   /** Object storage refused. Nothing has been removed from the database. */
   | "objects_failed"
   /** The objects are gone but the rows are not; the same call can be repeated. */

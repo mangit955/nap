@@ -64,13 +64,13 @@ export type ScriptedExecResponse = {
   writes?: Readonly<Record<string, string | Uint8Array>>;
 };
 
-export type ExecChunk = { stream: "stdout" | "stderr"; data: string };
+type ExecChunk = { stream: "stdout" | "stderr"; data: string };
 
 /** One `exec` as it was asked for: what to run, and the options it was given to run under. */
 export type ExecCall = { command: string; options: ExecOptions };
 
 /** What the E2B SDK gives a command when its caller names no timeout. */
-export const PROVIDER_DEFAULT_EXEC_TIMEOUT_MS = 60_000;
+const PROVIDER_DEFAULT_EXEC_TIMEOUT_MS = 60_000;
 
 export type ExecResponder = (
   command: string,

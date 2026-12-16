@@ -59,7 +59,6 @@ export const SessionActivitySchema = z.strictObject({
   throughSeq: z.number().int().nonnegative(),
   active: z.boolean(),
 });
-export type SessionActivity = z.infer<typeof SessionActivitySchema>;
 
 export type TurnRequestStatus = z.infer<typeof TurnRequestStatusSchema>;
 

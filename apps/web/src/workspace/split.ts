@@ -15,7 +15,7 @@
  */
 
 /** The subset of `Storage` this needs; `window.localStorage` satisfies it. */
-export type WidthStorage = {
+type WidthStorage = {
   getItem: (key: string) => string | null;
   setItem: (key: string, value: string) => void;
 };
@@ -109,7 +109,7 @@ export const DEFAULT_CHAT_WIDTH = 440;
  * that could be pushed to the far edge lets somebody hide it entirely and conclude their app has
  * gone, which is the same failure the put-away panel exists to prevent.
  */
-export const CHAT_SPLIT = makeSplit({
+const CHAT_SPLIT = makeSplit({
   key: "nap.chat-width",
   fallback: DEFAULT_CHAT_WIDTH,
   min: 280,

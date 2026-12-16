@@ -49,7 +49,7 @@ import type { NotifyTransport, Unlisten } from "./notify-transport.ts";
  * Frequent enough that a lost notification is not a visible stall, rare enough that the query
  * it costs is noise. Design §8 names two seconds; it is a backstop rather than the mechanism.
  */
-export const DEFAULT_POLL_INTERVAL_MS = 2000;
+const DEFAULT_POLL_INTERVAL_MS = 2000;
 
 /**
  * How many silent poll intervals before the `LISTEN` connection is called down.

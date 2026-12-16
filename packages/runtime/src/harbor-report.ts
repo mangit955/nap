@@ -69,7 +69,7 @@ export type TrialRecord = {
  * Ordered by what decides it: Harbor's own exception first, because when Harbor times a trial
  * out the agent is cancelled and its own ending says only that.
  */
-export const FAILURE_KINDS = {
+const FAILURE_KINDS = {
   unfinished: "The job stopped before the trial finished",
   answer_leak: "The task's published answer reached the agent, so its result does not count",
   harbor_timeout: "Harbor's time limit for the task ran out",
@@ -710,7 +710,7 @@ export const HarborJobLockSchema = z.looseObject({
  */
 /** A run by its workflow job name, and its Actions run's link when the name gives one. */
 const RunRefSchema = z.object({ job: z.string(), run: z.string().nullable() });
-export const CombinedRunsSchema = z.object({
+const CombinedRunsSchema = z.object({
   original: RunRefSchema,
   rerun: RunRefSchema,
   /** A cut-off of the original's, replaced by the rerun's trial of that task. */

@@ -15,7 +15,7 @@
 
 import { z } from "zod";
 
-export const EventNotificationSchema = z.object({
+const EventNotificationSchema = z.object({
   sessionId: z.uuid(),
   seq: z.int().positive(),
 });
@@ -35,7 +35,7 @@ export const EVENT_CHANNEL = "nap_events";
  */
 export const HEARTBEAT_CHANNEL = "nap_events_heartbeat";
 
-export const HeartbeatSchema = z.object({ instanceId: z.string().min(1) });
+const HeartbeatSchema = z.object({ instanceId: z.string().min(1) });
 
 export function encodeNotification(notification: EventNotification): string {
   return JSON.stringify(notification);

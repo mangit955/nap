@@ -59,7 +59,7 @@ export type RanCheck = {
   output?: CommandOutput;
 };
 
-export type VerificationVerdict = "passed" | "failed" | "errored";
+type VerificationVerdict = "passed" | "failed" | "errored";
 
 export type VerificationResult = {
   verdict: VerificationVerdict;
@@ -68,7 +68,7 @@ export type VerificationResult = {
 };
 
 /** Which port to probe, and how long to give it — `diagnosePreview`'s two questions. */
-export type PreviewProbe = { port: number } & DiagnosePreviewOptions;
+type PreviewProbe = { port: number } & DiagnosePreviewOptions;
 
 export type RunChecksOptions = {
   /**

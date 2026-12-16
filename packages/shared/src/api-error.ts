@@ -15,8 +15,6 @@ export const ApiErrorSchema = z.object({
   code: z.string().optional(),
 });
 
-export type ApiError = z.infer<typeof ApiErrorSchema>;
-
 /**
  * A guest asked for something only a permanent account may have. A client answers it with a way
  * to sign in rather than an error, since nothing about retrying would help.

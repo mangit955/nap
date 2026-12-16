@@ -34,7 +34,7 @@ import type { CapacityReconciler } from "@nap/shared/ports/capacity-reconciler";
 import type { SandboxInventory } from "@nap/shared/ports/sandbox-inventory";
 import type { SandboxManager } from "@nap/shared/ports/sandbox-manager";
 
-export type ReconcileFailure = {
+type ReconcileFailure = {
   /** Which part gave up, so a log line says whether Postgres or the provider is unhappy. */
   step: "reclaim" | "references" | "list" | "projects" | "destroy";
   /** Present only for a `destroy`, which is the only step about one sandbox in particular. */

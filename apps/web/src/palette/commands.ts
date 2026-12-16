@@ -17,7 +17,7 @@ export type Command = {
   run: () => void;
 };
 
-export type CommandGroup = (typeof GROUPS)[number];
+type CommandGroup = (typeof GROUPS)[number];
 
 const GROUPS = ["Actions", "Sessions"] as const;
 

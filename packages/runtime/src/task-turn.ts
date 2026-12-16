@@ -83,7 +83,7 @@ export const REVIEW_STOPS_BEFORE_DEADLINE_MS = 60_000;
  * - `steps_used`: the agent had no step left to act on a finding.
  * - `cancelled`: the harness stopped the trial.
  */
-export const UnreviewedSchema = z.enum([
+const UnreviewedSchema = z.enum([
   "too_late",
   "review_failed",
   "rounds_used",
@@ -93,7 +93,7 @@ export const UnreviewedSchema = z.enum([
 export type Unreviewed = z.infer<typeof UnreviewedSchema>;
 
 /** One review of the task, as the report reads it. */
-export const TaskReviewSchema = z.strictObject({
+const TaskReviewSchema = z.strictObject({
   status: z.enum(["completed", "failed"]),
   /** Problems it proved, which sent the agent back if it had steps left. */
   blocking: z.int().nonnegative(),
@@ -121,7 +121,7 @@ export const TaskReviewSchema = z.strictObject({
    */
   restored: z.boolean(),
 });
-export type TaskReview = z.infer<typeof TaskReviewSchema>;
+type TaskReview = z.infer<typeof TaskReviewSchema>;
 
 /**
  * What a trial leaves for the harness to read: the outcome and Nap's own accounting.
@@ -221,7 +221,7 @@ export type TaskTurnOptions = {
  * seam. Named structurally because `@nap/agent` is only a devDependency of this package, and
  * shipped source may import only real dependencies (`test/architecture.ts`).
  */
-export type TaskTurnHook = { beforeModel(): string | undefined };
+type TaskTurnHook = { beforeModel(): string | undefined };
 
 /**
  * Points the agent's project path at the task's working directory.
@@ -246,7 +246,7 @@ export function linkWorkspaceCommand(): string {
 }
 
 /** Counts what passes through a provider: every model call, and every token it reports. */
-export function meterProvider(inner: LLMProvider): {
+function meterProvider(inner: LLMProvider): {
   provider: LLMProvider;
   steps(): number;
   usage(): TokenUsage;

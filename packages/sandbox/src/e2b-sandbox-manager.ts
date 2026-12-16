@@ -75,9 +75,9 @@ export type E2BSandboxHandle = {
 };
 
 /** `EntryInfo`, minus the fields we ignore. `type` is optional in the SDK. */
-export type E2BEntry = { name: string; path: string; type?: FileType };
+type E2BEntry = { name: string; path: string; type?: FileType };
 
-export type E2BCommandResult = { exitCode: number; stdout: string; stderr: string };
+type E2BCommandResult = { exitCode: number; stdout: string; stderr: string };
 
 /** One running sandbox as the provider describes it. `SandboxInfo`, minus the fields we ignore. */
 export type E2BSandboxSummary = {

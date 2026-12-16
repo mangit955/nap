@@ -153,7 +153,7 @@ export const TOOL_SCHEMAS = {
   }),
 } satisfies Record<ToolName, z.ZodType>;
 
-export type ToolSchemas = typeof TOOL_SCHEMAS;
+type ToolSchemas = typeof TOOL_SCHEMAS;
 export type ToolArgs<K extends ToolName> = z.output<ToolSchemas[K]>;
 
 const PATCH_FORMAT = `Format:

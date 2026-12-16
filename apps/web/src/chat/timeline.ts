@@ -232,7 +232,7 @@ function turnsOf(items: readonly TranscriptItem[]): Turn[] {
  * What stays out is everything that is not the agent working: the turn's outcome, notices, the
  * compaction row and the preview's announcement.
  */
-export function deriveTurnFolds(items: readonly TranscriptItem[]): TurnFold[] {
+function deriveTurnFolds(items: readonly TranscriptItem[]): TurnFold[] {
   const folds: TurnFold[] = [];
 
   for (const turn of turnsOf(items)) {

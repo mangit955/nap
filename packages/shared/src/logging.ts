@@ -46,7 +46,7 @@ export interface Logger {
 }
 
 /** Fields-then-message, or just a message — pino's own shape, and the useful one. */
-export type LogMethod = {
+type LogMethod = {
   (message: string): void;
   (fields: object, message: string): void;
 };

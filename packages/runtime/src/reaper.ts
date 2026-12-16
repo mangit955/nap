@@ -55,7 +55,7 @@ import type { SnapshotStore } from "@nap/shared/ports/snapshot-store";
 import { putProjectAway } from "./close-project.ts";
 import { type ReconcileResult, reconcileCapacity } from "./reconcile-capacity.ts";
 
-export type SweepFailure = {
+type SweepFailure = {
   projectId: string;
   /** Whatever `putProjectAway` reported — a teardown reason, or a failed row update. */
   reason: string;

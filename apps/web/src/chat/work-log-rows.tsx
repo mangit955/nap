@@ -61,7 +61,7 @@ import {
 const GroupedRows = createContext(false);
 
 /** A run of rows that belong together, drawn with no space between them. */
-export function WorkLogList({ children }: { children: ReactNode }) {
+function WorkLogList({ children }: { children: ReactNode }) {
   return (
     <GroupedRows value>
       <div className="flex min-w-0 flex-col">{children}</div>
@@ -138,7 +138,7 @@ export function WorkLogRow({
 }
 
 /** A row that is itself the control: a group's summary, a turn's fold. */
-export function WorkLogButton({
+function WorkLogButton({
   icon,
   label,
   trailing,
@@ -179,7 +179,7 @@ export function WorkLogButton({
  * What an opened row shows. `followLive` keeps output that is still arriving scrolled to its end
  * — unless the reader has scrolled up into it, and then it stays where they put it.
  */
-export function WorkLogDetails({
+function WorkLogDetails({
   children,
   kind = "text",
   followLive = false,

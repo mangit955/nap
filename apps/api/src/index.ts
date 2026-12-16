@@ -31,6 +31,7 @@ announce(nap, "api listening", {
   maxSandboxesTotal: nap.env.NAP_MAX_SANDBOXES_TOTAL,
 });
 
+/** @public Bun serves the entry module's default export: this object is the HTTP server. */
 export default {
   ...HTTP_SERVER_OPTIONS,
   port: nap.env.PORT,

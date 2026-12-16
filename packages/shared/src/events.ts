@@ -116,13 +116,7 @@ export type TurnBudgetKind = z.infer<typeof TurnBudgetKindSchema>;
  * it before anybody pressed Resume. Its work is still in the workspace, unchecked; the next job's
  * checks run across the whole project and cover it. Not a failure, since nothing found it broken.
  */
-export const JobOutcomeSchema = z.enum([
-  "verified",
-  "unverified",
-  "exhausted",
-  "abandoned",
-  "superseded",
-]);
+const JobOutcomeSchema = z.enum(["verified", "unverified", "exhausted", "abandoned", "superseded"]);
 export type JobOutcome = z.infer<typeof JobOutcomeSchema>;
 
 /**
@@ -133,7 +127,7 @@ export type JobOutcome = z.infer<typeof JobOutcomeSchema>;
  * on `turn.started` rather than derived from position in the log, because deriving it would mean
  * counting verifications back from a turn and getting it wrong on every truncated window.
  */
-export const PromptSourceSchema = z.enum(["user", "verification", "test"]);
+const PromptSourceSchema = z.enum(["user", "verification", "test"]);
 export type PromptSource = z.infer<typeof PromptSourceSchema>;
 
 /** One thing a review found: what is wrong, and the command that shows it with what it printed. */

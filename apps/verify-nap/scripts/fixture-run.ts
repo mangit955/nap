@@ -17,7 +17,7 @@ import {
   StartedFileSchema,
 } from "./verify-nap-cli.ts";
 
-export const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
 export function alive(pid: number): boolean {
   try {

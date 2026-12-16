@@ -1,10 +1,10 @@
 import { z } from "zod";
 import type { LLMContentBlock } from "./ports/llm-provider.ts";
 
-export const MAX_MEDIA_CHARACTERS = 3_000_000;
+const MAX_MEDIA_CHARACTERS = 3_000_000;
 export const MAX_ATTACHMENTS = 4;
 
-export const MediaFrameSchema = z.object({
+const MediaFrameSchema = z.object({
   data: z
     .string()
     .min(4)
@@ -14,7 +14,7 @@ export const MediaFrameSchema = z.object({
   timestamp: z.number().finite().nonnegative(),
 });
 
-export const MediaAttachmentSchema = z.discriminatedUnion("kind", [
+const MediaAttachmentSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("image"),
     name: z.string().min(1).max(255),

@@ -31,10 +31,10 @@ import { useDesktopStream } from "./use-desktop-stream.ts";
 import { useLingering } from "./use-lingering.ts";
 
 /** How long the live connection outlasts leaving the Computer tab. */
-export const LIVE_LINGER_MS = 60_000;
+const LIVE_LINGER_MS = 60_000;
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
-export function computerScreenshotUrl(sessionId: string, seq: number): string {
+function computerScreenshotUrl(sessionId: string, seq: number): string {
   return `${BASE_URL}/sessions/${encodeURIComponent(sessionId)}/computer/screenshots/${seq}`;
 }
 

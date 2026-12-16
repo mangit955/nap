@@ -18,7 +18,7 @@ export const GitHubConfigSchema = z.object({
   webOrigin: z.url(),
 });
 export type GitHubConfig = z.infer<typeof GitHubConfigSchema>;
-export type GitHubError = {
+type GitHubError = {
   code: "access_denied" | "unavailable" | "conflict" | "cancelled";
   message: string;
 };
@@ -109,7 +109,7 @@ type Token = { token: string; expiresAt: number };
  * apart is the difference between waiting an hour and disconnecting somebody's repositories.
  * https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api
  */
-export function isRateLimited(response: Pick<Response, "status" | "headers">): boolean {
+function isRateLimited(response: Pick<Response, "status" | "headers">): boolean {
   if (response.status !== 403 && response.status !== 429) return false;
   return (
     response.status === 429 ||
@@ -123,7 +123,7 @@ export function isRateLimited(response: Pick<Response, "status" | "headers">): b
  * burst and amortizes upstream latency. Concurrent listings and other GitHub traffic can still
  * trigger secondary rate limits.
  */
-export const PERMISSION_CONCURRENCY = 8;
+const PERMISSION_CONCURRENCY = 8;
 
 const RATE_LIMITED: GitHubError = {
   code: "unavailable",

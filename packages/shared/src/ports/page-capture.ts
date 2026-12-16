@@ -17,7 +17,7 @@
 
 import type { Result } from "../result.ts";
 
-export type PageCaptureErrorCode =
+type PageCaptureErrorCode =
   /** No browser to drive, or it died. Distinct from the page itself being slow. */
   | "unavailable"
   /** The page did not finish loading inside the deadline. */

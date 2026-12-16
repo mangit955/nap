@@ -49,7 +49,7 @@ export const HARNESS_USAGE = [
 ].join("\n");
 
 const EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"] as const;
-export type HarnessEffort = (typeof EFFORT_LEVELS)[number];
+type HarnessEffort = (typeof EFFORT_LEVELS)[number];
 
 /**
  * Where the models are reached from.
@@ -59,7 +59,7 @@ export type HarnessEffort = (typeof EFFORT_LEVELS)[number];
  * OpenRouter is first because it is the one this project uses.
  */
 const PLATFORMS = ["openrouter", "anthropic"] as const;
-export type HarnessPlatform = (typeof PLATFORMS)[number];
+type HarnessPlatform = (typeof PLATFORMS)[number];
 
 export type HarnessOptions = {
   prompt: string;
