@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GitFileChangeSchema } from "./git-protocol.ts";
 
 export const GitHubIdSchema = z.number().int().positive().safe();
 export const GitRefSchema = z
@@ -166,25 +167,6 @@ export const PullRequestInspectionSchema = z.object({
       url: z.url(),
     }),
   ),
-  files: z.array(
-    z.object({
-      path: z.string(),
-      previousPath: z.string().nullable(),
-      status: z.enum([
-        "added",
-        "modified",
-        "deleted",
-        "renamed",
-        "copied",
-        "untracked",
-        "typechanged",
-      ]),
-      additions: z.number().int().nonnegative(),
-      deletions: z.number().int().nonnegative(),
-      binary: z.boolean(),
-      truncated: z.boolean(),
-      patch: z.string(),
-    }),
-  ),
+  files: z.array(GitFileChangeSchema),
 });
 export type PullRequestInspection = z.infer<typeof PullRequestInspectionSchema>;

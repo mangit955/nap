@@ -771,41 +771,38 @@ function oldestFirst<T extends { createdAt: Date }>(rows: T[]): T[] {
 
 /** Whether this failure is a message's id already being taken, by a retry of the same message. */
 function isSubmissionTaken(error: unknown): boolean {
-  let current: unknown = error;
-  for (let depth = 0; depth < 8 && current !== null && current !== undefined; depth += 1) {
-    if (typeof current !== "object") return false;
-    const { code, constraint_name: constraint } = current as {
-      code?: unknown;
-      constraint_name?: unknown;
-    };
-    if (code === UNIQUE_VIOLATION && typeof constraint === "string")
-      return SUBMISSION_KEYS.has(constraint);
-    current = (current as { cause?: unknown }).cause;
-  }
-  return false;
+  const [constraint] = uniqueViolations(error);
+  return constraint !== undefined && SUBMISSION_KEYS.has(constraint);
 }
 
 /**
  * Whether this failure is the partial unique index saying another worker holds the session.
  *
- * Drizzle wraps whatever the driver raised in a `Failed query: …` error and puts the original on
- * `.cause`, so the chain is walked rather than the top-level error read — the same shape
- * `isTransientAppendFailure` deals with. The **constraint name is checked as well as the
- * SQLSTATE**, so a unique violation from any other index stays an error rather than being
- * mistaken for a lost race and quietly retried.
+ * The **constraint name is checked as well as the SQLSTATE**, so a unique violation from any other
+ * index stays an error rather than being mistaken for a lost race and quietly retried.
  */
 function isSessionAlreadyLeased(error: unknown): boolean {
+  return uniqueViolations(error).includes(ONE_LEASED_PER_SESSION);
+}
+
+/**
+ * The constraint of each unique violation in this failure's cause chain, outermost first.
+ *
+ * Drizzle wraps whatever the driver raised in a `Failed query: …` error and puts the original on
+ * `.cause`, so the chain is walked rather than the top-level error read — the same shape
+ * `isTransientAppendFailure` deals with. The walk stops at the first link that is not an object.
+ */
+function uniqueViolations(error: unknown): string[] {
+  const constraints: string[] = [];
   let current: unknown = error;
   for (let depth = 0; depth < 8 && current !== null && current !== undefined; depth += 1) {
-    if (typeof current !== "object") return false;
-
+    if (typeof current !== "object") break;
     const { code, constraint_name: constraint } = current as {
       code?: unknown;
       constraint_name?: unknown;
     };
-    if (code === UNIQUE_VIOLATION && constraint === ONE_LEASED_PER_SESSION) return true;
-
+    if (code === UNIQUE_VIOLATION && typeof constraint === "string") constraints.push(constraint);
     current = (current as { cause?: unknown }).cause;
   }
-  return false;
+  return constraints;
 }
