@@ -205,7 +205,6 @@ service, so the core loop runs locally for free.
 git clone https://github.com/mangit955/nap.git && cd nap
 bun install
 bun run harness "build a todo list"   # one complete turn against a fake model and sandbox
-bun run ws:smoke                      # drives the WebSocket path over a real socket
 bun run test:fast                     # unit, type and web suites, no Docker
 ```
 

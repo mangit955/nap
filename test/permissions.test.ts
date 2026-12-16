@@ -52,7 +52,7 @@ const FREE = [
   "bun run test",
   "bun run test:fast",
   'bun run harness "fix the bug"',
-  "bun run ws:smoke",
+  "bun run lint",
   'bunx vitest run test/comments.test.ts -t "explains"',
   "bunx vitest run apps/web/src/chat/chat-input.test.tsx",
   "gh pr view 12",

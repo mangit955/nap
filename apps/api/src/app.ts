@@ -40,7 +40,7 @@ import { type ModelRouteDeps, registerModelRoutes } from "./models/routes.ts";
 import { type ProjectRouteDeps, registerProjectRoutes } from "./projects/routes.ts";
 import { registerSessionStartRoutes, type SessionStartRouteDeps } from "./projects/start-routes.ts";
 import { registerTurnRoutes, type TurnRouteDeps } from "./turns/routes.ts";
-import { type HeartbeatOptions, openEventStream } from "./ws/event-stream.ts";
+import { openEventStream } from "./ws/event-stream.ts";
 import { parseStreamQuery } from "./ws/query.ts";
 import type { SessionListHub } from "./ws/session-list-hub.ts";
 import { openSessionListStream } from "./ws/session-list-stream.ts";
@@ -124,8 +124,6 @@ export type AppDeps = {
      */
     sessions?: SessionStore;
     upgradeWebSocket: UpgradeWebSocket;
-    /** Overridden only by the smoke script, which cannot wait 30 seconds for a ping. */
-    heartbeat?: HeartbeatOptions;
     /**
      * Lets a page open `/ws` on a host its session cookie does not belong to. Absent means
      * `/ws` takes the cookie alone and the route that issues tickets does not exist.
@@ -365,7 +363,6 @@ export function createApp(deps: AppDeps): Hono<{ Variables: AuthVariables }> {
           usageCacheSplit,
           turnBudget,
           socket: ws,
-          ...(deps.stream.heartbeat === undefined ? {} : { heartbeat: deps.stream.heartbeat }),
           ...(viewers === undefined
             ? {}
             : {
@@ -416,7 +413,6 @@ export function createApp(deps: AppDeps): Hono<{ Variables: AuthVariables }> {
             hub,
             userId,
             socket: ws,
-            ...(deps.stream.heartbeat === undefined ? {} : { heartbeat: deps.stream.heartbeat }),
           });
         },
         onMessage: (event) => stream?.onMessage(event.data),

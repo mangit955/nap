@@ -19,7 +19,8 @@ import { openEventStream } from "./event-stream.ts";
  * The whole streaming layer's correctness lives in this file, and none of it needs a socket:
  * replay, the seam between replay and live tail, the heartbeat and frame validation are all
  * properties of the connection object. What a real WebSocket adds — the upgrade, Bun's
- * dispatch — is what `bun run ws:smoke` covers, because Vitest runs under Node.
+ * dispatch — needs Bun's listener, which Vitest under Node does not have; `bun run verify-nap:up`
+ * drives it through the real web app.
  */
 
 const SESSION = "0b7f8f1e-3c2a-4d5b-9e6f-1a2b3c4d5e6f";

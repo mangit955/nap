@@ -232,25 +232,6 @@ its absence on native routes, early constraints even when omitted by a summary, 
 inside a tool loop, cumulative spending, failed/truncated summaries, cancellation and late
 completion, restart replay, native capability handling and queue serialization.
 
-For a free browser check, run:
-
-```sh
-bun apps/api/scripts/compaction-preview.ts
-```
-
-Open `http://localhost:3035/compaction-check` using the T3 preview browser. The script runs the
-real API routes, queue, worker, runtime and WebSocket with in-memory storage and a scripted model.
-It creates a temporary Next route and removes it on Ctrl-C; this fixture is not a shipped route.
-
-1. Open Context, click Compact context, and submit a message while it runs. Confirm that the
-   status completes before the queued message appears and that the message is answered once.
-2. Send `/compact` directly. Select Fail for the next summary and confirm the previous conversation
-   remains available, with a failed status and no successful replacement.
-3. Select Wait for cancellation, start compaction, then Stop. Confirm the cancelled status and
-   submit another normal message successfully.
-4. Reload to replay the transcript. Repeat at a narrow viewport and check the Context popup and
-   composer remain reachable.
-
-The automated and browser checks use scripted model responses. They verify behavior, not model
+The automated checks use scripted model responses. They verify behavior, not model
 summary quality, subscription connectivity or real token savings. No compaction benchmark saving
 is claimed. ADR-0011's old pruning reconstruction is a separate measurement.

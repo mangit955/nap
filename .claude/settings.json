@@ -16,7 +16,6 @@
       "Bash(bunx vitest run *)",
       "Bash(bunx vitest list *)",
       "Bash(bun run harness *)",
-      "Bash(bun run ws:smoke)",
       "Bash(bun run lint:py)",
       "Bash(bun run test:py)",
       "Bash(gh issue view *)",

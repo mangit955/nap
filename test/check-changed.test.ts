@@ -367,14 +367,12 @@ describe("planChecks on the real tree", { timeout: 30_000 }, () => {
 
   it("finds the tests that run a script in another process, with what the script imports", async () => {
     const { processRunners: found } = await readInputs(root, [], false);
-    const imageSpike = "apps/api/src/computer/image-spike-cli.test.ts";
-    expect(found).toMatchObject({ [imageSpike]: expect.arrayContaining(["@nap/agent"]) });
+    const driver = "packages/sandbox/src/desktop-driver-cli.test.ts";
+    expect(found).toMatchObject({ [driver]: expect.arrayContaining(["@nap/shared"]) });
     // The change that slipped through before: something the script imports, in a package the
-    // test does not live in.
-    expect(related(await planFor(["packages/agent/src/claude-provider.ts"]))).toContain(imageSpike);
-    // Through package.json: the script imports @nap/agent, which depends on @nap/shared.
-    expect(related(await planFor(["packages/shared/src/ports/llm-provider.ts"]))).toContain(
-      imageSpike,
+    // test does not live in. The path through package.json's dependencies is pinned above.
+    expect(related(await planFor(["packages/shared/src/ports/sandbox-desktop.ts"]))).toContain(
+      driver,
     );
   });
 
