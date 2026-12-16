@@ -52,7 +52,8 @@ export type ModelPrice = z.infer<typeof ModelPriceSchema>;
  * of a stale price nobody uses is that somebody eventually does.
  */
 export const MODEL_PRICES = {
-  // The debug model, from the figures recorded in `PROGRESS.md` (now at tag `pre-slim-2026-12`) when the harness was costed.
+  // The debug model, from the figures recorded in `PROGRESS.md` (now at tag `pre-slim-2026-12`)
+  // when the harness was costed.
   "openai/gpt-5.6-luna": { inputPerMTokUsd: 0.1, outputPerMTokUsd: 0.6 },
   // The measurement model: strong enough to attempt the hard suite, cheap enough to run it
   // repeatedly. Read from OpenRouter's own model listing on the date the version above carries,

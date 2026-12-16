@@ -29,9 +29,9 @@ them, nor a task spec — link to it instead.
 
 **The archive is one tag, not a folder.** Proof, research notes and frozen logs left `main` for
 tag `pre-slim-2026-12`; a live doc links there by URL. PR screenshots and recordings go to a
-`pr-assets/<topic>` branch (`bun run pr-assets`), never into the repo. The only media on `main`
-is `docs/media/`, which holds what the README embeds and nothing else (`test/doc-links.test.ts`
-fails on a file there no live doc uses). `.rgignore` keeps the remaining frozen and generated files
+`pr-assets/<topic>` branch (`bun run pr-assets`), never into the repo. The only documentation
+media on `main` is `docs/media/`, which holds only what a live doc embeds, today the README's
+(`test/doc-links.test.ts` fails on a file there nothing uses). `.rgignore` keeps the remaining frozen and generated files
 out of `rg` and Grep; `rg --no-ignore-dot` reaches them.
 
 **`README.md` and `/docs` divide one subject.** The README states *consequences* and links onward;

@@ -97,6 +97,30 @@ describe("the checker catches a dead citation", () => {
     ]);
   });
 
+  it("resolves a fixture code climbs to with ../ from its own folder", () => {
+    const files = [
+      {
+        path: "packages/agent/src/a.test.ts",
+        contents: 'new URL("../../../docs/research/spike/run.log", import.meta.url)',
+      },
+    ];
+    expect(findDeadCitations(files, only())).toEqual([
+      { path: "packages/agent/src/a.test.ts", line: 1, cited: "docs/research/spike/run.log" },
+    ]);
+  });
+
+  it("reads a link with a title, and a page in docs/, but not an app's own page", () => {
+    const files = [
+      { path: "docs/gotchas/web.md", contents: '![x](../assets/a.png "the frame")' },
+      { path: "docs/mockup.html", contents: "<img src='assets/b.png'>" },
+      { path: "apps/web/src/testing/x/index.html", contents: '<script src="./main.js">' },
+    ];
+    expect(findDeadCitations(files, only())).toEqual([
+      { path: "docs/gotchas/web.md", line: 1, cited: "docs/assets/a.png" },
+      { path: "docs/mockup.html", line: 1, cited: "docs/assets/b.png" },
+    ]);
+  });
+
   it("checks a link to a file on this repository's main by URL", () => {
     const files = [
       {
