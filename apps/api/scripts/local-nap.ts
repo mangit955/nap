@@ -127,7 +127,14 @@ export function composeLocalNap(options: {
     createProject: (project) => createProjectSession(db, project, { sessionList }),
     upgradeWebSocket,
   });
-  return { composed, sessionList, github, ...stores };
+  /** Stops the loops the composition started: sweeps and timers first, then the worker's drain. */
+  const stop = async () => {
+    composed.github.stop();
+    composed.reaper.stop();
+    composed.janitor.stop();
+    await composed.worker.stop();
+  };
+  return { composed, stop, github, ...stores };
 }
 
 /** Signs a person up through the real auth handler and returns their row. */

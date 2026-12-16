@@ -1,9 +1,10 @@
 import { mkdtemp, readFile } from "node:fs/promises";
+import { createServer as createHttpServer } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { assertPortFree, scriptLifecycle } from "./script-lifecycle.ts";
+import { assertPortFree, scriptLifecycle, stopChild } from "./script-lifecycle.ts";
 
 describe("scriptLifecycle", () => {
   it("closes what it owns newest first, and records the ones that failed", async () => {
@@ -70,5 +71,64 @@ describe("assertPortFree", () => {
     );
     await new Promise<void>((done) => server.close(() => done()));
     await expect(assertPortFree(address.port)).resolves.toBeUndefined();
+  });
+});
+
+describe("waitFor", () => {
+  it("returns once the URL answers, and names it when it never does", async () => {
+    const server = createHttpServer((_request, response) => response.end("ok"));
+    await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
+    const address = server.address();
+    if (address === null || typeof address === "string") throw new Error("no port");
+    const url = `http://127.0.0.1:${address.port}/`;
+    const life = scriptLifecycle("fixture");
+    await expect(life.waitFor("The app", url, 5_000)).resolves.toBeUndefined();
+    await new Promise<void>((done) => server.close(() => done()));
+    await expect(life.waitFor("The app", url, 400)).rejects.toThrow(
+      `The app did not answer ${url} within 0.4s.`,
+    );
+  });
+
+  it("gives up at once after a stop", async () => {
+    const life = scriptLifecycle("fixture");
+    await life.stop();
+    const started = Date.now();
+    await expect(life.waitFor("The app", "http://127.0.0.1:9/", 60_000)).rejects.toThrow();
+    expect(Date.now() - started).toBeLessThan(1_000);
+  });
+});
+
+describe("stopChild", () => {
+  const child = (exits: "on-term" | "never") => {
+    const signals: string[] = [];
+    let exit = () => {};
+    const exited = new Promise<void>((resolve) => {
+      exit = resolve;
+    });
+    return {
+      signals,
+      exitCode: null,
+      signalCode: null,
+      exited,
+      kill(signal: "SIGTERM" | "SIGKILL" = "SIGTERM") {
+        signals.push(signal);
+        if (exits === "on-term" || signal === "SIGKILL") exit();
+      },
+    };
+  };
+
+  it("asks first, and kills only a child still running after the grace", async () => {
+    const polite = child("on-term");
+    await stopChild(polite, 50);
+    expect(polite.signals).toEqual(["SIGTERM"]);
+    const stubborn = child("never");
+    await stopChild(stubborn, 50);
+    expect(stubborn.signals).toEqual(["SIGTERM", "SIGKILL"]);
+  });
+
+  it("leaves a child that already exited alone", async () => {
+    const gone = { ...child("never"), exitCode: 0 };
+    await stopChild(gone, 50);
+    expect(gone.signals).toEqual([]);
   });
 });

@@ -19,7 +19,7 @@ import { LocalDockerSandboxManager } from "./computer-local-sandbox.ts";
 import { prepareComputerLocalWeb } from "./computer-local-web.ts";
 import { FIXTURE_CONFIG } from "./fixture-config.ts";
 import { composeLocalNap, signUpLocalOwner } from "./local-nap.ts";
-import { assertPortFree, scriptLifecycle } from "./script-lifecycle.ts";
+import { assertPortFree, scriptLifecycle, stopChild } from "./script-lifecycle.ts";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const WEB = "http://127.0.0.1:3047";
@@ -28,9 +28,6 @@ const EMAIL = "reader@computer.test";
 const PASSWORD = "Computer-local-42";
 const life = scriptLifecycle("Local computer");
 life.handleSignals();
-const { own, stop } = life;
-let runDirectory: string | undefined;
-
 try {
   const selected = parseComputerLocalOptions(process.argv.slice(2));
   if (!selected.ok) throw new Error(selected.error.message);
@@ -46,7 +43,7 @@ try {
     });
     if (!codex.ok) throw new Error(codex.error.message);
     // Registered first so worker shutdown precedes provider disposal during reverse cleanup.
-    await own("Codex subscription provider", codex.value.close);
+    await life.own("Codex subscription provider", codex.value.close);
     const seeded = computerLocalSeedProvider({ seed: scripted, interactive: codex.value.provider });
     provider = seeded.provider;
     finishSeed = seeded.finishSeed;
@@ -55,7 +52,7 @@ try {
   // Fail before Docker allocation; never replace another service on either new port.
   for (const port of [3047, 3048]) await assertPortFree(port);
   await mkdir(join(repositoryRoot, ".scratch"), { recursive: true });
-  runDirectory = await mkdtemp(join(repositoryRoot, ".scratch/computer-local-"));
+  const runDirectory = await mkdtemp(join(repositoryRoot, ".scratch/computer-local-"));
   life.keepRecordIn(runDirectory);
   const opened = await LocalDockerSandboxManager.open({
     repositoryRoot,
@@ -66,17 +63,17 @@ try {
   });
   if (!opened.ok) throw new Error(opened.error.message);
   const sandbox = opened.value;
-  await own("Docker sandbox", async () => {
+  await life.own("Docker sandbox", async () => {
     const closed = await sandbox.close();
     if (!closed.ok) throw new Error(closed.error.message);
   });
   const postgres = await startDockerPostgres({ signal: life.signal });
-  await own("local Postgres", postgres.stop);
+  await life.own("local Postgres", postgres.stop);
   const { db, close } = createDatabase(postgres.url);
-  await own("database client", close);
+  await life.own("database client", close);
   const copied = await prepareComputerLocalWeb({ repositoryRoot, runDirectory });
   if (!copied.ok) throw new Error(copied.error.message);
-  await own("isolated web copy", copied.value.close);
+  await life.own("isolated web copy", copied.value.close);
   const secret = randomBytes(32).toString("hex");
   const auth = createAuth(db, { secret, baseUrl: API, webOrigin: WEB, allowAnonymous: true });
   const owner = await signUpLocalOwner(db, auth, {
@@ -107,7 +104,7 @@ try {
     // One project on the one local Docker sandbox the machine can spare, and one more to restart.
     NAP_MAX_SANDBOXES_TOTAL: 2,
   };
-  const { composed } = composeLocalNap({
+  const { composed, stop: stopNap } = composeLocalNap({
     db,
     config,
     auth,
@@ -120,12 +117,7 @@ try {
     }),
     desktop: { transport: desktop, recordings: desktop },
   });
-  await own("Nap worker and timers", async () => {
-    composed.github.stop();
-    composed.reaper.stop();
-    composed.janitor.stop();
-    await composed.worker.stop();
-  });
+  await life.own("Nap worker and timers", stopNap);
   const seeded = await composed.runtime.runTurn({
     sessionId: created.sessionId,
     turnId: crypto.randomUUID(),
@@ -144,7 +136,7 @@ try {
     fetch: composed.app.fetch,
     websocket,
   });
-  await own("local API", async () => {
+  await life.own("local API", async () => {
     await server.stop(true);
   });
   const web = Bun.spawn(
@@ -170,34 +162,15 @@ try {
       stderr: "inherit",
     },
   );
-  await own("local Next server", async () => {
-    web.kill("SIGTERM");
-    const kill = setTimeout(() => web.kill("SIGKILL"), 15_000);
-    try {
-      await web.exited;
-    } finally {
-      clearTimeout(kill);
-    }
-  });
+  await life.own("local Next server", () => stopChild(web, 15_000));
   void web.exited.then(() => {
     if (!life.ending)
-      void stop().catch((error: unknown) => {
+      void life.stop().catch((error: unknown) => {
         console.error(String(error));
         process.exitCode = 1;
       });
   });
-  const deadline = Date.now() + 90_000;
-  let ready = false;
-  while (Date.now() < deadline && !life.ending) {
-    try {
-      ready = (await fetch(`${WEB}/sign-in`, { signal: AbortSignal.timeout(3000) })).status === 200;
-      if (ready) break;
-    } catch {
-      /* Next's first compilation may still be in progress. */
-    }
-    await Bun.sleep(300);
-  }
-  if (!ready) throw new Error("The isolated local web app did not become ready.");
+  await life.waitFor("The isolated local web app", `${WEB}/sign-in`, 90_000);
   const workspace = `${WEB}/p/${created.projectId}`;
   await writeFile(
     join(runDirectory, "run.json"),

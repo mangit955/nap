@@ -70,7 +70,11 @@ const config = {
   NAP_MAX_STEPS: 40,
   NAP_CONTEXT_BUDGET_TOKENS: 80_000,
 };
-const { composed, queue } = composeLocalNap({
+const {
+  composed,
+  stop: stopNap,
+  queue,
+} = composeLocalNap({
   db,
   config,
   auth,
@@ -127,10 +131,7 @@ async function stop() {
   if (stopping) return;
   stopping = true;
   web.kill();
-  composed.github.stop();
-  composed.reaper.stop();
-  composed.janitor.stop();
-  await composed.worker.stop();
+  await stopNap();
   server.stop(true);
   preview.stop(true);
   await close();

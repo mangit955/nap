@@ -37,7 +37,7 @@ import { prepareComputerLocalWeb } from "./computer-local-web.ts";
 import { fakeSandbox } from "./fake-turn.ts";
 import { FIXTURE_CONFIG } from "./fixture-config.ts";
 import { composeLocalNap, signUpLocalOwner } from "./local-nap.ts";
-import { assertPortFree, scriptLifecycle } from "./script-lifecycle.ts";
+import { assertPortFree, scriptLifecycle, stopChild } from "./script-lifecycle.ts";
 import { answerLinkedGit, fakeGitHub, seedLinkedProject } from "./verify-nap-github.ts";
 import { verifyNapProvider } from "./verify-nap-model.ts";
 
@@ -85,7 +85,6 @@ const STEP_DELAY_MS = 2_500;
 
 const life = scriptLifecycle("verify-nap");
 life.handleSignals();
-const { own, stop } = life;
 let runDirectory: string | undefined;
 
 /**
@@ -109,19 +108,6 @@ function record() {
   const path = join(runDirectory, "started.json");
   writeFileSync(`${path}.tmp`, JSON.stringify(started, null, 2));
   renameSync(`${path}.tmp`, path);
-}
-
-async function waitFor(name: string, url: string, timeoutMs: number) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline && !life.ending) {
-    try {
-      if ((await fetch(url, { signal: AbortSignal.timeout(3_000) })).ok) return;
-    } catch {
-      // Not listening yet: Next's first compile and Chrome's start both take a while.
-    }
-    await Bun.sleep(300);
-  }
-  throw new Error(`${name} did not answer ${url} within ${timeoutMs / 1000}s.`);
 }
 
 function chromePath(): string {
@@ -160,12 +146,12 @@ try {
       record();
     },
   });
-  await own("Postgres container", postgres.stop);
+  await life.own("Postgres container", postgres.stop);
   const { db, close } = createDatabase(postgres.url);
-  await own("database client", close);
+  await life.own("database client", close);
   const copied = await prepareComputerLocalWeb({ repositoryRoot, runDirectory });
   if (!copied.ok) throw new Error(copied.error.message);
-  await own("web app copy", copied.value.close);
+  await life.own("web app copy", copied.value.close);
 
   const secret = randomBytes(32).toString("hex");
   const auth = createAuth(db, { secret, baseUrl: API, webOrigin: WEB, allowAnonymous: true });
@@ -182,7 +168,7 @@ try {
     port: ports.preview,
     fetch: () => new Response(PREVIEW_PAGE, { headers: { "content-type": "text/html" } }),
   });
-  await own("preview server", async () => {
+  await life.own("preview server", async () => {
     await preview.stop(true);
   });
 
@@ -204,7 +190,16 @@ try {
     NAP_FREE_MAX_SANDBOXES_PER_USER: 4,
     NAP_MAX_SANDBOXES_TOTAL: 8,
   };
-  const { composed, github, sessions, objects, snapshots, events, bus } = composeLocalNap({
+  const {
+    composed,
+    stop: stopNap,
+    github,
+    sessions,
+    objects,
+    snapshots,
+    events,
+    bus,
+  } = composeLocalNap({
     db,
     config,
     auth,
@@ -220,12 +215,7 @@ try {
         : { ok: false, message: "Real API keys are disabled in the verify-nap fixture." },
     ...(withGitHub ? { github: fakeGitHub(WEB) } : {}),
   });
-  await own("worker and timers", async () => {
-    composed.github.stop();
-    composed.reaper.stop();
-    composed.janitor.stop();
-    await composed.worker.stop();
-  });
+  await life.own("worker and timers", stopNap);
 
   // One finished session, so the list, the file tree and the preview have something in them
   // before the driver does anything.
@@ -252,12 +242,12 @@ try {
     fetch: composed.app.fetch,
     websocket,
   });
-  await own("API server", async () => {
+  await life.own("API server", async () => {
     await server.stop(true);
   });
 
   const webLog = await open(join(runDirectory, "web.log"), "a");
-  await own("web log", () => webLog.close());
+  await life.own("web log", () => webLog.close());
   const next = join(repositoryRoot, "apps/web/node_modules/next/dist/bin/next");
   const webEnv = {
     ...process.env,
@@ -292,7 +282,7 @@ try {
       stderr: webLog.fd,
     },
   );
-  await own("Next server", () => kill(web));
+  await life.own("Next server", () => stopChild(web, 10_000));
   started.processes.push({ name: "Next server", pid: web.pid, marker: copied.value.directory });
   record();
 
@@ -313,8 +303,8 @@ try {
   );
   started.processes.push({ name: "Chrome", pid: browser.pid, marker: profile });
   record();
-  await own("Chrome", async () => {
-    await kill(browser);
+  await life.own("Chrome", async () => {
+    await stopChild(browser, 10_000);
     await rm(profile, { recursive: true, force: true });
   });
 
@@ -322,14 +312,14 @@ try {
     void child.exited.then(() => {
       if (!life.ending) {
         console.error("A child process exited early; stopping. See web.log in the run directory.");
-        void stop().finally(() => process.exit(1));
+        void life.stop().finally(() => process.exit(1));
       }
     });
 
-  await waitFor("The API", `${API}/health`, 30_000);
-  await waitFor("Chrome's DevTools", `http://127.0.0.1:${ports.cdp}/json/version`, 30_000);
+  await life.waitFor("The API", `${API}/health`, 30_000);
+  await life.waitFor("Chrome's DevTools", `http://127.0.0.1:${ports.cdp}/json/version`, 30_000);
   // The first request compiles the route; sign-in is the page every drive starts from.
-  await waitFor("The web app", `${WEB}/sign-in`, 180_000);
+  await life.waitFor("The web app", `${WEB}/sign-in`, 180_000);
 
   const run = {
     pid: process.pid,
@@ -356,15 +346,4 @@ try {
   console.log(`verify-nap ready\n${JSON.stringify(run, null, 2)}`);
 } catch (error) {
   process.exit(await life.fail(error));
-}
-
-async function kill(child: Bun.Subprocess) {
-  if (child.exitCode !== null || child.signalCode !== null) return;
-  child.kill("SIGTERM");
-  const hard = setTimeout(() => child.kill("SIGKILL"), 10_000);
-  try {
-    await child.exited;
-  } finally {
-    clearTimeout(hard);
-  }
 }
