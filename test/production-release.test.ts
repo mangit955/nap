@@ -14,6 +14,8 @@ function provider({
   renderStatus = "live",
   webStatus = "READY",
   workerMigration = "bun packages/db/scripts/migrate.ts",
+  rolledBack = false,
+  aliasMoves = true,
 } = {}) {
   const calls: { url: string; method: string; body: unknown }[] = [];
   let clock = 0;
@@ -31,7 +33,15 @@ function provider({
       if (fail && url.includes(fail)) return new Response("secret upstream error", { status: 500 });
       let data: unknown;
       if (url.includes("api.vercel.com/v9/projects")) {
-        data = { id: "prj_Bq52DMps37jGzCZCoZW9K8puDUeV", rootDirectory: "apps/web" };
+        // Production points at the new deployment only once one has been created, as on Vercel.
+        const created = calls.some((c) => c.method === "POST" && c.url.includes("api.vercel.com"));
+        data = {
+          id: "prj_Bq52DMps37jGzCZCoZW9K8puDUeV",
+          rootDirectory: "apps/web",
+          lastRollbackTarget: rolledBack ? { fromDeploymentId: "dpl_new" } : null,
+          autoAssignCustomDomains: !rolledBack,
+          targets: { production: { id: created && aliasMoves ? "dpl_web" : "dpl_old" } },
+        };
       } else if (url.includes("api.vercel.com")) {
         data = { id: "dpl_web", readyState: webStatus, meta: { githubCommitSha: commit } };
       } else if (url.endsWith("/readyz")) {
@@ -232,6 +242,40 @@ describe("production release", () => {
   it("reports a failed Vercel build as a failed release", async () => {
     const io = provider({ webStatus: "ERROR" });
     await expect(releaseProduction(config, io)).rejects.toThrow("web: ERROR");
+  });
+
+  it("refuses to release while production is pinned by a Vercel rollback", async () => {
+    // After `vercel rollback`, Vercel builds new production deployments but stops assigning the
+    // domain to them until one is promoted. A release then would report success on an old site.
+    const io = provider({ rolledBack: true });
+    await expect(releaseProduction(config, io)).rejects.toThrow("rolled back");
+    expect(io.calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
+  it("fails when the web deployment is ready but production still serves another", async () => {
+    const io = provider({ aliasMoves: false });
+    await expect(releaseProduction(config, io)).rejects.toThrow(
+      "web: production still serves dpl_old, not dpl_web",
+    );
+  });
+
+  it("waits for the production domain to move to the new deployment", async () => {
+    const io = provider();
+    let reads = 0;
+    await releaseProduction(config, {
+      ...io,
+      sleep: async () => {},
+      request: async (url, init) => {
+        const response = await io.request(url, init);
+        if (!url.includes("/v9/projects/") || !io.calls.some((c) => c.url.includes("v13")))
+          return response;
+        reads += 1;
+        const project = (await response.json()) as { targets: { production: { id: string } } };
+        if (reads === 1) project.targets.production.id = "dpl_old";
+        return Response.json(project);
+      },
+    });
+    expect(reads).toBe(2);
   });
 
   it("gates production on both CI jobs and prevents main releases from cancelling each other", () => {

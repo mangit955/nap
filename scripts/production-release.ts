@@ -16,6 +16,15 @@ const VercelDeploy = z.object({
   readyState: z.string(),
   meta: z.object({ githubCommitSha: z.string() }),
 });
+const VercelProject = z.object({
+  id: z.string(),
+  rootDirectory: z.string().nullable(),
+  // Set by `vercel rollback`. Until a deployment is promoted, Vercel builds new production
+  // deployments without giving them the domain, so a release would report success on an old site.
+  lastRollbackTarget: z.unknown().nullable().optional(),
+  autoAssignCustomDomains: z.boolean().optional(),
+  targets: z.object({ production: z.object({ id: z.string() }).optional() }).optional(),
+});
 const services = [
   ["worker", "srv-dbc2vg3rjlhs73al1lng"],
   ["api", "srv-dbc2u5m1egvs739agesg"],
@@ -64,11 +73,22 @@ export async function releaseProduction(input: unknown, overrides: Partial<Relea
     return response.json();
   }
 
-  // Discover bad credentials before rolling any process forward.
-  const vercel = z.object({ id: z.literal(project), rootDirectory: z.literal("apps/web") });
-  vercel.parse(
-    await request(`https://api.vercel.com/v9/projects/${project}${teamQuery}`, config.vercelToken),
-  );
+  const readProject = async () =>
+    VercelProject.parse(
+      await request(
+        `https://api.vercel.com/v9/projects/${project}${teamQuery}`,
+        config.vercelToken,
+      ),
+    );
+  // Discover bad credentials, and a production domain no release can move, before rolling any
+  // process forward.
+  const before = await readProject();
+  if (before.id !== project || before.rootDirectory !== "apps/web") {
+    throw new Error("web: unexpected Vercel project");
+  }
+  if (before.lastRollbackTarget != null || before.autoAssignCustomDomains === false) {
+    throw new Error("web: production is rolled back; promote a deployment before releasing");
+  }
   for (const [name, id] of services) {
     const service = await request(`https://api.render.com/v1/services/${id}`, config.renderKey);
     z.object({ autoDeploy: z.literal("no") }).parse(service);
@@ -142,6 +162,15 @@ export async function releaseProduction(input: unknown, overrides: Partial<Relea
     if (!activeVercelStates.has(current.readyState)) throw new Error(`web: ${current.readyState}`);
     if (io.now() >= deadline) throw new Error(`web: deployment timed out (${deploy.id})`);
     await io.sleep(15_000);
+  }
+  // READY says the build finished, not that visitors get it: check the domain moved.
+  while (true) {
+    const serving = (await readProject()).targets?.production?.id;
+    if (serving === deploy.id) break;
+    if (io.now() >= deadline) {
+      throw new Error(`web: production still serves ${serving ?? "nothing"}, not ${deploy.id}`);
+    }
+    await io.sleep(5_000);
   }
   io.log(`Production release complete: ${config.commit}`);
 }
