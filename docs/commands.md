@@ -12,17 +12,17 @@ tag `pre-slim-2026-12` (ADR 0038). NapBench, the homemade benchmark, is retired:
 ```bash
 bun run test              # unit + type + web + db + computer suites — deterministic and free; db needs Docker
 bun run test:fast         # unit + type + web — the Docker-free inner loop
-bun run check:changed     # Biome, typecheck of the changed packages and their dependents, every node test
-                          # in the changed packages plus test/, the tests elsewhere that import or name a
-                          # changed file, the unused-code check if code or a dependency changed, the
-                          # duplicate-code check if code changed, and the Python gates if Python
-                          # changed — against the merge base with origin/main, uncommitted and untracked files included; free. <ref> picks
-                          # another base, --staged is the pre-commit hook. Component tests (.test.tsx) run
-                          # by import only; tests that read another package's files without naming them
-                          # are listed in scripts/check-changed.ts. A changed setup file runs its project;
+bun run check:changed     # Biome, typecheck of the changed packages and their dependents, every node test in
+                          # the changed packages plus test/, the tests elsewhere that import or name a changed
+                          # file, the unused-code check if code or a dependency changed, the duplicate-code
+                          # check if code changed, and the Python gates if Python changed — against the merge
+                          # base with origin/main, uncommitted and untracked files included; free. <ref> picks
+                          # another base, --staged is the pre-commit hook. Component tests (.test.tsx) run by
+                          # import only; tests that read another package's files without naming them are
+                          # listed in scripts/check-changed.ts. A changed setup file runs its project;
                           # biome.json runs Biome over the repo. db tests run only when Docker is up; a
-                          # computer suite only when it, its namesake, or a file it reads changed. CI
-                          # still runs everything
+                          # computer suite only when it, its namesake, or a file it reads changed. CI still
+                          # runs everything
 bun run test:integration [<file>...]  # needs something external. Run it before merging a PR
                           # that changes what an integration suite covers, passing only those
                           # files; each file's doc comment or `describe` says what it covers. A

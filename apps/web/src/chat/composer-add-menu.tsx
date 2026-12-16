@@ -2,7 +2,7 @@
 
 import { FolderGit2, ImagePlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { moveMenuFocus } from "../components/menu-keys.ts";
+import { moveMenuFocus } from "../ui/menu-keys.ts";
 import { CONTROL_CLASS } from "./composer-controls.tsx";
 import { MEDIA_ACCEPT } from "./use-media-attachments.ts";
 

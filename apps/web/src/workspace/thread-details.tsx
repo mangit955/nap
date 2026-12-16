@@ -52,12 +52,12 @@ import {
 import { createPortal } from "react-dom";
 import { z } from "zod";
 import { credentialedFetch } from "../api/credentialed-fetch.ts";
-import { moveMenuFocus } from "../components/menu-keys.ts";
 import type { FetchJson } from "../files/use-project-files.ts";
 import { EnvironmentSettings } from "../github/environment-settings.tsx";
 import { GITHUB_API_URL, githubRequest } from "../github/request.ts";
 import type { ProjectPhase } from "../projects/project-phase.ts";
 import { CloseIcon, GithubIcon } from "../ui/icons.tsx";
+import { moveMenuFocus } from "../ui/menu-keys.ts";
 import { Tooltip } from "../ui/tooltip.tsx";
 import {
   branchUrl,

@@ -4,15 +4,9 @@ import { moveMenuFocus } from "./menu-keys.ts";
 
 afterEach(cleanup);
 
-function Menu({ handled }: { handled: string[] }) {
+function Menu() {
   return (
-    <div
-      role="menu"
-      tabIndex={-1}
-      onKeyDown={(event) => {
-        if (moveMenuFocus(event)) handled.push(event.key);
-      }}
-    >
+    <div role="menu" tabIndex={-1} onKeyDown={moveMenuFocus}>
       <button type="button">One</button>
       <button type="button" disabled>
         Off
@@ -25,8 +19,7 @@ function Menu({ handled }: { handled: string[] }) {
 
 describe("moveMenuFocus", () => {
   it("moves through enabled items, wraps at both ends, and jumps with Home and End", () => {
-    const handled: string[] = [];
-    render(<Menu handled={handled} />);
+    render(<Menu />);
     const menu = screen.getByRole("menu");
     const [one, two, three] = ["One", "Two", "Three"].map((name) =>
       screen.getByRole("button", { name }),
@@ -44,23 +37,24 @@ describe("moveMenuFocus", () => {
     expect(document.activeElement).toBe(one);
     fireEvent.keyDown(menu, { key: "End" });
     expect(document.activeElement).toBe(three);
-    expect(handled).toEqual(["ArrowDown", "ArrowDown", "ArrowDown", "ArrowUp", "Home", "End"]);
   });
 
   it("starts from the first item when focus is on the menu itself", () => {
-    render(<Menu handled={[]} />);
+    render(<Menu />);
     const menu = screen.getByRole("menu");
     menu.focus();
     fireEvent.keyDown(menu, { key: "ArrowDown" });
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "One" }));
   });
 
-  it("leaves every other key alone and does not cancel it", () => {
-    const handled: string[] = [];
-    render(<Menu handled={handled} />);
+  it("cancels the keys it moves on, and leaves every other key alone", () => {
+    render(<Menu />);
     const menu = screen.getByRole("menu");
+    const one = screen.getByRole("button", { name: "One" });
+    one.focus();
+    // fireEvent returns false when the handler called preventDefault.
     expect(fireEvent.keyDown(menu, { key: "a" })).toBe(true);
+    expect(document.activeElement).toBe(one);
     expect(fireEvent.keyDown(menu, { key: "ArrowDown" })).toBe(false);
-    expect(handled).toEqual(["ArrowDown"]);
   });
 });

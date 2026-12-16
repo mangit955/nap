@@ -7,11 +7,8 @@
 //
 // A count above its allowance fails, listing every clone: one of them is new. A count below it
 // fails too, until the allowance is lowered to match in the same change, so each cleanup locks in.
-// The clones allowed when the gate began, none cheap to share safely, each to go when its area
-// next changes: a sandbox port's method signatures repeated by its implementations; route
-// preambles; a socket heartbeat in two streams; the composer's queued draft writes in two components; the
-// deferred promise both native compactions build (Promise.withResolvers, once lib reaches es2024);
-// and the plan and normal turn starts announcing a sandbox in single-agent-runtime.ts.
+// What the allowance still holds was not cheap to share safely; each goes when its area next
+// changes, and a rise lists every clone.
 // CI's `check` job and check:changed both run this. Tested in test/duplicate-code.test.ts.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -25,6 +22,8 @@ import { compareToAllowance } from "./unused-code.ts";
 export const JSCPD_ARGS = [
   // TypeScript and JavaScript: the whole product. harbor/ is Python and has its own gates.
   ["--format", "typescript,tsx,javascript"],
+  // A scan that reads no files finds no clones; without this an allowance of zero would pass it.
+  ["--fail-on-empty"],
   // About a dozen lines of code. Smaller, and the report fills with the few lines every route or
   // React component opens with, which sharing would only hide behind a helper with one job. At
   // 50 tokens, jscpd's default, source had 64 clones, mostly those; at 70, 20, mostly real copies.
@@ -32,8 +31,11 @@ export const JSCPD_ARGS = [
   // Two files importing the same modules have copied nothing. A run of import lines is skipped
   // before matching, so it neither makes a clone nor lengthens one.
   ["--ignore-pattern", String.raw`(?m)^import\s[^;]*;`],
-  // Test files spell out their own setup and their own table of cases, so each reads alone; that
-  // is 650 of the 715 clones at the defaults, and none is a second copy of product logic. Shared
+  // Exact copies only: no --ignore-identifiers. Matching renamed copies too would add 19 clones,
+  // among them two Zod unions of the same frame names and a minified bundle in public/, which no
+  // one should have to "share". A copy whose names were all changed is not caught.
+  // Test files spell out their own setup and their own table of cases, so each reads alone; with
+  // these formats at jscpd's default size they held 650 of 715 clones, none a copy of product logic. Shared
   // fixtures and fakes live outside test files (`testing/`, `test/`), and those are scanned.
   // .gitignore'd files (node_modules, builds, .scratch) are skipped by jscpd itself.
   ["--ignore", "harbor/**,**/*.test.ts,**/*.test.tsx,**/*.test-d.ts"],

@@ -49,7 +49,7 @@ function drift(boot: string, local: string): string[] {
     if (PRODUCTION_ONLY[name] !== undefined) return [];
     const localCalls = built.get(name);
     if (localCalls === undefined) return [`${name} is not built`];
-    const announces = (args: string) => /\bsessionList\b/.test(args);
+    const announces = (args: string) => /\bsessionList\b(?!\s*:\s*null)/.test(args);
     return calls.some(announces) && !localCalls.every(announces)
       ? [`${name} is built without sessionList`]
       : [];
@@ -72,7 +72,9 @@ describe("the local composition builds what boot builds", () => {
       queue: new PostgresTurnQueue(db, { claims, sessionList }),
       lock: new PostgresAdvisoryLock(connection),
     `;
-    const local = "queue: new PostgresTurnQueue(db, { claims: null }),";
+    const local = `
+      queue: new PostgresTurnQueue(db, { claims: null, sessionList: null }),
+    `;
     expect(drift(boot, local)).toEqual([
       "PostgresProjectTitleStore is not built",
       "PostgresTurnQueue is built without sessionList",
