@@ -16,9 +16,10 @@ const VercelDeploy = z.object({
   readyState: z.string(),
   meta: z.object({ githubCommitSha: z.string() }),
 });
+const project = "prj_Bq52DMps37jGzCZCoZW9K8puDUeV";
 const VercelProject = z.object({
-  id: z.string(),
-  rootDirectory: z.string().nullable(),
+  id: z.literal(project),
+  rootDirectory: z.literal("apps/web"),
   // `vercel rollback` sets the first and turns the second off. Until a deployment is promoted,
   // Vercel builds production deployments without giving them the domain, so a release would
   // report success on an old site.
@@ -31,7 +32,6 @@ const services = [
   ["api", "srv-dbc2u5m1egvs739agesg"],
   ["reaper", "srv-dbc2vg8n74is73f6cg10"],
 ] as const;
-const project = "prj_Bq52DMps37jGzCZCoZW9K8puDUeV";
 const teamQuery = "?teamId=team_wMX8jYWlNAfotw26ahY1ldcJ";
 const activeRenderStates = new Set([
   "created",
@@ -85,9 +85,6 @@ export async function releaseProduction(input: unknown, overrides: Partial<Relea
   // Discover bad credentials, and a production domain no release can move, before rolling any
   // process forward.
   const before = await readProject();
-  if (before.id !== project || before.rootDirectory !== "apps/web") {
-    throw new Error("web: unexpected Vercel project");
-  }
   if (before.lastRollbackTarget != null || before.autoAssignCustomDomains === false) {
     throw new Error("web: production is rolled back; promote a deployment before releasing");
   }

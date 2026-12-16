@@ -35,7 +35,7 @@ import { computerLocalSeedProvider, parseComputerLocalOptions } from "./computer
 import { computerLocalProvider } from "./computer-local-model.ts";
 import { LocalDockerSandboxManager } from "./computer-local-sandbox.ts";
 import { prepareComputerLocalWeb } from "./computer-local-web.ts";
-import { fixtureConfig } from "./fixture-config.ts";
+import { FIXTURE_CONFIG } from "./fixture-config.ts";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const WEB = "http://127.0.0.1:3047";
@@ -169,7 +169,7 @@ try {
   });
   const desktop = new E2BSandboxDesktop({ sandbox });
   const config = {
-    ...fixtureConfig(),
+    ...FIXTURE_CONFIG,
     NAP_WEB_ORIGIN: WEB,
     NAP_FREE_MODEL: model,
     NAP_WORKER_CONCURRENCY: 1,

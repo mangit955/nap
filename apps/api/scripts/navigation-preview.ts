@@ -31,7 +31,7 @@ import { composeNap } from "../src/compose.ts";
 import { GitHubApp, type GitHubFetch } from "../src/github/app.ts";
 import { createLogger } from "../src/logger.ts";
 import { fakeSandbox } from "./fake-turn.ts";
-import { fixtureConfig } from "./fixture-config.ts";
+import { FIXTURE_CONFIG } from "./fixture-config.ts";
 import { loopingLLMProvider } from "./looping-llm-provider.ts";
 
 const WEB = "http://localhost:3037";
@@ -189,7 +189,7 @@ for (let i = 0; i < 115; i++) {
     .where(eq(projects.id, created.projectId));
 }
 const config = {
-  ...fixtureConfig(),
+  ...FIXTURE_CONFIG,
   NAP_WEB_ORIGIN: WEB,
   NAP_FREE_MODEL: "openai/gpt-5.6-luna",
   NAP_WORKER_CONCURRENCY: 1,

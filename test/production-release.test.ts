@@ -16,7 +16,12 @@ function provider({
   workerMigration = "bun packages/db/scripts/migrate.ts",
   rollbackTarget = null as unknown,
   autoAssign = true,
-  aliasMoves = true,
+  /** When the new deployment reports READY, on the fake clock. */
+  readyAt = 0,
+  /** When production starts serving the new deployment, on the fake clock; never if Infinity. */
+  servedAt = 0,
+  /** How far each wait moves the fake clock. */
+  sleepStep = 20 * 60 * 1000,
 } = {}) {
   const calls: { url: string; method: string; body: unknown }[] = [];
   let clock = 0;
@@ -24,7 +29,7 @@ function provider({
     calls,
     now: () => clock,
     sleep: async () => {
-      clock += 20 * 60 * 1000;
+      clock += sleepStep;
     },
     log: () => {},
     request: async (url: string, init?: RequestInit) => {
@@ -41,10 +46,11 @@ function provider({
           rootDirectory: "apps/web",
           lastRollbackTarget: rollbackTarget,
           autoAssignCustomDomains: autoAssign,
-          targets: { production: { id: created && aliasMoves ? "dpl_web" : "dpl_old" } },
+          targets: { production: { id: created && clock >= servedAt ? "dpl_web" : "dpl_old" } },
         };
       } else if (url.includes("api.vercel.com")) {
-        data = { id: "dpl_web", readyState: webStatus, meta: { githubCommitSha: commit } };
+        const readyState = clock >= readyAt ? webStatus : "BUILDING";
+        data = { id: "dpl_web", readyState, meta: { githubCommitSha: commit } };
       } else if (url.endsWith("/readyz")) {
         data = { status: "ok" };
       } else if (url.includes("/deploys?")) {
@@ -257,59 +263,25 @@ describe("production release", () => {
   });
 
   it("fails when the web deployment is ready but production still serves another", async () => {
-    const io = provider({ aliasMoves: false });
+    const io = provider({ servedAt: Number.POSITIVE_INFINITY });
     await expect(releaseProduction(config, io)).rejects.toThrow(
       "web: production still serves dpl_old, not dpl_web",
     );
   });
 
   it("waits for the production domain to move to the new deployment", async () => {
-    const io = provider();
-    let reads = 0;
-    await releaseProduction(config, {
-      ...io,
-      sleep: async () => {},
-      request: async (url, init) => {
-        const response = await io.request(url, init);
-        if (!url.includes("/v9/projects/") || !io.calls.some((c) => c.url.includes("v13")))
-          return response;
-        reads += 1;
-        const project = (await response.json()) as { targets: { production: { id: string } } };
-        if (reads === 1) project.targets.production.id = "dpl_old";
-        return Response.json(project);
-      },
-    });
-    expect(reads).toBe(2);
+    const io = provider({ servedAt: 5_000, sleepStep: 5_000 });
+    await releaseProduction(config, io);
+    const projectReads = io.calls.filter((c) => c.url.includes("/v9/projects/"));
+    expect(projectReads).toHaveLength(3);
   });
 
   it("gives the domain its own time when the build finishes near the timeout", async () => {
     // Ready at 19.5 of the build's 20 minutes, the domain moving a minute later: a wait that
     // shared the build's deadline would fail a release that is about to be healthy.
     const minute = 60 * 1000;
-    const io = provider();
-    let clock = 0;
-    await releaseProduction(config, {
-      ...io,
-      now: () => clock,
-      sleep: async () => {
-        clock += minute / 2;
-      },
-      request: async (url, init) => {
-        const response = await io.request(url, init);
-        if (url.includes("/v13/deployments/dpl_web"))
-          return Response.json({
-            id: "dpl_web",
-            readyState: clock >= 19.5 * minute ? "READY" : "BUILDING",
-            meta: { githubCommitSha: commit },
-          });
-        if (url.includes("/v9/projects/") && io.calls.some((c) => c.url.includes("v13"))) {
-          const project = (await response.json()) as { targets: { production: { id: string } } };
-          if (clock < 20.5 * minute) project.targets.production.id = "dpl_old";
-          return Response.json(project);
-        }
-        return response;
-      },
-    });
+    const io = provider({ readyAt: 19.5 * minute, servedAt: 20.5 * minute, sleepStep: minute / 2 });
+    await releaseProduction(config, io);
   });
 
   it("gates production on both CI jobs and prevents main releases from cancelling each other", () => {
