@@ -20,7 +20,6 @@
 !**/.env.example
 /.scratch
 /napbench-results
-/napload-results
 /harbor/tasks
 /harbor/.venv
 /.ruff_cache

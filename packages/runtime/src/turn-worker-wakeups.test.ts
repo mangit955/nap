@@ -250,7 +250,7 @@ describe("an idle worker that can hear wake-ups", () => {
   });
 
   it("goes on ticking its heartbeat on the fallback cadence", async () => {
-    // The liveness probe restarts a worker whose loop has been silent for two minutes. An idle loop
+    // A liveness probe may restart a worker silent for two minutes (`worker-heartbeat.ts`). A loop
     // that only came round when woken would be restarted every two minutes of quiet.
     const ticks: number[] = [];
     start(new InMemoryTurnQueue(), new HangingRuntime(), {

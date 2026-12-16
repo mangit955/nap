@@ -63,7 +63,7 @@ logic in whichever process asked first.
 
 **The throughput this needs is not the throughput a broker is for.** A turn is 8–43 seconds against
 a real model and minutes with verification and repairs, so 100 concurrent turns is single-digit
-claims per second. The cluster run (`docs/scaling-cluster.md`) held 100 leased turns with queue
+claims per second. The cluster run ([`docs/scaling-cluster.md`](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/scaling-cluster.md), at tag `pre-slim-2026-12`) held 100 leased turns with queue
 depth never exceeding 2, on an in-cluster Postgres also serving every event append. Choosing a
 broker here would be provisioning for a load profile this system does not have, and paying for it
 in operations.

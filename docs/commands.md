@@ -4,9 +4,8 @@ Every script this repository runs, with what it needs and what it costs. `AGENTS
 everyday ones; this is the rest. **Always `bun run test`, never `bun test`** — `test` is a Bun
 built-in that runs Bun's own runner over Vitest files and reports nonsense.
 
-Load testing and the Kubernetes clusters are **frozen**: the code and reports stay
-(`docs/scaling-*.md`, `infra/k8s/`, `packages/loadgen`) and the commands below still work, but
-nothing is being built on them. NapBench, the homemade benchmark, is retired: its code is at tag
+Load testing and the Kubernetes clusters are retired: their code, commands and reports are at
+tag `pre-slim-2026-12` (ADR 0038). NapBench, the homemade benchmark, is retired: its code is at tag
 `napbench-v1` and its write-ups are `docs/napbench-*.md` and [`docs/NAPBENCH.md`](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/NAPBENCH.md)
 (archived at tag `pre-slim-2026-12`).
 
@@ -85,28 +84,6 @@ NAP_COMPUTER_LOCAL_MANIFEST=<run-dir>/run.json NAP_CHROME_PATH=<chrome> NAP_INTE
                           # drives a running `bun run computer:local` in Chrome: desktop, test, fix and
                           # recording — free, never starts E2B or calls a model; skips without both
                           # variables. See docs/research/computer-local-app at tag pre-slim-2026-12
-bun run loadgen           # scripted users against the composed API — fakes, free; needs Docker
-bun run loadgen --users=25        # that many at once, latencies calibrated from a funded run
-bun run loadgen:ramp      # the k6 ramp to 100 concurrent turns — fakes, free; needs Docker and k6
-                          # ~20 minutes. --profile=smoke (3m), extended (to 400), saturate (to
-                          # 1200), realism. Exits non-zero when no degradation was found — see §23
-                          # Results land in napload-results/; see docs/scaling-baseline.md
-infra/k8s/proof/run.sh    # the three processes on a kind cluster, at API 3 / workers 2 / reaper 1 —
-                          # fakes, free; needs Docker and kind, and takes several minutes. Checks the
-                          # three claims a manifest cannot make: a turn crossing pods, a cancel
-                          # crossing pods well inside a renewal, and a rolling restart losing no
-                          # events. `--down` deletes the cluster. See infra/k8s
-caffeinate -dimsu infra/k8s/load/run.sh   # the same ramp, against a cluster with the autoscalers running — fakes,
-                          # free; needs Docker, kind and k6, and installs KEDA, metrics-server and a
-                          # Prometheus so both autoscalers have something to read. ~40 minutes for the
-                          # headline profile. --profile=smoke (3m), realism. --down deletes it.
-                          # `caffeinate` because a host that sleeps mid-ramp still passes — GOTCHAS.
-                          # Results land in napload-results/; see docs/scaling-cluster.md
-bun run loadgen:teardown --older-than-minutes=60   # what it would delete: the demo identities a
-                          # deployed run left behind, and the sandboxes they still name. Reports and
-                          # exits; --confirm is what deletes. DATABASE_URL says which deployment, and
-                          # this cannot tell a load run's identity from a real visitor's — read the
-                          # script before pointing it at anything shared
 uv run --directory harbor --extra harbor harbor run -d terminal-bench/terminal-bench-2-1 \
   -i terminal-bench/<task> -a nap_harbor.agent:NapAgent -m <openrouter-id> -n 1 -o <jobs-dir>
                           # Nap's agent on Terminal-Bench 2.1 tasks, inside each task's own

@@ -58,7 +58,7 @@ import { HTTP_SERVER_OPTIONS } from "../src/http-options.ts";
 import { createLogger } from "../src/logger.ts";
 import { prepareComputerLocalWeb } from "./computer-local-web.ts";
 import { fakeSandbox } from "./fake-turn.ts";
-import { loadgenConfig } from "./loadgen-composition.ts";
+import { FIXTURE_CONFIG } from "./fixture-config.ts";
 import { answerLinkedGit, fakeGitHub, seedLinkedProject } from "./verify-nap-github.ts";
 import { verifyNapProvider } from "./verify-nap-model.ts";
 
@@ -278,7 +278,7 @@ try {
   if (withGitHub) answerLinkedGit(sandbox);
 
   const config = {
-    ...loadgenConfig(2),
+    ...FIXTURE_CONFIG,
     NAP_WEB_ORIGIN: WEB,
     NAP_FREE_MODEL: MODEL,
     NAP_WORKER_CONCURRENCY: 2,

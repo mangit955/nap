@@ -14,6 +14,14 @@ function provider({
   renderStatus = "live",
   webStatus = "READY",
   workerMigration = "bun packages/db/scripts/migrate.ts",
+  rollbackTarget = null as unknown,
+  autoAssign = true,
+  /** When the new deployment reports READY, on the fake clock. */
+  readyAt = 0,
+  /** When production starts serving the new deployment, on the fake clock; never if Infinity. */
+  servedAt = 0,
+  /** How far each wait moves the fake clock. */
+  sleepStep = 20 * 60 * 1000,
 } = {}) {
   const calls: { url: string; method: string; body: unknown }[] = [];
   let clock = 0;
@@ -21,7 +29,7 @@ function provider({
     calls,
     now: () => clock,
     sleep: async () => {
-      clock += 20 * 60 * 1000;
+      clock += sleepStep;
     },
     log: () => {},
     request: async (url: string, init?: RequestInit) => {
@@ -31,9 +39,18 @@ function provider({
       if (fail && url.includes(fail)) return new Response("secret upstream error", { status: 500 });
       let data: unknown;
       if (url.includes("api.vercel.com/v9/projects")) {
-        data = { id: "prj_Bq52DMps37jGzCZCoZW9K8puDUeV", rootDirectory: "apps/web" };
+        // Production points at the new deployment only once one has been created, as on Vercel.
+        const created = calls.some((c) => c.method === "POST" && c.url.includes("api.vercel.com"));
+        data = {
+          id: "prj_Bq52DMps37jGzCZCoZW9K8puDUeV",
+          rootDirectory: "apps/web",
+          lastRollbackTarget: rollbackTarget,
+          autoAssignCustomDomains: autoAssign,
+          targets: { production: { id: created && clock >= servedAt ? "dpl_web" : "dpl_old" } },
+        };
       } else if (url.includes("api.vercel.com")) {
-        data = { id: "dpl_web", readyState: webStatus, meta: { githubCommitSha: commit } };
+        const readyState = clock >= readyAt ? webStatus : "BUILDING";
+        data = { id: "dpl_web", readyState, meta: { githubCommitSha: commit } };
       } else if (url.endsWith("/readyz")) {
         data = { status: "ok" };
       } else if (url.includes("/deploys?")) {
@@ -232,6 +249,39 @@ describe("production release", () => {
   it("reports a failed Vercel build as a failed release", async () => {
     const io = provider({ webStatus: "ERROR" });
     await expect(releaseProduction(config, io)).rejects.toThrow("web: ERROR");
+  });
+
+  // After `vercel rollback`, Vercel builds new production deployments but stops assigning the
+  // domain to them until one is promoted. A release then would report success on an old site.
+  it.each([
+    ["a rollback target", { rollbackTarget: { fromDeploymentId: "dpl_new" } }],
+    ["domain assignment off", { autoAssign: false }],
+  ])("refuses to release while production is pinned by %s", async (_, pinned) => {
+    const io = provider(pinned);
+    await expect(releaseProduction(config, io)).rejects.toThrow("rolled back");
+    expect(io.calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
+  it("fails when the web deployment is ready but production still serves another", async () => {
+    const io = provider({ servedAt: Number.POSITIVE_INFINITY });
+    await expect(releaseProduction(config, io)).rejects.toThrow(
+      "web: production still serves dpl_old, not dpl_web",
+    );
+  });
+
+  it("waits for the production domain to move to the new deployment", async () => {
+    const io = provider({ servedAt: 5_000, sleepStep: 5_000 });
+    await releaseProduction(config, io);
+    const projectReads = io.calls.filter((c) => c.url.includes("/v9/projects/"));
+    expect(projectReads).toHaveLength(3);
+  });
+
+  it("gives the domain its own time when the build finishes near the timeout", async () => {
+    // Ready at 19.5 of the build's 20 minutes, the domain moving a minute later: a wait that
+    // shared the build's deadline would fail a release that is about to be healthy.
+    const minute = 60 * 1000;
+    const io = provider({ readyAt: 19.5 * minute, servedAt: 20.5 * minute, sleepStep: minute / 2 });
+    await releaseProduction(config, io);
   });
 
   it("gates production on both CI jobs and prevents main releases from cancelling each other", () => {

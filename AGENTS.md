@@ -41,10 +41,8 @@ and may be quoted in the README and on the landing page (linking to the write-up
 mechanism numbers. Only the landing page's figures are enforced, against their report, by
 `apps/web/src/landing/benchmark-tasks.test.ts`.
 
-**Frozen areas.** Load testing and the Kubernetes deployment keep their code and reports but are
-not being built on: see `docs/scaling-baseline.md` and `docs/scaling-cluster.md` (load and cluster
-runs, and the ramp's gotchas) and `infra/k8s/README.md` (the manifests). Their commands are in
-`docs/commands.md`.
+**Retired areas.** Load testing and the Kubernetes deployment are gone from `main`; their code and
+reports are at tag `pre-slim-2026-12` (ADR 0038).
 
 ## Everyday commands
 
@@ -111,7 +109,7 @@ on every push; fix the cause, never `--no-verify`. `harbor/` is Python and has i
 Full detail, and the component ownership table, in `docs/architecture.md`.
 
 - **Dependency direction, enforced by `test/architecture.ts`:** `runtime` → {`context`, `agent`,
-  `sandbox`, `storage`, `capture`, `db`, `verify`} → `shared`. `loadgen` sits beside `shared`.
+  `sandbox`, `storage`, `capture`, `db`, `verify`} → `shared`.
   Playwright belongs to `apps/verify-nap` alone, never to anything that ships. A new workspace
   package fails the test until it is added to the rule table there.
 - **`apps/api` is three processes from one image** — `index.ts` serves, `worker.ts` executes turns,
@@ -136,7 +134,6 @@ name: `web`, `api`…), then read the ones that touch your change in full with
 | `apps/api` — routes, auth, limits, logging, the queue and leases, the three entrypoints | `docs/gotchas/api.md` |
 | `apps/web` — components, the landing page, browser checks | `docs/gotchas/web.md` |
 | writing tests, fakes, mutation checks | `docs/gotchas/testing.md` |
-| load testing or the kind clusters (frozen) | `docs/scaling-baseline.md`, "Gotchas from running the ramp" |
 
 ## Session protocol
 

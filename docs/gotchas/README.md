@@ -14,7 +14,6 @@ what that index lists (`test/gotchas.test.ts`).
 | `apps/api` — routes, auth, limits, logging, `/health`; the turn queue and leases; the three entrypoints | [api.md](api.md) |
 | `apps/web` — components, the landing page, browser checks | [web.md](web.md) |
 | writing tests, fakes, mutation checks | [testing.md](testing.md) |
-| `packages/loadgen`, `apps/api/k6`, `infra/k8s`, a ramp — frozen | [docs/scaling-baseline.md](../scaling-baseline.md#gotchas-from-running-the-ramp) |
 
 An entry earns its place by having cost somebody a session. One that a test now enforces, with the
 reason in the test, belongs in the test instead.

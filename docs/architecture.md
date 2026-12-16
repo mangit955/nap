@@ -6,7 +6,7 @@ carries the short version; this is the reference. What each concept is called is
 ## Layout
 
 ```
-packages/  shared  db  sandbox  storage  capture  agent  context  runtime  verify  loadgen
+packages/  shared  db  sandbox  storage  capture  agent  context  runtime  verify
 apps/      web (Next.js)   api (Hono, runs on Bun)   verify-nap (drives Chrome against a local Nap)
 harbor/    Nap's agent for the Harbor harness — Python, outside the workspace: Terminal-Bench
            inside each task's machine (ADR-0035)
@@ -21,7 +21,6 @@ Render's own schema and needs the Render CLI and a login.
 
 **Dependency direction, enforced:** `runtime` → {`context`, `agent`, `sandbox`, `storage`, `capture`, `db`, `verify`} → `shared`. `agent` imports the `SandboxManager` *interface*, never the E2B adapter.
 
-- **`loadgen` sits beside `shared`** rather than above `runtime`: percentile maths, metric rollup, threshold verdicts, degradation rules, k6-summary parsing and the scripted user's ordering, written against ports and knowing nothing about a socket or a server. `apps/api/scripts/loadgen-composition.ts` is the shell that composes the real API with a fake sandbox and a fake model against a real Postgres; `loadgen.ts` drives it with in-process users and `loadgen-ramp.ts` holds it open for k6.
 - **`verify` sits below `runtime`**: running one check against a sandbox and saying whether it passed, failed or was never asked. The runtime uses it to arbitrate a turn's claim. It was split out so that the retired NapBench could share it without the runtime importing the benchmark (`docs/adr/0007`).
 - **`apps/verify-nap` owns Playwright**, and nothing that ships may depend on it: the deployed image is one workspace-wide install. It is a developer tool — the driver for the `verify-nap` skill and the browser half of the `computer:local` acceptance test (`apps/verify-nap/src/computer-local.integration.test.ts`). It is in the image, as everything is, but nothing in production runs it.
 

@@ -50,10 +50,9 @@ different here, and why:
   deletes that cascade into `events` still do. A project deleted during the scans (deleting a
   session deletes its project) holds `projects` until the trailing `ALTER TABLE "projects"`
   deadlocks with it. A user deleted then holds `users` until the `navigation_settings` foreign key
-  does, so do not run `bun run loadgen:teardown --confirm` during a release. Postgres aborts one
-  side with `deadlock detected`. Usually it is the migration: it rolls back whole, `0022`
-  included, so the worker's pre-deploy command fails, the release stops before anything new takes
-  traffic, and the old release keeps serving. Retry it like any failed release (see
+  does. Postgres aborts one side with `deadlock detected`. Usually it is the migration: it rolls
+  back whole, `0022` included, so the worker's pre-deploy command fails, the release stops before
+  anything new takes traffic, and the old release keeps serving. Retry it like any failed release (see
   [Release production](#release-production)): run the **CI** workflow on `main`, or the manual
   release command. Postgres checks a waiter for deadlock once, `deadlock_timeout` (a second by
   default) after it starts waiting, so a delete that began waiting less than that before those
@@ -108,8 +107,8 @@ different here, and why:
   does this sum from `render.yaml` and the pool rule, and fails when the deployment stops fitting.
   The pool rule itself is in `apps/api/src/database-pool.ts`; each process logs its pool size on
   its boot line as `databasePool`.
-- **The worker is the 2 GB plan.** It runs Chromium for the preview screenshots; the Kubernetes
-  manifests request 1 GiB for the same process, and 512 MB is where it runs out.
+- **The worker is the 2 GB plan.** It runs Chromium for the preview screenshots, and 512 MB is
+  where it runs out.
 - **GitHub Actions releases production after CI passes on `main`.** Render's own auto-deploys
   stay off. The `production` job deploys the worker, API and reaper in that order, then Vercel,
   using the same commit SHA throughout. See [Release production](#release-production).
@@ -156,9 +155,13 @@ delay. Waiting for the worker deploy to complete therefore removes old claimers 
 API can admit a plan intent. This relies on Render's lifecycle contract; fakes test the order
 and wait, not the hosted shutdown behavior.
 
-The script verifies each deployed commit and waits for Vercel to reach `READY`. Each deployment
-has a twenty-minute timeout. A failed step stops the release; earlier successful steps remain
-deployed. Investigate the failed service before retrying. No database rollback runs automatically.
+The script verifies each deployed commit, waits for Vercel to reach `READY`, and then waits up to
+two minutes for production to serve that deployment. Each deployment has a twenty-minute timeout.
+**It refuses to start while the Vercel project is rolled back**: after `vercel rollback`, Vercel
+stops giving new production deployments the domain until one is promoted, so a release would
+succeed on an old site. Promote a deployment (`vercel promote <url>`) and retry.
+
+A failed step stops the release; earlier successful steps remain deployed. Investigate the failed service before retrying. No database rollback runs automatically.
 
 To retry, run the **CI** workflow with **Run workflow**, selecting `main`. Releases on `main`
 are serialized and newer merges cannot cancel an active release. A retry reuses a Render
@@ -246,9 +249,9 @@ the in-memory registry and queue, the per-process rate limiter, and the in-proce
 the five things in that list were retired outright; the fifth was moved rather than removed.** The
 reaper is still exactly one — what changed is that it is now a process of its own instead of a
 `setInterval` inside every API pod, which is what let the other four go. None of them was retired by
-somebody deciding the risk was acceptable. The proof is a run, not a paragraph: `docs/scaling-cluster.md` is the k6 ramp to 100
-concurrent turns against three API pods, two-to-four workers and one reaper, with both autoscalers
-live. **Its figures live there and are not repeated here.**
+somebody deciding the risk was acceptable. The proof is a run, not a paragraph: the [cluster report](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/scaling-cluster.md) (archived at tag
+`pre-slim-2026-12`) is the k6 ramp to 100 concurrent turns against three API pods, two-to-four
+workers and one reaper, with both autoscalers live. **Its figures live there and are not repeated here.**
 
 | The old reason | What replaced it |
 |---|---|
@@ -275,8 +278,7 @@ services — it has to be, since the worker and the reaper refuse to boot withou
 this deployment is now the one edit rather than the two it used to be. **Raising the replica count
 while the bus is still `in-process` is exactly the failure the old rule described**, and nothing
 will tell you: the turns run and the chat panes stop moving. That is worth remembering because the
-*default* is still `in-process`; it is set here, not inherited. The multi-pod shape lives in
-`infra/k8s/`, where both are set in the manifests.
+*default* is still `in-process`; it is set here, not inherited.
 
 The event log is durable and ordered in Postgres, so a restart loses nothing either: a client
 reconnects with `?afterSeq=` and gets exactly the gap.
@@ -326,22 +328,6 @@ know when you do:
   read; that ends when the reaper rolls. Those sockets count toward `nap_ws_connections` like any other, so a
   workspace tab now holds two.
 
-### What each process scales on
-
-Not CPU, for either of them, and for the same reason in two shapes: a turn is almost entirely
-waiting on the model and the sandbox, and an idle socket costs a file descriptor.
-
-| | Signal | Bound |
-|---|---|---|
-| Worker | **Queue depth** — `count(*) from turn_requests where state in ('queued','leased')`, divided by one pod's worth of work. KEDA's `postgresql` scaler, because a plain HPA cannot read Postgres | `maxReplicaCount` is derived from `NAP_MAX_SANDBOXES_TOTAL`, so **no autoscaler decision can outrun the thing that bounds the bill**. At the base ConfigMap's ceiling that derivation puts min and max both at 2, so the scaler is correctly wired and has nothing to move until the ceiling is raised |
-| API | **Open sockets** — `nap_ws_connections`, through Prometheus and prometheus-adapter, with CPU as a secondary trigger | Nothing but the replica count; API pods spend no money |
-
-`infra/k8s/base/scaledobject-worker.yaml` and `hpa-api.yaml` are those two, they carry the actual
-targets and windows, and `infra/k8s/README.md` says what each one guards — **read the values there
-rather than from a copy here.** The shape worth knowing without opening them: the way up is quick
-and the way down is slow, because removing a worker mid-turn is the same event as losing one and
-scaling in an API pod costs every socket on it a reconnect.
-
 ### What happens when a pod goes away
 
 A worker between `SIGTERM` and exit **drains**: it stops claiming, keeps renewing the leases it
@@ -351,12 +337,8 @@ already holds so the janitor does not orphan progressing work, and waits out
 kill.
 
 **The platform's grace period must comfortably exceed that timeout**, or the drain is a kill and
-every turn in flight costs a human a reopen. The Kubernetes manifests set
-`terminationGracePeriodSeconds: 900` around a 600-second drain, and the pairing is asserted in
-`test/k8s.test.ts` rather than left to whoever edits one of them. The load run demonstrated the
-*mechanism* at a much shorter drain than the manifests' — it scaled workers away mid-plateau with
-turns in flight and lost none of them — which is evidence that draining works, and not evidence
-about the 900-around-600 arithmetic itself.
+every turn in flight costs a human a reopen. The archived cluster run scaled workers away
+mid-plateau with turns in flight and lost none of them, which is evidence that draining works.
 
 **On Render that grace period is `maxShutdownDelaySeconds`, and Render caps it at 300 seconds**, so
 `render.yaml` gives the worker the whole 300 and shortens its drain to 270 to fit inside it — the
@@ -405,29 +387,6 @@ service-by-service release, not simultaneous Git auto-deploys:
    reconnect cursor. Record process identities and results in the release record. These steps
    are a rollout procedure, not a claim that this deployment has been exercised.
 
-For the repository's Kubernetes deployment, the equivalent commands below use the existing
-Deployments and KEDA object. Set `NAP_RELEASE_IMAGE` to the immutable image digest for this
-release. Do not apply the whole kustomization during this sequence, since it would update all
-roles together. Pause any external GitOps controller for these objects first.
-
-```sh
-kubectl -n nap set image deployment/nap-api api="$NAP_RELEASE_IMAGE"
-kubectl -n nap rollout status deployment/nap-api --timeout=180s
-kubectl -n nap set image deployment/nap-reaper reaper="$NAP_RELEASE_IMAGE"
-kubectl -n nap rollout status deployment/nap-reaper --timeout=180s
-kubectl -n nap get pods -l app.kubernetes.io/name=nap -o wide
-# Confirm every old API/reaper pod has terminated before proceeding.
-kubectl -n nap delete scaledobject nap-worker
-kubectl -n nap scale deployment/nap-worker --replicas=0
-kubectl -n nap wait --for=delete pod -l app.kubernetes.io/component=worker --timeout=960s
-# Confirm no old worker pod is running, including terminating or unreachable nodes.
-kubectl -n nap set image deployment/nap-worker worker="$NAP_RELEASE_IMAGE"
-kubectl -n nap scale deployment/nap-worker --replicas=2
-kubectl -n nap rollout status deployment/nap-worker --timeout=180s
-kubectl apply -f infra/k8s/base/scaledobject-worker.yaml
-```
-
-Use the deployment's recorded worker replica target if it differs from the base manifest's two.
 Do not advance after a failed barrier. Once any new metadata is durable, rollback must retain
 compatible backend readers. A prior binary that rejects the field is not a safe rollback image;
 stop producers and roll forward with compatible readers instead of deleting event payloads.
@@ -561,7 +520,7 @@ opening a dashboard.
 Migrations are deliberately not run at boot: three processes racing one schema change is bad
 enough at one replica each and worse at a dozen, and a schema change is a decision rather than a
 side effect of a restart. They are the worker's `preDeployCommand` instead, once per release (see
-[Render](#render)). On Kubernetes it is `infra/k8s/base/job-migrate.yaml`, for the same reason.
+[Render](#render)).
 
 The app listens on `PORT` where it is set and on 3001 otherwise, and Render sets `PORT` itself, so
 nothing in `render.yaml` names a port.
@@ -664,7 +623,7 @@ before that), until #86. **Every process now refuses to boot under `NODE_ENV=pro
 `NAP_API_URL` and `NAP_WEB_ORIGIN` are two sites**, and `test/same-site.test.ts` fails CI when
 `render.yaml` says they are. `apps/api/src/auth/cross-site.ts` decides what counts as one site.
 Both public URLs must use HTTPS. Production images allow HTTP only when both URLs use the same
-loopback host, as the local kind clusters do.
+loopback host, for a production image run on one machine.
 
 **As deployed, the API is published under the web app's own origin.** Both halves are on free
 hosts, and a free `vercel.app` name cannot have an `api.` sibling on Render, so
@@ -747,7 +706,8 @@ Demo identities cost nothing to mint, so only the total below bounds the bill:
   ceiling on spend, which is what the three above are: turn it down when a pod is the
   bottleneck, not when the bill is. A turn that cannot be claimed waits in `turn_requests`
   rather than being refused, so this changes latency and never who gets in. The default is
-  derived in `docs/scaling-baseline.md` and deliberately below what that run licenses.
+  derived in the archived [single-process baseline](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/scaling-baseline.md) and deliberately
+  below what that run licensed.
 - `NAP_API_DB_POOL_SIZE=10`, `NAP_WORKER_DB_POOL_SIZE` (unset: `NAP_WORKER_CONCURRENCY` + 2),
   `NAP_REAPER_DB_POOL_SIZE=4`: how many database connections each process may open. Not a
   ceiling on spend, but they share one: the database's connection limit, which one rollout
@@ -793,7 +753,7 @@ is Postgres. Read the body, not the status.
 
 That is the right answer for a human, and for a single instance with nowhere else to send the
 traffic. It is the wrong one for an orchestrator with other pods to hand it to, which is why two
-other endpoints exist — the Kubernetes probes use them, and Render's healthcheck stays on
+other endpoints exist for an orchestrator's probes, and Render's healthcheck stays on
 `/health`:
 
 | Endpoint | Answers | Meant for |
@@ -824,43 +784,6 @@ screens show with no picture behind them. So the way to tell which state you are
 startup carries `screenshots: "on" | "off"`. If it says `off`, the image lost its Chromium —
 nothing else will tell you, because every layer below is designed to shrug.
 
-## The other deployment: Kubernetes
-
-`infra/k8s/base/` is the same three processes as manifests — API pods behind a Service and an
-Ingress, worker pods behind nothing, and one reaper — with `infra/k8s/README.md` as the map and
-each file's own header as the reason it is shaped that way. It is where a deployment goes when one
-Render instance per process stops being enough; Render remains what is live today.
-
-Four things there are easy to get wrong, and every one of them fails without an error:
-
-- **Probes go to `/livez` and `/readyz`, never `/health`.** `/health` answers 200 while degraded on
-  purpose, so a probe on it never takes a broken pod out of the rotation.
-- **The ingress must be more patient than the application.** The socket pings every 30s and gives
-  up at 150. A proxy that expires first cuts healthy connections from the middle, silently — on a
-  kind cluster a 10s timeout kills an idle socket in ten seconds. ingress-nginx's 60s default
-  survives, but only on the back of that 30s ping: the margin is one missed ping, and the
-  application's window is what should decide.
-- **The worker's grace period must comfortably exceed `NAP_DRAIN_TIMEOUT_SECONDS`** — 900 around
-  600 — or a rolling restart is a kill, and every turn in flight costs a human a reopen.
-- **Migrations are a Job you run, never a pod's boot.** A dozen replicas racing one schema change
-  is the reason nothing here migrates at startup.
-
-Those four, and the reaper being singular, and no credential appearing in a manifest, are asserted
-in `test/k8s.test.ts` rather than left to review — each one against a synthetic manifest that
-breaks it, since a check nobody has watched fail is not known to work.
-
-Three claims a file cannot make are checked by running it: `infra/k8s/proof/run.sh` brings up a kind
-cluster at API 3 / workers 2 / reaper 1 and confirms that a turn submitted to one pod completes and
-streams to a socket on another, that a cancel pressed on one pod stops a turn on a worker well inside
-a renewal, and that a rolling restart of the API loses no events. The pods
-there run `apps/api/scripts/cluster-proof.ts` — the same composition and the same Postgres fanout,
-with a scripted model and an in-memory sandbox — so the run costs nothing and proves nothing about
-E2B or OpenRouter, which is what `bun run acceptance` is for.
-
-`infra/k8s/load/run.sh` is the same cluster with both autoscalers live and the k6 ramp against it;
-what that run measured, and which of the design's invariants it did and did not demonstrate, is
-`docs/scaling-cluster.md`. **Quote a scaled figure from there and nowhere else.**
-
 ## Things that are not deployed, deliberately
 
 - **The integration suite.** It spends real money and stays a manual, local step.
@@ -869,8 +792,7 @@ what that run measured, and which of the design's invariants it did and did not 
 
 Register a separate GitHub App and configure all six `NAP_GITHUB_*` variables on the API,
 workers and reaper. On Render they are `sync: false` in `render.yaml`, so they are set on the
-services like the other credentials; on Kubernetes they go in `nap-secrets`, where
-`infra/k8s/base/secret.example.yaml` lists them commented out. Apply migrations 0009 and 0010 before
+services like the other credentials. Apply migrations 0009 and 0010 before
 starting the updated processes. The container includes Git for the server broker. Run the reaper for
 signed webhook processing and the PR refresh that catches missed deliveries. The exact URLs, permissions, setup steps and rollout limits are in
 [GitHub integration](github-integration.md). The existing `GITHUB_CLIENT_*` sign-in app and

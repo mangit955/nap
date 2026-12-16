@@ -173,7 +173,7 @@ export function createAuth(db: Db, config: AuthConfig): AuthInstance {
     // are resolved last.
     //
     // `/**`, not `/*`: the library's glob treats `*` as one path segment, so `/*` matches
-    // `/sign-in` and not `/sign-in/anonymous` — which is the one path a load run uses. The rule
+    // `/sign-in` and not `/sign-in/anonymous` — the demo door. The rule
     // is applied, matches nothing, and the 3-per-10-seconds default stands.
     ...(config.authRequestsPerWindow === undefined
       ? {}

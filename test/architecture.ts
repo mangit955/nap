@@ -67,13 +67,6 @@ const ALLOWED: Record<string, readonly string[]> = {
   // could share it without the runtime importing the benchmark (docs/adr/0007), and it stays a
   // package of its own because it knows nothing about turns.
   "@nap/verify": ["@nap/shared"],
-  // The pure half of the load harness: percentile maths, metric rollup, threshold verdicts, the
-  // scripted user's ordering, and how slow the fakes pretend to be. It sits beside `shared`: it is
-  // written against the ports there and knows nothing about Postgres, a socket or a server, which
-  // is what lets the arithmetic a report is read through be tested rather than trusted. The
-  // process that composes real infrastructure behind it is `apps/api/scripts/loadgen.ts`, which is
-  // an app and may reach for anything.
-  "@nap/loadgen": ["@nap/shared"],
   "@nap/runtime": [
     "@nap/context",
     "@nap/agent",

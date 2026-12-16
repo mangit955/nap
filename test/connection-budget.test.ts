@@ -20,7 +20,6 @@ import {
  */
 
 const ROOT = join(import.meta.dirname, "..");
-const K8S = join(ROOT, "infra", "k8s");
 
 /**
  * Render Postgres's limit by plan. Every plan under 8 GB of memory allows 100, per Render's own
@@ -75,42 +74,6 @@ function renderDeployment(): { processes: DeployedProcess[]; maxConnections: num
   return { processes, maxConnections };
 }
 
-function yamlDocuments(path: string): Record<string, unknown>[] {
-  return readFileSync(path, "utf8")
-    .split(/^---$/m)
-    .map((text) => parse(text) as Record<string, unknown> | null)
-    .filter((doc): doc is Record<string, unknown> => doc !== null);
-}
-
-function configData(path: string): Record<string, string> {
-  const map = yamlDocuments(path).find((doc) => doc.kind === "ConfigMap") as
-    | { data: Record<string, string> }
-    | undefined;
-  return map?.data ?? {};
-}
-
-/** The local Postgres's `max_connections`: Postgres's default of 100 unless its args raise it. */
-function localPostgresMaxConnections(): number {
-  const text = readFileSync(join(K8S, "local", "postgres.yaml"), "utf8");
-  const raised = /max_connections=(\d+)/.exec(text);
-  return raised?.[1] === undefined ? 100 : Number(raised[1]);
-}
-
-function k8sDeployment(
-  overlay: "proof" | "load",
-  replicas: { api: number; worker: number; reaper: number },
-): DeployedProcess[] {
-  const env = PoolEnvSchema.parse({
-    ...configData(join(K8S, "base", "configmap.yaml")),
-    ...configData(join(K8S, overlay, "patch-config.yaml")),
-  });
-  return (["api", "worker", "reaper"] as const).map((role) => ({
-    name: `nap-${role}`,
-    replicas: replicas[role],
-    connections: connectionsHeld(role, env),
-  }));
-}
-
 describe("the connection budget", () => {
   it("budgets every old replica while its replacement generation starts", () => {
     // Kubernetes excludes terminating pods from maxSurge. All eight old workers can still be
@@ -129,49 +92,6 @@ describe("the connection budget", () => {
   it("fits the Render deployment, its rollouts included, on its database's plan", () => {
     const { processes, maxConnections } = renderDeployment();
     expect(connectionBudgetViolations(processes, maxConnections)).toEqual([]);
-  });
-
-  it("fits the proof cluster, whose replica counts are fixed", () => {
-    // The proof overlay deletes both autoscalers, so the base deployments' counts are the counts.
-    const base = (file: string) =>
-      Number(
-        (
-          yamlDocuments(join(K8S, "base", file)).find((doc) => doc.kind === "Deployment") as {
-            spec: { replicas: number };
-          }
-        ).spec.replicas,
-      );
-    const processes = k8sDeployment("proof", {
-      api: base("deployment-api.yaml"),
-      worker: base("deployment-worker.yaml"),
-      reaper: base("deployment-reaper.yaml"),
-    });
-    expect(connectionBudgetViolations(processes, localPostgresMaxConnections())).toEqual([]);
-  });
-
-  it("fits the load cluster at both autoscalers' maximums", () => {
-    // The ramp drives the autoscalers to their ceilings on purpose, so those are the counts.
-    const scale = yamlDocuments(join(K8S, "load", "patch-scale.yaml"));
-    const workers = scale.find((doc) => doc.kind === "ScaledObject") as {
-      spec: { maxReplicaCount: number };
-    };
-    const api = scale.find((doc) => doc.kind === "HorizontalPodAutoscaler") as {
-      spec: { maxReplicas: number };
-    };
-    const processes = k8sDeployment("load", {
-      api: api.spec.maxReplicas,
-      worker: workers.spec.maxReplicaCount,
-      reaper: 1,
-    });
-    expect(connectionBudgetViolations(processes, localPostgresMaxConnections())).toEqual([]);
-  });
-
-  it("sizes the kind clusters' pools by the rule the two cases above budget them with", () => {
-    // Both overlays run `cluster-proof.ts` for every role, not the real entrypoints, so their
-    // figures above hold only while that script sizes its pool as boot does. Read as text because
-    // the script connects to a database as it is imported, so no test can load it.
-    const script = readFileSync(join(ROOT, "apps", "api", "scripts", "cluster-proof.ts"), "utf8");
-    expect(script).toMatch(/createDatabase\(\s*databaseUrl,\s*\{\s*max:\s*databasePoolSize\(/);
   });
 
   it("catches a second worker on the Render plan, and says by how much", () => {

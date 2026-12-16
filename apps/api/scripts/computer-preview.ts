@@ -31,7 +31,7 @@ import { composeNap } from "../src/compose.ts";
 import { createLogger } from "../src/logger.ts";
 import { computerPreviewProvider } from "./computer-preview-model.ts";
 import { fakeSandbox } from "./fake-turn.ts";
-import { loadgenConfig } from "./loadgen-composition.ts";
+import { FIXTURE_CONFIG } from "./fixture-config.ts";
 
 const WEB = "http://localhost:3037";
 const API = "http://localhost:3038";
@@ -82,7 +82,7 @@ const preview = Bun.serve({
     ),
 });
 const config = {
-  ...loadgenConfig(2),
+  ...FIXTURE_CONFIG,
   NAP_WEB_ORIGIN: WEB,
   NAP_FREE_MODEL: "anthropic/claude-sonnet-5",
   NAP_WORKER_CONCURRENCY: 1,

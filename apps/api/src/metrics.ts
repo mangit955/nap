@@ -3,8 +3,8 @@
  *
  * There is exactly one series here and it is the one CPU cannot stand in for: an open WebSocket
  * costs a file descriptor, a subscription and a heartbeat timer, so several hundred of them can
- * sit on a pod at near-zero CPU while it is at its practical limit. `infra/k8s/base/hpa-api.yaml`
- * scales on this gauge first and on CPU second, which only works if something exports it.
+ * sit on a pod at near-zero CPU while it is at its practical limit. An autoscaler for API pods
+ * should scale on this gauge first and CPU second, which only works if something exports it.
  *
  * Deliberately hand-rolled rather than a Prometheus client library. The exposition format for one
  * gauge is four lines; a dependency would bring a default registry of process metrics nobody
@@ -12,7 +12,7 @@
  * deployment scales on. When there is a second metric with labels, that trade changes.
  */
 
-/** The series name, shared with the HPA that reads it — `test/k8s.test.ts` checks they agree. */
+/** The series name an API autoscaler reads. */
 export const WS_CONNECTIONS_METRIC = "nap_ws_connections";
 
 /**

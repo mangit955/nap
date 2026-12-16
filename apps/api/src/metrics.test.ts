@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createMetrics, METRICS_CONTENT_TYPE, WS_CONNECTIONS_METRIC } from "./metrics.ts";
 
 /**
- * The gauge the API's autoscaler reads.
+ * The gauge an API autoscaler would read.
  *
  * Every assertion here is about a way the number could be wrong without anything failing: a
  * socket counted twice on the way out, a gauge that drifts below zero and then never rises past

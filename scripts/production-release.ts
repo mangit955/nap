@@ -16,12 +16,22 @@ const VercelDeploy = z.object({
   readyState: z.string(),
   meta: z.object({ githubCommitSha: z.string() }),
 });
+const project = "prj_Bq52DMps37jGzCZCoZW9K8puDUeV";
+const VercelProject = z.object({
+  id: z.literal(project),
+  rootDirectory: z.literal("apps/web"),
+  // `vercel rollback` sets the first and turns the second off. Until a deployment is promoted,
+  // Vercel builds production deployments without giving them the domain, so a release would
+  // report success on an old site.
+  lastRollbackTarget: z.unknown(),
+  autoAssignCustomDomains: z.boolean().optional(),
+  targets: z.object({ production: z.object({ id: z.string() }).optional() }).optional(),
+});
 const services = [
   ["worker", "srv-dbc2vg3rjlhs73al1lng"],
   ["api", "srv-dbc2u5m1egvs739agesg"],
   ["reaper", "srv-dbc2vg8n74is73f6cg10"],
 ] as const;
-const project = "prj_Bq52DMps37jGzCZCoZW9K8puDUeV";
 const teamQuery = "?teamId=team_wMX8jYWlNAfotw26ahY1ldcJ";
 const activeRenderStates = new Set([
   "created",
@@ -31,6 +41,7 @@ const activeRenderStates = new Set([
 ]);
 const activeVercelStates = new Set(["QUEUED", "INITIALIZING", "BUILDING"]);
 const timeoutMs = 20 * 60 * 1000;
+const aliasTimeoutMs = 2 * 60 * 1000;
 
 type ReleaseIO = {
   request: (url: string, init?: RequestInit) => Promise<Response>;
@@ -64,11 +75,19 @@ export async function releaseProduction(input: unknown, overrides: Partial<Relea
     return response.json();
   }
 
-  // Discover bad credentials before rolling any process forward.
-  const vercel = z.object({ id: z.literal(project), rootDirectory: z.literal("apps/web") });
-  vercel.parse(
-    await request(`https://api.vercel.com/v9/projects/${project}${teamQuery}`, config.vercelToken),
-  );
+  const readProject = async () =>
+    VercelProject.parse(
+      await request(
+        `https://api.vercel.com/v9/projects/${project}${teamQuery}`,
+        config.vercelToken,
+      ),
+    );
+  // Discover bad credentials, and a production domain no release can move, before rolling any
+  // process forward.
+  const before = await readProject();
+  if (before.lastRollbackTarget != null || before.autoAssignCustomDomains === false) {
+    throw new Error("web: production is rolled back; promote a deployment before releasing");
+  }
   for (const [name, id] of services) {
     const service = await request(`https://api.render.com/v1/services/${id}`, config.renderKey);
     z.object({ autoDeploy: z.literal("no") }).parse(service);
@@ -142,6 +161,17 @@ export async function releaseProduction(input: unknown, overrides: Partial<Relea
     if (!activeVercelStates.has(current.readyState)) throw new Error(`web: ${current.readyState}`);
     if (io.now() >= deadline) throw new Error(`web: deployment timed out (${deploy.id})`);
     await io.sleep(15_000);
+  }
+  // READY says the build finished, not that visitors get it: check the domain moved. A deadline of
+  // its own, so a build that finished near the timeout still gets the time to be assigned.
+  const assigned = io.now() + aliasTimeoutMs;
+  while (true) {
+    const serving = (await readProject()).targets?.production?.id;
+    if (serving === deploy.id) break;
+    if (io.now() >= assigned) {
+      throw new Error(`web: production still serves ${serving ?? "nothing"}, not ${deploy.id}`);
+    }
+    await io.sleep(5_000);
   }
   io.log(`Production release complete: ${config.commit}`);
 }

@@ -97,8 +97,7 @@ services:
       - key: R2_SECRET_ACCESS_KEY
         sync: false
 
-  # Chromium photographs each turn's preview, so 512 MB is not enough here; the Kubernetes
-  # manifests request 1 GiB for the same process.
+  # Chromium photographs each turn's preview, so 512 MB is not enough here.
   - type: worker
     name: nap-worker
     autoDeployTrigger: off
