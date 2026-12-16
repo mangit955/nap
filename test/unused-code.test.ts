@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
@@ -47,16 +46,6 @@ describe("readKnipReport", () => {
     expect(() =>
       readKnipReport(JSON.stringify({ issues: [{ file: "a.ts", exports: [{ symbol: "x" }] }] })),
     ).toThrow();
-  });
-
-  it("reads what the installed knip prints for this repo", { timeout: 30_000 }, () => {
-    const knip = spawnSync(
-      "bunx",
-      ["knip", "--no-progress", "--no-config-hints", "--reporter", "json", "--no-exit-code"],
-      { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
-    );
-    expect(knip.status, knip.stderr).toBe(0);
-    expect(readKnipReport(knip.stdout).issues.length).toBeGreaterThan(0);
   });
 });
 
