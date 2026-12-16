@@ -370,7 +370,8 @@ describe("planChecks on the real tree", { timeout: 30_000 }, () => {
     const driver = "packages/sandbox/src/desktop-driver-cli.test.ts";
     expect(found).toMatchObject({ [driver]: expect.arrayContaining(["@nap/shared"]) });
     // The change that slipped through before: something the script imports, in a package the
-    // test does not live in. The path through package.json's dependencies is pinned above.
+    // test does not live in. Reaching a package through another's dependencies is pinned on made-up
+    // workspaces above.
     expect(related(await planFor(["packages/shared/src/ports/sandbox-desktop.ts"]))).toContain(
       driver,
     );

@@ -2,7 +2,7 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     // This is the one workspace whose own code runs on the Bun runtime — `Bun.serve` in its
-    // entrypoints and scripts, and the socket handler shape it exports. The rest runs on Node.
+    // scripts, and the server object and socket handler `index.ts` exports. The rest runs on Node.
     "types": ["node", "bun"]
   },
   // `scripts` is included so the dev scripts are typechecked like everything else
