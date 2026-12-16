@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { DESKTOP_SOURCES } from "../packages/sandbox/src/desktop-template.ts";
 import {
+  BIOME_CHECK,
   type ChangedFile,
   type Plan,
   planChecks,
@@ -235,9 +236,7 @@ describe("planChecks", () => {
 
   it("checks the whole repo with Biome when its configuration, ignore file or a global changed", () => {
     for (const path of ["biome.json", ".gitignore", "bun.lock"]) {
-      expect(step(plan([path]), "biome")?.commands, path).toEqual([
-        ["bunx", "biome", "check", "."],
-      ]);
+      expect(step(plan([path]), "biome")?.commands, path).toEqual([[...BIOME_CHECK, "."]]);
     }
     expect(step(plan(["notes/a.md"]), "biome")?.commands[0]).toContain("notes/a.md");
   });
@@ -316,17 +315,20 @@ describe("planChecks", () => {
     expect(step(plan(["packages/shared/src/a.ts"]), "python")).toBeUndefined();
   });
 
+  // Why the flags: see BIOME_CHECK. The hook, CI and `bun run format` must all report alike.
+  it("runs every Biome check through one concise, uncapped script", () => {
+    const { scripts } = JSON.parse(readFileSync("package.json", "utf8")) as {
+      scripts: Record<string, string>;
+    };
+    expect(scripts.biome).toBe("biome check --reporter=concise --max-diagnostics=none");
+    expect(scripts.lint).toBe("bun run biome .");
+    expect(scripts.format).toBe("bun run biome --write .");
+    expect(BIOME_CHECK).toEqual(["bun", "run", "biome"]);
+  });
+
   it("hands Biome every present file and lets Biome skip the kinds it cannot read", () => {
     expect(step(plan(["a.py", "b.ts"]), "biome")?.commands).toEqual([
-      [
-        "bunx",
-        "biome",
-        "check",
-        "--no-errors-on-unmatched",
-        "--files-ignore-unknown=true",
-        "a.py",
-        "b.ts",
-      ],
+      [...BIOME_CHECK, "--no-errors-on-unmatched", "--files-ignore-unknown=true", "a.py", "b.ts"],
     ]);
   });
 });
@@ -366,14 +368,13 @@ describe("planChecks on the real tree", { timeout: 30_000 }, () => {
 
   it("finds the tests that run a script in another process, with what the script imports", async () => {
     const { processRunners: found } = await readInputs(root, [], false);
-    const imageSpike = "apps/api/src/computer/image-spike-cli.test.ts";
-    expect(found).toMatchObject({ [imageSpike]: expect.arrayContaining(["@nap/agent"]) });
+    const driver = "packages/sandbox/src/desktop-driver-cli.test.ts";
+    expect(found).toMatchObject({ [driver]: expect.arrayContaining(["@nap/shared"]) });
     // The change that slipped through before: something the script imports, in a package the
-    // test does not live in.
-    expect(related(await planFor(["packages/agent/src/claude-provider.ts"]))).toContain(imageSpike);
-    // Through package.json: the script imports @nap/agent, which depends on @nap/shared.
-    expect(related(await planFor(["packages/shared/src/ports/llm-provider.ts"]))).toContain(
-      imageSpike,
+    // test does not live in. Reaching a package through another's dependencies is pinned on made-up
+    // workspaces above.
+    expect(related(await planFor(["packages/shared/src/ports/sandbox-desktop.ts"]))).toContain(
+      driver,
     );
   });
 

@@ -61,7 +61,6 @@ bun run computer:reliability       # "Test the app" against three correct apps, 
                           # docs/computer-use.md quotes
 bun run gotchas <area> [<n|word>...]  # lists docs/gotchas/<area>.md's rules, numbered; with
                           # numbers or words, prints those bullets in full. Free
-bun run ws:smoke          # drives /ws over a real Bun socket — fakes, free, no database
 bun run verify-nap:up     # the real web app, API, Postgres and queue on a scripted model, an in-memory
                           # sandbox and a headless Chrome, for driving a UI change like a user — free;
                           # needs Docker and Chrome. --port=<base> runs a second beside it;
@@ -124,8 +123,9 @@ uv run --directory harbor --extra harbor harbor upload <job-dir>
 bun run lint:py           # ruff over harbor/ — the Python no other gate here can see. Needs uv
 bun run test:py           # pytest over harbor/ — no evaluation framework required. Needs uv
 bun run typecheck         # turbo: tsc --noEmit per workspace, then a root pass for test/ + configs
-bun run lint              # biome check
-bun run format            # biome check --write — Biome owns formatting, don't hand-format
+bun run lint              # `bun run biome .`: biome check, one line per diagnostic naming file and rule, uncapped
+bun run format            # `bun run biome --write .` — Biome owns formatting, don't hand-format
+bun run biome <paths>     # the same check on chosen paths; check:changed runs it on changed files
 bun run build             # turbo build
 bun run dev               # turbo dev — api on :3001, web on :3000; copy apps/api/.env.example to .env first
 bun run dev:worker        # the second process: claims queued turns and serves nothing. Same database,

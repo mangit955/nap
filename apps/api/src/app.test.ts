@@ -13,8 +13,8 @@ import { createMetrics, WS_CONNECTIONS_METRIC } from "./metrics.ts";
 
 /**
  * `app.request()` dispatches straight into the router, so nothing here opens a socket — the
- * unit suite stays free of the network. What a real socket adds is covered by
- * `bun run ws:smoke`, which needs Bun; booting a real listener is what `bun run dev` is for.
+ * unit suite stays free of the network. What a real socket adds needs Bun's listener, which
+ * `bun run verify-nap:up` and `bun run dev` boot.
  */
 
 const silent = () => createLogger({ level: "silent" }, { write: () => {} });

@@ -8,7 +8,6 @@
     "dev": "bun --watch src/index.ts",
     "dev:worker": "bun --watch src/worker.ts",
     "dev:reaper": "bun --watch src/reaper.ts",
-    "ws:smoke": "bun run scripts/ws-smoke.ts",
     "acceptance": "bun run scripts/acceptance.ts"
   },
   "dependencies": {
