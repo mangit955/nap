@@ -123,7 +123,7 @@ confirm each service revision. E2B build `5429d9bf-4738-49ce-8f79-c6f4f6ef6e5c` 
 `DESKTOP_BUILD` `a89efce5…`, 2 vCPUs and 2,048 MB. Every layer came from the build cache.
 Because the desktop build did not change, no machine became `outdated` and the reservation
 drain in [DEPLOY.md](DEPLOY.md#deploy-a-desktop-build-change) did not apply.
-The [sanitized run evidence](assets/computer-use/hosted-run-20261114.md) records the archived
+The [sanitized run evidence](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/assets/computer-use/hosted-run-20261114.md) records the archived
 results and their limits.
 
 A script drove the public deployment through the web origin's `/backend` path and the API's
@@ -229,6 +229,6 @@ can close and reopen once the template is current; held scopes require the contr
 above. Desktop behavior, screenshot bytes and model responses in the free checks are fakes. The
 app test cards and explicit Fix it UI are separate from the backend.
 
-Actual Computer pane and work-log browser evidence is under [panel review](assets/computer-use/panel-review/README.md) and [work-log review](assets/computer-use/work-log-review/README.md). The standalone mockup is design evidence, not proof of the live desktop or recording transport.
+Actual Computer pane and work-log browser evidence is under [panel review](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/assets/computer-use/panel-review/README.md) and [work-log review](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/assets/computer-use/work-log-review/README.md). The standalone mockup is design evidence, not proof of the live desktop or recording transport.
 
 Backend gates passed: full tests, typecheck and lint. The existing CSS specificity warning and stale browser-data notice remain unchanged. The app-test runtime, ledger, prompt and target suites appear in `vitest list --project unit`. The 2026-11-07 run used the production composition with a local throwaway database. The 2026-11-14 run exercised the hosted production endpoints at 2 GiB, for one small app.

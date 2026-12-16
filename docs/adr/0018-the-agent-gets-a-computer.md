@@ -1,12 +1,12 @@
 # ADR-0018 — The agent gets a computer
 
-**Status:** Accepted, 2026-10-24. The [paid spike](https://github.com/mangit955/nap/issues/138) measured the desktop and confirmed nested screenshot reading on Sonnet 5 and Opus 5. [Measured evidence and limits](../research/computer-use-spike/README.md) includes the first failed policy and the corrected run. Acceptance records the design; remaining implementation is tracked in [map #137](https://github.com/mangit955/nap/issues/137).
+**Status:** Accepted, 2026-10-24. The [paid spike](https://github.com/mangit955/nap/issues/138) measured the desktop and confirmed nested screenshot reading on Sonnet 5 and Opus 5. [Measured evidence and limits](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/research/computer-use-spike/README.md) includes the first failed policy and the corrected run. Acceptance records the design; remaining implementation is tracked in [map #137](https://github.com/mangit955/nap/issues/137).
 
 ## Context
 
 Nap's agent can edit and run a project but cannot see or operate its UI. The existing preview is a human-facing iframe. Deterministic verification runs sandbox commands and a preview probe. NapBench drives its own external browser to evaluate Nap. These mechanisms answer different questions.
 
-The user approved a project desktop, a batched `computer` tool, and a source-grounded test turn that leaves screenshots and annotated recordings for review. The UI follows Devin's Computer view and recording workflow using Nap's components, copy conventions, and tokens. The [primary-source research](../research/devin-browser-primary-sources.md) separates documented behavior from inference. [Passive live reference and themed mockup evidence](../assets/computer-use/review/README.md) records what was actually observed.
+The user approved a project desktop, a batched `computer` tool, and a source-grounded test turn that leaves screenshots and annotated recordings for review. The UI follows Devin's Computer view and recording workflow using Nap's components, copy conventions, and tokens. The [primary-source research](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/research/devin-browser-primary-sources.md) separates documented behavior from inference. [Passive live reference and themed mockup evidence](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/assets/computer-use/review/README.md) records what was actually observed.
 
 This changes the six-tools invariant in `CLAUDE.md`, `docs/PLAN.md` §0, and the `TOOL_NAMES` documentation. It also changes ADR-0001's assumption that only NapBench needs browser interaction. It preserves ADR-0007's dependency boundary: production code never imports `@nap/bench`. The computer is an agent capability, not NapBench's evaluator.
 

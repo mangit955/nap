@@ -1,1 +1,0 @@
-PASS: the actual Bun HTTP listener retains a delayed desktop response.

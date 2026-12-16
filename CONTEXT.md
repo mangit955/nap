@@ -479,7 +479,7 @@ own host, where it is not. Not a session: it is worth nothing on any other route
 ## NapBench terms still in use
 
 NapBench, the benchmark retired on 2026-11-17, keeps its glossary in
-[`docs/NAPBENCH.md`](docs/NAPBENCH.md#glossary). The terms below stay here because live code,
+[`docs/NAPBENCH.md`](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/NAPBENCH.md#glossary), at tag `pre-slim-2026-12`. The terms below stay here because live code,
 live ADRs or the public-benchmark glossary below still use them; a bold word they use that is not
 defined in this file is defined there.
 
@@ -558,7 +558,7 @@ never started.
 **Reward** — a run's report projected into the numbers an external harness understands: named
 metrics on a 0–1 scale, `overall` beside the halves and the categories. A *projection*, and a lossy
 one on purpose: it exists beside the report, never instead of it. A run that measured nothing yields
-**no reward at all** rather than a zero — see the reward rule in `docs/NAPBENCH.md`.
+**no reward at all** rather than a zero — see the reward rule in [`docs/NAPBENCH.md`](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/NAPBENCH.md).
 
 **Comparison** — two runs of the same task, and what moved between them: overall, per category and
 per check. The **baseline** is what was, the **candidate** is what is; a candidate that scores

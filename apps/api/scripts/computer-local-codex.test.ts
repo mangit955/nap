@@ -342,11 +342,9 @@ it("delivers actual nested JPEG bytes in order, preserves tool-result identity, 
   const f = await peer({ decision: COMPUTER });
   const local = await opened(f);
   const jpeg = await readFile(
-    new URL("../../../docs/assets/computer-use/panel-review/fixture-desktop.jpg", import.meta.url),
+    new URL("../../../packages/sandbox/fixtures/desktop.jpg", import.meta.url),
   );
-  const other = await readFile(
-    new URL("../../../docs/research/computer-use-spike/after-input.jpg", import.meta.url),
-  );
+  const other = await readFile(new URL("./fixtures/computer/after-input.jpg", import.meta.url));
   expect(jpeg.equals(other)).toBe(false);
   const req = request();
   req.messages.push(

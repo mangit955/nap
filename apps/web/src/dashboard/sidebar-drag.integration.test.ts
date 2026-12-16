@@ -14,8 +14,8 @@
  * credentials, no money. It skips without the Chrome.
  *
  * Set `NAP_SIDEBAR_PROOF_DIR` to keep the evidence: a screenshot at each step and, when
- * `ffmpeg` is on the PATH, a recording of the whole run. `docs/assets/sidebar/drag/` holds the
- * committed copy.
+ * `ffmpeg` is on the PATH, a recording of the whole run. `docs/assets/sidebar/drag/` at tag
+ * `pre-slim-2026-12` holds an archived copy.
  *
  * The protocol is spoken directly over a WebSocket rather than through Playwright, which belongs
  * to apps/verify-nap alone (`test/architecture.ts`).

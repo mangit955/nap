@@ -23,13 +23,16 @@ them, nor a task spec — link to it instead.
 | `docs/computer-use.md` | The desktop, the `computer` tool and "Test the app", and what has been verified | Before touching computer use |
 | `harbor/README.md` | How the agent is measured: Terminal-Bench under Harbor | Before touching `harbor/` or the `Benchmark` workflow, or quoting a score |
 | `docs/napbench-*.md` | What funded runs found, Terminal-Bench's included | Before spending on a real run, or quoting one |
-| `docs/NAPBENCH.md` | NapBench, the retired homemade benchmark; its code is at tag `napbench-v1` | When a write-up or ADR cites it |
 | `apps/web/src/docs/` | What the public is told about how it works (`/docs`) | Before changing a mechanism a reader was promised |
-| `docs/PLAN.md`, `PROGRESS.md` | What v1 was and where it got to. Frozen | When touching something v1 built |
+| `docs/PLAN.md` | What v1 was. Frozen | When touching something v1 built |
+| tag `pre-slim-2026-12` | The archive: past PRs' proof and research, v1's `PROGRESS.md`, `NAPBENCH.md` (the retired homemade benchmark; its code is at tag `napbench-v1`) and its reports | When a link or a write-up points there: `git show pre-slim-2026-12:<path>` |
 
-**Searches skip the archive.** `.rgignore` keeps proof folders, frozen records and generated files
-out of `rg` and Grep; `rg --no-ignore-dot` reaches them. PR screenshots go to a `pr-assets/<topic>`
-branch (`bun run pr-assets`), never under `docs/`.
+**The archive is one tag, not a folder.** Proof, research notes and frozen logs left `main` for
+tag `pre-slim-2026-12`; a live doc links there by URL. PR screenshots and recordings go to a
+`pr-assets/<topic>` branch (`bun run pr-assets`), never into the repo. The only documentation
+media on `main` is `docs/media/`, which holds only what a live doc embeds, today the README's
+(`test/doc-links.test.ts` fails on a file there nothing uses). `.rgignore` keeps the remaining frozen and generated files
+out of `rg` and Grep; `rg --no-ignore-dot` reaches them.
 
 **`README.md` and `/docs` divide one subject.** The README states *consequences* and links onward;
 `apps/web/src/docs/` states *mechanisms*, and mechanism numbers (the repair bound, the ceilings)
@@ -137,7 +140,7 @@ name: `web`, `api`…), then read the ones that touch your change in full with
 
 ## Session protocol
 
-V1's task list is frozen in `docs/PLAN.md` §4 and `PROGRESS.md`. Work since is GitHub issues in
+V1's task list is frozen in `docs/PLAN.md` §4, its log in the archive tag. Work since is GitHub issues in
 `mangit955/nap` — a wayfinder map with child tickets and native dependencies
 (`docs/agents/issue-tracker.md`).
 

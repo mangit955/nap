@@ -10,9 +10,7 @@ import { E2BSandboxDesktop, stretches } from "./e2b-sandbox-desktop.ts";
 import { InMemorySandboxManager } from "./testing/in-memory-sandbox-manager.ts";
 import { isolatedDesktop } from "./testing/isolated-desktop.ts";
 
-const jpeg = readFileSync(
-  new URL("../../../docs/assets/computer-use/panel-review/fixture-desktop.jpg", import.meta.url),
-);
+const jpeg = readFileSync(new URL("../fixtures/desktop.jpg", import.meta.url));
 function fixture(replies: unknown[]) {
   const sandbox: SandboxManager = new InMemorySandboxManager();
   const calls: {

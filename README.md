@@ -29,7 +29,7 @@
   <a href="https://hub.xerj.org/contributors/mangit955"><img src="https://hub.xerj.org/contributors/mangit955/badge.svg" alt="XERJ Corpus Hub contributor"></a>
 </p>
 
-<img src="docs/assets/landing-cloud-agent/desktop-hero.png" alt="The nap landing page: the headline 'Describe an app. Then go take a nap.' above the workspace, with a session list on the left, a chat that finished a four-step plan in the middle, and the app it built beside the diff on the right" width="900">
+<img src="docs/media/desktop-hero.png" alt="The nap landing page: the headline 'Describe an app. Then go take a nap.' above the workspace, with a session list on the left, a chat that finished a four-step plan in the middle, and the app it built beside the diff on the right" width="900">
 
 </div>
 
@@ -63,8 +63,8 @@ session is waiting when you come back.
 
 ## See it work
 
-<a href="https://cdn.jsdelivr.net/gh/mangit955/nap@main/docs/assets/launch-film/nap-launch-film.mp4">
-  <img src="docs/assets/launch-film/poster.jpg" alt="The nap launch film's end card, 'Step away. Come back to a verified commit.', with a play button. Click to watch the 31-second film with voiceover" width="760">
+<a href="https://cdn.jsdelivr.net/gh/mangit955/nap@main/docs/media/nap-launch-film.mp4">
+  <img src="docs/media/launch-film-poster.jpg" alt="The nap launch film's end card, 'Step away. Come back to a verified commit.', with a play button. Click to watch the 31-second film with voiceover" width="760">
 </a>
 
 **The 31-second launch film**, with voiceover: describe a change, nap works in its own machine, runs
@@ -108,7 +108,7 @@ recorded the test, for one to two cents of model spend. The
   pass or fail per expectation with **a video recording** you can scrub through. When something
   fails, it offers a fix and waits for you to say yes.
 
-<img src="docs/assets/dark-glass/test-cards-after.png" alt="Two test-result cards for a tip calculator, one with three passed expectations and one with a failed expectation and a Fix it button, each beside a video thumbnail of the recorded test" width="760">
+<img src="docs/media/test-cards.png" alt="Two test-result cards for a tip calculator, one with three passed expectations and one with a failed expectation and a Fix it button, each beside a video thumbnail of the recorded test" width="760">
 
 ### Works on your GitHub repositories
 

@@ -75,9 +75,9 @@ Nap's agent drove the running app in its own desktop browser. Its assertions:
 Neither test checked the upper limit of 20 people, and the agent said so.
 
 ![The last frame of Nap's own test recording: Tab Split with a $10.00 bill, 18% tip, 3 people,
-total $11.80 and $3.94 each](assets/production-loop/test-recording-frame.png)
+total $11.80 and $3.94 each](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/assets/production-loop/test-recording-frame.png?raw=true)
 
-[Nap's recording of the retest](assets/production-loop/test-recording.mp4), as the app stored it:
+[Nap's recording of the retest](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/assets/production-loop/test-recording.mp4), as the app stored it:
 H.264, 1024×768, 29.4 s.
 
 The first app test saved no recording. It started the desktop cold, and the recorder never

@@ -5,7 +5,7 @@ revealed which no amount of dry running could have.
 
 Three suites have now been run. The first is the one worth reading about — it found a check no
 model could ever have passed. The third is the one committed as
-[`napbench-example-report.json`](napbench-example-report.json), because it is the first to include
+[`napbench-example-report.json`](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/napbench-example-report.json), because it is the first to include
 an accessibility audit, and the audit found something.
 
 **Configuration.** Four tasks, five turns, `openai/gpt-5.6-luna` via OpenRouter at medium effort,

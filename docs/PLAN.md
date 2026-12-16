@@ -4,7 +4,7 @@
 
 > **This plan is executed across many sessions.** Read § 1 (Session Protocol) first, every session, before doing anything else.
 >
-> Canonical location: `docs/PLAN.md` in the Nap repo. This file is the source of truth for what v1 is and how it gets built. Task *status* lives in `PROGRESS.md` (created in M0-2), not here.
+> Canonical location: `docs/PLAN.md` in the Nap repo. This file is the source of truth for what v1 is and how it gets built. Task *status* lives in [`PROGRESS.md`](https://github.com/mangit955/nap/blob/pre-slim-2026-12/PROGRESS.md) (created in M0-2; archived at tag `pre-slim-2026-12`), not here.
 
 ---
 

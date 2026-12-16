@@ -51,9 +51,9 @@ const MODEL = toOpenRouterModel("claude-sonnet-5");
 const STEPS =
   COMPUTER_IMAGES_HIGH_WATER + (COMPUTER_IMAGES_HIGH_WATER - COMPUTER_IMAGES_KEPT + 1) + 1;
 
-const SCREENSHOT = readFileSync(
-  new URL("../../../docs/research/computer-chrome-linux/positive/before.jpg", import.meta.url),
-).toString("base64");
+const SCREENSHOT = readFileSync(new URL("../fixtures/chrome-page.jpg", import.meta.url)).toString(
+  "base64",
+);
 
 /** Salted so every run starts cold: a warm prefix from an earlier run would read on request 0. */
 const SYSTEM = [

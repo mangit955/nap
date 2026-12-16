@@ -33,9 +33,9 @@ Create a GitHub issue.
 
 Run `gh issue view <number> --comments`.
 
-## Relationship to `PROGRESS.md` and `docs/PLAN.md`
+## Relationship to v1's `PROGRESS.md` and `docs/PLAN.md`
 
-**v1 only.** The v1 task list lives in `docs/PLAN.md` §4 and its status in `PROGRESS.md`. Both are now the frozen historical record of a shipped milestone: they are not mirrored into GitHub issues and they are not added to.
+**v1 only.** The v1 task list lives in `docs/PLAN.md` §4 and its status in [`PROGRESS.md`](https://github.com/mangit955/nap/blob/pre-slim-2026-12/PROGRESS.md), now kept only at tag `pre-slim-2026-12`. Both are now the frozen historical record of a shipped milestone: they are not mirrored into GitHub issues and they are not added to.
 
 **V2 onwards lives in GitHub issues**, as a wayfinder map with child tickets (see *Wayfinding operations* above). The reason for the switch is that dependency gating stops being something a reader infers from a table and becomes a query — GitHub's native issue dependencies answer "which task is next" directly, where `PROGRESS.md` answered it by eye. Everything else — bugs, incoming requests, work outside any plan — was always issues and still is.
 

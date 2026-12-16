@@ -6,6 +6,11 @@ import { useComputerControl } from "../../computer/use-computer-control.ts";
 import type { FetchJson } from "../../files/use-project-files.ts";
 import "./review.css";
 
+// A standalone page for reviewing take-control by hand; nothing in CI builds it. Its build steps
+// and checker are in `docs/assets/computer-use/take-control-review/` at tag `pre-slim-2026-12`, and
+// the desktop image they copy in as `./fixture-desktop.jpg` is now
+// `packages/sandbox/fixtures/desktop.jpg`.
+
 function Review() {
   const [busy, setBusy] = useState(false);
   const [leased, setLeased] = useState(false);
