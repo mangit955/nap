@@ -115,8 +115,8 @@ export function findDeadCitations(
   );
 }
 
-/** The files under `docs/media/` that no checked file cites, links or embeds. */
+/** The given `docs/media/` files that no checked file cites, links or embeds. */
 export function findUnusedMedia(files: CitingFile[], media: string[]): string[] {
   const cited = new Set(files.flatMap((file) => citations(file).map(({ cited }) => cited)));
-  return media.filter((path) => path.startsWith(MEDIA_DIR) && !cited.has(path));
+  return media.filter((path) => !cited.has(path));
 }

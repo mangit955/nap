@@ -12,38 +12,33 @@ import {
 
 const repoRoot = join(import.meta.dirname, "..");
 
-function readTrackedFiles(): CitingFile[] {
-  return execFileSync("git", ["ls-files", "-z"], { cwd: repoRoot, encoding: "utf8" })
-    .split("\0")
-    .filter((path) => isCheckedPath(path) && existsSync(join(repoRoot, path)))
-    .map((path) => ({ path, contents: readFileSync(join(repoRoot, path), "utf8") }));
-}
+const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: repoRoot, encoding: "utf8" })
+  .split("\0")
+  .filter((path) => path !== "" && existsSync(join(repoRoot, path)));
+
+/** Read once: each real-tree test below scans the same files. */
+const trackedFiles: CitingFile[] = tracked
+  .filter(isCheckedPath)
+  .map((path) => ({ path, contents: readFileSync(join(repoRoot, path), "utf8") }));
 
 describe("every docs/ citation resolves", () => {
   it("holds across the real tree", () => {
-    const dead = findDeadCitations(readTrackedFiles(), (path) => existsSync(join(repoRoot, path)));
+    const dead = findDeadCitations(trackedFiles, (path) => existsSync(join(repoRoot, path)));
     expect(dead).toEqual([]);
   });
 
   it("actually reads files that cite docs", () => {
     // Guards against the check going quiet because the file listing broke and returned nothing.
-    const citing = readTrackedFiles().filter((file) =>
-      /(?<![\w./-])docs\/\S+\.md/.test(file.contents),
-    );
+    const citing = trackedFiles.filter((file) => /(?<![\w./-])docs\/\S+\.md/.test(file.contents));
     expect(citing.length).toBeGreaterThanOrEqual(50);
   });
 });
 
 describe("docs/media holds only what a live file embeds", () => {
   it("holds across the real tree", () => {
-    const media = execFileSync("git", ["ls-files", "-z", MEDIA_DIR], {
-      cwd: repoRoot,
-      encoding: "utf8",
-    })
-      .split("\0")
-      .filter(Boolean);
+    const media = tracked.filter((path) => path.startsWith(MEDIA_DIR));
     expect(media.length).toBeGreaterThan(0);
-    expect(findUnusedMedia(readTrackedFiles(), media)).toEqual([]);
+    expect(findUnusedMedia(trackedFiles, media)).toEqual([]);
   });
 
   it("reports a file nothing embeds, and passes one a README embeds by path or by URL", () => {
