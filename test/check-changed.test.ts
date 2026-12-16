@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { DESKTOP_SOURCES } from "../packages/sandbox/src/desktop-template.ts";
 import {
+  BIOME_CHECK,
   type ChangedFile,
   type Plan,
   planChecks,
@@ -235,9 +236,7 @@ describe("planChecks", () => {
 
   it("checks the whole repo with Biome when its configuration, ignore file or a global changed", () => {
     for (const path of ["biome.json", ".gitignore", "bun.lock"]) {
-      expect(step(plan([path]), "biome")?.commands, path).toEqual([
-        ["bunx", "biome", "check", "."],
-      ]);
+      expect(step(plan([path]), "biome")?.commands, path).toEqual([[...BIOME_CHECK, "."]]);
     }
     expect(step(plan(["notes/a.md"]), "biome")?.commands[0]).toContain("notes/a.md");
   });
@@ -316,17 +315,19 @@ describe("planChecks", () => {
     expect(step(plan(["packages/shared/src/a.ts"]), "python")).toBeUndefined();
   });
 
+  // Biome's default reporter stops at 20 diagnostics and spends lines on code frames, so a
+  // failing run could hide the file that failed it. The hook, CI and an agent must all see it.
+  it("reports Biome failures one per line and uncapped, the same way as `bun run lint`", () => {
+    expect(BIOME_CHECK).toEqual(
+      expect.arrayContaining(["--reporter=concise", "--max-diagnostics=none"]),
+    );
+    const pkg = JSON.parse(readFileSync("package.json", "utf8")) as { scripts: { lint: string } };
+    expect(pkg.scripts.lint).toBe([...BIOME_CHECK.slice(1), "."].join(" "));
+  });
+
   it("hands Biome every present file and lets Biome skip the kinds it cannot read", () => {
     expect(step(plan(["a.py", "b.ts"]), "biome")?.commands).toEqual([
-      [
-        "bunx",
-        "biome",
-        "check",
-        "--no-errors-on-unmatched",
-        "--files-ignore-unknown=true",
-        "a.py",
-        "b.ts",
-      ],
+      [...BIOME_CHECK, "--no-errors-on-unmatched", "--files-ignore-unknown=true", "a.py", "b.ts"],
     ]);
   });
 });

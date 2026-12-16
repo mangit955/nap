@@ -27,7 +27,7 @@
     "verify-nap:up": "bun run apps/api/scripts/verify-nap.ts",
     "verify-nap": "bun run apps/verify-nap/scripts/verify-nap.ts",
     "verify-nap:frame-check": "bun run apps/verify-nap/scripts/frame-check.ts",
-    "lint": "biome check .",
+    "lint": "biome check --reporter=concise --max-diagnostics=none .",
     "lint:py": "uvx ruff@0.9.10 check harbor && uvx ruff@0.9.10 format --check harbor",
     "test:py": "uv run --directory harbor --with pytest pytest -q",
     "format": "biome check --write .",
