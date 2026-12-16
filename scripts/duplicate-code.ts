@@ -35,7 +35,7 @@ export const JSCPD_ARGS = [
   // among them two Zod unions of the same frame names and a minified bundle in public/, which no
   // one should have to "share". A copy whose names were all changed is not caught.
   // Test files spell out their own setup and their own table of cases, so each reads alone; with
-  // these formats at jscpd's default size they held 650 of 715 clones, none a copy of product logic. Shared
+  // these formats at jscpd's default size they held 648 of 715 clones, none a copy of product logic. Shared
   // fixtures and fakes live outside test files (`testing/`, `test/`), and those are scanned.
   // .gitignore'd files (node_modules, builds, .scratch) are skipped by jscpd itself.
   ["--ignore", "harbor/**,**/*.test.ts,**/*.test.tsx,**/*.test-d.ts"],
