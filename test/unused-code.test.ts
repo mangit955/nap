@@ -1,11 +1,12 @@
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { compareToAllowance, countFindings } from "../scripts/unused-code.ts";
+import { compareToAllowance, countFindings, readKnipReport } from "../scripts/unused-code.ts";
 
 describe("countFindings", () => {
   it("counts each kind across files and says where each finding is", () => {
-    const { counts, where } = countFindings({
+    const report = JSON.stringify({
       issues: [
         {
           file: "packages/shared/src/a.ts",
@@ -18,6 +19,7 @@ describe("countFindings", () => {
         { file: "apps/web/src/c.ts", exports: [{ name: "four" }] },
       ],
     });
+    const { counts, where } = countFindings(readKnipReport(report));
     expect(counts).toEqual({ exports: 3, duplicates: 1, files: 1, dependencies: 1 });
     expect(where.exports).toEqual([
       "packages/shared/src/a.ts: one, two",
@@ -27,9 +29,34 @@ describe("countFindings", () => {
   });
 
   it("finds nothing in a clean report", () => {
-    expect(countFindings({ issues: [{ file: "a.ts", exports: [], files: [] }] }).counts).toEqual(
-      {},
+    expect(
+      countFindings(
+        readKnipReport(JSON.stringify({ issues: [{ file: "a.ts", exports: [], files: [] }] })),
+      ).counts,
+    ).toEqual({});
+  });
+});
+
+describe("readKnipReport", () => {
+  // A kind in a shape the script did not know would be counted as zero, and the gate would pass
+  // while checking nothing.
+  it("refuses a report whose findings are not lists of names", () => {
+    expect(() =>
+      readKnipReport(JSON.stringify({ issues: [{ file: "a.ts", exports: 2 }] })),
+    ).toThrow();
+    expect(() =>
+      readKnipReport(JSON.stringify({ issues: [{ file: "a.ts", exports: [{ symbol: "x" }] }] })),
+    ).toThrow();
+  });
+
+  it("reads what the installed knip prints for this repo", { timeout: 30_000 }, () => {
+    const knip = spawnSync(
+      "bunx",
+      ["knip", "--no-progress", "--no-config-hints", "--reporter", "json", "--no-exit-code"],
+      { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
     );
+    expect(knip.status, knip.stderr).toBe(0);
+    expect(readKnipReport(knip.stdout).issues.length).toBeGreaterThan(0);
   });
 });
 
@@ -40,14 +67,14 @@ describe("compareToAllowance", () => {
 
   it("fails a count that rose, and treats a kind missing from the allowance as zero", () => {
     expect(compareToAllowance({ exports: 3, files: 1 }, { exports: 2 })).toEqual([
-      "exports: 3 unused, 2 allowed. Delete them.",
-      "files: 1 unused, 0 allowed. Delete them.",
+      { kind: "exports", found: 3, allowed: 2 },
+      { kind: "files", found: 1, allowed: 0 },
     ]);
   });
 
   it("fails a count that fell until the allowance is lowered with it, so it only ratchets down", () => {
     expect(compareToAllowance({ exports: 1 }, { exports: 2 })).toEqual([
-      'exports: 1 unused, 2 allowed. Lower "exports" to 1 in unused-code-allowance.json.',
+      { kind: "exports", found: 1, allowed: 2 },
     ]);
   });
 });

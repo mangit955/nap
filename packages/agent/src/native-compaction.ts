@@ -1,4 +1,6 @@
 /** Adapted from T3 Code e3b35d1b2440. See THIRD_PARTY_NOTICES.md for its MIT notice. */
+// No provider uses this yet: only tests construct it, so in production the native path never
+// runs. Whether to wire it in or delete it is open: https://github.com/mangit955/nap/issues/449
 import type { LLMTurn, NativeCompaction, TokenUsage } from "@nap/shared/ports/llm-provider";
 import { addUsage, tokenUsage } from "@nap/shared/usage";
 import { z } from "zod";

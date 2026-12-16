@@ -22,13 +22,23 @@ const Named = z.object({ name: z.string() });
 const Finding = z.union([Named, z.array(Named)]);
 const nameOf = (finding: z.infer<typeof Finding>) =>
   Array.isArray(finding) ? finding.map(({ name }) => name).join(" = ") : finding.name;
-// knip's JSON reporter: one entry per file, each kind of finding a list under its own key.
+// knip's JSON reporter: one entry per file, each kind of finding a list under its own key. Strict
+// on purpose: a kind in a shape this does not know would otherwise be counted as zero, and the
+// gate would pass while checking nothing, so a knip upgrade that changes the report fails here.
 const KnipReportSchema = z.object({
   issues: z.array(
-    z.object({ file: z.string() }).catchall(z.union([z.array(Finding), z.unknown()])),
+    z
+      .looseObject({ file: z.string() })
+      .transform(({ file, ...kinds }) => ({ file, kinds }))
+      .pipe(z.object({ file: z.string(), kinds: z.record(z.string(), z.array(Finding)) })),
   ),
 });
-type KnipReport = z.infer<typeof KnipReportSchema>;
+type KnipReport = z.output<typeof KnipReportSchema>;
+
+/** knip's JSON output, parsed; throws on a shape this script does not know. */
+export function readKnipReport(stdout: string): KnipReport {
+  return KnipReportSchema.parse(JSON.parse(stdout));
+}
 
 const AllowanceSchema = z.record(z.string(), z.int().nonnegative());
 type Counts = Readonly<Record<string, number>>;
@@ -40,31 +50,27 @@ export function countFindings(report: KnipReport): {
 } {
   const counts: Record<string, number> = {};
   const where: Record<string, string[]> = {};
-  for (const { file, ...kinds } of report.issues) {
-    for (const [kind, value] of Object.entries(kinds)) {
-      const findings = z.array(Finding).safeParse(value);
-      if (!findings.success || findings.data.length === 0) continue;
-      counts[kind] = (counts[kind] ?? 0) + findings.data.length;
-      where[kind] = [...(where[kind] ?? []), `${file}: ${findings.data.map(nameOf).join(", ")}`];
+  for (const { file, kinds } of report.issues) {
+    for (const [kind, findings] of Object.entries(kinds)) {
+      if (findings.length === 0) continue;
+      counts[kind] = (counts[kind] ?? 0) + findings.length;
+      where[kind] = [...(where[kind] ?? []), `${file}: ${findings.map(nameOf).join(", ")}`];
     }
   }
   return { counts, where };
 }
 
-/** Each kind whose count differs from its allowance, as the line to print; empty when all agree. */
-export function compareToAllowance(counts: Counts, allowance: Counts): string[] {
+/** A kind whose count is not its allowance: above it, something new is unused; below it, the
+ * allowance has to come down to match. */
+export type Mismatch = { readonly kind: string; readonly found: number; readonly allowed: number };
+
+/** Each kind whose count differs from its allowance; empty when all agree. A kind missing from
+ * the allowance is allowed zero. */
+export function compareToAllowance(counts: Counts, allowance: Counts): Mismatch[] {
   const kinds = [...new Set([...Object.keys(counts), ...Object.keys(allowance)])].sort();
-  return kinds.flatMap((kind) => {
-    const found = counts[kind] ?? 0;
-    const allowed = allowance[kind] ?? 0;
-    if (found > allowed) return [`${kind}: ${found} unused, ${allowed} allowed. Delete them.`];
-    if (found < allowed) {
-      return [
-        `${kind}: ${found} unused, ${allowed} allowed. Lower "${kind}" to ${found} in unused-code-allowance.json.`,
-      ];
-    }
-    return [];
-  });
+  return kinds
+    .map((kind) => ({ kind, found: counts[kind] ?? 0, allowed: allowance[kind] ?? 0 }))
+    .filter(({ found, allowed }) => found !== allowed);
 }
 
 function main(root: string): number {
@@ -77,21 +83,25 @@ function main(root: string): number {
     console.error(`unused-code: knip exited ${knip.status}\n${knip.stderr}`);
     return 2;
   }
-  const { counts, where } = countFindings(KnipReportSchema.parse(JSON.parse(knip.stdout)));
+  const { counts, where } = countFindings(readKnipReport(knip.stdout));
   const allowance = AllowanceSchema.parse(
     JSON.parse(readFileSync(join(root, "unused-code-allowance.json"), "utf8")),
   );
-  const problems = compareToAllowance(counts, allowance);
-  if (problems.length === 0) {
+  const mismatches = compareToAllowance(counts, allowance);
+  if (mismatches.length === 0) {
     console.log("unused-code: every count matches unused-code-allowance.json.");
     return 0;
   }
-  for (const problem of problems) {
-    console.error(`unused-code: ${problem}`);
-    const kind = problem.slice(0, problem.indexOf(":"));
-    for (const line of where[kind] ?? []) console.error(`  ${line}`);
+  for (const { kind, found, allowed } of mismatches) {
+    const prefix = `unused-code: ${kind}: ${found} unused, ${allowed} allowed.`;
+    if (found > allowed) {
+      console.error(`${prefix} Delete them.`);
+      for (const line of where[kind] ?? []) console.error(`  ${line}`);
+    } else {
+      console.error(`${prefix} Lower "${kind}" to ${found} in unused-code-allowance.json.`);
+    }
   }
-  if (problems.some((problem) => problem.endsWith("Delete them."))) {
+  if (mismatches.some(({ found, allowed }) => found > allowed)) {
     console.error(
       "A finding knip gets wrong (an entry point it cannot see) belongs in knip.jsonc, with a comment saying why.",
     );
