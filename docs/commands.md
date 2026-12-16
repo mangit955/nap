@@ -7,7 +7,8 @@ built-in that runs Bun's own runner over Vitest files and reports nonsense.
 Load testing and the Kubernetes clusters are **frozen**: the code and reports stay
 (`docs/scaling-*.md`, `infra/k8s/`, `packages/loadgen`) and the commands below still work, but
 nothing is being built on them. NapBench, the homemade benchmark, is retired: its code is at tag
-`napbench-v1` and its write-ups are `docs/napbench-*.md` and `docs/NAPBENCH.md`.
+`napbench-v1` and its write-ups are `docs/napbench-*.md` and [`docs/NAPBENCH.md`](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/NAPBENCH.md)
+(archived at tag `pre-slim-2026-12`).
 
 ```bash
 bun run test              # unit + type + web + db + computer suites — deterministic and free; db needs Docker
@@ -83,7 +84,7 @@ NAP_COMPUTER_LOCAL_MANIFEST=<run-dir>/run.json NAP_CHROME_PATH=<chrome> NAP_INTE
   bunx vitest run --project integration apps/verify-nap/src/computer-local.integration.test.ts
                           # drives a running `bun run computer:local` in Chrome: desktop, test, fix and
                           # recording — free, never starts E2B or calls a model; skips without both
-                          # variables. See docs/research/computer-local-app
+                          # variables. See docs/research/computer-local-app at tag pre-slim-2026-12
 bun run loadgen           # scripted users against the composed API — fakes, free; needs Docker
 bun run loadgen --users=25        # that many at once, latencies calibrated from a funded run
 bun run loadgen:ramp      # the k6 ramp to 100 concurrent turns — fakes, free; needs Docker and k6

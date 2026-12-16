@@ -12,8 +12,8 @@ x86 runner. The agent ran from commit `0da374b` (the entrypoint, prompts, tools 
 are unchanged since). The `Benchmark` workflow ran it in run
 [`44003376019`](https://github.com/mangit955/nap/actions/runs/44003376019) on 2026-11-17, in 34
 minutes. The figures below come from `packages/runtime/scripts/harbor-report.ts` at this
-change's head, read over that run's artifact. `napbench-terminal-bench-baseline.report.json`
-beside this file holds every figure.
+change's head, read over that run's artifact. [`napbench-terminal-bench-baseline.report.json`](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/napbench-terminal-bench-baseline.report.json),
+kept at tag `pre-slim-2026-12`, holds every figure.
 
 ---
 

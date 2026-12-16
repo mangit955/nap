@@ -31,7 +31,8 @@ export type Effort = z.infer<typeof EffortSchema>;
 
 /**
  * What a turn runs at when the person names no effort. Measured rather than chosen: fifteen turns
- * over five prompts found it the cheapest and fastest level, and no worse (PROGRESS.md, F-4).
+ * over five prompts found it the cheapest and fastest level, and no worse (F-4 in `PROGRESS.md`, at
+ * tag `pre-slim-2026-12`).
  */
 export const DEFAULT_EFFORT: Effort = "medium";
 

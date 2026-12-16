@@ -30,7 +30,7 @@ most worth knowing.
 ## Decision
 
 `agentSteps`, `retries` and failed-turn token usage are typed **optional and left absent**. The
-report omits them; the CLI summary prints nothing rather than a zero. `docs/NAPBENCH.md` records why
+report omits them; the CLI summary prints nothing rather than a zero. [`docs/NAPBENCH.md`](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/NAPBENCH.md) records why
 and what would make each available.
 
 Estimated cost is **derived**, from a versioned per-model price table held in `@nap/bench`, and

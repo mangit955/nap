@@ -2,9 +2,10 @@
 //
 // Proof images used to be committed under `docs/assets/<topic>/` so a PR body could link them,
 // and every merge carried them into main: 69 MB and hundreds of files that only one PR ever
-// looked at, which every search of the repo then waded through. This pushes the files to a
-// `pr-assets/<topic>` branch that shares no history with main, and prints Markdown links pinned to
-// that commit, so a PR body renders them and nothing reaches main.
+// looked at, which every search of the repo then waded through (they now live only at tag
+// `pre-slim-2026-12`). This pushes the files to a `pr-assets/<topic>` branch that shares no history
+// with main, and prints Markdown links pinned to that commit, so a PR body renders them and nothing
+// reaches main.
 //
 //   bun run pr-assets <topic> <file>...
 //

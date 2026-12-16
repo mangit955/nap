@@ -6,7 +6,7 @@
 
 A turn runs on one model, the one the person picked. Some of what that model does is expensive and routine: reading twenty files to find where routes are declared, or summarising a long conversation so the turn can continue. Both cost the most tokens of anything a turn does, and both produce text that only the model itself reads. A cheaper model could do that work while the strong model does the rest.
 
-`docs/research/` holds nothing on Devin's Fusion, so the design, wording and code here are Nap's own. Most of the machinery already existed: helpers with their own model and budget share (ADR-0020 D7), `NAP_SUBAGENT_MODEL` putting explore helpers on a cheaper model, `startTurn({ model, credentials })`, and a compaction path whose requests go through one function the agent owns.
+[`docs/research/`](https://github.com/mangit955/nap/tree/pre-slim-2026-12/docs/research) holds nothing on Devin's Fusion, so the design, wording and code here are Nap's own. Most of the machinery already existed: helpers with their own model and budget share (ADR-0020 D7), `NAP_SUBAGENT_MODEL` putting explore helpers on a cheaper model, `startTurn({ model, credentials })`, and a compaction path whose requests go through one function the agent owns.
 
 ## Decisions
 

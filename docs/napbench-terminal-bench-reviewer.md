@@ -19,8 +19,9 @@ task's published image on a GitHub-hosted x86 runner, through the `Benchmark` wo
 Baseline 2 is the same code as the reviewer runs with the reviewer off: it measures how far the
 score moves by chance alone, and checks that this change left the agent without a reviewer as it
 was. Every figure below comes from `packages/runtime/src/harbor-report.ts` read over each run's
-artifact; `napbench-terminal-bench-reviewer.report.json` beside this file holds all five reports,
-and `napbench-terminal-bench-reviewer.reviews.json` holds what each review said and wrote and the
+artifact; [`napbench-terminal-bench-reviewer.report.json`](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/napbench-terminal-bench-reviewer.report.json),
+kept at tag `pre-slim-2026-12`, holds all five reports, and
+[`napbench-terminal-bench-reviewer.reviews.json`](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/napbench-terminal-bench-reviewer.reviews.json) holds what each review said and wrote and the
 size of every trial's first request, which the reports do not carry.
 Intervals are 95% Wilson for a rate and Newcombe's hybrid score for a difference of two rates.
 
@@ -137,7 +138,7 @@ The runs used the reviewer as of `a7bdb43`. Review found two holes after them, b
 branch: the rule that a command which only shows text proves nothing now reads quotes, newlines,
 brackets and `VAR=` settings (before, `grep -E "a|b"` could prove), and the benchmark guard now
 puts back `.git` too. The prompt and the loop are unchanged. Every recorded finding that cites a
-command (13 of them, in `napbench-terminal-bench-reviewer.reviews.json`) gets the same verdict
+command (13 of them, in the `reviews.json` above) gets the same verdict
 under both versions of the rule.
 
 **The prompt was not tuned on these tasks.** The reviewer prompt was written once against the

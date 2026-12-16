@@ -71,7 +71,7 @@ compiled copy of it.
 ### A trial that measured nothing writes no reward, and still writes a report
 
 When `rewardFor` returns nothing — an errored run, a cancelled one — the verifier writes no file and
-exits non-zero. The trial failed; it did not score zero. See the reward rule in `docs/NAPBENCH.md`
+exits non-zero. The trial failed; it did not score zero. See the reward rule in [`docs/NAPBENCH.md`](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/NAPBENCH.md)
 for why zero is a lie.
 
 `report.json` is written **on every trial, measured or not**, including when the benchmark itself

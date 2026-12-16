@@ -59,7 +59,7 @@ by naming when they are not; the mistake would be picking the cheaper edit eithe
 
 ## Consequences
 
-**`packages/bench` changes, and it was frozen.** The suite in `docs/NAPBENCH.md` is frozen as a
+**`packages/bench` changes, and it was frozen.** The suite in [`docs/NAPBENCH.md`](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/NAPBENCH.md) is frozen as a
 measurement instrument, which constrains task definitions and scoring — not the module boundary
 underneath them. The move is import-path churn plus an architecture-table edit, and the bench tests
 travelling with the modules are what demonstrates the behaviour did not change.

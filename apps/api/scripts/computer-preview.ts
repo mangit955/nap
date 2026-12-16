@@ -59,12 +59,7 @@ if (!owner) throw new Error("Local owner missing");
 const created = await createProjectSession(db, { userId: owner.id, name: "Computer playground" });
 const frame = new Uint8Array(
   await readFile(
-    fileURLToPath(
-      new URL(
-        "../../../docs/assets/computer-use/panel-review/fixture-desktop.jpg",
-        import.meta.url,
-      ),
-    ),
+    fileURLToPath(new URL("../../../packages/sandbox/fixtures/desktop.jpg", import.meta.url)),
   ),
 );
 const desktop = new FakeSandboxDesktop({ bytes: frame, width: 1024, height: 768 });

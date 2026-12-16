@@ -30,7 +30,8 @@ Preconditions:
   then `press --key Enter` and `wait --role tab --name "Files"`.
 - **Focus back.** `click --role textbox --name "Message"`, `press --key "Meta+k"`,
   `press --key Escape`; the composer has focus again. The driver cannot read focus; check it with
-  `document.activeElement` over the run's DevTools port, as `docs/assets/command-palette/` did.
+  `document.activeElement` over the run's DevTools port, as the palette's proof did
+(`docs/assets/command-palette/` at tag `pre-slim-2026-12`).
 
-Timing and reduced motion are not visible to the driver; `docs/assets/command-palette/README.md`
+Timing and reduced motion are not visible to the driver; [the palette proof's README](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/assets/command-palette/README.md)
 records how they were measured.

@@ -2,7 +2,13 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { type CitingFile, findDeadCitations, isCheckedPath } from "./doc-links.ts";
+import {
+  type CitingFile,
+  findDeadCitations,
+  findUnusedMedia,
+  isCheckedPath,
+  MEDIA_DIR,
+} from "./doc-links.ts";
 
 const repoRoot = join(import.meta.dirname, "..");
 
@@ -28,6 +34,36 @@ describe("every docs/ citation resolves", () => {
   });
 });
 
+describe("docs/media holds only what a live file embeds", () => {
+  it("holds across the real tree", () => {
+    const media = execFileSync("git", ["ls-files", "-z", MEDIA_DIR], {
+      cwd: repoRoot,
+      encoding: "utf8",
+    })
+      .split("\0")
+      .filter(Boolean);
+    expect(media.length).toBeGreaterThan(0);
+    expect(findUnusedMedia(readTrackedFiles(), media)).toEqual([]);
+  });
+
+  it("reports a file nothing embeds, and passes one a README embeds by path or by URL", () => {
+    const files = [
+      { path: "README.md", contents: '<img src="docs/media/hero.png">' },
+      {
+        path: "docs/x.md",
+        contents: "[film](https://cdn.jsdelivr.net/gh/mangit955/nap@main/docs/media/film.mp4)",
+      },
+    ];
+    const media = ["docs/media/hero.png", "docs/media/film.mp4", "docs/media/stray.png"];
+    expect(findUnusedMedia(files, media)).toEqual(["docs/media/stray.png"]);
+  });
+
+  it("does not count a mention in a file it does not check", () => {
+    const files = [{ path: "docs/PLAN.md", contents: "docs/media/hero.png" }];
+    expect(findUnusedMedia(files, ["docs/media/hero.png"])).toEqual(["docs/media/hero.png"]);
+  });
+});
+
 describe("the checker catches a dead citation", () => {
   const only =
     (...paths: string[]) =>
@@ -44,6 +80,46 @@ describe("the checker catches a dead citation", () => {
     ]);
   });
 
+  it("checks images, reports and pages too, not only Markdown", () => {
+    const files = [
+      { path: "README.md", contents: '<img src="docs/assets/hero.png" alt="">' },
+      {
+        path: "docs/run.md",
+        contents: "![frame](assets/frame.png?raw=true) and `docs/r.report.json`",
+      },
+      { path: "apps/web/src/a.ts", contents: "// see docs/mockup.html" },
+    ];
+    expect(findDeadCitations(files, only())).toEqual([
+      { path: "README.md", line: 1, cited: "docs/assets/hero.png" },
+      { path: "docs/run.md", line: 1, cited: "docs/r.report.json" },
+      { path: "docs/run.md", line: 1, cited: "docs/assets/frame.png" },
+      { path: "apps/web/src/a.ts", line: 1, cited: "docs/mockup.html" },
+    ]);
+  });
+
+  it("checks a link to a file on this repository's main by URL", () => {
+    const files = [
+      {
+        path: "README.md",
+        contents: "[film](https://cdn.jsdelivr.net/gh/mangit955/nap@main/docs/assets/film.mp4)",
+      },
+    ];
+    expect(findDeadCitations(files, only())).toEqual([
+      { path: "README.md", line: 1, cited: "docs/assets/film.mp4" },
+    ]);
+  });
+
+  it("reads a link to an archived file by its URL, not by the path its text names", () => {
+    const files = [
+      {
+        path: "CONTEXT.md",
+        contents:
+          "[`docs/NAPBENCH.md`](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/NAPBENCH.md)",
+      },
+    ];
+    expect(findDeadCitations(files, only())).toEqual([]);
+  });
+
   it("passes a citation that resolves", () => {
     const files = [{ path: "CLAUDE.md", contents: "Read `docs/gotchas/web.md` first." }];
     expect(findDeadCitations(files, only("docs/gotchas/web.md"))).toEqual([]);
@@ -57,10 +133,7 @@ describe("the checker catches a dead citation", () => {
   });
 
   it("leaves historical records as written", () => {
-    const files = [
-      { path: "PROGRESS.md", contents: "docs/GOTCHAS.md" },
-      { path: "docs/research/x/notes.md", contents: "docs/GOTCHAS.md" },
-    ];
+    const files = [{ path: "docs/PLAN.md", contents: "docs/GOTCHAS.md" }];
     expect(findDeadCitations(files, only())).toEqual([]);
   });
 
