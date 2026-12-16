@@ -14,9 +14,9 @@ bun run test              # unit + type + web + db + computer suites — determi
 bun run test:fast         # unit + type + web — the Docker-free inner loop
 bun run check:changed     # Biome, typecheck of the changed packages and their dependents, every node test
                           # in the changed packages plus test/, the tests elsewhere that import or name a
-                          # changed file, the unused-code check if code or a dependency changed, and the
-                          # Python gates if Python changed — against the merge base
-                          # with origin/main, uncommitted and untracked files included; free. <ref> picks
+                          # changed file, the unused-code check if code or a dependency changed, the
+                          # duplicate-code check if code changed, and the Python gates if Python
+                          # changed — against the merge base with origin/main, uncommitted and untracked files included; free. <ref> picks
                           # another base, --staged is the pre-commit hook. Component tests (.test.tsx) run
                           # by import only; tests that read another package's files without naming them
                           # are listed in scripts/check-changed.ts. A changed setup file runs its project;
@@ -131,6 +131,10 @@ bun run unused-code       # knip: unused files, exports and dependencies, each k
                           # unused-code-allowance.json, which may only go down; about a second, free.
                           # A new entry point (a script run by hand, a file loaded by path) goes in
                           # knip.jsonc with a comment saying why. CI's check job runs it
+bun run duplicate-code    # jscpd: blocks of code copied rather than shared, the clone count and the lines
+                          # they span held to duplicate-code-allowance.json, which may only go down; under
+                          # a second, free. The threshold and what is skipped (tests, imports) are explained
+                          # in scripts/duplicate-code.ts. CI's check job runs it
 bun run build             # turbo build
 bun run dev               # turbo dev — api on :3001, web on :3000; copy apps/api/.env.example to .env first
 bun run dev:worker        # the second process: claims queued turns and serves nothing. Same database,

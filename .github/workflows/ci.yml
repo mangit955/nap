@@ -39,6 +39,9 @@ jobs:
       # Unused files, exports and dependencies, held to unused-code-allowance.json. About a second.
       - run: bun run unused-code
 
+      # Copied blocks of code, held to duplicate-code-allowance.json. Under a second.
+      - run: bun run duplicate-code
+
       - run: bun run test
 
       # Deliberately NOT run here: `bun run test:integration` hits real E2B and

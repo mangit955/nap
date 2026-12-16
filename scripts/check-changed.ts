@@ -2,7 +2,8 @@
 // suites take: Biome over the changed files, typecheck of the packages they live in and every
 // package that depends on those, every test in the changed packages and every test elsewhere
 // that imports or reads a changed file, knip's unused-code check when code or a dependency
-// changed, and the Python gates when Python changed. CI still runs everything; this is the inner loop and the pre-commit hook.
+// changed, jscpd's duplicate-code check when code changed, and the Python gates when Python
+// changed. CI still runs everything; this is the inner loop and the pre-commit hook.
 //
 //   bun run check:changed            changes since the merge base with origin/main, committed or not
 //   bun run check:changed <ref>      changes since the merge base with <ref>
@@ -290,6 +291,13 @@ export function planChecks(input: PlanInput): Plan {
   // also changes bun.lock, which is global.
   if (global || paths.some((path) => CODE.test(path) || UNUSED_CODE_INPUTS.test(path))) {
     steps.push({ name: "unused-code", commands: [["bun", "run", "unused-code"]] });
+  }
+
+  // jscpd compares every file with every other in under a second, so a code change, a deleted file
+  // included (it can only lower the count, which the allowance must then match), runs it over the
+  // whole repo.
+  if (global || paths.some((path) => CODE.test(path) || path === "duplicate-code-allowance.json")) {
+    steps.push({ name: "duplicate-code", commands: [["bun", "run", "duplicate-code"]] });
   }
 
   if (
