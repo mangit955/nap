@@ -1,7 +1,7 @@
 import type { StoredEvent } from "@nap/shared/ports/event-store";
 
 /** One `computer` call, timed from the events it wrote. Milliseconds. */
-export type CallTiming = {
+type CallTiming = {
   toolCallId: string;
   /** From the call to its result. */
   totalMs: number;

@@ -37,7 +37,7 @@ import { billedTokens, billedWeightsFor } from "./usage.ts";
  */
 export const PRICE_TABLE_VERSION = "2026-11-17";
 
-export const ModelPriceSchema = z.strictObject({
+const ModelPriceSchema = z.strictObject({
   inputPerMTokUsd: z.number().nonnegative(),
   outputPerMTokUsd: z.number().nonnegative(),
 });
@@ -68,7 +68,7 @@ export const MODEL_PRICES = {
   "anthropic/claude-opus-5": { inputPerMTokUsd: 5, outputPerMTokUsd: 25 },
 } as const satisfies Record<string, ModelPrice>;
 
-export const CostEstimateSchema = z.strictObject({
+const CostEstimateSchema = z.strictObject({
   /** Rounded to the cent-thousandth: a benchmark turn costs fractions of a cent. */
   usd: z.number().nonnegative(),
   /**

@@ -53,10 +53,3 @@ export function jobLog() {
       at("job.checkpointed", { jobId, commitSha }),
   };
 }
-
-/** One check as verification found it. `output` is only ever read for a failure. */
-export const check = (
-  name: string,
-  outcome: VerifiedCheck["outcome"],
-  output: string | null = null,
-): VerifiedCheck => ({ name, outcome, output });

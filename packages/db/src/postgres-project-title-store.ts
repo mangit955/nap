@@ -13,7 +13,7 @@ import { z } from "zod";
 /** A claim older than this was abandoned by a process that died; a new one may take over. */
 export const TITLE_CLAIM_EXPIRY = "2 minutes";
 /** How soon after one title request another may be made, so clicks cannot run up a bill. */
-export const TITLE_COOLDOWN = `${TITLE_COOLDOWN_SECONDS} seconds`;
+const TITLE_COOLDOWN = `${TITLE_COOLDOWN_SECONDS} seconds`;
 
 const Claimed = z.object({ generation: z.uuid(), name: z.string() });
 const Context = z.object({

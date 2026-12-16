@@ -113,15 +113,6 @@ export function AlertIcon({ className = "size-4" }: IconProps) {
   );
 }
 
-export function ReloadIcon({ className = "size-4" }: IconProps) {
-  return (
-    <svg aria-hidden="true" {...STROKE} className={className}>
-      <path d="M13 8a5 5 0 1 1-1.6-3.7" />
-      <path d="M13.2 2.6v2.6h-2.6" />
-    </svg>
-  );
-}
-
 export function ExternalIcon({ className = "size-4" }: IconProps) {
   return (
     <svg aria-hidden="true" {...STROKE} className={className}>

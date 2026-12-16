@@ -29,7 +29,7 @@ type Glide = {
 const glides = new WeakMap<HTMLElement, Glide>();
 
 /** Whether a wheel event came from a trackpad (or anything else already smooth). */
-export function isPixelPrecise(event: WheelEvent): boolean {
+function isPixelPrecise(event: WheelEvent): boolean {
   if (event.deltaMode !== WheelEvent.DOM_DELTA_PIXEL) return false;
   const legacy = (event as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY;
   return (

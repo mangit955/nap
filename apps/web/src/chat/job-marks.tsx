@@ -24,6 +24,6 @@ export function PhaseDot({ job }: { job: JobSummary }) {
  * no success colour on purpose — `globals.css` — so a verified job is a neutral dot and the
  * word beside it, which is what a green tick would have said anyway.
  */
-export function phaseTone(phase: JobPhase): string {
+function phaseTone(phase: JobPhase): string {
   return isJobFailed({ phase }) ? "bg-danger" : "bg-line-strong";
 }

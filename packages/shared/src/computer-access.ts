@@ -30,7 +30,6 @@ export const ComputerInputSchema = z.strictObject({
   grant: z.string().min(1).max(4096),
   actions: z.array(HumanComputerActionSchema).min(1).max(16),
 });
-export type ComputerInput = z.infer<typeof ComputerInputSchema>;
 
 export const ComputerStreamSchema = z.strictObject({
   url: z.url({ protocol: /^wss?$/ }).refine((value) => {
@@ -44,7 +43,6 @@ export const ComputerStreamSchema = z.strictObject({
 export type ComputerStream = z.infer<typeof ComputerStreamSchema>;
 
 export const ComputerControlStatusSchema = z.strictObject({ available: z.literal(true) });
-export type ComputerControlStatus = z.infer<typeof ComputerControlStatusSchema>;
 export const ComputerControlGrantSchema = z.strictObject({
   grant: ComputerInputSchema.shape.grant,
   /** Unix epoch milliseconds. A grant authorizes no work after this instant. */
@@ -61,9 +59,6 @@ export const ComputerRecoveryStatusSchema = z.discriminatedUnion("stuck", [
   z.strictObject({ stuck: z.literal(false) }),
   z.strictObject({ stuck: z.literal(true), abandonableAt: z.int().nonnegative() }),
 ]);
-export type ComputerRecoveryStatus = z.infer<typeof ComputerRecoveryStatusSchema>;
 export const ComputerAbandonResultSchema = z.strictObject({
   outcome: z.enum(["clear", "recovered", "abandoned"]),
 });
-export type ComputerAbandonResult = z.infer<typeof ComputerAbandonResultSchema>;
-export type ComputerInputResult = z.infer<typeof ComputerInputResultSchema>;

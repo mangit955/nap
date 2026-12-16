@@ -30,18 +30,18 @@ import { z } from "zod";
  */
 export const OUTPUT_LIMIT_PER_STREAM = 4_096;
 
-export const CapturedStreamSchema = z.strictObject({
+const CapturedStreamSchema = z.strictObject({
   text: z.string(),
   /** Whether anything was dropped. A reader must never mistake a fragment for the whole. */
   truncated: z.boolean(),
 });
 
-export const CommandOutputSchema = z.strictObject({
+const CommandOutputSchema = z.strictObject({
   stdout: CapturedStreamSchema,
   stderr: CapturedStreamSchema,
 });
 
-export type CapturedStream = z.infer<typeof CapturedStreamSchema>;
+type CapturedStream = z.infer<typeof CapturedStreamSchema>;
 export type CommandOutput = z.infer<typeof CommandOutputSchema>;
 
 /**

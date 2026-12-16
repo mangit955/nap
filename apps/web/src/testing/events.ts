@@ -16,7 +16,7 @@ import type { StoredEvent } from "@nap/shared/ports/event-store";
 
 export const SESSION_ID = "0b7f8f1e-3c2a-4d5b-9e6f-1a2b3c4d5e6f";
 export const OTHER_SESSION_ID = "1c8f9f2e-4d3b-4e6c-8f7a-2b3c4d5e6f70";
-export const TURN_ID = "7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f";
+const TURN_ID = "7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f";
 export const PROJECT_ID = "3e0fbc41-6f5d-4a8e-ab9c-4d5e6f708192";
 
 /**

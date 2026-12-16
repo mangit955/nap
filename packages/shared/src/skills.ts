@@ -54,7 +54,7 @@ export const MAX_SKILL_DESCRIPTION = 500;
 export const MAX_SKILL_CHARS = 24_000;
 
 /** How long discovery may hold up the start of a turn. The file listing's deadline. */
-export const SKILL_DISCOVERY_TIMEOUT_MS = 5_000;
+const SKILL_DISCOVERY_TIMEOUT_MS = 5_000;
 
 /**
  * Names the `skill` tool is called with: no spaces, no slashes, nothing a path could be built from.
@@ -78,7 +78,7 @@ const FrontmatterSchema = z.object({
 });
 
 /** A skill as discovery found it: enough to list it, and to find it again. */
-export type SkillSummary = {
+type SkillSummary = {
   name: string;
   description: string;
   /** The `SKILL.md`, absolute. */
@@ -91,7 +91,7 @@ export type SkillSummary = {
 
 export type ParsedSkill = SkillSummary & { body: string };
 
-export type SkippedSkill = { path: string; reason: string };
+type SkippedSkill = { path: string; reason: string };
 
 export type SkillIndex = {
   skills: SkillSummary[];

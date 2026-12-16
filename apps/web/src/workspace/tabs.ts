@@ -1,7 +1,7 @@
 import { ProjectPathSchema } from "@nap/shared/files-protocol";
 import { z } from "zod";
 
-export const WorkbenchTabSchema = z.discriminatedUnion("kind", [
+const WorkbenchTabSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("preview") }),
   z.object({ kind: z.literal("computer") }),
   z.object({ kind: z.literal("code") }),
@@ -25,7 +25,7 @@ export function tabLabel(tab: WorkbenchTab): string {
   if (tab.kind === "file") return tab.path.split("/").at(-1) ?? tab.path;
   return WORKBENCH_TABS.find((item) => item.id === tab.kind)?.label ?? tab.kind;
 }
-export const PanelLayoutSchema = z.object({
+const PanelLayoutSchema = z.object({
   version: z.literal(1),
   tabs: z.array(WorkbenchTabSchema).max(40),
   active: z.string().nullable(),

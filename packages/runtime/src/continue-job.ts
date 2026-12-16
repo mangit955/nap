@@ -44,7 +44,7 @@ import type { CheckFailure } from "./verify-turn.ts";
  * prompt reads that back in prose. Saying when it was found is more use to the model than a
  * reconstructed exit code would be: the run is over and the sandbox it ran in is gone.
  */
-export const RECORDED_DETAIL = "recorded before this project was last put away";
+const RECORDED_DETAIL = "recorded before this project was last put away";
 
 export type JobContinuation =
   /** Nothing is open, or what is open has already reached the answer it existed to get. */

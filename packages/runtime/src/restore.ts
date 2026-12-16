@@ -55,7 +55,7 @@ import type { Result } from "@nap/shared/result";
 import { prepareRepositoryEnvironment } from "./repository-environment.ts";
 import { captureSnapshot } from "./teardown.ts";
 
-export type OpenFailureReason =
+type OpenFailureReason =
   /** No sandbox could be started, so there is nowhere to put the project. */
   | "sandbox_unavailable"
   /** The snapshot might exist and might not — storage could not say. */
@@ -124,7 +124,7 @@ export function dependenciesKey(projectId: string): string {
  * downloads; a project over it installs on every reopen, as every project did before the cache.
  * The template's own dependencies packed to 33 MB when measured on a developer's machine.
  */
-export const MAX_DEPENDENCY_ARCHIVE_BYTES = 128 * 1024 * 1024;
+const MAX_DEPENDENCY_ARCHIVE_BYTES = 128 * 1024 * 1024;
 
 /**
  * The longest a reopen that needs the archive waits for it to download and upload before

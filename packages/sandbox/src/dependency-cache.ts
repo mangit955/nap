@@ -42,7 +42,7 @@ import { TEMPLATE_WORKDIR } from "./template.ts";
  * root package's own `postinstall`. `patches` is a directory: `ls-tree` names it by the hash of its
  * whole contents. A path that does not exist is left out of the listing, so adding one changes it.
  */
-export const DEPENDENCY_INPUTS = [
+const DEPENDENCY_INPUTS = [
   "package.json",
   "bun.lock",
   "bun.lockb",
@@ -76,7 +76,7 @@ export const DEPENDENCY_KEY_PROBE =
  * a page asks for a dependency it has not optimized, and that must neither make every archive be
  * refused nor be thrown away under the server's feet: an install leaves these alone too.
  */
-export const DEPENDENCY_CACHE_DIRECTORIES = [".vite", ".vite-temp", ".cache", ".tmp"] as const;
+const DEPENDENCY_CACHE_DIRECTORIES = [".vite", ".vite-temp", ".cache", ".tmp"] as const;
 
 /**
  * Whether a working tree's install inputs are exactly what HEAD committed: prints nothing if so.

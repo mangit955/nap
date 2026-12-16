@@ -12,10 +12,9 @@
 
 import { z } from "zod";
 
-export const PlanItemStatusSchema = z.enum(["pending", "in_progress", "completed"]);
-export type PlanItemStatus = z.infer<typeof PlanItemStatusSchema>;
+const PlanItemStatusSchema = z.enum(["pending", "in_progress", "completed"]);
 
-export const PlanItemSchema = z.strictObject({
+const PlanItemSchema = z.strictObject({
   content: z.string().trim().min(1).max(300).describe("What this step achieves, in a few words"),
   status: PlanItemStatusSchema,
 });
@@ -41,7 +40,6 @@ export const QuestionSchema = z.strictObject({
   options: z.array(QuestionOptionSchema).min(2).max(4),
   multiSelect: z.boolean(),
 });
-export type Question = z.infer<typeof QuestionSchema>;
 
 /**
  * What a delegated piece of work may do. See ADR-0020.

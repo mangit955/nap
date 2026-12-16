@@ -21,8 +21,8 @@ const INSTALLATION_ID = 99;
 const REPOSITORY = { id: 123, fullName: "verify/linked-app", defaultBranch: "main", private: true };
 const PULL_REQUEST = 10;
 const HEAD_BRANCH = "nap/linked";
-export const LINKED_PROJECT = "Linked PR app";
-export const REVIEW_COMMENT = "/nap Rename the notes heading to Fixture notes";
+const LINKED_PROJECT = "Linked PR app";
+const REVIEW_COMMENT = "/nap Rename the notes heading to Fixture notes";
 
 /**
  * Answers HEAD the way the pull request left it: its commit, on its branch. The integration reads

@@ -11,7 +11,7 @@ import { hrefOf, READING_ORDER } from "./pages.ts";
 import type { DocSection } from "./sections.tsx";
 
 /** Where the prose lives, relative to the repository — what the edit link opens. */
-export const DOCS_SOURCE_DIR = "apps/web/src/docs";
+const DOCS_SOURCE_DIR = "apps/web/src/docs";
 
 export function DocsArticle({ section }: { section: DocSection }) {
   const { title, group, file, Body } = section;

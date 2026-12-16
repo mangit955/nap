@@ -11,7 +11,7 @@ import { createServer, type IncomingHttpHeaders } from "node:http";
 import type { AddressInfo } from "node:net";
 
 /** What the endpoint saw of one request. */
-export type SeenRequest = {
+type SeenRequest = {
   method: string;
   path: string;
   headers: IncomingHttpHeaders;

@@ -11,7 +11,7 @@ import type { Result } from "@nap/shared/result";
 import type { ExecChannel } from "../exec-channel.ts";
 
 /** Debian, as most Terminal-Bench images are; slim, so it has coreutils and no git or procps. */
-export const TASK_LIKE_IMAGE = "debian:bookworm-slim";
+const TASK_LIKE_IMAGE = "debian:bookworm-slim";
 
 /** Starts a container with `workdir` as its working directory. Returns its id. */
 export function startContainer(

@@ -13,9 +13,9 @@
 import { z } from "zod";
 import { EffortSchema, LineKeySchema } from "./model-lines.ts";
 
-export const ModelVendorSchema = z.enum(["openai", "anthropic", "meta"]);
+const ModelVendorSchema = z.enum(["openai", "anthropic", "meta"]);
 
-export const LineChoiceSchema = z.strictObject({
+const LineChoiceSchema = z.strictObject({
   /** What a turn names. */
   key: LineKeySchema,
   label: z.string().min(1),
@@ -38,10 +38,9 @@ export const LineChoiceSchema = z.strictObject({
    */
   available: z.boolean(),
 });
-export type LineChoice = z.infer<typeof LineChoiceSchema>;
 
 /** The free tier's one model, for somebody with no key on a deployment that pays for them. */
-export const FreeChoiceSchema = z.strictObject({
+const FreeChoiceSchema = z.strictObject({
   /** The exact id a turn names. */
   id: z.string().min(1),
   label: z.string().min(1),
@@ -57,7 +56,6 @@ export const KeyStatusSchema = z.strictObject({
   /** A masked tail — never the key. Absent when nothing is saved. */
   hint: z.string().min(1).optional(),
 });
-export type KeyStatus = z.infer<typeof KeyStatusSchema>;
 
 export const ModelListSchema = z.strictObject({
   lines: z.array(LineChoiceSchema).min(1),

@@ -15,7 +15,7 @@ const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001";
  * before it answers, so a fetch per tab switch is a wait per tab switch; the password and the
  * address stay the same for a machine's life. A failed connection drops them (`retry`).
  */
-export const STREAM_CREDENTIALS_REUSE_MS = 10 * 60_000;
+const STREAM_CREDENTIALS_REUSE_MS = 10 * 60_000;
 
 type CredentialCache = Map<string, { credentials: ComputerStream; at: number }>;
 function remembered(cache: CredentialCache, key: string | null): ComputerStream | undefined {

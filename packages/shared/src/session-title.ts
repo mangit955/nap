@@ -37,9 +37,9 @@ export const NameSourceSchema = z.enum(["seed", "model", "user"]);
 export type NameSource = z.infer<typeof NameSourceSchema>;
 
 /** T3's limits: a title is 3 to 8 words and fewer than 40 characters. */
-export const TITLE_MIN_WORDS = 3;
-export const TITLE_MAX_WORDS = 8;
-export const TITLE_MAX_LENGTH = 39;
+const TITLE_MIN_WORDS = 3;
+const TITLE_MAX_WORDS = 8;
+const TITLE_MAX_LENGTH = 39;
 /** How much of the person's words a title request carries, so its cost stays bounded. */
 export const TITLE_INITIAL_CHARACTERS = 2000;
 export const TITLE_REGENERATE_CHARACTERS = 4000;

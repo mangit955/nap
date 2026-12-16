@@ -75,7 +75,7 @@ export type RunningTurns = {
 };
 
 /** Re-opening the asker's stored credential, for a request they are paying for themselves. */
-export type CredentialsFor = (userId: string) => Promise<ModelCredentials | null>;
+type CredentialsFor = (userId: string) => Promise<ModelCredentials | null>;
 
 export type TurnWorkerOptions = {
   queue: TurnQueue;

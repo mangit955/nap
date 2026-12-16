@@ -22,10 +22,10 @@ import type { SandboxManager } from "@nap/shared/ports/sandbox-manager";
 import { shellQuote } from "@nap/shared/shell";
 
 /** The largest directory copied before a review: a tar of it is written and read once each. */
-export const COPY_LIMIT_KB = 200 * 1024;
+const COPY_LIMIT_KB = 200 * 1024;
 
 /** How many written files a review's record lists. Every one is put back, listed or not. */
-export const WROTE_LIMIT = 20;
+const WROTE_LIMIT = 20;
 
 /**
  * How long a review's last command can outlive the moment the review is stopped. Stopping a review

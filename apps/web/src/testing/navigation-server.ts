@@ -17,7 +17,7 @@ import {
   sessionSection,
 } from "@nap/shared/session-navigation";
 
-export type RecordedRequest = { method: string; path: string; body: unknown };
+type RecordedRequest = { method: string; path: string; body: unknown };
 
 export function navigationServer(initial: readonly SessionSummary[]) {
   let rows = initial.map((row) => structuredClone(row));

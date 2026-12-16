@@ -25,7 +25,7 @@ import type { JobSummary } from "../chat/job-summary.ts";
 import { tabId, tabLabel, WORKBENCH_TABS, type WorkbenchTab } from "./tabs.ts";
 import type { PanelController } from "./use-panel-layout.ts";
 
-export function TabIcon({ tab }: { tab: WorkbenchTab }) {
+function TabIcon({ tab }: { tab: WorkbenchTab }) {
   switch (tab.kind) {
     case "computer":
       return <Monitor />;

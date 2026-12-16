@@ -32,7 +32,7 @@ import {
  * The kind of run a workflow job name stands for: `<agent>-<set>[-review][-uncapped]`, without
  * the `-rerun` a subset dispatch adds, its run id, or a shard's suffix.
  */
-export function runKind(job: string): string {
+function runKind(job: string): string {
   return job
     .replace(/-shard-\d+$/, "")
     .replace(/-\d+$/, "")

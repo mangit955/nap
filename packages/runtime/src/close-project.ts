@@ -45,7 +45,7 @@ export type CloseOutcome =
  * share: a tab open on one conversation is showing the same address as a tab open on another,
  * and it has just stopped answering for both.
  */
-export type CloseAnnouncement = {
+type CloseAnnouncement = {
   events: EventStore;
   bus: EventBus;
   sessionIds: string[];

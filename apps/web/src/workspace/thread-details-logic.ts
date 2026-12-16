@@ -8,8 +8,8 @@ import type { RepositoryJob } from "@nap/shared/github-protocol";
  * apps/web/THIRD_PARTY_NOTICES.md).
  */
 
-export const DETAILS_CARD_GAP = 12;
-export const DETAILS_CARD_WIDTH = 280;
+const DETAILS_CARD_GAP = 12;
+const DETAILS_CARD_WIDTH = 280;
 /** What the conversation keeps between its own edge and the card's. */
 const DETAILS_CARD_CLEARANCE = 32;
 const LANE_PADDING = 48;

@@ -27,7 +27,7 @@ export function markerId(marker: ListMarker): string {
   return `marker:${marker}`;
 }
 
-export function listItemId(item: ListItem): string {
+function listItemId(item: ListItem): string {
   return item.kind === "row" ? item.id : markerId(item.marker);
 }
 

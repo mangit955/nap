@@ -178,7 +178,7 @@ export function lineOf(model: string): ModelLine | undefined {
  * One entry of OpenRouter's `GET /api/v1/models`, the fields the shape check reads and nothing
  * more. Prices are strings of US dollars per token, as OpenRouter sends them.
  */
-export const CatalogModelSchema = z.object({
+const CatalogModelSchema = z.object({
   id: z.string().min(1),
   /** Unix seconds. */
   created: z.number(),
@@ -231,10 +231,10 @@ export function parseCatalog(body: unknown): { models: CatalogModel[]; unreadabl
 export const CATALOG_URL = "https://openrouter.ai/api/v1/models";
 
 /** The output ceiling a turn asks for; a version that cannot write this much is skipped. */
-export const MIN_OUTPUT_TOKENS = 64_000;
+const MIN_OUTPUT_TOKENS = 64_000;
 
 /** A version due to be withdrawn within this long is skipped, so nobody is moved onto it. */
-export const EXPIRY_MARGIN_MS = 14 * 24 * 60 * 60 * 1_000;
+const EXPIRY_MARGIN_MS = 14 * 24 * 60 * 60 * 1_000;
 
 export type ShapeCheckOptions = {
   now: Date;

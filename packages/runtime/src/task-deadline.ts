@@ -20,7 +20,7 @@
 /** When the first reminder comes: a third of the way through the task's time. */
 import { utcTimeOfDay } from "@nap/context/system-prompt";
 
-export const DRAFT_REMINDER_AT = 1 / 3;
+const DRAFT_REMINDER_AT = 1 / 3;
 
 /**
  * How long before the end the second reminder comes: a fifth of the task's time, never more than
@@ -29,9 +29,9 @@ export const DRAFT_REMINDER_AT = 1 / 3;
  * review stops (`REVIEW_STOPS_BEFORE_DEADLINE_MS`). On a five-minute task a fifth would land on the
  * review's stop itself, so the floor moves it earlier. It never comes before the first reminder.
  */
-export const WRAP_UP_SHARE = 1 / 5;
-export const WRAP_UP_MAX_MS = 5 * 60_000;
-export const WRAP_UP_BEFORE_REVIEW_STOP_MS = 60_000;
+const WRAP_UP_SHARE = 1 / 5;
+const WRAP_UP_MAX_MS = 5 * 60_000;
+const WRAP_UP_BEFORE_REVIEW_STOP_MS = 60_000;
 
 type Checkpoint = { at: number; text: string };
 

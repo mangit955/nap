@@ -12,7 +12,7 @@ export const NavigationSchema = z.object({
   unread: z.boolean().default(false),
 });
 export type SessionNavigation = z.infer<typeof NavigationSchema>;
-export const SessionSectionSchema = z.enum(["pinned", "active", "snoozed", "done", "archived"]);
+const SessionSectionSchema = z.enum(["pinned", "active", "snoozed", "done", "archived"]);
 export type SessionSection = z.infer<typeof SessionSectionSchema>;
 export const SessionSummarySchema = ProjectSummarySchema.extend({
   createdAt: z.iso.datetime(),
@@ -95,7 +95,7 @@ export const SessionSearchQuerySchema = z
  * of the message around the match. `cutStart` and `cutEnd` say whether the snippet was taken from
  * the middle of a longer message, so the listbox can draw an ellipsis without guessing.
  */
-export const SessionSearchResultSchema = z.object({
+const SessionSearchResultSchema = z.object({
   projectId: z.uuid(),
   name: z.string(),
   match: z.discriminatedUnion("in", [

@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
 /** The branch a topic's files live on; agents named these by hand before this script existed. */
-export function assetsBranch(topic: string): string {
+function assetsBranch(topic: string): string {
   return `pr-assets/${topic}`;
 }
 

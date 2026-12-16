@@ -44,7 +44,7 @@ export function bundled(
 export const COMMIT_COMMAND = /git add --all && /;
 
 /** The line counts the fake's commit reports, unless a test asks for others. */
-export const FAKE_COMMIT_DIFF = { added: 3, removed: 1 };
+const FAKE_COMMIT_DIFF = { added: 3, removed: 1 };
 
 /** The commit script's answer when it made a commit: git's summary line, then the sha. */
 export function committed(

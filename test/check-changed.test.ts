@@ -326,6 +326,29 @@ describe("planChecks", () => {
     expect(BIOME_CHECK).toEqual(["bun", "run", "biome"]);
   });
 
+  it("runs the unused-code check when code, a workspace's dependencies or knip's own files change", () => {
+    const runsIt = (path: string | ChangedFile) => step(plan([path]), "unused-code") !== undefined;
+    for (const path of [
+      "packages/shared/src/a.ts",
+      "apps/web/src/b.tsx",
+      "scripts/x.ts",
+      "apps/web/package.json",
+      "knip.jsonc",
+      "unused-code-allowance.json",
+      "bun.lock",
+    ]) {
+      expect(runsIt(path), path).toBe(true);
+    }
+    // A deleted file can leave whatever only it imported unused.
+    expect(runsIt({ path: "packages/shared/src/gone.ts", present: false })).toBe(true);
+    expect(step(plan(["packages/shared/src/a.ts"]), "unused-code")?.commands).toEqual([
+      ["bun", "run", "unused-code"],
+    ]);
+    for (const path of ["docs/commands.md", "package.json", "harbor/a.py"]) {
+      expect(runsIt(path), path).toBe(false);
+    }
+  });
+
   it("hands Biome every present file and lets Biome skip the kinds it cannot read", () => {
     expect(step(plan(["a.py", "b.ts"]), "biome")?.commands).toEqual([
       [...BIOME_CHECK, "--no-errors-on-unmatched", "--files-ignore-unknown=true", "a.py", "b.ts"],
@@ -376,6 +399,26 @@ describe("planChecks on the real tree", { timeout: 30_000 }, () => {
     expect(related(await planFor(["packages/shared/src/ports/sandbox-desktop.ts"]))).toContain(
       driver,
     );
+  });
+
+  // A process runner reaches a package through other packages' package.json dependencies, which
+  // the made-up workspaces above stand in for; this holds that walk to the manifests on disk.
+  it("reads each workspace's dependencies from its real package.json", async () => {
+    const { workspaces: found } = await readInputs(root, [], false);
+    const manifest = (dir: string) =>
+      JSON.parse(readFileSync(`${dir}/package.json`, "utf8")) as {
+        dependencies?: Record<string, string>;
+        devDependencies?: Record<string, string>;
+      };
+    expect(found.length).toBeGreaterThan(0);
+    for (const { dir, dependsOn } of found) {
+      const { dependencies = {}, devDependencies = {} } = manifest(dir);
+      const declared = Object.keys({ ...dependencies, ...devDependencies }).filter((name) =>
+        name.startsWith("@nap/"),
+      );
+      expect([...dependsOn].sort(), dir).toEqual(declared.sort());
+    }
+    expect(found.find(({ name }) => name === "@nap/sandbox")?.dependsOn).toContain("@nap/shared");
   });
 
   it("gives every computer suite a file other than itself that selects it", async () => {

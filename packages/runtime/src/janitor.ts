@@ -58,7 +58,7 @@ const RESUME_NOTICE =
 const PUBLISH_INTERRUPTED_NOTICE =
   "Publishing was interrupted. Your saved work is safe; retry publishing from this project.";
 
-export type JanitorFailure = {
+type JanitorFailure = {
   /** Which request could not be closed out, or null when the queue itself could not be asked. */
   requestId: string | null;
   message: string;

@@ -36,7 +36,7 @@ export type Violation = {
   reason: string;
 };
 
-export type SourceFile = {
+type SourceFile = {
   /** Repo-relative, e.g. `packages/verify/src/preview.ts`. */
   path: string;
   contents: string;

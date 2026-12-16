@@ -21,7 +21,7 @@ import { slugify, textOf } from "./text.ts";
 export type Heading = { id: string; text: string };
 
 /** A run of prose: the text before the first subheading, or under one subheading. */
-export type Block = { heading: Heading | null; text: string };
+type Block = { heading: Heading | null; text: string };
 
 export type Outline = { lede: string; headings: Heading[]; blocks: Block[] };
 

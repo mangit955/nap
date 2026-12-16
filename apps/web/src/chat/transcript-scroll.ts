@@ -62,7 +62,7 @@
  */
 
 /** How far from the bottom still counts as watching. A trackpad's inertia leaves a box short. */
-export const NEAR_BOTTOM = 64;
+const NEAR_BOTTOM = 64;
 
 /** How much of what came before stays visible above an anchored prompt, so it reads as a turn. */
 export const ANCHOR_MARGIN = 24;

@@ -127,9 +127,7 @@ export type ClaudeProviderOptions = {
  * Read off the SDK rather than written out, so a level the API adds or removes cannot be
  * accepted here and rejected there.
  */
-export type Effort = NonNullable<
-  NonNullable<Anthropic.MessageStreamParams["output_config"]>["effort"]
->;
+type Effort = NonNullable<NonNullable<Anthropic.MessageStreamParams["output_config"]>["effort"]>;
 
 /** Model, effort and output ceiling for one request. */
 export type ModelConfig = {
@@ -264,7 +262,7 @@ const defaultSleep = (ms: number): Promise<void> =>
  * unreachable. A 400 or a bad key is the request itself being wrong, and repeating it
  * just spends money on the same answer.
  */
-export function isRetryable(cause: unknown): boolean {
+function isRetryable(cause: unknown): boolean {
   if (cause instanceof StreamStalledError) return true;
   if (isBillingRefusal(cause)) return false;
   if (cause instanceof RateLimitError) return true;
@@ -317,7 +315,7 @@ const ErrorBodySchema = z.object({ error: z.object({ message: z.string().min(1) 
  * `body.error.message`. The result was a wall of JSON in the chat where a plain sentence was
  * available the whole time.
  */
-export function describeError(cause: unknown): string {
+function describeError(cause: unknown): string {
   if (cause instanceof APIError) {
     const body = ErrorBodySchema.safeParse(cause.error);
     if (body.success) return body.data.error.message;

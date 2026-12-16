@@ -53,7 +53,7 @@ const SearchRow = z.object({
  * `query` as an `ilike` pattern matching it anywhere, with its own `%`, `_` and backslash taken
  * literally. Unescaped, a search for `50%` would match every message containing `50`.
  */
-export function containsPattern(query: string): string {
+function containsPattern(query: string): string {
   return `%${query.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
 }
 

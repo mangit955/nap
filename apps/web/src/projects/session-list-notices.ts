@@ -24,7 +24,7 @@ import { API_WS_URL, fetchSocketTicket, SOCKETS_NEED_TICKETS } from "../api/sock
 import type { CreateSocket, StreamSocket } from "../hooks/use-event-stream.ts";
 
 export type SessionListNotice = "live" | "changed" | "down";
-export type SessionListNoticeListener = (notice: SessionListNotice) => void;
+type SessionListNoticeListener = (notice: SessionListNotice) => void;
 
 export type SessionListNotices = {
   /** Starts listening on the first subscriber and stops with the last. Idempotent unsubscribe. */

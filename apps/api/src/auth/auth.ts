@@ -84,7 +84,7 @@ export type AuthInstance = {
   streamTickets: StreamTickets;
 };
 
-export type OAuthCredentials = {
+type OAuthCredentials = {
   clientId: string;
   clientSecret: string;
 };

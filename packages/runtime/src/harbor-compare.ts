@@ -19,7 +19,7 @@ import {
   trialModel,
 } from "./harbor-report.ts";
 
-export type ComparisonSide = {
+type ComparisonSide = {
   /** The agent's name as its report gives it, or `?` when no trial recorded one. */
   label: string;
   report: BenchmarkReport;

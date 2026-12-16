@@ -51,7 +51,7 @@ const ASSERTIONS: Extract<ComputerAnnotation, { type: "assertion" }>[] = [
 ];
 
 /** The app test after `made` assertions: still running until the last one is in. */
-export function appTest(made: number): AppTestState {
+function appTest(made: number): AppTestState {
   const assertions = ASSERTIONS.slice(0, made);
   const counts = { passed: 0, failed: 0, untested: 0 };
   for (const assertion of assertions) counts[assertion.result] += 1;

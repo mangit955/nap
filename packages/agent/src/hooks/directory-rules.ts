@@ -24,10 +24,10 @@ import { PROJECT_ROOT } from "../tools/definitions.ts";
 import { parsePatch } from "../tools/patch.ts";
 import type { TurnHook } from "./hook.ts";
 
-export const RULE_FILES = ["AGENTS.md", "CLAUDE.md"] as const;
+const RULE_FILES = ["AGENTS.md", "CLAUDE.md"] as const;
 
 /** Per file. A rules file longer than this is a document, and the head is where the rules are. */
-export const MAX_RULES_CHARS = 8_000;
+const MAX_RULES_CHARS = 8_000;
 
 export class DirectoryRules implements TurnHook {
   readonly #sandbox: SandboxManager;

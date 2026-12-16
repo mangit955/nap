@@ -32,7 +32,7 @@ export type WorkEntry =
   | Extract<TranscriptItem, { kind: "thinking" }>
   | Extract<TranscriptItem, { kind: "files" }>;
 
-export type ToolGroupAction =
+type ToolGroupAction =
   | "read"
   | "edit"
   | "command"

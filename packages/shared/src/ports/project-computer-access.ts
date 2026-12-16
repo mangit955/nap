@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Result } from "../result.ts";
 import type { ScopeDrainProof } from "./desktop-input-transport.ts";
 
-export const QueueLeaseIdentitySchema = z.strictObject({
+const QueueLeaseIdentitySchema = z.strictObject({
   requestId: z.uuid(),
   owner: z.string().min(1).max(256),
 });
@@ -16,11 +16,11 @@ export const ComputerGrantBindingSchema = z.strictObject({
   expiresAt: z.int().nonnegative(),
 });
 export type ComputerGrantBinding = z.infer<typeof ComputerGrantBindingSchema>;
-export const ComputerActorSchema = z.discriminatedUnion("kind", [
+const ComputerActorSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("owner"), binding: ComputerGrantBindingSchema }),
   z.strictObject({ kind: z.literal("turn"), lease: QueueLeaseIdentitySchema }),
 ]);
-export const ComputerScopeIdentitySchema = z.strictObject({
+const ComputerScopeIdentitySchema = z.strictObject({
   projectId: z.uuid(),
   sandboxId: z.string().min(1).max(256),
   scopeId: z.uuid(),

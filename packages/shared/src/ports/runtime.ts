@@ -103,7 +103,7 @@ export type TurnOutcome =
  * Why a project could not be started back up. Narrower than a turn's reasons on purpose: no
  * model ran, so nothing here can be a refusal or a budget.
  */
-export type ResumeFailureReason =
+type ResumeFailureReason =
   /** No sandbox could be started, so there is nowhere to put the project. */
   | "sandbox_unavailable"
   /** Something above the sandbox broke — a store that could not be read, a bug. */

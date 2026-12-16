@@ -44,7 +44,7 @@ export type FileChange = {
   removed: number;
 };
 
-export type StepStatus = "running" | "ok" | "failed";
+type StepStatus = "running" | "ok" | "failed";
 
 export type HelperRun = {
   subagentId: string;
@@ -67,7 +67,7 @@ export type LoadedSkill = Omit<NapEventOf<"skill.loaded">["payload"], "toolCallI
  * it is the whole of what makes a repair read as the system correcting itself rather than as
  * the app talking to itself in the user's voice.
  */
-export type Speaker = "user" | "agent" | "verifier";
+type Speaker = "user" | "agent" | "verifier";
 
 export type CompactionItem = {
   kind: "compaction";

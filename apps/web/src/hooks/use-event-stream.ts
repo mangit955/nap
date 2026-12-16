@@ -96,7 +96,7 @@ export type EventStreamOptions = {
   fetchTicket?: FetchTicket;
 };
 
-export type FetchTicket = (sessionId: string) => Promise<string | undefined>;
+type FetchTicket = (sessionId: string) => Promise<string | undefined>;
 
 export type EventStream = {
   events: StoredEvent[];

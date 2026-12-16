@@ -46,10 +46,10 @@ import { FileLedger } from "./tools/ledger.ts";
 import { modelFamily, toolNamesFor, toolsetFor } from "./tools/toolset.ts";
 
 /** Model requests one helper may make. A search that has not converged by then will not. */
-export const SUBAGENT_STEPS: Record<SubagentProfile, number> = { explore: 15, general: 30 };
+const SUBAGENT_STEPS: Record<SubagentProfile, number> = { explore: 15, general: 30 };
 
 /** The share of the turn's remaining tokens one helper may spend. */
-export const SUBAGENT_BUDGET_SHARE = 0.5;
+const SUBAGENT_BUDGET_SHARE = 0.5;
 
 /** How much of a report the log keeps; the model gets all of it in the tool result. */
 const LOGGED_SUMMARY_CHARS = 2_000;

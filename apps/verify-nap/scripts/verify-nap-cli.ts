@@ -48,7 +48,6 @@ export const StartedFileSchema = z.object({
     z.object({ name: z.string(), pid: z.number().int().positive(), marker: z.string() }),
   ),
 });
-export type StartedFile = z.infer<typeof StartedFileSchema>;
 
 /** The fixture's own command line names this, which is how a reused pid is told apart. */
 export const FIXTURE_MARKER = "apps/api/scripts/verify-nap.ts";
@@ -155,14 +154,14 @@ const ROLES = [
   "tree",
   "treeitem",
 ] as const;
-export type Role = (typeof ROLES)[number];
+type Role = (typeof ROLES)[number];
 
 /**
  * `frame` is the title of an iframe to look inside — the preview pane's is "App preview" — since
  * an accessibility query from the page stops at a frame's edge.
  */
 type InFrame = { frame?: string };
-export type RoleTarget = { role: Role; name: string; exact: boolean } & InFrame;
+type RoleTarget = { role: Role; name: string; exact: boolean } & InFrame;
 export type Target = RoleTarget | ({ text: string } & InFrame);
 
 export type Command =

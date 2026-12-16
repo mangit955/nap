@@ -37,7 +37,7 @@ export function ComputerActions({ entry }: { entry: Extract<TranscriptItem, { ki
  * Said only once the wait is long enough to notice. A desktop that comes up within a second
  * would otherwise make a line appear and vanish under the call, and the chat jumps with it.
  */
-export const DESKTOP_STARTING_QUIET_MS = 1000;
+const DESKTOP_STARTING_QUIET_MS = 1000;
 
 function DesktopStarting({ at }: { at: string }) {
   const elapsed = useElapsed({ startedAt: at, precision: 0 });

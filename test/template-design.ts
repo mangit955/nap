@@ -17,7 +17,7 @@
  */
 
 /** A pair the primitives put together, and the ratio it has to clear. */
-export type ContrastRequirement = {
+type ContrastRequirement = {
   /** Token name without the `--color-` prefix. */
   foreground: string;
   background: string;
@@ -40,7 +40,7 @@ export type PaletteViolation = ContrastRequirement & {
  * The `-soft` backgrounds are here because they are the tempting place to cheat: a tint pale
  * enough to look delicate stops carrying its own text long before it looks wrong.
  */
-export const PALETTE_CONTRACT: ContrastRequirement[] = [
+const PALETTE_CONTRACT: ContrastRequirement[] = [
   { foreground: "ink", background: "canvas", minimum: 4.5, where: "body text on the page" },
   { foreground: "ink", background: "surface", minimum: 4.5, where: "text on a card" },
   { foreground: "ink", background: "surface-muted", minimum: 4.5, where: "text on a tinted row" },
