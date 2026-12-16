@@ -14,7 +14,8 @@ function provider({
   renderStatus = "live",
   webStatus = "READY",
   workerMigration = "bun packages/db/scripts/migrate.ts",
-  rolledBack = false,
+  rollbackTarget = null as unknown,
+  autoAssign = true,
   aliasMoves = true,
 } = {}) {
   const calls: { url: string; method: string; body: unknown }[] = [];
@@ -38,8 +39,8 @@ function provider({
         data = {
           id: "prj_Bq52DMps37jGzCZCoZW9K8puDUeV",
           rootDirectory: "apps/web",
-          lastRollbackTarget: rolledBack ? { fromDeploymentId: "dpl_new" } : null,
-          autoAssignCustomDomains: !rolledBack,
+          lastRollbackTarget: rollbackTarget,
+          autoAssignCustomDomains: autoAssign,
           targets: { production: { id: created && aliasMoves ? "dpl_web" : "dpl_old" } },
         };
       } else if (url.includes("api.vercel.com")) {
@@ -244,10 +245,13 @@ describe("production release", () => {
     await expect(releaseProduction(config, io)).rejects.toThrow("web: ERROR");
   });
 
-  it("refuses to release while production is pinned by a Vercel rollback", async () => {
-    // After `vercel rollback`, Vercel builds new production deployments but stops assigning the
-    // domain to them until one is promoted. A release then would report success on an old site.
-    const io = provider({ rolledBack: true });
+  // After `vercel rollback`, Vercel builds new production deployments but stops assigning the
+  // domain to them until one is promoted. A release then would report success on an old site.
+  it.each([
+    ["a rollback target", { rollbackTarget: { fromDeploymentId: "dpl_new" } }],
+    ["domain assignment off", { autoAssign: false }],
+  ])("refuses to release while production is pinned by %s", async (_, pinned) => {
+    const io = provider(pinned);
     await expect(releaseProduction(config, io)).rejects.toThrow("rolled back");
     expect(io.calls.some((c) => c.method === "POST")).toBe(false);
   });

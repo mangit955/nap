@@ -19,9 +19,10 @@ const VercelDeploy = z.object({
 const VercelProject = z.object({
   id: z.string(),
   rootDirectory: z.string().nullable(),
-  // Set by `vercel rollback`. Until a deployment is promoted, Vercel builds new production
-  // deployments without giving them the domain, so a release would report success on an old site.
-  lastRollbackTarget: z.unknown().nullable().optional(),
+  // `vercel rollback` sets the first and turns the second off. Until a deployment is promoted,
+  // Vercel builds production deployments without giving them the domain, so a release would
+  // report success on an old site.
+  lastRollbackTarget: z.unknown(),
   autoAssignCustomDomains: z.boolean().optional(),
   targets: z.object({ production: z.object({ id: z.string() }).optional() }).optional(),
 });
@@ -40,6 +41,7 @@ const activeRenderStates = new Set([
 ]);
 const activeVercelStates = new Set(["QUEUED", "INITIALIZING", "BUILDING"]);
 const timeoutMs = 20 * 60 * 1000;
+const aliasTimeoutMs = 2 * 60 * 1000;
 
 type ReleaseIO = {
   request: (url: string, init?: RequestInit) => Promise<Response>;
@@ -163,11 +165,13 @@ export async function releaseProduction(input: unknown, overrides: Partial<Relea
     if (io.now() >= deadline) throw new Error(`web: deployment timed out (${deploy.id})`);
     await io.sleep(15_000);
   }
-  // READY says the build finished, not that visitors get it: check the domain moved.
+  // READY says the build finished, not that visitors get it: check the domain moved. A deadline of
+  // its own, so a build that finished near the timeout still gets the time to be assigned.
+  const assigned = io.now() + aliasTimeoutMs;
   while (true) {
     const serving = (await readProject()).targets?.production?.id;
     if (serving === deploy.id) break;
-    if (io.now() >= deadline) {
+    if (io.now() >= assigned) {
       throw new Error(`web: production still serves ${serving ?? "nothing"}, not ${deploy.id}`);
     }
     await io.sleep(5_000);
