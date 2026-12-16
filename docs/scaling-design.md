@@ -7,7 +7,11 @@ queue's semantics, the state machines and the invariants are written down; read 
 The goal was not "run Nap on Kubernetes". It was: horizontally scale Nap while preserving durable
 event ordering, Job correctness, checkpoint semantics, sandbox isolation, cancellation and bounded
 spend — and then prove it with a reproducible 100-concurrent k6 run. What that run measured, and
-which of the §21 invariants it did and did not demonstrate, is `docs/scaling-cluster.md`.
+which of the §21 invariants it did and did not demonstrate, is [`docs/scaling-cluster.md`](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/scaling-cluster.md).
+
+**The load harness, the Kubernetes manifests and both run reports are retired** (ADR 0038). Every
+`packages/loadgen`, `infra/k8s`, `loadgen:*`, [`docs/scaling-baseline.md`](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/scaling-baseline.md) and
+[`docs/scaling-cluster.md`](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/scaling-cluster.md) cited below is at tag `pre-slim-2026-12`.
 
 **Where a section and the code disagree, the code won and an ADR says why.** Three things changed on
 the way, and each is recorded rather than edited over:
@@ -1181,13 +1185,13 @@ step they name. **Each is answered below**, in place and where the answer was fo
 answered by this section being edited to agree with the code.
 
 1. **`NAP_WORKER_CONCURRENCY`'s real value** — 5 is a guess. Step 0's baseline sets it. *(Before step
-   10.)* **Answered at step 0**, in `docs/scaling-baseline.md` — the shipped default is 25, and
+   10.)* **Answered at step 0**, in [`docs/scaling-baseline.md`](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/scaling-baseline.md) — the shipped default is 25, and
    deliberately below what that run licenses.
 2. **Catch-up poll cost at 100 sessions.** 2s × 100 sessions is 50 queries/second of pure overhead if
    every session is polled independently. It should be one batched query per pod per tick, not one
    per session — measured at step 2. **Answered, and built that way**: the poll is one query for
    every session a process is streaming, which is what `EventTailReader` exists for. Measured in
-   `docs/scaling-baseline.md`.
+   [`docs/scaling-baseline.md`](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/scaling-baseline.md).
 3. **Whether the reaper should hold the janitor at all.** It is a third responsibility in a process
    that already has two, and its timing requirements (30s grace) are tighter than the idle sweep's
    (60s). A separate ticker inside the same pod is probably right; confirm at step 8.
@@ -1196,7 +1200,7 @@ answered by this section being edited to agree with the code.
 4. **`hashtext` collisions.** `pg_advisory_xact_lock(hashtext(session_id))` maps uuids into int4, so
    two unrelated sessions can serialize on one lock. Contention, not corruption — noted so nobody
    "fixes" it in a panic, but worth measuring at 100 concurrent sessions in step 0. **Measured at
-   step 0** (`docs/scaling-baseline.md`): no measurable contention, and none expected — at 1,200
+   step 0** ([`docs/scaling-baseline.md`](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/scaling-baseline.md)): no measurable contention, and none expected — at 1,200
    sessions a collision is predicted once in every ~6,000 runs and costs two sessions ~0.2ms.
    **Moot since ADR-0026:** the append no longer takes this lock but its own session's counter
    row, which no two sessions share, so the ramp's probe now measures the design it replaced.
@@ -1214,4 +1218,4 @@ answered by this section being edited to agree with the code.
    `bun run loadgen:teardown` is it, and it cannot tell a load run's identity from a real visitor's
    — which is why it needs `--confirm` and an explicit window. Step 11 also found the *real* obstacle
    this question was circling, which nobody predicted: the demo door is rate-limited per IP and a
-   load generator is one IP. See `docs/scaling-cluster.md`.
+   load generator is one IP. See [`docs/scaling-cluster.md`](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/scaling-cluster.md).

@@ -19,7 +19,10 @@ const COLUMNS = [
       { label: "Architecture", href: "/docs/architecture" },
       // The load and cluster runs: how the backend behaves at scale, measured with simulated
       // workloads. Proof for an engineer, which is why it lives here and not in the page.
-      { label: "Engineering reports", href: `${REPO_URL}/blob/main/docs/scaling-cluster.md` },
+      {
+        label: "Engineering reports",
+        href: `${REPO_URL}/blob/pre-slim-2026-12/docs/scaling-cluster.md`,
+      },
     ],
   },
   {

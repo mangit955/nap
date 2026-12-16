@@ -4,9 +4,8 @@
  * A worker serves nothing — no port, no route, no Service — so the liveness question a platform
  * can ask is not "does it answer?" but "is its claim loop still going round?". A wedged loop
  * leaves a pod that is up, holds no leases and runs nothing, and every other kind of probe reports
- * it healthy. The claim loop calls this each time round; the probe in
- * `infra/k8s/base/deployment-worker.yaml` looks at the file's age and restarts a pod whose loop
- * has been silent for two minutes.
+ * it healthy. The claim loop calls this each time round; a liveness probe looks at the file's
+ * age and restarts a pod whose loop has been silent for two minutes.
  *
  * A file rather than a metric or a port, because it needs no second server inside the process and
  * no scrape: `stat` is the whole reader. Kept out of `@nap/runtime`, which knows nothing about

@@ -54,7 +54,6 @@ describe("the real .vercelignore", () => {
     "apps/web/.env.production.local",
     ".scratch/demo-master.mp4",
     "napbench-results/run/trajectory.json",
-    "napload-results/run/report.json",
   ])("keeps local-only %s out of the upload", (path) => {
     const contents = readFileSync(join(repoRoot, ".vercelignore"), "utf8");
     expect(isIgnored(contents, path)).toBe(true);
@@ -119,7 +118,7 @@ describe("the real .dockerignore", () => {
   it("does not exclude the source the image is made of", () => {
     for (const path of [
       "apps/api/src/index.ts",
-      "apps/api/scripts/cluster-proof.ts",
+      "apps/api/scripts/verify-nap.ts",
       "packages/runtime/src/turn-worker.ts",
       "packages/sandbox/src/testing/in-memory-sandbox-manager.ts",
     ]) {

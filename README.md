@@ -284,8 +284,8 @@ report, including what it did not show.
 
 - **Load.** The cluster run (24 August 2026, with 231 mid-turn reconnects) used fake model and
   sandbox providers, so it measured nap's queue, event log, workers and WebSocket path, not model or
-  sandbox capacity. See the [cluster report](docs/scaling-cluster.md) and the
-  [single-process baseline](docs/scaling-baseline.md).
+  sandbox capacity. See the [cluster report](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/scaling-cluster.md) and the
+  [single-process baseline](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/scaling-baseline.md), both archived at tag `pre-slim-2026-12`.
 - **Against Codex.** On 79 Terminal-Bench 2.1 tasks, run once each on `openai/gpt-6-luna`, nap
   passed 56 and OpenAI's Codex CLI 53. That is a statistical tie, and nap cost about twice as much
   a task. It is a self-run comparison, not an official leaderboard entry. The

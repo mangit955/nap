@@ -83,7 +83,6 @@ describe("dependency direction", () => {
       "@nap/capture",
       "@nap/context",
       "@nap/db",
-      "@nap/loadgen",
       "@nap/runtime",
       "@nap/sandbox",
       "@nap/shared",
@@ -428,14 +427,6 @@ describe("dependency direction — the checker actually catches violations", () 
     expect(
       checkDependencyDirection([{ name: "@nap/verify-nap", dependencies: ["playwright-core"] }]),
     ).toEqual([]);
-  });
-
-  it("rejects the load harness's core reaching past @nap/shared", () => {
-    const violations = checkDependencyDirection([
-      { name: "@nap/loadgen", dependencies: ["@nap/runtime"] },
-    ]);
-    expect(violations).toHaveLength(1);
-    expect(violations[0]?.reason).toContain("may only depend on");
   });
 
   it("allows apps to depend on any package", () => {

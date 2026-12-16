@@ -257,7 +257,7 @@ describe("the footer", () => {
       ["Get started", "/sign-up"],
       ["How it works", "/docs"],
       ["Architecture", "/docs/architecture"],
-      ["Engineering reports", `${REPO_URL}/blob/main/docs/scaling-cluster.md`],
+      ["Engineering reports", `${REPO_URL}/blob/pre-slim-2026-12/docs/scaling-cluster.md`],
       ["GitHub", REPO_URL],
       ["License", `${REPO_URL}/blob/main/LICENSE`],
       ["Sign in", "/sign-in"],
@@ -269,7 +269,7 @@ describe("the footer", () => {
     const footer = within(screen.getByRole("contentinfo"));
     expect(footer.getByRole("link", { name: /engineering reports/i })).toHaveAttribute(
       "href",
-      `${REPO_URL}/blob/main/docs/scaling-cluster.md`,
+      `${REPO_URL}/blob/pre-slim-2026-12/docs/scaling-cluster.md`,
     );
   });
 

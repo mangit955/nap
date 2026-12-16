@@ -358,8 +358,8 @@ export type ComposedNap = {
   /**
    * What this process is holding, exposed at `/metrics` by whichever role serves.
    *
-   * Returned as well as wired, because the API's autoscaler reads it out of a scrape and a test
-   * has to be able to read it without one. See `infra/k8s/base/hpa-api.yaml`.
+   * Returned as well as wired, because an autoscaler reads it out of a scrape and a test has to
+   * be able to read it without one. See `metrics.ts`.
    */
   metrics: Metrics;
 };

@@ -83,7 +83,7 @@ Sticky routing keeps the in-process bus and buys a great deal of trouble: a clie
 mid-turn must land on the same pod, a rolling restart moves every session, and a session with no
 turn running has no owner to be sticky to. It also makes the ingress responsible for a correctness
 property. The log-as-delivery design is indifferent to which pod a socket is on, which is what
-lets `infra/k8s/proof` submit a turn to one API pod and stream it from another.
+let `infra/k8s/proof` (retired, ADR 0038) submit a turn to one API pod and stream it from another.
 
 ## Consequences
 
@@ -105,7 +105,7 @@ itself down.
 
 **It got faster, which was not the expectation.** A function call was replaced by `pg_notify` plus a
 read across a process boundary, and at 100 concurrent turns append-to-delivery p95 went from 40ms
-in-process to **17ms** on the cluster (`docs/scaling-cluster.md`). The reason is not that Postgres
+in-process to **17ms** on the cluster ([`docs/scaling-cluster.md`](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/scaling-cluster.md), at tag `pre-slim-2026-12`). The reason is not that Postgres
 beats a function call: the single process was doing the fanout *and* running every turn on one
 event loop.
 

@@ -219,7 +219,7 @@ send a message, which supersedes it.
 and admission and executes nothing, a **worker** claims leases and executes turns and serves
 nothing, and the **reaper** runs the periodic sweeps and does neither. All three are the same
 composition given a different role, so it names a *process's job* and never a build, an image or a
-code path. `all` is the three in one process, which is what tests and the load harness compose.
+code path. `all` is the three in one process, which is what tests and the local fixtures compose.
 
 **Sweep lock** — what makes the reaper one sweeper rather than one replica. A session-level advisory
 lock, asked at the top of every idle-sweep tick and every **GitHub sweep** tick and held on a
@@ -606,24 +606,3 @@ and nothing else replaced; it links both runs (`harbor-combine.ts`).
 the hidden tests judge afterwards. Not a **Sandbox**: nobody's project lives there and nothing of
 it is kept, so a turn there (`machine: "task"`) may install packages and write anywhere, and its
 command guard refuses only what would end the machine.
-
-## Load-generation glossary
-
-The vocabulary of the load harness. Kept separate because it describes something *driving* the
-system rather than anything a user encounters. See `docs/scaling-design.md` §23.
-
-**Journey** — one scripted user's whole path through the system, start to finish: sign in through
-the demo door, create a project, open a socket, wait to be told the replay is over, submit a turn,
-read frames until `job.completed`. The unit a load run is made of — a hundred concurrent users is
-a hundred journeys, not one journey repeated. A step that fails ends the journey, because a turn
-that was never admitted has no duration worth reporting.
-
-**Calibration** — how slow the fakes pretend to be, and where those numbers came from. Every
-figure is from a funded run recorded in `docs/napbench-*.md`, never chosen to make a run finish
-sooner: instant fakes would complete each turn before the next user connected, and nothing would
-ever be concurrent. **This word is not a synonym for configuration** — a calibration figure
-changes only when another funded run records something different.
-
-**Threshold** — one condition a run is held to, as a metric, a statistic of it, a comparison and a
-number. A threshold whose metric was never recorded **fails**, rather than passing vacuously: a
-harness that quietly stopped measuring something must not report a green run.

@@ -160,11 +160,11 @@ export function Scale() {
           scaling-design.md — the semantics and the invariants
         </Source>{" "}
         ·{" "}
-        <Source href={`${REPO_URL}/blob/main/docs/scaling-baseline.md`}>
+        <Source href={`${REPO_URL}/blob/pre-slim-2026-12/docs/scaling-baseline.md`}>
           scaling-baseline.md — one process
         </Source>{" "}
         ·{" "}
-        <Source href={`${REPO_URL}/blob/main/docs/scaling-cluster.md`}>
+        <Source href={`${REPO_URL}/blob/pre-slim-2026-12/docs/scaling-cluster.md`}>
           scaling-cluster.md — nine pods, compared stage by stage
         </Source>{" "}
         ·{" "}

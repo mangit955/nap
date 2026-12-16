@@ -453,7 +453,7 @@ describe("where the two halves are served from", () => {
   });
 
   it.each(["localhost", "127.0.0.1", "[::1]"])("accepts production on plain http at %s", (host) => {
-    // `infra/k8s/proof` and `infra/k8s/load` set NODE_ENV=production with localhost URLs.
+    // A production image run on one machine (a local cluster, say) serves plain http on loopback.
     expect(() =>
       parseEnv({
         ...VALID,
