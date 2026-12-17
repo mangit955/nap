@@ -21,7 +21,8 @@ and a Thread details panel sits on the right.
 
 ## How to get to it (user POV)
 
-- Sign in, which lands on `/dashboard`.
+- Sign in with a key saved, or after the welcome page's `Continue to dashboard`, which lands on
+  `/dashboard`. The fixture's account has no key, so its first sign-in lands on `/welcome`.
 - Choose the `nap dashboard` link at the top of the sidebar from any page.
 - Go to `/dashboard` directly.
 

@@ -38,8 +38,10 @@ On startup it:
 - signs up `verify@nap.test` with a password generated for the run, kept in `run.json`
   (`signin` reads it from there);
 - seeds one finished session, **Seeded notes app**, with `src/App.tsx` and `src/components/NoteList.tsx`;
-- serves the web app from a copy under the run directory. Next allows one dev server per app
-  directory, so this does not collide with a `bun run dev` you already have open;
+- serves the web app from a copy of `apps/web/src` taken at start, under the run directory (Next
+  allows one dev server per app directory, so this does not collide with your own `bun run dev`).
+  **An edit to `apps/web` after start is not served**: stop and start again to see it. Editing the
+  copy hot-reloads, but proves nothing about your commit;
 - starts its own headless Chrome with its own profile. Every driver command attaches to that
   Chrome, so the sign-in and the open page carry over from one command to the next.
 
@@ -66,7 +68,7 @@ Each command does one thing, prints the page URL, and exits non-zero on failure.
 roles plus accessible names, matched exactly unless you add `--loose`. Do not use CSS selectors.
 
 ```bash
-bun run verify-nap signin                                   # idempotent; lands on /dashboard
+bun run verify-nap signin    # idempotent; the first lands on /welcome (no key saved), a repeat on /dashboard
 bun run verify-nap goto /dashboard
 bun run verify-nap click --role button --name "New session"
 bun run verify-nap hover --role link --name "Seeded notes app" --loose  # reveals Snooze/Settle
@@ -125,6 +127,7 @@ the change in red over a faded copy of the page. A box far from the area you cha
 
 Proof standards:
 
+- Prove the commit: start the fixture after your last edit to `apps/web`.
 - Go through the user's path: sign in, click and type. Don't write to the database and don't call
   the API directly to set up the state you want to show.
 - Capture the action as well as its result. For a steer that means the composer with the text in
