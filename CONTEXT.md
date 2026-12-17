@@ -31,10 +31,10 @@ default. Never a pinned, snoozed, archived or busy session; an ended snooze coun
 Un-settling stamps `auto_settle_floor`, and nothing at or before it settles the session again.
 
 **Woke**: a snooze that ran out on a session nobody has looked at since; shown in the inbox until
-opened or dismissed. Never stored: `snoozedUntil` in the past and `readAt` before it.
+opening or dismissing it moves the read watermark past the wake. Never stored: `snoozedUntil` in the past and `readAt` before it.
 
-**Session usage**: tokens a session spent on its completed turns, its title and its returned
-reviews (`@nap/shared/session-usage`). Compactions and helpers are inside their turn's total; a
+**Session usage**: tokens a session spent on its completed turns, the project's title and its
+returned reviews (outside any turn) (`@nap/shared/session-usage`). Compactions and helpers are inside their turn's total; a
 failed turn writes no total and is left out whole. Tokens, not money.
 
 **Put away**: a project whose sandbox was destroyed on purpose, its work kept in a **snapshot**.
@@ -99,7 +99,8 @@ after a fresh screenshot. Never changes the checkpoint; a failed assertion offer
 starts one.
 
 **Goal**: what an app test is judged against: usually the job's objective. A job opened by **Fix
-it** keeps the failed test's goal, copied from its `test.started`.
+it** has the repair prompt as its objective and keeps the failed test's goal, copied from its
+`test.started`.
 
 **Test recording**: a video of one app test with timeline annotations. It shows what was tried; it
 does not prove an assertion.
@@ -147,8 +148,8 @@ plan out. Approving a plan no longer awaiting does nothing.
 (`steer.applied`). Not a turn request, though one with its id becomes the next turn if unread.
 A stopped or orphaned turn offers its unread steers back (`steer.dropped`) (ADR-0028).
 
-**Step boundary**: the only place a turn takes anything new in: between model calls, never inside a
-tool batch.
+**Step boundary**: the only place a turn takes anything new in: between model calls once a tool
+batch is answered, or when the model stopped with room left to answer. Never inside a batch.
 
 **Skill**: a project folder holding a `SKILL.md`, listed by name and description in the turn
 context and loaded with the `skill` tool. Found under `.nap/skills/`, `.agents/skills/` or
@@ -158,8 +159,8 @@ context and loaded with the `skill` tool. Found under `.nap/skills/`, `.agents/s
 **Question**: a multiple-choice question a turn ends on (`agent.question`). Its answer is the
 person's next message.
 
-**Helper**: a smaller model loop a turn hands one task to: *explore* reads, *general* may edit and
-run. Spends the turn's budget and ends with it. Called a subagent in code (`run_subagent`).
+**Helper**: a smaller model loop a turn hands one task to: *explore* reads and searches, *general*
+may also edit and run. Spends the turn's budget and ends with it. Called a subagent in code (`run_subagent`).
 
 **Model line**: a family a vendor keeps shipping (Sol, Opus, Muse Ember); what a person picks. A
 turn runs the line's **version**, the newest matching id OpenRouter lists, unless pinned
@@ -194,7 +195,8 @@ requeues, never closes the job. Not the **reaper**.
 leases, executes turns) or **reaper** (sweeps). Same composition per role; `all` is the three in
 one process. Names a process's job, never a build or image.
 
-**Sweep lock**: the advisory lock that makes the reaper one sweeper during a rolling update. It
+**Sweep lock**: the session-level advisory lock, on a connection of its own, that makes the reaper
+one sweeper during a rolling update; a process without it does nothing that tick. It
 guards the idle sweep and the **GitHub sweep** only; the janitor is safe twice and unguarded.
 
 **Busy**: whether any of a project's sessions holds a lease now (`TurnQueue.anyLeased`), asked by
@@ -202,8 +204,9 @@ close, delete and the idle sweep. A filter, not a lock: a turn starting just aft
 sandbox and restores from the snapshot the sweep took, which beats a wedged sweep blocking turns.
 
 **Viewer**: someone with the workspace open in a *visible* tab (`projects.viewed_at`). Activity,
-not busy: it delays the idle sweep, up to `NAP_VIEWER_KEEP_WARM_MINUTES`, but never stops a close
-or delete. A connected socket alone is not a viewer.
+not busy: it holds off the idle sweep and pushes back the provider's deadline, for at most
+`NAP_VIEWER_KEEP_WARM_MINUTES` past the project's last real activity, but never stops a close or
+delete. A connected socket alone is not a viewer.
 
 **Drain**: a worker between `SIGTERM` and exit: stops claiming, keeps renewing, waits for running
 turns up to the **drain timeout**, then aborts the rest cleanly (jobs *abandoned*). Not
@@ -259,7 +262,8 @@ leaves. One for each tier, *free* and *paid*, never shared. An allowance is what
 *ceiling* is what the deployment may run at once.
 
 **Reconciliation**: the reaper giving back capacity no ordinary path returned: dead reservations,
-reclaimed sandboxes, and unreferenced sandboxes past a grace window. Not a **PR refresh**.
+reclaimed sandboxes, and unreferenced sandboxes past a grace window. Only the last destroys
+anything. Not a **PR refresh**.
 
 **Thumbnail lane**: where a project's picture is taken, after the turn gives its lease back.
 Best-effort; never keeps a sandbox alive or makes a session busy (ADR-0022).
@@ -322,12 +326,12 @@ once; the two keep different names.
 **Run**: one Benchmark workflow execution over a task set: one trial per task, each a Nap session
 of turns. Never say run for a turn, or session for a run.
 
-**Trial**: one task within a run, as Harbor sees it, in its own directory. A **Job directory** holds its
-fixed-name artefacts (`report.json`, `trajectory.json`, `trial.log`) and is written even when the
-trial crashed.
+**Trial**: one task within a run, as Harbor sees it, with a `<trial>/` folder of its own. A **job
+directory** is a run's folder: its `lock.json` and one folder per trial, with the file names
+`harbor/README.md` lists.
 
-**Reward**: the report projected into Harbor's 0–1 metrics, beside the report, never instead. A
-trial that measured nothing yields no reward, not zero.
+**Reward**: Harbor's verdict on one trial, 1 or 0 from the task's hidden tests
+(`verifier/reward.txt`). A trial with no reward is left out of claimed-done and counted beside it.
 
 **Task set**: a locked, seeded draw of a benchmark's task ids. **Test** is reported and never tuned
 against; **dev** is disjoint. A new draw is a new set.

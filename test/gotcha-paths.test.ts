@@ -25,8 +25,6 @@ const ILLUSTRATIVE = new Map<string, string>([
   ["layout-router.js", "a file inside the installed `next` package"],
   ["client/components/app-router.js", "a file inside the installed `next` package"],
   [".nap/skills", "CONTEXT.md's skill folder in a user's project, not in this repo"],
-  ["report.json", "CONTEXT.md's artefact a Harbor trial writes at run time"],
-  ["trajectory.json", "CONTEXT.md's artefact a Harbor trial writes at run time"],
 ]);
 
 /**
