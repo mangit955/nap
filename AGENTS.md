@@ -134,9 +134,10 @@ here. List the gotchas for the area. Claim the issue (`gh issue edit <n> --add-a
 the session's first write. While working, run `bun run check:changed`; run `bun run test` once,
 before the PR.
 
-**Finishing:** the definition of done holds. Commit `<type>(<scope>): <summary>` with its tests, no task IDs in the subject, `Closes #<n>` in the body, which closes the
-issue at merge. Comment on the issue with anything surprising; under a wayfinder map, also add a
-pointer to the map's Decisions-so-far.
+**Finishing:** the definition of done holds. Commit `<type>(<scope>): <summary>` with its tests,
+no task IDs in the subject, `Closes #<n>` in the body, which closes the issue at merge. Comment on
+the issue with anything surprising; under a wayfinder map, also add a pointer to the map's
+Decisions-so-far.
 
 **Stopping mid-task:** commit `wip(<scope>): <what's left>`, comment the next step on the issue,
 keep the assignee. **Never end a session with uncommitted work or without that comment**: the
