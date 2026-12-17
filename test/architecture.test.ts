@@ -67,8 +67,7 @@ function readWorkspaceManifests(): Manifest[] {
 }
 
 describe("dependency direction", () => {
-  // docs/architecture.md calls this direction "enforced". This test is what makes
-  // that true: runtime → {context, agent, sandbox, storage, capture, db, verify} → shared.
+  // test/architecture.ts declares the direction; this test is what enforces it.
   it("holds across the real workspace", () => {
     expect(checkDependencyDirection(readWorkspaceManifests())).toEqual([]);
   });

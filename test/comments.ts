@@ -1,16 +1,16 @@
 /**
  * Keeps plan bookkeeping out of shipped source.
  *
- * The plan is tracked by task ID (`M0-3`, `M2-5`), and while writing a task it is very
+ * v1's plan was tracked by task ID (`M0-3`, `M2-5`), and while writing a task it is very
  * natural to cite that ID in a comment — "emitted by M2-5", "one entry per failure mode
  * M2-6/M2-7/M2-8 can produce". It reads fine on the day it is written and badly forever
  * after: whoever opens the file next has a reference to a tracker they cannot resolve
  * from the code, and the comment describes *when* something was built rather than *why*
  * it is the way it is.
  *
- * So: no bare task IDs in the `src` directory of any package or app. References to a
- * *document* are still welcome and deliberately untouched by this rule — `docs/testing.md`
- * names something a reader can actually open. Cite the doc, not the ticket.
+ * So: no bare task IDs in the `src` directory of any package or app. Citing a document is
+ * fine — `docs/testing.md` names something a reader can actually open. Cite the doc, not the
+ * ticket.
  *
  * `test/` and `docs/` are exempt: the tests here name task IDs to show them being caught, and
  * the docs quote them when they describe history.

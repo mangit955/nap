@@ -1,9 +1,9 @@
 /**
  * The v1 acceptance run, driven against a real server. Its six steps:
  *
- *   1. Sign in and create a project. (Step 2 checks the preview serves, within 30 seconds.)
- *   2. "Build a todo list with add, complete, and delete" — file changes stream live, and the
- *      preview shows a working todo list.
+ *   1. Sign in and create a project.
+ *   2. "Build a todo list with add, complete, and delete" — file changes stream live, the
+ *      preview serves within 30 seconds, and it shows a working todo list.
  *   3. "Make it dark mode with a purple accent" — the incremental edit lands over HMR, without a
  *      full reload.
  *   4. Drop the event stream and reconnect from an earlier `seq` — the backfill has no duplicate
