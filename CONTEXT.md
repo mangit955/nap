@@ -35,7 +35,7 @@ opening or dismissing it moves the read watermark past the wake. Never stored: `
 
 **Session usage**: tokens a session spent on its completed turns, the project's title and its
 returned reviews (outside any turn) (`@nap/shared/session-usage`). Compactions and helpers are inside their turn's total; a
-failed turn writes no total and is left out whole. Tokens, not money.
+failed turn writes no total and is left out whole. Tokens, not money: the log does not say which model each turn ran on.
 
 **Put away**: a project whose sandbox was destroyed on purpose, its work kept in a **snapshot**.
 Not an error and not empty. Opening one starts nothing until a message or **Resume** (ADR-0037).
