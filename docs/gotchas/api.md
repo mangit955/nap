@@ -29,15 +29,13 @@ leases, the three entrypoints.
 
 - **The notify bus sends `{sessionId, seq}`, never the event; the log is the delivery.** `NOTIFY` caps payloads at 8000 bytes. `LISTEN` needs its own connection, never a transaction pooler (`NAP_LISTEN_DATABASE_URL`). postgres.js re-issues `LISTEN` silently, so liveness comes from the echo channel `/readyz` reads. A subscription's cursor starts at the head, and a notification arriving first wins; cursors never move back. Catch-up is one `readTails` query for all sessions, and notification reads are coalesced.
 
-- **All three processes come from one composition, and `role` only gates loops.** The reaper must be exactly one process (`replicas: 1` plus a `pg_try_advisory_lock`), and its sweep is asked to `holdProcessOpen` or the process exits. The janitor runs beside it on its own ticker, not under the lock.
+- **All three processes come from one composition (`compose.ts`), and `role` only gates loops.** `index.ts` only reads the environment, builds real clients and handles signals, so tests and fixtures build the same system with fakes. The reaper must be exactly one process (`replicas: 1` plus a `pg_try_advisory_lock`), and its sweep is asked to `holdProcessOpen` or the process exits. The janitor runs beside it on its own ticker, not under the lock.
 
 - **A cancel wake-up names a request and only triggers a renewal.** Send it after `requestCancel` returns. `NapDeps.cancels` is required and nullable, because a missing one compiles into a fifteen-second stop button. See ADR-0023.
 
 - **Every writer of a `turn_requests` row announces a claim after its commit, never inside the transaction.** Unannounced requests are claimed seconds late with every test green. `test/claim-writers.test.ts` catches a new file that never calls `.announce()`, not one that calls it inside the transaction. See ADR-0027.
 
 - **Every writer of something a session card draws announces its owner after the commit**, and only when a drawn field changed. `test/session-list-writers.test.ts` catches a missing announcer; the hub listens only on the first `/ws/account` subscriber.
-
-- **The composition is `compose.ts`; `index.ts` only reads the environment, builds real clients and handles signals**, so tests and fixtures build the same system with fakes.
 
 - **`TurnWorker.run` must never reject, and must release its `TurnRegistry` entry in `finally`.** It runs detached, so a rejection kills the Bun process with every turn on it.
 
@@ -49,7 +47,7 @@ leases, the three entrypoints.
 
 - **`resolveTurnAccess` decides the model, the effort and who pays, together, and returns a concrete version, never a line.** Every route that queues sandbox work calls it before writing. Unset `NAP_FREE_MODEL` means no free tier (`byok_required`); setting it is a spending decision. The free tier has its own `TurnRateLimiter` instance. `/models` and the refusal follow the same rules, and a test keeps them agreeing.
 
-- **`model_unavailable` from `resolveTurnAccess` is a 409 refusal sent before anything is written: a line with no usable version. It is not the `turn.failed` reason of the same name** (`model.md`), which means a running turn's retries and fallback ran out. The dashboard's composer gives the draft back on the 409.
+- **`model_unavailable` from `resolveTurnAccess` is a 409 refusal sent before anything is written: a line with no usable version. It is not the `turn.failed` reason of the same name** (`model.md`). The dashboard's composer gives the draft back on the 409.
 
 - **A credential never reaches an event payload or a log line**, and a direct Anthropic key needs the `anthropic/` prefix removed (`toDirectAnthropicModel`). Clients are cached by `platform + apiKey`; `createClient` is injectable so tests make no live calls.
 
