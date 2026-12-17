@@ -4,34 +4,18 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { createDatabase } from "@nap/db/client";
-import { InProcessEventBus } from "@nap/db/in-process-event-bus";
-import { PostgresEventStore } from "@nap/db/postgres-event-store";
-import { PostgresProjectComputerAccess } from "@nap/db/postgres-project-computer-access";
-import { PostgresProjectSandboxStore } from "@nap/db/postgres-project-sandbox-store";
-import { PostgresProjectStore } from "@nap/db/postgres-project-store";
-import { PostgresSandboxCapacity } from "@nap/db/postgres-sandbox-capacity";
-import { PostgresSessionStore } from "@nap/db/postgres-session-store";
-import { PostgresSnapshotStore } from "@nap/db/postgres-snapshot-store";
-import { PostgresTurnQueue } from "@nap/db/postgres-turn-queue";
-import { PostgresTurnRateLimiter } from "@nap/db/postgres-turn-rate-limiter";
-import { PostgresUserKeyStore } from "@nap/db/postgres-user-key-store";
-import { projects, users } from "@nap/db/schema";
+import { projects } from "@nap/db/schema";
 import { createProjectSession } from "@nap/db/session-bootstrap";
-import { PostgresSessionNavigationStore } from "@nap/db/session-navigation-store";
-import { PostgresSessionStartStore } from "@nap/db/session-start-store";
 import { startDockerPostgres } from "@nap/db/testing/docker-postgres";
 import { FakeSandboxDesktop } from "@nap/sandbox/testing/fake-sandbox-desktop";
 import { InMemorySandboxManager } from "@nap/sandbox/testing/in-memory-sandbox-manager";
-import { InMemoryObjectStore } from "@nap/storage/testing/in-memory-object-store";
 import { eq } from "drizzle-orm";
-import { upgradeWebSocket, websocket } from "hono/bun";
-import { encryptionKeyFrom } from "../src/account/secret-box.ts";
+import { websocket } from "hono/bun";
 import { createAuth } from "../src/auth/auth.ts";
-import { composeNap } from "../src/compose.ts";
-import { createLogger } from "../src/logger.ts";
 import { computerPreviewProvider } from "./computer-preview-model.ts";
 import { fakeSandbox } from "./fake-turn.ts";
 import { FIXTURE_CONFIG } from "./fixture-config.ts";
+import { composeLocalNap, signUpLocalOwner } from "./local-nap.ts";
 
 const WEB = "http://localhost:3037";
 const API = "http://localhost:3038";
@@ -46,16 +30,13 @@ const auth = createAuth(db, {
   webOrigin: WEB,
   allowAnonymous: true,
 });
-const signedUp = await auth.handler(
-  new Request(`${API}/api/auth/sign-up/email`, {
-    method: "POST",
-    headers: { origin: WEB, "content-type": "application/json" },
-    body: JSON.stringify({ name: "Local reader", email: EMAIL, password: PASSWORD }),
-  }),
-);
-if (!signedUp.ok) throw new Error(`Local signup failed: ${signedUp.status}`);
-const [owner] = await db.select().from(users).where(eq(users.email, EMAIL));
-if (!owner) throw new Error("Local owner missing");
+const owner = await signUpLocalOwner(db, auth, {
+  api: API,
+  web: WEB,
+  name: "Local reader",
+  email: EMAIL,
+  password: PASSWORD,
+});
 const created = await createProjectSession(db, { userId: owner.id, name: "Computer playground" });
 const frame = new Uint8Array(
   await readFile(
@@ -89,42 +70,22 @@ const config = {
   NAP_MAX_STEPS: 40,
   NAP_CONTEXT_BUDGET_TOKENS: 80_000,
 };
-const events = new PostgresEventStore(db);
-const queue = new PostgresTurnQueue(db, { claims: null });
-const composed = composeNap({
+const {
+  composed,
+  stop: stopNap,
+  queue,
+} = composeLocalNap({
+  db,
   config,
   auth,
-  logger: createLogger({ level: "warn" }),
-  sessions: new PostgresSessionStore(db),
-  projects: new PostgresProjectStore(db),
-  sessionStarts: new PostgresSessionStartStore(db, { claims: null }),
-  sessionNavigation: new PostgresSessionNavigationStore(db),
-  projectSandboxes: new PostgresProjectSandboxStore(db),
-  capacity: new PostgresSandboxCapacity(db, { perUser: 2, total: 4 }),
-  rateLimits: {
-    rate: new PostgresTurnRateLimiter(db, { limit: 1000, windowMs: 3600000, tier: "paid" }),
-    freeRate: new PostgresTurnRateLimiter(db, { limit: 1000, windowMs: 3600000, tier: "free" }),
-  },
-  queue,
-  snapshots: new PostgresSnapshotStore(db),
-  userKeys: new PostgresUserKeyStore(db),
-  events,
-  bus: new InProcessEventBus(),
-  cancels: null,
-  claims: null,
-  sessionList: null,
+  secret,
   sandbox,
-  desktop: desktop.transport,
-  computerAccess: { access: new PostgresProjectComputerAccess(db, { claims: null }), secret },
-  objects: new InMemoryObjectStore(),
   provider: computerPreviewProvider(350),
-  encryptionKey: encryptionKeyFrom(Buffer.alloc(32, 7).toString("base64")),
   verifyKey: async () => ({
     ok: false,
     message: "Real API keys are disabled in this local preview.",
   }),
-  createProject: (options) => createProjectSession(db, options),
-  upgradeWebSocket,
+  desktop: { transport: desktop.transport },
 });
 const server = Bun.serve({
   hostname: "127.0.0.1",
@@ -170,10 +131,7 @@ async function stop() {
   if (stopping) return;
   stopping = true;
   web.kill();
-  composed.github.stop();
-  composed.reaper.stop();
-  composed.janitor.stop();
-  await composed.worker.stop();
+  await stopNap();
   server.stop(true);
   preview.stop(true);
   await close();

@@ -12,6 +12,19 @@ export type DiffStat = z.infer<typeof DiffStatSchema>;
 
 export const GitScopeSchema = z.enum(["branch", "uncommitted", "commit"]);
 export type GitScope = z.infer<typeof GitScopeSchema>;
+
+/** One file's change in a diff: what the review pane draws for a comparison and a pull request. */
+export const GitFileChangeSchema = z.object({
+  path: z.string(),
+  previousPath: z.string().nullable(),
+  status: z.enum(["added", "modified", "deleted", "renamed", "copied", "untracked", "typechanged"]),
+  additions: z.number().int().nonnegative(),
+  deletions: z.number().int().nonnegative(),
+  binary: z.boolean(),
+  truncated: z.boolean(),
+  patch: z.string(),
+});
+
 export const GitComparisonSchema = z.object({
   ready: z.boolean(),
   scope: GitScopeSchema,
@@ -22,25 +35,6 @@ export const GitComparisonSchema = z.object({
   revision: z.string(),
   capturedAt: z.string(),
   truncated: z.boolean(),
-  files: z.array(
-    z.object({
-      path: z.string(),
-      previousPath: z.string().nullable(),
-      status: z.enum([
-        "added",
-        "modified",
-        "deleted",
-        "renamed",
-        "copied",
-        "untracked",
-        "typechanged",
-      ]),
-      additions: z.number().int().nonnegative(),
-      deletions: z.number().int().nonnegative(),
-      binary: z.boolean(),
-      truncated: z.boolean(),
-      patch: z.string(),
-    }),
-  ),
+  files: z.array(GitFileChangeSchema),
 });
 export type GitComparison = z.infer<typeof GitComparisonSchema>;

@@ -2,6 +2,7 @@
 
 import { FolderGit2, ImagePlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { moveMenuFocus } from "../ui/menu-keys.ts";
 import { CONTROL_CLASS } from "./composer-controls.tsx";
 import { MEDIA_ACCEPT } from "./use-media-attachments.ts";
 
@@ -85,23 +86,7 @@ export function ComposerAddMenu({
             trigger.current?.focus();
           }
           if (event.key === "Tab") setOpen(false);
-          if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
-            event.preventDefault();
-            const items = Array.from(
-              event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not([disabled])"),
-            );
-            const index =
-              document.activeElement instanceof HTMLButtonElement
-                ? items.indexOf(document.activeElement)
-                : -1;
-            const next =
-              event.key === "Home"
-                ? 0
-                : event.key === "End"
-                  ? items.length - 1
-                  : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
-            items[next]?.focus();
-          }
+          moveMenuFocus(event);
         }}
       >
         <button

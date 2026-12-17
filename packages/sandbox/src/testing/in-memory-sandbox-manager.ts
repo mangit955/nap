@@ -277,11 +277,9 @@ export class InMemorySandboxManager implements SandboxManager, SandboxInventory 
   }
 
   async readFile(sandboxId: string, path: string): Promise<Result<string, SandboxError>> {
-    const found = this.#lookup(sandboxId);
+    const found = this.#fileAt(sandboxId, path);
     if (!found.ok) return found;
-
-    const contents = found.value.files.get(normalize(path));
-    if (contents === undefined) return err("file_not_found", `no such file: ${path}`);
+    const contents = found.value;
     return {
       ok: true,
       value: typeof contents === "string" ? contents : new TextDecoder().decode(contents),
@@ -301,11 +299,9 @@ export class InMemorySandboxManager implements SandboxManager, SandboxInventory 
   }
 
   async readFileBytes(sandboxId: string, path: string): Promise<Result<Uint8Array, SandboxError>> {
-    const found = this.#lookup(sandboxId);
+    const found = this.#fileAt(sandboxId, path);
     if (!found.ok) return found;
-
-    const contents = found.value.files.get(normalize(path));
-    if (contents === undefined) return err("file_not_found", `no such file: ${path}`);
+    const contents = found.value;
     return {
       ok: true,
       value:
@@ -437,6 +433,15 @@ export class InMemorySandboxManager implements SandboxManager, SandboxInventory 
     }
 
     return this.getPreviewUrl(sandboxId, port);
+  }
+
+  /** A file as it was written, text or bytes; what both reads start from. */
+  #fileAt(sandboxId: string, path: string): Result<string | Uint8Array, SandboxError> {
+    const found = this.#lookup(sandboxId);
+    if (!found.ok) return found;
+    const contents = found.value.files.get(normalize(path));
+    if (contents === undefined) return err("file_not_found", `no such file: ${path}`);
+    return { ok: true, value: contents };
   }
 
   #lookup(sandboxId: string): Result<SandboxState, SandboxError> {

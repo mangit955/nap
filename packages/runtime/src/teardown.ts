@@ -58,16 +58,7 @@ export type TeardownResult = {
   captured: true;
 };
 
-/** What `captureSnapshot` needs — a teardown minus the part that destroys anything. */
-export type CaptureOptions = {
-  sandbox: SandboxManager;
-  objects: ObjectStore;
-  snapshots: SnapshotStore;
-  projectId: string;
-  sandboxId: string;
-  now?: () => number;
-};
-
+/** What `captureSnapshot` and `tearDownProject` need. */
 export type TearDownOptions = {
   sandbox: SandboxManager;
   objects: ObjectStore;
@@ -101,60 +92,19 @@ export function snapshotKey(projectId: string, gitSha: string, at: number): stri
  * that one adds is the irreversible step, which is why it comes last and why it comes after.
  */
 export async function captureSnapshot(
-  options: CaptureOptions,
-): Promise<Result<{ key: string; gitSha: string }, TeardownError>> {
-  const { sandbox, sandboxId } = options;
-  const now = options.now ?? Date.now;
-
-  const sha = await currentSha(sandbox, sandboxId);
-  if (!sha.ok) {
-    return fail(reasonFor(sha.error), `could not read HEAD: ${sha.error.message}`);
-  }
-
-  const captured = await captureAt(options, sha.value, now);
-  if (!captured.ok) return captured;
-
-  return { ok: true, value: { key: captured.value.key, gitSha: sha.value } };
-}
-
-export async function tearDownProject(
   options: TearDownOptions,
-): Promise<Result<TeardownResult, TeardownError>> {
-  const { sandbox, sandboxId } = options;
+): Promise<Result<{ key: string; gitSha: string }, TeardownError>> {
+  const { sandbox, objects, snapshots, projectId, sandboxId } = options;
   const now = options.now ?? Date.now;
 
   const sha = await currentSha(sandbox, sandboxId);
   if (!sha.ok) {
     return fail(reasonFor(sha.error), `could not read HEAD: ${sha.error.message}`);
   }
+  const gitSha = sha.value;
 
   // HEAD alone cannot identify a snapshot: another ref or the current branch can change
-  // at the same commit. Capture all refs and exact HEAD on every close.
-  const captured = await captureAt(options, sha.value, now);
-  if (!captured.ok) return captured;
-
-  // Only now is the sandbox expendable.
-  const destroyed = await sandbox.destroy(sandboxId);
-
-  return {
-    ok: true,
-    value: { key: captured.value.key, gitSha: sha.value, destroyed: destroyed.ok, captured: true },
-  };
-}
-
-/**
- * Bundle, upload, record — the part where the project's bytes actually become durable.
- *
- * Takes the sha rather than reading it, because both callers have already had to read it and a
- * second read could legitimately return something different.
- */
-async function captureAt(
-  options: CaptureOptions,
-  gitSha: string,
-  now: () => number,
-): Promise<Result<{ key: string }, TeardownError>> {
-  const { sandbox, objects, snapshots, projectId, sandboxId } = options;
-
+  // at the same commit. The bundle carries all refs and exact HEAD on every capture.
   const bytes = await bundle(sandbox, sandboxId);
   if (!bytes.ok) {
     return fail(reasonFor(bytes.error), `could not bundle the repository: ${bytes.error.message}`);
@@ -176,7 +126,19 @@ async function captureAt(
     return fail("record_failed", `could not record the snapshot: ${String(error)}`);
   }
 
-  return { ok: true, value: { key } };
+  return { ok: true, value: { key, gitSha } };
+}
+
+export async function tearDownProject(
+  options: TearDownOptions,
+): Promise<Result<TeardownResult, TeardownError>> {
+  const captured = await captureSnapshot(options);
+  if (!captured.ok) return captured;
+
+  // Only now is the sandbox expendable.
+  const destroyed = await options.sandbox.destroy(options.sandboxId);
+
+  return { ok: true, value: { ...captured.value, destroyed: destroyed.ok, captured: true } };
 }
 
 /**

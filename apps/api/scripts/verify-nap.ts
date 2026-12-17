@@ -23,42 +23,21 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, renameSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, open, rm, writeFile } from "node:fs/promises";
-import { createServer } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createDatabase } from "@nap/db/client";
-import { PostgresGitHubStore } from "@nap/db/github-store";
-import { InProcessEventBus } from "@nap/db/in-process-event-bus";
-import { InProcessNotifyTransport } from "@nap/db/in-process-notify-transport";
-import { PostgresEventStore } from "@nap/db/postgres-event-store";
-import { PostgresProjectSandboxStore } from "@nap/db/postgres-project-sandbox-store";
-import { PostgresProjectStore } from "@nap/db/postgres-project-store";
-import { PostgresProjectTitleStore } from "@nap/db/postgres-project-title-store";
-import { PostgresSandboxCapacity } from "@nap/db/postgres-sandbox-capacity";
-import { PostgresSessionListChannel } from "@nap/db/postgres-session-list-channel";
-import { PostgresSessionStore } from "@nap/db/postgres-session-store";
-import { PostgresSnapshotStore } from "@nap/db/postgres-snapshot-store";
-import { PostgresTurnQueue } from "@nap/db/postgres-turn-queue";
-import { PostgresTurnRateLimiter } from "@nap/db/postgres-turn-rate-limiter";
-import { PostgresUserKeyStore } from "@nap/db/postgres-user-key-store";
-import { users } from "@nap/db/schema";
 import { createProjectSession } from "@nap/db/session-bootstrap";
-import { PostgresSessionNavigationStore } from "@nap/db/session-navigation-store";
-import { PostgresSessionStartStore } from "@nap/db/session-start-store";
 import { startDockerPostgres } from "@nap/db/testing/docker-postgres";
 import { BUNDLE_COMMAND, bundled } from "@nap/sandbox/testing/script-git";
-import { InMemoryObjectStore } from "@nap/storage/testing/in-memory-object-store";
-import { eq } from "drizzle-orm";
-import { upgradeWebSocket, websocket } from "hono/bun";
-import { encryptionKeyFrom } from "../src/account/secret-box.ts";
+import { websocket } from "hono/bun";
 import { createAuth } from "../src/auth/auth.ts";
-import { composeNap } from "../src/compose.ts";
 import { GitHubIntegration } from "../src/github/integration.ts";
 import { HTTP_SERVER_OPTIONS } from "../src/http-options.ts";
-import { createLogger } from "../src/logger.ts";
 import { prepareComputerLocalWeb } from "./computer-local-web.ts";
 import { fakeSandbox } from "./fake-turn.ts";
 import { FIXTURE_CONFIG } from "./fixture-config.ts";
+import { composeLocalNap, signUpLocalOwner } from "./local-nap.ts";
+import { assertPortFree, scriptLifecycle, stopChild } from "./script-lifecycle.ts";
 import { answerLinkedGit, fakeGitHub, seedLinkedProject } from "./verify-nap-github.ts";
 import { verifyNapProvider } from "./verify-nap-model.ts";
 
@@ -104,63 +83,9 @@ const SEEDED_SESSION = "Seeded notes app";
 /** Long enough to steer a turn by hand from the driver; short enough not to bore anyone. */
 const STEP_DELAY_MS = 2_500;
 
-const abort = new AbortController();
-const cleanup: { name: string; close: () => Promise<unknown> }[] = [];
-let stopping: Promise<void> | undefined;
-let ending = false;
-let starting = true;
+const life = scriptLifecycle("verify-nap");
+life.handleSignals();
 let runDirectory: string | undefined;
-
-async function own(name: string, close: () => Promise<unknown>) {
-  if (ending) {
-    await close();
-    throw new Error("verify-nap startup was stopped.");
-  }
-  cleanup.push({ name, close });
-}
-
-function stop() {
-  if (stopping) return stopping;
-  ending = true;
-  abort.abort();
-  stopping = (async () => {
-    const failures: string[] = [];
-    for (const resource of cleanup.reverse()) {
-      try {
-        await resource.close();
-      } catch {
-        failures.push(resource.name);
-      }
-    }
-    if (runDirectory)
-      await writeFile(
-        join(runDirectory, "cleanup.json"),
-        JSON.stringify({ ok: failures.length === 0, failures }, null, 2),
-      );
-    if (failures.length) throw new Error(`verify-nap cleanup failed: ${failures.join(", ")}`);
-  })();
-  return stopping;
-}
-
-for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  // `on`, not `once`: a second Ctrl-C during cleanup would otherwise fall through to the default
-  // handler and kill the process halfway through removing the database container.
-  process.on(signal, () => {
-    if (ending) return;
-    if (starting) {
-      ending = true;
-      abort.abort();
-      return;
-    }
-    void stop().then(
-      () => process.exit(0),
-      (error: unknown) => {
-        console.error(String(error));
-        process.exit(1);
-      },
-    );
-  });
-}
 
 /**
  * What has been started so far, rewritten as each thing comes up, so `verify-nap stop` can remove
@@ -185,29 +110,6 @@ function record() {
   renameSync(`${path}.tmp`, path);
 }
 
-async function assertFree(port: number) {
-  await new Promise<void>((ready, fail) => {
-    const probe = createServer();
-    probe.once("error", () =>
-      fail(new Error(`Port ${port} is taken. Pass --port=<base> to run beside it.`)),
-    );
-    probe.listen(port, "127.0.0.1", () => probe.close((error) => (error ? fail(error) : ready())));
-  });
-}
-
-async function waitFor(name: string, url: string, timeoutMs: number) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline && !ending) {
-    try {
-      if ((await fetch(url, { signal: AbortSignal.timeout(3_000) })).ok) return;
-    } catch {
-      // Not listening yet: Next's first compile and Chrome's start both take a while.
-    }
-    await Bun.sleep(300);
-  }
-  throw new Error(`${name} did not answer ${url} within ${timeoutMs / 1000}s.`);
-}
-
 function chromePath(): string {
   const configured = process.env.NAP_CHROME_PATH;
   if (configured) return configured;
@@ -226,48 +128,47 @@ const PREVIEW_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"
 
 try {
   if (base + 3 > 65_535) throw new Error("--port leaves no room for the three ports after it.");
-  for (const port of Object.values(ports)) await assertFree(port);
+  for (const port of Object.values(ports))
+    await assertPortFree(port, "Pass --port=<base> to run beside it.");
   const chrome = chromePath();
 
   await mkdir(join(repositoryRoot, ".scratch"), { recursive: true });
   runDirectory = await mkdtemp(join(repositoryRoot, ".scratch/verify-nap-"));
+  life.keepRecordIn(runDirectory);
   const evidence = join(runDirectory, "evidence");
   await mkdir(evidence);
   record();
 
   const postgres = await startDockerPostgres({
-    signal: abort.signal,
+    signal: life.signal,
     onName: (name) => {
       started.container = name;
       record();
     },
   });
-  await own("Postgres container", postgres.stop);
+  await life.own("Postgres container", postgres.stop);
   const { db, close } = createDatabase(postgres.url);
-  await own("database client", close);
+  await life.own("database client", close);
   const copied = await prepareComputerLocalWeb({ repositoryRoot, runDirectory });
   if (!copied.ok) throw new Error(copied.error.message);
-  await own("web app copy", copied.value.close);
+  await life.own("web app copy", copied.value.close);
 
   const secret = randomBytes(32).toString("hex");
   const auth = createAuth(db, { secret, baseUrl: API, webOrigin: WEB, allowAnonymous: true });
-  const signedUp = await auth.handler(
-    new Request(`${API}/api/auth/sign-up/email`, {
-      method: "POST",
-      headers: { origin: WEB, "content-type": "application/json" },
-      body: JSON.stringify({ name: "Verify Reader", email: EMAIL, password: PASSWORD }),
-    }),
-  );
-  if (!signedUp.ok) throw new Error(`Seed sign-up failed: ${signedUp.status}`);
-  const [owner] = await db.select().from(users).where(eq(users.email, EMAIL));
-  if (!owner) throw new Error("The seeded user is missing after sign-up.");
+  const owner = await signUpLocalOwner(db, auth, {
+    api: API,
+    web: WEB,
+    name: "Verify Reader",
+    email: EMAIL,
+    password: PASSWORD,
+  });
 
   const preview = Bun.serve({
     hostname: "127.0.0.1",
     port: ports.preview,
     fetch: () => new Response(PREVIEW_PAGE, { headers: { "content-type": "text/html" } }),
   });
-  await own("preview server", async () => {
+  await life.own("preview server", async () => {
     await preview.stop(true);
   });
 
@@ -289,57 +190,22 @@ try {
     NAP_FREE_MAX_SANDBOXES_PER_USER: 4,
     NAP_MAX_SANDBOXES_TOTAL: 8,
   };
-  // One process serves the sockets and writes every row, so its notices need go nowhere else —
-  // as `bootNap` arranges it with no `LISTEN` connection.
-  const sessionList = new PostgresSessionListChannel(db, new InProcessNotifyTransport(), {
-    hearing: () => true,
-  });
-  const events = new PostgresEventStore(db);
-  const bus = new InProcessEventBus();
-  const sessions = new PostgresSessionStore(db, { sessionList });
-  const objects = new InMemoryObjectStore();
-  const snapshots = new PostgresSnapshotStore(db);
-  const github = withGitHub
-    ? {
-        store: new PostgresGitHubStore(db, { claims: null, sessionList }),
-        ...fakeGitHub(WEB),
-      }
-    : undefined;
-  const composed = composeNap({
-    ...(github === undefined ? {} : { github }),
-    config,
-    auth,
-    logger: createLogger({ level: "warn" }),
+  const {
+    composed,
+    stop: stopNap,
+    github,
     sessions,
-    projects: new PostgresProjectStore(db, { sessionList }),
-    titles: new PostgresProjectTitleStore(db, { sessionList }),
-    sessionStarts: new PostgresSessionStartStore(db, { claims: null, sessionList }),
-    sessionNavigation: new PostgresSessionNavigationStore(db, { sessionList }),
-    projectSandboxes: new PostgresProjectSandboxStore(db, { sessionList }),
-    capacity: new PostgresSandboxCapacity(db, {
-      perUser: config.NAP_MAX_SANDBOXES_PER_USER,
-      total: config.NAP_MAX_SANDBOXES_TOTAL,
-    }),
-    rateLimits: {
-      rate: new PostgresTurnRateLimiter(db, { limit: 1_000, windowMs: 3_600_000, tier: "paid" }),
-      freeRate: new PostgresTurnRateLimiter(db, {
-        limit: 1_000,
-        windowMs: 3_600_000,
-        tier: "free",
-      }),
-    },
-    queue: new PostgresTurnQueue(db, { claims: null, sessionList }),
+    objects,
     snapshots,
-    userKeys: new PostgresUserKeyStore(db),
     events,
     bus,
-    cancels: null,
-    claims: null,
-    sessionList,
+  } = composeLocalNap({
+    db,
+    config,
+    auth,
+    secret,
     sandbox,
-    objects,
     provider: verifyNapProvider({ stepDelayMs: STEP_DELAY_MS }),
-    encryptionKey: encryptionKeyFrom(randomBytes(32).toString("base64")),
     // One made-up key is accepted, so the picker can be driven as somebody with a key would see
     // it: every line reachable, the effort column live. Nothing it unlocks spends: the model is
     // scripted whoever pays. `doctor` checks that this is the only key a run ever holds.
@@ -347,15 +213,9 @@ try {
       apiKey === FIXTURE_KEY
         ? { ok: true }
         : { ok: false, message: "Real API keys are disabled in the verify-nap fixture." },
-    createProject: (options) => createProjectSession(db, options, { sessionList }),
-    upgradeWebSocket,
+    ...(withGitHub ? { github: fakeGitHub(WEB) } : {}),
   });
-  await own("worker and timers", async () => {
-    composed.github.stop();
-    composed.reaper.stop();
-    composed.janitor.stop();
-    await composed.worker.stop();
-  });
+  await life.own("worker and timers", stopNap);
 
   // One finished session, so the list, the file tree and the preview have something in them
   // before the driver does anything.
@@ -365,7 +225,7 @@ try {
     turnId: crypto.randomUUID(),
     message: "Build a small notes app with a list of notes.",
     model: MODEL,
-    signal: abort.signal,
+    signal: life.signal,
   });
   if (!seedTurn.ok) throw new Error("The seed turn did not finish.");
   if (github !== undefined)
@@ -382,12 +242,12 @@ try {
     fetch: composed.app.fetch,
     websocket,
   });
-  await own("API server", async () => {
+  await life.own("API server", async () => {
     await server.stop(true);
   });
 
   const webLog = await open(join(runDirectory, "web.log"), "a");
-  await own("web log", () => webLog.close());
+  await life.own("web log", () => webLog.close());
   const next = join(repositoryRoot, "apps/web/node_modules/next/dist/bin/next");
   const webEnv = {
     ...process.env,
@@ -422,7 +282,7 @@ try {
       stderr: webLog.fd,
     },
   );
-  await own("Next server", () => kill(web));
+  await life.own("Next server", () => stopChild(web, 10_000));
   started.processes.push({ name: "Next server", pid: web.pid, marker: copied.value.directory });
   record();
 
@@ -443,23 +303,23 @@ try {
   );
   started.processes.push({ name: "Chrome", pid: browser.pid, marker: profile });
   record();
-  await own("Chrome", async () => {
-    await kill(browser);
+  await life.own("Chrome", async () => {
+    await stopChild(browser, 10_000);
     await rm(profile, { recursive: true, force: true });
   });
 
   for (const child of [web, browser])
     void child.exited.then(() => {
-      if (!ending) {
+      if (!life.ending) {
         console.error("A child process exited early; stopping. See web.log in the run directory.");
-        void stop().finally(() => process.exit(1));
+        void life.stop().finally(() => process.exit(1));
       }
     });
 
-  await waitFor("The API", `${API}/health`, 30_000);
-  await waitFor("Chrome's DevTools", `http://127.0.0.1:${ports.cdp}/json/version`, 30_000);
+  await life.waitFor("The API", `${API}/health`, 30_000);
+  await life.waitFor("Chrome's DevTools", `http://127.0.0.1:${ports.cdp}/json/version`, 30_000);
   // The first request compiles the route; sign-in is the page every drive starts from.
-  await waitFor("The web app", `${WEB}/sign-in`, 180_000);
+  await life.waitFor("The web app", `${WEB}/sign-in`, 180_000);
 
   const run = {
     pid: process.pid,
@@ -478,30 +338,12 @@ try {
     stopsAt: new Date(Date.now() + ttlMinutes * 60_000).toISOString(),
   };
   await writeFile(join(runDirectory, "run.json"), JSON.stringify(run, null, 2));
-  starting = false;
+  life.started();
   setTimeout(() => {
     console.log(`verify-nap: --ttl-minutes=${ttlMinutes} has passed; stopping.`);
     process.kill(process.pid, "SIGTERM");
   }, ttlMinutes * 60_000);
   console.log(`verify-nap ready\n${JSON.stringify(run, null, 2)}`);
 } catch (error) {
-  const cancelled = abort.signal.aborted;
-  console.error(String(error));
-  try {
-    await stop();
-  } catch (cleanupError) {
-    console.error(String(cleanupError));
-  }
-  process.exit(cancelled ? 0 : 1);
-}
-
-async function kill(child: Bun.Subprocess) {
-  if (child.exitCode !== null || child.signalCode !== null) return;
-  child.kill("SIGTERM");
-  const hard = setTimeout(() => child.kill("SIGKILL"), 10_000);
-  try {
-    await child.exited;
-  } finally {
-    clearTimeout(hard);
-  }
+  process.exit(await life.fail(error));
 }

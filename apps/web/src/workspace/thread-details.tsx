@@ -57,6 +57,7 @@ import { EnvironmentSettings } from "../github/environment-settings.tsx";
 import { GITHUB_API_URL, githubRequest } from "../github/request.ts";
 import type { ProjectPhase } from "../projects/project-phase.ts";
 import { CloseIcon, GithubIcon } from "../ui/icons.tsx";
+import { moveMenuFocus } from "../ui/menu-keys.ts";
 import { Tooltip } from "../ui/tooltip.tsx";
 import {
   branchUrl,
@@ -1082,22 +1083,7 @@ function DetailsMenu({
       anchor.current?.querySelector<HTMLElement>("[aria-haspopup]")?.focus();
       onClose();
     }
-    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-    event.preventDefault();
-    const items = Array.from(
-      event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not([disabled])"),
-    );
-    const index =
-      document.activeElement instanceof HTMLButtonElement
-        ? items.indexOf(document.activeElement)
-        : -1;
-    const next =
-      event.key === "Home"
-        ? 0
-        : event.key === "End"
-          ? items.length - 1
-          : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
-    items[next]?.focus();
+    moveMenuFocus(event);
   };
   return createPortal(
     <div

@@ -349,6 +349,28 @@ describe("planChecks", () => {
     }
   });
 
+  it("runs the duplicate-code check when code or its allowance changes", () => {
+    const runsIt = (path: string | ChangedFile) =>
+      step(plan([path]), "duplicate-code") !== undefined;
+    for (const path of [
+      "packages/shared/src/a.ts",
+      "apps/web/src/b.tsx",
+      "scripts/duplicate-code.ts",
+      "duplicate-code-allowance.json",
+      "bun.lock",
+    ]) {
+      expect(runsIt(path), path).toBe(true);
+    }
+    // A deleted file can only lower the count, and the allowance has to come down with it.
+    expect(runsIt({ path: "packages/shared/src/gone.ts", present: false })).toBe(true);
+    expect(step(plan(["packages/shared/src/a.ts"]), "duplicate-code")?.commands).toEqual([
+      ["bun", "run", "duplicate-code"],
+    ]);
+    for (const path of ["docs/commands.md", "apps/web/package.json", "harbor/a.py"]) {
+      expect(runsIt(path), path).toBe(false);
+    }
+  });
+
   it("hands Biome every present file and lets Biome skip the kinds it cannot read", () => {
     expect(step(plan(["a.py", "b.ts"]), "biome")?.commands).toEqual([
       [...BIOME_CHECK, "--no-errors-on-unmatched", "--files-ignore-unknown=true", "a.py", "b.ts"],
