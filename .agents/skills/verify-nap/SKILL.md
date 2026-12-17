@@ -127,9 +127,8 @@ the change in red over a faded copy of the page. A box far from the area you cha
 Proof standards:
 
 - Prove the commit: capture on a fixture started after your last edit to `apps/web`. To iterate
-  before that, edit the run's copy under `.scratch/verify-nap-<id>/web/` (it hot-reloads, except under
-  `--production`), but
-  copy-edits prove nothing about the commit.
+  before that, edit the run's copy under `.scratch/verify-nap-<id>/web/` (it hot-reloads, except
+  under `--production`), but copy-edits prove nothing about the commit.
 - Go through the user's path: sign in, click and type. Don't write to the database and don't call
   the API directly to set up the state you want to show.
 - Capture the action as well as its result. For a steer that means the composer with the text in
