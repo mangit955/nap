@@ -26,8 +26,8 @@ import type { NameSource } from "@nap/shared/session-title";
  *     which would quietly violate the `z.int()` in the contract. 2^31 events in one session
  *     is not a real ceiling.
  *
- * `events.turn_id` is not in §5's column list. §5 sketches the tables; the event union is
- * the precise contract, and it carries `turnId` in every envelope — so it gets a column
+ * `events.turn_id` was not in v1's original table sketch; the event union is the precise
+ * contract, and it carries `turnId` in every envelope — so it gets a column
  * rather than being buried in `payload` where nothing could query it.
  */
 
@@ -281,7 +281,7 @@ export const projects = pgTable(
     /** Changes with every lease grant, so a completed turn still invalidates prior input grants. */
     computerRevision: uuid("computer_revision").notNull().defaultRandom(),
     status: projectStatus("status").notNull().default("creating"),
-    /** Null until a sandbox has been created for this project. §5 marks both optional. */
+    /** Null until a sandbox has been created for this project. */
     sandboxId: text("sandbox_id"),
     snapshotKey: text("snapshot_key"),
     /**

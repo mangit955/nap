@@ -68,9 +68,10 @@ const DRAWN_ELSEWHERE = [
 ] as const satisfies readonly NapEventType[];
 
 /**
- * Every event type the transcript draws needs a defined visual treatment *and a test*. The table is the test: each row names something the reader must be able to
- * find, so a type that renders as nothing fails here, and a new type fails to compile until it
- * has a row or a place above.
+ * Every event type the transcript draws needs a defined visual treatment *and a test*. The
+ * table is the test: each row names something the reader must be able to find, so a type that
+ * renders as nothing fails here, and a new type fails to compile until it has a row or a place
+ * above.
  */
 const TREATMENTS = [
   {

@@ -1,9 +1,9 @@
 /**
  * Enforces the dependency direction that docs/architecture.md declares:
  *
- *   runtime → {context, agent, sandbox, db, verify} → shared
+ *   runtime → {context, agent, sandbox, storage, capture, db, verify} → shared
  *
- * The plan calls this "enforced"; this module is what makes that word true.
+ * That doc calls this "enforced"; this module is what makes that word true.
  * Kept pure — it takes parsed manifests and file contents and returns violations —
  * so it can be tested against synthetic inputs as well as the real workspace.
  *

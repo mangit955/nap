@@ -1,7 +1,7 @@
 /**
  * The v1 acceptance run, driven against a real server. Its six steps:
  *
- *   1. Sign in and create a project — the template preview renders within about ten seconds.
+ *   1. Sign in and create a project. (Step 2 checks the preview serves, within 30 seconds.)
  *   2. "Build a todo list with add, complete, and delete" — file changes stream live, and the
  *      preview shows a working todo list.
  *   3. "Make it dark mode with a purple accent" — the incremental edit lands over HMR, without a
@@ -465,7 +465,7 @@ async function main(): Promise<void> {
     pass("project deleted", JSON.stringify(removed));
   }
 
-  // ── The numbers the "Done when" asks for ──────────────────────────────────
+  // ── Cost and latency per turn, recorded for each run ──────────────────────
   heading("cost and latency per turn");
   console.log(
     `  ${"turn".padEnd(12)} ${"wall".padStart(8)} ${"agent".padStart(8)} ${"in".padStart(8)} ${"out".padStart(7)}  commit`,

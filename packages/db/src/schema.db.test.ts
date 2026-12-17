@@ -139,7 +139,7 @@ describe("round-trips", () => {
     const { projectId } = await seedSession();
     const [read] = await db.select().from(projects).where(eq(projects.id, projectId));
     expect(read?.name).toBe("Todo app");
-    // §5 marks both of these optional; they are null until a sandbox exists.
+    // Both are null until a sandbox exists.
     expect(read?.sandboxId).toBeNull();
     expect(read?.snapshotKey).toBeNull();
   });
