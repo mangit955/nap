@@ -8,7 +8,7 @@
 // A count above its allowance fails, listing every clone: one of them is new. A count below it
 // fails too, until the allowance is lowered to match in the same change, so each cleanup locks in.
 // What the allowance still holds was not cheap to share safely; each goes when its area next
-// changes, and a rise lists every clone.
+// changes.
 // CI's `check` job and check:changed both run this. Tested in test/duplicate-code.test.ts.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -35,8 +35,9 @@ export const JSCPD_ARGS = [
   // among them two Zod unions of the same frame names and a minified bundle in public/, which no
   // one should have to "share". A copy whose names were all changed is not caught.
   // Test files spell out their own setup and their own table of cases, so each reads alone; with
-  // these formats at jscpd's default size they held 648 of 715 clones, none a copy of product logic. Shared
-  // fixtures and fakes live outside test files (`testing/`, `test/`), and those are scanned.
+  // these formats at jscpd's default size they held 648 of 715 clones, none a copy of product
+  // logic. Shared fixtures and fakes live outside test files (`testing/`, `test/`), and those are
+  // scanned.
   // .gitignore'd files (node_modules, builds, .scratch) are skipped by jscpd itself.
   ["--ignore", "harbor/**,**/*.test.ts,**/*.test.tsx,**/*.test-d.ts"],
 ].flat();

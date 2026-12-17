@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { JSCPD_ARGS, readJscpdReport, summarize } from "../scripts/duplicate-code.ts";
 
@@ -63,6 +63,11 @@ describe("readJscpdReport and summarize", () => {
 });
 
 describe("the rules jscpd runs with", () => {
+  const roots: string[] = [];
+  afterEach(async () => {
+    for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
+  });
+
   // The real jscpd over a tiny tree, so a flag it stops understanding, or one that stops skipping
   // what it should, fails here rather than in a count nobody reads.
   const scan = (root: string): string[] => {
@@ -77,6 +82,7 @@ describe("the rules jscpd runs with", () => {
 
   it("finds a copied function, and skips copied imports and copies between test files", async () => {
     const root = await mkdtemp(join(tmpdir(), "duplicate-code-"));
+    roots.push(root);
     await mkdir(join(root, "src"));
     // A function of about a dozen lines, the size the threshold is set to catch.
     const logic = `export function settle(rows: { id: string; state: string; at: number }[], now: number) {

@@ -69,7 +69,7 @@ export function scriptLifecycle(label: string) {
       cleanup.push({ name, close });
     },
     stop,
-    /** Polls `url` until it answers 2xx, giving up when `timeoutMs` passes or a stop is asked for. */
+    /** Polls `url` until it answers 2xx; gives up once `timeoutMs` passes or a stop is asked. */
     async waitFor(name: string, url: string, timeoutMs: number): Promise<void> {
       const deadline = Date.now() + timeoutMs;
       while (Date.now() < deadline && !abort.signal.aborted) {

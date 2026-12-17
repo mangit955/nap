@@ -12,6 +12,7 @@ export type DiffStat = z.infer<typeof DiffStatSchema>;
 
 export const GitScopeSchema = z.enum(["branch", "uncommitted", "commit"]);
 export type GitScope = z.infer<typeof GitScopeSchema>;
+
 /** One file's change in a diff: what the review pane draws for a comparison and a pull request. */
 export const GitFileChangeSchema = z.object({
   path: z.string(),
