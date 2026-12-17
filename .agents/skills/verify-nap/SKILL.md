@@ -38,7 +38,7 @@ On startup it:
 - signs up `verify@nap.test` with a password generated for the run, kept in `run.json`
   (`signin` reads it from there);
 - seeds one finished session, **Seeded notes app**, with `src/App.tsx` and `src/components/NoteList.tsx`;
-- serves the web app from a copy of `apps/web/src` taken at start, under the run directory (Next
+- serves the web app from a copy of `apps/web` (`src`, `public`, its configs) taken at start, under the run directory (Next
   allows one dev server per app directory, so this does not collide with your own `bun run dev`).
   **An edit to `apps/web` after start is not served**: stop and start again to see it. Editing the
   copy hot-reloads, but proves nothing about your commit;

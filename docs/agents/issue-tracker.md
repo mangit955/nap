@@ -15,7 +15,8 @@ Issues live in `mangit955/nap`. Use `gh`, which finds the repo from the clone.
   `gh issue view 42`.
 
 **PRs as a request surface: no.** _(`/triage` reads this flag. Set it to `yes` to triage external
-PRs too, with the `gh pr` equivalents of the commands above.)_
+PRs too, with the `gh pr` equivalents of the commands above, skipping authors whose
+`authorAssociation` is `OWNER`, `MEMBER` or `COLLABORATOR`.)_
 
 ## Wayfinding operations
 
@@ -36,5 +37,6 @@ Used by `/wayfinder`. The **map** is one issue; its **children** are the tickets
 - **Frontier query**: the map's open children, minus any with an open blocker or an assignee;
   first in map order wins.
 - **Claim**: `gh issue edit <n> --add-assignee @me`, the session's first write.
-- **Resolve**: `gh issue comment <n> --body "<answer>"`, then `gh issue close <n>`, then append a
-  pointer (gist and link) to the map's Decisions-so-far.
+- **Resolve**: `gh issue comment <n> --body "<answer>"`, then `gh issue close <n>` (a ticket
+  resolved by a PR closes at merge through `Closes #<n>` instead), then append a pointer (gist and
+  link) to the map's Decisions-so-far.
