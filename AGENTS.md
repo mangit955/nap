@@ -127,29 +127,24 @@ name: `web`, `api`…), then read the ones that touch your change in full with
 
 ## Session protocol
 
-V1's plan and log are in the archive tag. Work since is GitHub issues in
-`mangit955/nap` — a wayfinder map with child tickets and native dependencies
-(`docs/agents/issue-tracker.md`).
+**Starting:** `git status` and `git log --oneline -10`. Take the issue you were given; given
+none, run the frontier query in `docs/agents/issue-tracker.md`. Main's last CI run must be green
+(`gh run list --branch main --limit 1`); CI ran the full suite, so don't repeat `bun run test`
+here. List the gotchas for the area. Claim the issue (`gh issue edit <n> --add-assignee @me`) as
+the session's first write. While working, run `bun run check:changed`; run `bun run test` once,
+before the PR.
 
-**Starting:** `git status` and `git log --oneline -10`; run the frontier query (the map's open
-children with no open blocker and no assignee, first in map order); main's last CI run must be
-green (`gh run list --branch main --limit 1`) — CI runs the full suite, so a local `bun run test`
-here repeats it; list the gotchas for the area; claim the issue
-(`gh issue edit <n> --add-assignee @me`) as the session's first write. While working, run
-`bun run check:changed`; run `bun run test` once, before the PR.
-
-**Finishing:** `bun run test` and `bun run typecheck` pass; commit `feat(<scope>): <summary>` with
-its tests — no task IDs in subjects, `Closes #<n>` in the body; close the issue with a comment on
-anything surprising and add a pointer to the map's Decisions-so-far.
+**Finishing:** the definition of done holds. Commit `<type>(<scope>): <summary>` with its tests,
+no task IDs in the subject, `Closes #<n>` in the body, which closes the issue at merge. Comment on
+the issue with anything surprising; under a wayfinder map, also add a pointer to the map's
+Decisions-so-far.
 
 **Stopping mid-task:** commit `wip(<scope>): <what's left>`, comment the next step on the issue,
-keep the assignee. **Never end a session with uncommitted work or without that comment** — the
+keep the assignee. **Never end a session with uncommitted work or without that comment**: the
 commit and the comment together are the handoff.
 
 ## Agent skills
 
-| Skill | What it covers | See |
-|---|---|---|
-| Issue tracker | GitHub issues via `gh` | `docs/agents/issue-tracker.md` |
-| Triage labels | The five canonical roles | `docs/agents/triage-labels.md` |
-| Domain docs | `CONTEXT.md` and `docs/adr/` | `docs/agents/domain.md` |
+The engineering skills read `docs/agents/`: `issue-tracker.md` (GitHub issues via `gh`, the
+wayfinder operations), `triage-labels.md` (the triage labels) and `domain.md` (using `CONTEXT.md`
+and `docs/adr/`).
