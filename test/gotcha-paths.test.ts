@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { agentFiles } from "./agent-files.ts";
 import { findDeadGotchaPaths, type GotchaFile } from "./gotcha-paths.ts";
 
 const repoRoot = join(import.meta.dirname, "..");
@@ -21,15 +22,26 @@ const ILLUSTRATIVE = new Map<string, string>([
   ["core/streaming.js", "a file inside the installed `openai` package"],
   ["layout-router.js", "a file inside the installed `next` package"],
   ["client/components/app-router.js", "a file inside the installed `next` package"],
+  ["PLAN.md", "AGENTS.md names it as archived at tag pre-slim-2026-12, not on main"],
+  ["PROGRESS.md", "AGENTS.md names it as archived at tag pre-slim-2026-12, not on main"],
+  ["NAPBENCH.md", "AGENTS.md names it as archived at tag pre-slim-2026-12, not on main"],
+  [".nap/skills", "CONTEXT.md's skill folder in a user's project, not in this repo"],
+  ["report.json", "CONTEXT.md's artefact a Harbor trial writes at run time"],
+  ["trajectory.json", "CONTEXT.md's artefact a Harbor trial writes at run time"],
 ]);
 
+/**
+ * The gotchas, plus the other files that name code for an agent to act on: the agent files and the
+ * glossary, which cite where a rule is enforced or a concept decided.
+ */
 function gotchaFiles(): GotchaFile[] {
-  return readdirSync(join(repoRoot, "docs/gotchas"))
+  const gotchas = readdirSync(join(repoRoot, "docs/gotchas"))
     .filter((name) => name.endsWith(".md"))
-    .map((name) => ({
-      path: `docs/gotchas/${name}`,
-      contents: readFileSync(join(repoRoot, "docs/gotchas", name), "utf8"),
-    }));
+    .map((name) => `docs/gotchas/${name}`);
+  return [...gotchas, ...agentFiles(trackedPaths()).agents, "CONTEXT.md"].map((path) => ({
+    path,
+    contents: readFileSync(join(repoRoot, path), "utf8"),
+  }));
 }
 
 function trackedPaths(): string[] {
@@ -46,7 +58,7 @@ describe("every path a gotchas file names resolves", () => {
   it("actually reads gotchas that cite paths", () => {
     // Guards against the check going quiet because the folder or the listing came back empty.
     const files = gotchaFiles();
-    expect(files.length).toBeGreaterThanOrEqual(7);
+    expect(files.length).toBeGreaterThanOrEqual(14);
     const cited = files.flatMap((file) => [...file.contents.matchAll(/`(apps|packages)\/[^`]+`/g)]);
     expect(cited.length).toBeGreaterThanOrEqual(30);
   });
