@@ -1,5 +1,4 @@
-import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -7,15 +6,13 @@ import {
   agentFiles,
   CLAUDE_IMPORT,
   findAgentFileProblems,
+  trackedPaths,
 } from "./agent-files.ts";
 
 const repoRoot = join(import.meta.dirname, "..");
 
 function realFiles(): Map<string, string> {
-  const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: repoRoot, encoding: "utf8" })
-    .split("\0")
-    .filter((path) => path !== "" && existsSync(join(repoRoot, path)));
-  const { agents, claude } = agentFiles(tracked);
+  const { agents, claude } = agentFiles(trackedPaths(repoRoot));
   return new Map(
     [...agents, ...claude].map((path) => [path, readFileSync(join(repoRoot, path), "utf8")]),
   );
@@ -35,7 +32,7 @@ describe("the agent files", () => {
 });
 
 describe("findAgentFileProblems", () => {
-  const root = "the map names `apps/api`.";
+  const root = "| `<area>/AGENTS.md` | rules for `apps/api` | before editing |";
   const area = "- one rule.";
 
   it("passes a root and an area that pair up and are named", () => {
@@ -82,7 +79,22 @@ describe("findAgentFileProblems", () => {
     ]);
     expect(findAgentFileProblems(files).map(({ problem }) => problem)).toEqual([
       `${AREA_WORD_LIMIT + 1} words, over ${AREA_WORD_LIMIT}`,
-      "the root AGENTS.md does not name `packages/db`",
+      "the root AGENTS.md's map row does not name `packages/db`",
+    ]);
+  });
+
+  it("counts only the map row, not a mention elsewhere in the root file", () => {
+    const files = new Map([
+      ["AGENTS.md", `${root}\n| \`packages/db\` | gotchas |`],
+      ["CLAUDE.md", CLAUDE_IMPORT],
+      ["packages/db/AGENTS.md", area],
+      ["packages/db/CLAUDE.md", CLAUDE_IMPORT],
+    ]);
+    expect(findAgentFileProblems(files)).toEqual([
+      {
+        path: "packages/db/AGENTS.md",
+        problem: "the root AGENTS.md's map row does not name `packages/db`",
+      },
     ]);
   });
 

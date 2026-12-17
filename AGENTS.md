@@ -106,6 +106,7 @@ Full detail, and the component ownership table, in `docs/architecture.md`.
   `sandbox`, `storage`, `capture`, `db`, `verify`} → `shared`.
   Playwright belongs to `apps/verify-nap` alone, never to anything that ships. A new workspace
   package fails the test until it is added to the rule table there.
+- **Tools run in the sandbox, never on the API host.**
 - **Area rules** — the API's three processes, the agent's tool set — are in each area's
   `AGENTS.md` (table above).
 - **Event store before event bus**: append durably, then fan out.

@@ -11,6 +11,10 @@
  * as its design brief, and is product, not orientation.
  */
 
+import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
 /** Where shipped `AGENTS.md` files live; see the header. */
 const PRODUCT = /^packages\/sandbox\/template\//;
 
@@ -19,6 +23,16 @@ export const CLAUDE_IMPORT = "@AGENTS.md\n";
 
 /** An area file is held under this many words, as `wc -w` counts them. */
 export const AREA_WORD_LIMIT = 250;
+
+/** The row of the root map that names every area file; an area must be on it. */
+const MAP_ROW = /^\| `<area>\/AGENTS\.md` \|.*$/m;
+
+/** Tracked files still on disk, so an unstaged delete is reported rather than thrown on. */
+export function trackedPaths(repoRoot: string): string[] {
+  return execFileSync("git", ["ls-files", "-z"], { cwd: repoRoot, encoding: "utf8" })
+    .split("\0")
+    .filter((path) => path !== "" && existsSync(join(repoRoot, path)));
+}
 
 /** This repository's own `AGENTS.md` and `CLAUDE.md` files, from a list of tracked paths. */
 export function agentFiles(tracked: readonly string[]): {
@@ -48,11 +62,12 @@ export type AgentFileProblem = { path: string; problem: string };
 /**
  * What is wrong with a set of agent files: an `AGENTS.md` with no `CLAUDE.md` beside it (Claude
  * Code would never load it), a `CLAUDE.md` that is not the one import line or has no `AGENTS.md`
- * to import, an area file over the word limit, or an area the root file's map does not name.
+ * to import, an area file over the word limit, or an area the root map's `<area>/AGENTS.md` row
+ * does not name (a mention elsewhere, such as the gotchas table, does not count).
  */
 export function findAgentFileProblems(files: ReadonlyMap<string, string>): AgentFileProblem[] {
   const { agents, claude } = agentFiles([...files.keys()]);
-  const root = files.get("AGENTS.md") ?? "";
+  const mapRow = MAP_ROW.exec(files.get("AGENTS.md") ?? "")?.[0] ?? "";
   const problems: AgentFileProblem[] = [];
   for (const path of agents) {
     const folder = folderOf(path);
@@ -63,8 +78,8 @@ export function findAgentFileProblems(files: ReadonlyMap<string, string>): Agent
     if (words > AREA_WORD_LIMIT) {
       problems.push({ path, problem: `${words} words, over ${AREA_WORD_LIMIT}` });
     }
-    if (!root.includes(`\`${folder}\``)) {
-      problems.push({ path, problem: `the root AGENTS.md does not name \`${folder}\`` });
+    if (!mapRow.includes(`\`${folder}\``)) {
+      problems.push({ path, problem: `the root AGENTS.md's map row does not name \`${folder}\`` });
     }
   }
   for (const path of claude) {

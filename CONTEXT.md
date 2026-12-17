@@ -72,7 +72,8 @@ out stderr), and says whether it was truncated.
 
 **Verdict**: what a whole run of checks came to: **passed**, **failed** or **errored**. Errored
 means nothing was learned about the project (sandbox refused, timeout, cancel, unreachable
-preview). An errored run is never written as a verification; the job ends **abandoned**. Comes from
+preview). An errored run is never written as a verification (`verification.completed` carries no
+verdict, and an all-absent one folds to `verified`); the job ends **abandoned**. Comes from
 `runChecks` in `@nap/verify` and is never persisted itself.
 
 **Checkpoint**: a *verified* commit. "Is the project valid now" is `HEAD == last checkpoint`.
@@ -174,7 +175,7 @@ outlives the turn, dies with the sandbox.
 ## Queue and processes
 
 **Turn request**: a durable, queued intent to execute: one row in `turn_requests`, kind `turn`,
-`resume` or `publish`. *queued* → *leased* → *done*, *failed* or *orphaned*, with no path back to
+`resume`, `publish` or `test`. *queued* → *leased* → *done*, *failed* or *orphaned*, with no path back to
 queued. Not a **Job**. Carries whether the asker pays, never their key. A repair is its own turn
 under the executing request's lease (ADR-0009, ADR-0017, `docs/scaling-design.md`).
 
@@ -318,15 +319,15 @@ Measuring Nap's agent on benchmarks others wrote (Terminal-Bench, under Harbor);
 **Task**: one benchmark's specification of work to be repeated. Not a **Job**, which is work done
 once; the two keep different names.
 
-**Run**: one benchmark execution, holding Nap sessions that hold turns. Never say run for a turn,
-or session for a run.
+**Run**: one Benchmark workflow execution over a task set: one trial per task, each a Nap session
+of turns. Never say run for a turn, or session for a run.
 
-**Trial**: one task's run as Harbor sees it, in its own directory. A **Job directory** holds its
+**Trial**: one task within a run, as Harbor sees it, in its own directory. A **Job directory** holds its
 fixed-name artefacts (`report.json`, `trajectory.json`, `trial.log`) and is written even when the
 trial crashed.
 
 **Reward**: the report projected into Harbor's 0–1 metrics, beside the report, never instead. A
-run that measured nothing yields no reward, not zero.
+trial that measured nothing yields no reward, not zero.
 
 **Task set**: a locked, seeded draw of a benchmark's task ids. **Test** is reported and never tuned
 against; **dev** is disjoint. A new draw is a new set.

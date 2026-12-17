@@ -1,11 +1,11 @@
 # packages/sandbox
 
-Rules for every edit here (and in `packages/storage`). Before touching E2B, snapshots, the desktop
+Rules for every edit here. Before touching E2B, snapshots, the desktop
 or the reaper's destroy path, list the rest with `bun run gotchas sandbox` and read the ones that
 touch your change.
 
-- **Model text that reaches a command line is quoted with `shellQuote`.** On the sandbox `/bin/sh`
-  is dash.
+- **Model text that reaches a command line is quoted with `shellQuote`**, except `run_command`'s
+  own command, which the safety guard judges. On the sandbox `/bin/sh` is dash.
 - **The agent loop's per-call work uses a port method that answers "missing"**, never `exec`; list
   a project with `SandboxManager.listTree` once.
 - **E2B stops a command after 60s unless told, and kills a sandbox five minutes after creation

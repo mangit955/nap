@@ -10,12 +10,11 @@
  * added.
  */
 
-import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { GOTCHAS_DIR } from "../scripts/gotchas.ts";
-import { agentFiles, countWords } from "./agent-files.ts";
+import { agentFiles, countWords, trackedPaths } from "./agent-files.ts";
 import budget from "./orientation-budget.json" with { type: "json" };
 
 const repoRoot = join(import.meta.dirname, "..");
@@ -26,10 +25,7 @@ function orientationFiles(): string[] {
   const gotchas = readdirSync(join(repoRoot, GOTCHAS_DIR))
     .filter((name) => name.endsWith(".md"))
     .map((name) => `${GOTCHAS_DIR}/${name}`);
-  const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: repoRoot, encoding: "utf8" })
-    .split("\0")
-    .filter((path) => path !== "");
-  return [...agentFiles(tracked).agents, ...FIXED, ...gotchas];
+  return [...agentFiles(trackedPaths(repoRoot)).agents, ...FIXED, ...gotchas];
 }
 
 function measure(): Record<string, number> {
