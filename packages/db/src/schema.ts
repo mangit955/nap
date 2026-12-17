@@ -9,7 +9,7 @@ import { EFFORTS, type Effort } from "@nap/shared/model-lines";
 import type { SessionNavigation } from "@nap/shared/session-navigation";
 import type { NameSource } from "@nap/shared/session-title";
 /**
- * The Postgres schema, per docs/PLAN.md §5.
+ * The Postgres schema.
  *
  * `events` is the load-bearing table — chat transcript, agent audit log, WebSocket replay
  * source and v2's memory substrate, all one table — and its `unique(session_id, seq)` is

@@ -3,7 +3,7 @@
  *
  * The integration suite needs real credentials, and the repo's convention is that those
  * live in `apps/api/.env` — Bun loads that file automatically for the API, but Vitest
- * runs under Node (see "Bun/Node split" in docs/PLAN.md), which does not. Without this,
+ * runs under Node (see "Bun installs and dispatches" in docs/gotchas/workspace.md), which does not. Without this,
  * every integration run would demand the variables be exported by hand, and the
  * "put it in .env" instruction the suites print would be wrong.
  *

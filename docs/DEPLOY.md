@@ -743,7 +743,7 @@ curl https://nap-api.onrender.com/health          # 200, every check "ok"
 NAP_API_URL=https://nap-api.onrender.com bun run acceptance --keep
 ```
 
-`apps/api/scripts/acceptance.ts` drives the six steps of `docs/PLAN.md` §6 over the same
+`apps/api/scripts/acceptance.ts` drives v1's six acceptance steps, listed at its top, over the same
 HTTP and WebSocket surface a browser uses, and `--keep` prints a preview URL it has polled
 for a 200 first. On Luna it costs a few cents.
 

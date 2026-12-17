@@ -1,5 +1,17 @@
 /**
- * The v1 acceptance run from `docs/PLAN.md` §6, driven against a real server.
+ * The v1 acceptance run, driven against a real server. Its six steps:
+ *
+ *   1. Sign in and create a project — the template preview renders within about ten seconds.
+ *   2. "Build a todo list with add, complete, and delete" — file changes stream live, and the
+ *      preview shows a working todo list.
+ *   3. "Make it dark mode with a purple accent" — the incremental edit lands over HMR, without a
+ *      full reload.
+ *   4. Drop the event stream and reconnect from an earlier `seq` — the backfill has no duplicate
+ *      and no missing event.
+ *   5. Put the project away and reopen it — it restores from its snapshot with every file and
+ *      its git history.
+ *   6. Sign in as a second account — the first account's project is not listed, and its routes
+ *      answer 404.
  *
  * `bun run dev` in one terminal, then `bun run acceptance` in another.
  *
@@ -10,7 +22,7 @@
  *
  * It drives the API over the same HTTP and WebSocket surface a browser uses, so a cold boot,
  * the auth cookie, the event stream and the persistence cycle are all exercised for real. Two
- * of §6's steps cannot be settled from here and are not claimed to be: whether the preview
+ * of those steps cannot be settled from here and are not claimed to be: whether the preview
  * *looks* like a working todo list, and whether the second edit arrived over HMR rather than
  * as a full reload, both need eyes on a browser. The script prints the preview URL at the
  * moment each matters and says plainly that they are yours to confirm — a machine reporting
@@ -429,8 +441,8 @@ async function main(): Promise<void> {
     [`/sessions/${sessionId}/turns`, { method: "POST", body: JSON.stringify({ message: "hi" }) }],
   ] as const) {
     const res = await bob.request(path, init);
-    // 404 rather than 403 — see the amendment in docs/PLAN.md §6. A 403 would confirm the row
-    // exists, which is itself a fact about someone else's data.
+    // 404 rather than 403: a 403 would confirm the row exists, which is itself a fact about
+    // someone else's data.
     if (res.status === 404) pass(`404 on ${path.split("/")[1]}`, path);
     else fail(`404 on ${path.split("/")[1]}`, `${path} answered ${res.status}`);
   }

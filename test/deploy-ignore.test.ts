@@ -131,7 +131,7 @@ describe("reading an ignore file", () => {
   it("reads a bare name as every depth, which is the surprising half", () => {
     expect(isIgnored("docs\n", "apps/web/src/docs/index.ts")).toBe(true);
     expect(isIgnored("/docs\n", "apps/web/src/docs/index.ts")).toBe(false);
-    expect(isIgnored("/docs\n", "docs/PLAN.md")).toBe(true);
+    expect(isIgnored("/docs\n", "docs/testing.md")).toBe(true);
   });
 
   it("lets a later negation win, as gitignore does", () => {

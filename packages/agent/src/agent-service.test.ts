@@ -17,7 +17,7 @@ import { toolsetFor } from "./tools/toolset.ts";
 /**
  * What a turn did, asserted through its events and its traffic — never through prose.
  *
- * The model's wording is not a contract (docs/PLAN.md §3), so every assertion here is on
+ * The model's wording is not a contract (docs/testing.md), so every assertion here is on
  * an event type, an ordering, a tool-call sequence, or the shape of what reached the
  * provider. The last of those matters more than it looks: the rule that a round trip's
  * tool results travel in one user message is invisible in the event stream, and breaking

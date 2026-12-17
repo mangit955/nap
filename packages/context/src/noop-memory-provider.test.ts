@@ -29,7 +29,7 @@ function storedEvents(): StoredEvent[] {
 /**
  * Stands in for the way `ContextEngine` calls the seam: ask for memories, and interpolate
  * them only when there are any. Defined here because the real consumer does not exist
- * yet; once it does, it makes the same assertion against itself (docs/PLAN.md §4).
+ * yet; once it does, it makes the same assertion against itself.
  */
 async function buildPrompt(base: string, memory?: MemoryProvider): Promise<string> {
   const memories = (await memory?.retrieve(SESSION, "dark mode")) ?? [];

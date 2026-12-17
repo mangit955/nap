@@ -23,7 +23,8 @@ import { skillsDiscoveredPayload } from "@nap/shared/skills";
  *
  * **Nothing here is persisted, committed, or torn down.** Events leave through `onEvent`
  * without a `seq`; the commit sha in `turn.completed` comes from a caller-supplied hook.
- * The caller that owns those things is the runtime — see `docs/PLAN.md` §0.
+ * The caller that owns those things is the runtime — see the ownership table in
+ * `docs/architecture.md`.
  */
 
 import type { SubagentProfile } from "@nap/shared/agent-plan";

@@ -19,7 +19,7 @@
     // Workspace packages resolve to TypeScript source (see each package's
     // "exports" map), so relative imports carry an explicit .ts extension.
     // Safe here because nothing is emitted by tsc — Vite and Bun do the
-    // transpiling. See docs/PLAN.md M0-1.
+    // transpiling.
     "allowImportingTsExtensions": true,
 
     // Ambient types are listed explicitly rather than left to whatever @types

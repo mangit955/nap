@@ -67,11 +67,11 @@ describe("no task IDs — the checker actually catches violations", () => {
 
   it("explains what to do instead", () => {
     const violations = checkNoTaskIds(at("packages/db/src/schema.ts", "// M0-5"));
-    expect(violations[0]?.reason).toContain("docs/PLAN.md");
+    expect(violations[0]?.reason).toContain("cite the doc");
   });
 
-  it("allows a reference to a plan section, which a reader can open", () => {
-    const contents = "// The stack contract lives in docs/PLAN.md §4. See also §5.";
+  it("allows a reference to a doc section, which a reader can open", () => {
+    const contents = "// The suites are split in docs/testing.md §2. See also §3.";
     expect(checkNoTaskIds(at("packages/context/src/engine.ts", contents))).toEqual([]);
   });
 
@@ -82,7 +82,7 @@ describe("no task IDs — the checker actually catches violations", () => {
 
   it("exempts test/ and docs/, which are made of task IDs", () => {
     expect(isCheckedSourcePath("test/comments.test.ts")).toBe(false);
-    expect(isCheckedSourcePath("docs/PLAN.md")).toBe(false);
+    expect(isCheckedSourcePath("docs/testing.md")).toBe(false);
     expect(isCheckedSourcePath("PROGRESS.md")).toBe(false);
     expect(isCheckedSourcePath("packages/shared/src/events.ts")).toBe(true);
     expect(isCheckedSourcePath("apps/api/src/index.ts")).toBe(true);

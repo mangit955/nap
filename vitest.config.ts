@@ -32,7 +32,7 @@ const integration = {
 // Suites split by filename rather than directory, so a package can hold several
 // kinds side by side — the SandboxManager conformance suite is run by the fake
 // (unit) and by the E2B adapter (integration) from the same folder.
-// See docs/PLAN.md §3.
+// See docs/testing.md.
 //
 // Each project exists because it needs a *different environment*, not for tidiness:
 // node, tsc, jsdom, and a Postgres container respectively. A test placed in the
@@ -100,7 +100,7 @@ export default defineConfig({
       },
       {
         // Tests against a real Postgres in a container. Free and deterministic, so
-        // docs/PLAN.md §3 puts them in the default suite — but they need Docker and cost
+        // docs/testing.md puts them in the default suite — but they need Docker and cost
         // seconds rather than milliseconds, which is why they are separable: run
         // `bun run test:fast` for the unit + type loop when Docker is not around.
         test: {

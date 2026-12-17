@@ -164,7 +164,7 @@ afterEach(() => {
 
 describe("replay then tail", () => {
   it("replays exactly what follows the requested seq, then streams live", async () => {
-    // The correctness heart of the streaming layer (docs/PLAN.md §4): a client that has
+    // The correctness heart of the streaming layer: a client that has
     // already seen five events must receive the other five and then the live tail, with no
     // duplicate and no gap.
     const store = new InMemoryEventStore();
