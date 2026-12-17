@@ -15,5 +15,7 @@ what that index lists (`test/gotchas.test.ts`).
 | `apps/web` — components, the landing page, browser checks | [web.md](web.md) |
 | writing tests, fakes, mutation checks | [testing.md](testing.md) |
 
-An entry earns its place by having cost somebody a session. One that a test now enforces, with the
-reason in the test, belongs in the test instead.
+An entry earns its place by having cost somebody a session, and stays only while it still stops a
+real mistake. Write the rule and the shortest reason; the story belongs in the ADR, the test or the
+commit. One that a test, a type or a lint now enforces, with the reason in its failure, belongs
+there instead. `test/orientation-budget.test.ts` holds every file here to a committed word count.

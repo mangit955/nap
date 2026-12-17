@@ -1,37 +1,31 @@
 # Gotchas: Workspace, build and tooling
 
-Learned the hard way; don't rediscover them. Read this before touching package layout, imports, `bun`, turbo, Biome, Next config.
+Read before touching package layout, imports, `bun`, turbo, Biome, Next config.
 
-- **A cold dev compile does not prove a long-lived Tailwind process can refresh.** The local computer launcher exposed corrupt CSS-variable candidate bytes after a globals.css hot reload under Turbopack. Correcting its working directory did not eliminate the failure. The launcher uses the supported webpack dev path, without changing normal web scripts or dependencies. See [actual failures, upstream references and bounded checks](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/research/computer-local-app/integration/ui-cleanup/README.md).
+- **`computer:local` runs the web app with `--webpack`; keep it.** Under Turbopack a long-lived dev process served corrupt CSS-variable bytes after a `globals.css` hot reload. A cold compile does not show it.
 
-- **Packages resolve to TypeScript source**, via `"exports": { "./*": "./src/*.ts" }` in each `package.json`. Import as `@nap/shared/version`, not `@nap/shared`. There is no build step for tests or typecheck, and no root barrel to import from — which is what enforces the no-barrel-files rule.
+- **Import a package by module (`@nap/shared/version`), never by its root.** Packages resolve to TypeScript source through `"exports": { "./*": "./src/*.ts" }`; there is no build step and no root barrel.
 
-- **Relative imports need an explicit `.ts` extension** (`allowImportingTsExtensions` is on in `tsconfig.base.json`). Safe because `tsc` never emits — Vite and Bun do the transpiling.
+- **Relative imports carry an explicit `.ts` extension.** `tsc` never emits; Vite and Bun transpile.
 
-- **Adding a cross-package dependency requires re-running `bun install`** to create the workspace symlink, or the import resolves at typecheck but fails at runtime.
+- **A new cross-package dependency needs `bun install`** to create the workspace symlink, or it typechecks and fails at runtime.
 
-- **`bun run <script>` resolves against the nearest `package.json`, and a shell's cwd persists between commands.** A stray `cd` is enough for `bun run test` to quietly run a single package's scripts, or for `bun add` to install into the wrong workspace — both of which have happened. Run from the repo root unless you specifically mean not to.
+- **Run `bun run …` from the repo root.** It resolves against the nearest `package.json` and the shell's cwd persists, so a stray `cd` has run one package's tests, or `bun add` into the wrong workspace.
 
-- **Anything the root `vitest.config.ts` imports must be a *root* devDependency.** `@vitejs/plugin-react` installed into `apps/web` fails at config load with `ERR_MODULE_NOT_FOUND`, because the config resolves from the root.
+- **Anything the root `vitest.config.ts` or a `test/` file imports must be a root devDependency.** Resolution for repo-level files happens from the root: a plugin installed in `apps/web` fails with `ERR_MODULE_NOT_FOUND`, and a `@nap/*` package nothing at the root depends on does not resolve.
 
-- **A `PostToolUse` hook reformats each file after you write it.** So an `Edit` whose `old_string` came from text you wrote earlier in the turn can fail to match — Biome may have reflowed it. Re-read the file rather than guessing at the diff.
+- **A `PostToolUse` hook runs Biome on each file you write**, so an `Edit` whose `old_string` came from text you wrote earlier may no longer match. Re-read the file.
 
-- **`next dev` writes `apps/web/AGENTS.md` and `apps/web/CLAUDE.md` itself**, and re-creates them if deleted. They are committed so the tree stays clean. The generated note is worth heeding: Next 16 differs from what most training data assumes, and `apps/web/node_modules/next/dist/docs/` is the version-accurate reference.
+- **`next dev` writes `apps/web/AGENTS.md` and `apps/web/CLAUDE.md`** and re-creates them if deleted, so they are committed. Next 16 differs from most training data: its docs are in `apps/web/node_modules/next/dist/docs/`.
 
-- **Turbo runs tasks in strict env mode**, so an exported variable does *not* reach a task unless it is listed in that task's `passThroughEnv` in `turbo.json`. `DATABASE_URL=… bun run dev` silently produced a "missing DATABASE_URL" boot failure until `dev` declared it. The normal path is a `.env` file, which Bun auto-loads from the app directory.
+- **Turbo runs tasks in strict env mode.** An exported variable reaches a task only if that task's `passThroughEnv` in `turbo.json` lists it; `.env` files, which Bun auto-loads, are the normal path.
 
-- **Turbo hashes only a package's own files, plus what `globalDependencies` in `turbo.json` names.** Every package tsconfig extends `tsconfig.base.json`, which sits outside them all, so until it was listed an edit there replayed `turbo run typecheck` from cache and stayed green while CI failed. A root file that a package task reads belongs in that list. One that no package task reads does not: `biome.json` (Biome runs from the root, not through turbo), `README.md`, the root `tsconfig.json`, and anything else that would only bust every cache for nothing. The lockfile and `turbo.json` are hashed already. `test/turbo-global-deps.test.ts` fails when a workspace tsconfig extends a root file that is not listed.
+- **A root file a package task reads belongs in turbo's `globalDependencies`**, or editing it replays the task from cache, green. Files no package task reads (`biome.json`, `README.md`) stay out.
 
-- **Bun installs and dispatches; Node executes.** `bun run` honours a binary's shebang unless `--bun` is passed, so Vitest and Next.js run under Node. Only `apps/api` and our own entrypoints use the Bun runtime. This is deliberate. Vitest stays the runner: `bun test` lacks the named projects and `*.test-d.ts` mode `docs/testing.md` relies on, and hoists `mock.module` differently from `vi.mock`.
+- **Bun installs and dispatches; Node executes Vitest and Next.** Vitest stays the runner because `bun test` lacks named projects and `*.test-d.ts`. In a container with no `node`, `bunx vitest` runs on Bun and fails with `undefined is not an object (evaluating 'z.enum')`: run `node node_modules/vitest/vitest.mjs`.
 
-- **The integration suite loads `apps/api/.env` itself**, via `test/integration-setup.ts`. Bun auto-loads that file for the API, but Vitest runs under Node, which does not — so without it every integration run would need the variables exported by hand.
+- **`process.loadEnvFile` is Node-only.** `test/integration-setup.ts` (Vitest, so Node) uses it to load `apps/api/.env`; under `bun run` it throws, so scripts parse the file themselves.
 
-- **`process.loadEnvFile` is a Node API that Bun does not implement.** It is fine in `test/integration-setup.ts` (Vitest → Node) and throws in anything run by `bun run`. Scripts under `bun run` parse the file themselves.
+- **`apps/api/scripts/fixtures/reliability/` is excluded from Biome on purpose.** The recorded runs in `docs/computer-use-reliability.md` were made against those exact bytes; a lint fix would change the app being measured.
 
-- **A test in `test/` can only import a workspace package if the *root* `package.json` depends on it.** Bun links `@nap/*` into the root `node_modules` for the packages something depends on, and nothing depended on `@nap/agent` or `@nap/context` — so `test/project-root.test.ts` failed to resolve them until they were added as root devDependencies. Same rule as `@vitejs/plugin-react`: resolution for repo-level files happens from the root. `test/architecture.ts` reads only `packages/*` and `apps/*` — their manifests and their `src` — so root devDependencies do not disturb it.
-
-- **Hoisting makes an undeclared workspace import work anyway.** Every `@nap/*` package is linked into the root `node_modules`, so a package can import a sibling it never declared and have it resolve, typecheck and pass CI — and because the deployed image is one workspace-wide install from `COPY . .`, it ships. `checkSourceImports` in `test/architecture.ts` is what catches it: it reads the specifiers in each package's `src` and `scripts` rather than its manifest, which is where a layering violation is actually written.
-
-- **Biome lints HTML and JavaScript, and the reliability specimens are kept out of it on purpose.** `apps/api/scripts/fixtures/reliability/` holds the plain cart and notes apps that `bun run computer:reliability` writes into a project and has "Test the app" judge. Biome reports a `<button>` with no `type` in one of them. The directory is excluded in `biome.json` rather than the file being fixed, because the recorded runs in `docs/computer-use-reliability.md` were made against these exact bytes, and a lint fix would change the app being measured.
-
-- **`apps/web` imports workspace packages only because `next.config.ts` lists them in `transpilePackages`.** They resolve to raw TypeScript source (`"exports": { "./*": "./src/*.ts" }`, no build step), which Next otherwise treats as published JavaScript and fails to parse. `bun run build` is the only gate that catches a missing entry — the vitest projects resolve through Vite and do not care.
+- **A workspace package `apps/web` imports must be in `transpilePackages` in `next.config.ts`.** Only `bun run build` catches a missing entry, and CI does not run it; Vercel's build does.

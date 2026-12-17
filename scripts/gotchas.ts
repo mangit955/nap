@@ -1,8 +1,6 @@
 // Reads `docs/gotchas/` as an index first, so an agent loads only the gotchas that touch its
-// change. The files run to 65 KB each, about 16k tokens to read whole before every change in an
-// area, while each bullet opens with a one-line bold rule and those rules are under a tenth of
-// the text. Listing the rules, then printing the few bullets that apply, keeps every word in the
-// files and drops what is read by about nine tenths.
+// change. Each bullet opens with a one-line bold rule, so listing the rules and then printing the
+// few bullets that apply reads a fraction of an area's file.
 //
 //   bun run gotchas <area>                 # numbered rules, e.g. `bun run gotchas web`
 //   bun run gotchas <area> <n|word>...     # those bullets in full: by number, or any whose
