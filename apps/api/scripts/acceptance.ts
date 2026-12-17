@@ -8,8 +8,8 @@
  *      full reload.
  *   4. Drop the event stream and reconnect from an earlier `seq` — the backfill has no duplicate
  *      and no missing event.
- *   5. Put the project away and reopen it — it restores from its snapshot with every file and
- *      its git history.
+ *   5. Put the project away and reopen it — it restores from its snapshot without a fallback
+ *      notice, and with at least as many files as before.
  *   6. Sign in as a second account — the first account's project is not listed, and its routes
  *      answer 404.
  *
