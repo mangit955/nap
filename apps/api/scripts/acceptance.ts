@@ -30,8 +30,8 @@
  *
  * What it does settle: the preview really serves, the turn really streams, files really
  * changed, a reconnect backfills with no gap and no duplicate, a closed project really
- * restores from R2 with its git history, another account really cannot see any of it, and what
- * each turn cost and how long it took.
+ * restores from R2 without falling back to the template, another account really cannot see
+ * any of it, and what each turn cost and how long it took.
  */
 
 /**

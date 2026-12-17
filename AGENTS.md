@@ -99,7 +99,7 @@ on every push; fix the cause, never `--no-verify`. `harbor/` is Python and has i
 - **Read a library's installed types before writing against it** — `node_modules/<pkg>/**/*.d.ts`,
   not memory.
 - **An env key becomes required in the change that first reads it**, never before.
-- **Comments explain why, to a reader who has never seen the plan.** No task IDs in `src`
+- **Comments explain why, to a reader who has never seen the task.** No task IDs in `src`
   (enforced by `test/comments.ts`); cite a doc section or say the reason.
 - **Never assert on model prose** — assert on tool calls, events and their order, and files.
 
