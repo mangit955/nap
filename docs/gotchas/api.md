@@ -85,4 +85,6 @@ leases, the three entrypoints.
 
 - **Steer admission locks the running request `for no key update`, not `for share`.** `for share` still fences the close but lets two admissions read the backlog together. Staged tests in `postgres-turn-queue.db.test.ts` cover both halves; see ADR-0028.
 
+- **Sidebar search reads only `user.message` and `steer.received`, never the agent's words.** `agent.message` is stored in ~120-character pieces, so a phrase across two rows never matches. The partial trigram index `events_message_text_trgm` is over exactly that type list, and the query must repeat it word for word or the planner skips the index (#453 tracks a test for it).
+
 - **A settle written in SQL formats `doneAt` like `toISOString()`**, with `to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`. `to_jsonb(now())` writes a form `NavigationSchema` refuses.
