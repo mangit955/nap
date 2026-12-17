@@ -33,7 +33,7 @@ leases, the three entrypoints.
 
 - **A cancel wake-up names a request and only triggers a renewal.** Send it after `requestCancel` returns. `NapDeps.cancels` is required and nullable, because a missing one compiles into a fifteen-second stop button. See ADR-0023.
 
-- **Every writer of a `turn_requests` row announces a claim after its commit, never inside the transaction.** Unannounced requests are claimed seconds late with every test green. `test/claim-writers.test.ts` catches a new file that never calls `.announce()`, not one that calls it inside the transaction. See ADR-0027.
+- **Every writer of a `turn_requests` row announces a claim after its commit, never inside the transaction.** Writers that free a session (settle, the janitor's reclaim) announce too. A store running inside a caller's transaction must not announce: its savepoint is not the commit. Unannounced requests are claimed seconds late with every test green. `test/claim-writers.test.ts` catches a new file that never calls `.announce()`, not one that calls it inside the transaction. See ADR-0027.
 
 - **Every writer of something a session card draws announces its owner after the commit**, and only when a drawn field changed. `test/session-list-writers.test.ts` catches a missing announcer; the hub listens only on the first `/ws/account` subscriber.
 
@@ -63,7 +63,7 @@ leases, the three entrypoints.
 
 - **Authorization is deny-by-default in `app.ts`, and another user's resource is 404, never 403.** Public paths are listed in `require-user.ts`; a missing `authenticate` refuses everyone. Ownership is filtered in the query, and in-memory fakes filter too. `route-coverage.test.ts` fails on an unclassified route.
 
-- **Spending limits are applied route by route, and a route that queues work must join a list.** Both limits: `POST /sessions/:id/turns`, `…/steers`, `…/tests` (through `refuse`), `POST /sessions/start`, and GitHub feedback approval. Quota only: `POST /projects/:projectId/open`. Neither: `POST /github/import` and GitHub publish. Rate limits are 429 with `Retry-After`; the sandbox quota is 409 `sandbox_quota_exceeded`. A refused attempt consumes nothing, the window slides, and a project that already has a sandbox skips the quota.
+- **Spending limits are applied route by route, and a route that queues work must join a list.** Both limits: `POST /sessions/:id/turns`, `…/steers`, `…/tests` (through `refuse`), `POST /sessions/start`, and GitHub feedback approval. Quota only: `POST /projects/:projectId/open`. Neither: `POST /github/import` and GitHub publish. Rate limits are 429 with `Retry-After`; the sandbox quota is 409 `sandbox_quota_exceeded`. Only `refuse` puts `code: "rate_limited"` on its 429, so the browser tells the others apart by status. A refused attempt consumes nothing, the window slides, and a project that already has a sandbox skips the quota.
 
 - **The rate limiter is a Postgres table on the database's clock.** Count and insert run in one transaction under a per-user, per-tier `pg_advisory_xact_lock`. `tier` keeps free and paid apart. The quota is checked before the rate limit, because the rate check records.
 
@@ -85,6 +85,6 @@ leases, the three entrypoints.
 
 - **Steer admission locks the running request `for no key update`, not `for share`.** `for share` still fences the close but lets two admissions read the backlog together. Staged tests in `postgres-turn-queue.db.test.ts` cover both halves; see ADR-0028.
 
-- **Sidebar search reads only `user.message` and `steer.received`, never the agent's words.** `agent.message` is stored in ~120-character pieces, so a phrase across two rows never matches. The partial trigram index `events_message_text_trgm` is over exactly that type list, and the query must repeat it word for word or the planner skips the index (#453 tracks a test for it).
+- **Sidebar search reads only `user.message` and `steer.received`, never the agent's words.** Repair prompts (`payload ? 'repair'`) are excluded too. `agent.message` is stored in ~120-character pieces, so a phrase across two rows never matches. The partial trigram index `events_message_text_trgm` is over exactly that type list, and the query must repeat it word for word or the planner skips the index (#453 tracks a test for it).
 
 - **A settle written in SQL formats `doneAt` like `toISOString()`**, with `to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`. `to_jsonb(now())` writes a form `NavigationSchema` refuses.

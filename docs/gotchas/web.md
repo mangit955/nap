@@ -40,7 +40,7 @@ Read before touching `apps/web`: components, the landing page, browser checks.
 
 - **Anything that clips is `position: relative`**, because a static clipping box does not contain an absolutely positioned `sr-only`. `useDocumentScrollLock` clamps `html` and `body` while a shell is mounted.
 
-- **State that must survive a move between pages lives in `app/(app)/layout.tsx`**, because Next remounts a page whose segment changed. The workspace's reset is `key={projectId}` on `AppShell`, which `project-switch.test.tsx` guards. Run `bun run verify-nap:frame-check` after changing the frame or bumping `next`.
+- **State that must survive a move between pages lives in `app/(app)/layout.tsx`**, because Next remounts a page whose segment changed. The workspace's reset is `key={projectId}` on `AppShell`, which `project-switch.test.tsx` guards. A page reaches the frame through `useAppFrame`. Every in-app sidebar caller passes `onSelectProject`; without it a row is a plain link and a full document load. Run `bun run verify-nap:frame-check` after changing the frame or bumping `next`.
 
 - **The sidebar switches projects with `history.pushState`, so read the project from the pathname (`useOpenProjectId`), never from params**, which keep naming the first project.
 
@@ -90,4 +90,4 @@ Read before touching `apps/web`: components, the landing page, browser checks.
 
 - **The turn minimap finds bubbles by `data-turn-prompt`, and a click scrolls through `useTranscriptScroll`'s `jump`, never a bare `scrollTo`.** A jump ends when `scrollTo`'s promise says it arrived, never by guessing from inputs. Only where `scrollTo` returns no promise does 150ms without a `scroll` event stand in, and a busy main thread can end a jump early there. Lit ticks are written to the DOM from a rAF-throttled listener, not state.
 
-- **Links inside the app are `next/link`.** `<Link>` cancels the click in React's handler, so a document listener must use the capture phase; nothing under `app/settings/` may read the request (`app/settings-static.test.ts`).
+- **Links inside the app are `next/link`.** `<Link>` cancels the click in React's handler, so a document listener must use the capture phase; nothing under `app/settings/` may read the request (`app/settings-static.test.ts`). The exception is `dashboard/draft-rows.tsx`, a plain anchor on purpose: a `<Link>` to the route already open does not remount it, and the composer reads `?draft=` only on mount.
