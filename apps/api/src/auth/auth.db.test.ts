@@ -1,5 +1,5 @@
 /**
- * The three claims `docs/PLAN.md` §4 makes about authentication, against a real Postgres:
+ * The three things authentication must hold, against a real Postgres:
  * a signup/login/logout round trip, an expired session refused, and a repeat OAuth login
  * finding the same person rather than making a second one.
  *

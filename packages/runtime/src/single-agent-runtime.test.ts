@@ -5,14 +5,14 @@ import { isolatedProjectComputer } from "./testing/isolated-project-computer.ts"
 /**
  * What a turn did to the world, asserted through the log it left and the commands it ran.
  *
- * Two of these are the assertions docs/PLAN.md §4 calls the most valuable in the codebase.
+ * Two of these are the most valuable assertions in the codebase.
  * **Append before publish**: a client handed an event that was never written is shown
  * history that does not exist, and once both calls have finished the order between them is
  * invisible — so it is recorded as it happens, by a spy wrapping both. **Zero commits on a
  * failed turn**: a failed turn must leave the workspace at the last good commit, and the
  * only honest way to check that is to count the commit commands that reached the sandbox.
  *
- * Nothing here asserts on model prose (docs/PLAN.md §3).
+ * Nothing here asserts on model prose (docs/testing.md).
  */
 
 import { NapAgentService } from "@nap/agent/agent-service";

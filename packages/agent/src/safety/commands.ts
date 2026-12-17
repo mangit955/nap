@@ -15,7 +15,7 @@
  *     (`bash -lc`), a here-string fed to a shell, and what `eval` is given. Options are read the
  *     way their command reads them, so a wrapper's `-u root` or a shell's `-o pipefail` cannot
  *     pass for the command.
- *   - **An over-eager guard is as bad as a missing one** (docs/PLAN.md §4). An agent that
+ *   - **An over-eager guard is as bad as a missing one**. An agent that
  *     cannot run `bun add`, `bun run build` or `rm -rf node_modules/.vite` cannot do the job.
  *     So rules match on the *head* of a segment, never anywhere in the string: the word
  *     "curl" inside an echoed sentence is data, not egress.

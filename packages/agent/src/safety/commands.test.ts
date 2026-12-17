@@ -62,7 +62,7 @@ const BLOCKED: ReadonlyArray<{ command: string; rule: CommandRule }> = [
 
 /**
  * Every one of these is something a working agent does on an ordinary turn. An
- * over-eager guard is as bad as a missing one — see docs/PLAN.md §4.
+ * over-eager guard is as bad as a missing one.
  */
 const ALLOWED: readonly string[] = [
   "bun install",

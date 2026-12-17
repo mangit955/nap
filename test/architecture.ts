@@ -1,9 +1,9 @@
 /**
- * Enforces the dependency direction that docs/PLAN.md §0 declares:
+ * Enforces the dependency direction that docs/architecture.md declares:
  *
- *   runtime → {context, agent, sandbox, db, verify} → shared
+ *   runtime → {context, agent, sandbox, storage, capture, db, verify} → shared
  *
- * The plan calls this "enforced"; this module is what makes that word true.
+ * That doc calls this "enforced"; this module is what makes that word true.
  * Kept pure — it takes parsed manifests and file contents and returns violations —
  * so it can be tested against synthetic inputs as well as the real workspace.
  *
@@ -94,12 +94,12 @@ const EXCLUSIVE_EXTERNALS: Record<string, { owner: string; reason: string }> = {
   e2b: {
     owner: "@nap/sandbox",
     reason:
-      "E2B belongs to @nap/sandbox. Depend on the SandboxManager interface from @nap/shared instead — see docs/PLAN.md §0.",
+      "E2B belongs to @nap/sandbox. Depend on the SandboxManager interface from @nap/shared instead — see docs/architecture.md.",
   },
   "@anthropic-ai/sdk": {
     owner: "@nap/agent",
     reason:
-      "The Anthropic SDK belongs to @nap/agent. Depend on the LLMProvider interface from @nap/shared instead — see docs/PLAN.md §0. The interface is not a cross-vendor swap, but model id, effort, retries and refusal handling still belong in one place rather than at every call site.",
+      "The Anthropic SDK belongs to @nap/agent. Depend on the LLMProvider interface from @nap/shared instead — see docs/architecture.md. The interface is not a cross-vendor swap, but model id, effort, retries and refusal handling still belong in one place rather than at every call site.",
   },
   "@aws-sdk/client-s3": {
     owner: "@nap/storage",

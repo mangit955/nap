@@ -2,8 +2,8 @@
  * The full round trip a project's life depends on: build something, put it away, open it again.
  *
  * The unit tests pin the order and the fallbacks, but they cannot say whether what comes back
- * is the project that went in — only real git in a real sandbox can. This is the assertion
- * `docs/PLAN.md` §4 asks for by name: **byte-identical on tracked files**, which here means the
+ * is the project that went in — only real git in a real sandbox can. The assertion is
+ * **byte-identical on tracked files**, which here means the
  * blob shas git itself records for every tracked path, compared before and after.
  *
  * Object storage is faked deliberately. What is under test is the bundle and the sandbox, not

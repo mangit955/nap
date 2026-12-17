@@ -4,7 +4,7 @@
  * Every piece of this is proven on its own elsewhere — the bundle round trip against real git,
  * the R2 adapter against a real bucket, each Postgres store against a real database. What none
  * of them can say is whether the pieces still fit when they are wired together, and that seam
- * is what `docs/PLAN.md` §4 asks this one test to hold.
+ * is what this one test holds.
  *
  * **The stores are real, and that is load-bearing rather than thorough.** A sandbox belongs to
  * a *project*, so `PostgresSessionStore` and `PostgresProjectSandboxStore` read and write the

@@ -8,7 +8,7 @@
  * sends the real thing.
  *
  * It asserts on structure only: a tool call arrived, tokens were spent. Never on prose —
- * `docs/PLAN.md` §3 — because the model's wording is not a contract and asserting on it
+ * `docs/testing.md` — because the model's wording is not a contract and asserting on it
  * buys a flaky test in exchange for nothing.
  */
 

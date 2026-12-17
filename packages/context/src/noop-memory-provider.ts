@@ -6,7 +6,7 @@
  * finished turn's events to `write` — all of that is real code, running today, against an
  * implementation that does nothing with it. Turning memory on later is then a change of
  * implementation rather than a change of shape, which is the whole reason this class
- * exists (docs/PLAN.md §0, and the "Long-term memory" row of its v2 table).
+ * exists (`MemoryProvider` in `docs/architecture.md`).
  *
  * So: do not delete this because its methods are empty, and do not make it clever.
  * Anything it retained would be memory nobody designed, appearing in prompts nobody

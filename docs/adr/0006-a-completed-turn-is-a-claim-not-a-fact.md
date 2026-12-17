@@ -22,7 +22,7 @@ Three properties of the existing design constrain what can be done about it.
 a branch: committing happens inside the `finalize` hook and the agent calls that hook on exactly one
 path. A refusal or a crash leaves a project someone can still open.
 
-**Only six tools exist**, and every one proxies to `SandboxManager`. `docs/PLAN.md` §0 and
+**Only six tools exist**, and every one proxies to `SandboxManager`. [`docs/PLAN.md`](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/PLAN.md) §0 and
 `CLAUDE.md` both state it. A seventh tool is not forbidden, but it is a documented invariant that
 would need reversing, and any tool the model chooses to call is a tool the model can choose not to
 call.

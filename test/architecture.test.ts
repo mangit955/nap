@@ -67,8 +67,7 @@ function readWorkspaceManifests(): Manifest[] {
 }
 
 describe("dependency direction", () => {
-  // docs/PLAN.md §0 calls this direction "enforced". This test is what makes
-  // that true: runtime → {context, agent, sandbox, db, verify} → shared.
+  // test/architecture.ts declares the direction; this test is what enforces it.
   it("holds across the real workspace", () => {
     expect(checkDependencyDirection(readWorkspaceManifests())).toEqual([]);
   });
@@ -370,7 +369,7 @@ describe("dependency direction — the checker actually catches violations", () 
   });
 
   it("rejects agent importing the E2B SDK instead of the SandboxManager interface", () => {
-    // PLAN.md §0: "agent imports the SandboxManager interface, never the E2B
+    // docs/architecture.md: "agent imports the SandboxManager interface, never the E2B
     // adapter." E2B belongs to @nap/sandbox alone.
     const violations = checkDependencyDirection([{ name: "@nap/agent", dependencies: ["e2b"] }]);
     expect(violations).toHaveLength(1);

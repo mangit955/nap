@@ -2,7 +2,7 @@
  * The real execution plane: `SandboxManager` backed by E2B.
  *
  * This is the only module in the repo allowed to know that E2B exists — the dependency
- * rule in docs/PLAN.md §0 is enforced by a test, so swapping providers stays a change to
+ * rule in `docs/architecture.md` is enforced by a test, so swapping providers stays a change to
  * one file rather than a search across the codebase.
  *
  * Two places where E2B's contract and ours genuinely disagree, and this adapter is

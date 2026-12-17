@@ -127,8 +127,8 @@ describe("a turn's logs", () => {
   it("records the turn's shape: which tools ran, what changed, and how it ended", async () => {
     await runTurn();
 
-    // The "Done when" in the plan, made concrete — this sequence is what someone holding only
-    // a turn id gets back.
+    // A turn is reconstructable from its logs given only its id; this sequence is what that id
+    // gets back.
     expect(sink.lines.map((line) => line.fields.eventType ?? line.message)).toEqual([
       "turn started",
       "user.message",

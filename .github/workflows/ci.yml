@@ -25,7 +25,7 @@ jobs:
 
       # Bun installs and dispatches, but Vitest executes under Node via its
       # shebang — pinning both keeps CI honest to local behaviour.
-      # See "Bun/Node split" in docs/PLAN.md.
+      # See "Bun installs and dispatches" in docs/gotchas/workspace.md.
       - uses: actions/setup-node@v7
         with:
           node-version: 24

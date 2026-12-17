@@ -11,7 +11,7 @@ import { MediaAttachmentsSchema } from "./media.ts";
  * The event contract.
  *
  * `events` is the most load-bearing table in Nap — chat transcript, agent audit log,
- * WebSocket replay source, and v2's memory substrate, all one table (docs/PLAN.md §5).
+ * WebSocket replay source, and v2's memory substrate, all one table.
  * Every producer and consumer validates against this union, so the shape is defined
  * exactly once here.
  *

@@ -18,9 +18,6 @@ import { posix } from "node:path";
  * `docs/media/` is the one media folder left on `main`. Proof goes to `pr-assets/<topic>` branches
  * and old proof to the tag, so a file there that nothing embeds is a second archive starting.
  *
- * Historical records are exempt. They describe the repository as it was when they were written,
- * and rewriting their paths would make them say something they did not.
- *
  * Kept pure — files in, dead citations out — so it can be tested against synthetic input as well
  * as against the real tree.
  */
@@ -28,9 +25,6 @@ import { posix } from "node:path";
 export type CitingFile = { path: string; contents: string };
 
 export type DeadCitation = { path: string; line: number; cited: string };
-
-/** Records of how things were, left as written: the v1 plan. */
-const HISTORICAL = [/^docs\/PLAN\.md$/];
 
 /** This check and its test, which name dead paths on purpose to show them being caught. */
 const SELF = /^test\/doc-links(\.test)?\.ts$/;
@@ -76,9 +70,7 @@ const MAIN_URL =
 export const MEDIA_DIR = "docs/media/";
 
 export function isCheckedPath(path: string): boolean {
-  return (
-    CHECKED.test(path) && !SELF.test(path) && !HISTORICAL.some((pattern) => pattern.test(path))
-  );
+  return CHECKED.test(path) && !SELF.test(path);
 }
 
 /** Every repository path a checked file cites, with the line it is on. */

@@ -1,5 +1,17 @@
 /**
- * The v1 acceptance run from `docs/PLAN.md` §6, driven against a real server.
+ * The v1 acceptance run, driven against a real server. Its six steps:
+ *
+ *   1. Sign in and create a project.
+ *   2. "Build a todo list with add, complete, and delete" — file changes stream live, the
+ *      preview serves within 30 seconds, and it shows a working todo list.
+ *   3. "Make it dark mode with a purple accent" — the incremental edit lands over HMR, without a
+ *      full reload.
+ *   4. Drop the event stream and reconnect from an earlier `seq` — the backfill has no duplicate
+ *      and no missing event.
+ *   5. Put the project away and reopen it — it restores from its snapshot without a fallback
+ *      notice, and with at least as many files as before.
+ *   6. Sign in as a second account — the first account's project is not listed, and its routes
+ *      answer 404.
  *
  * `bun run dev` in one terminal, then `bun run acceptance` in another.
  *
@@ -10,7 +22,7 @@
  *
  * It drives the API over the same HTTP and WebSocket surface a browser uses, so a cold boot,
  * the auth cookie, the event stream and the persistence cycle are all exercised for real. Two
- * of §6's steps cannot be settled from here and are not claimed to be: whether the preview
+ * of those steps cannot be settled from here and are not claimed to be: whether the preview
  * *looks* like a working todo list, and whether the second edit arrived over HMR rather than
  * as a full reload, both need eyes on a browser. The script prints the preview URL at the
  * moment each matters and says plainly that they are yours to confirm — a machine reporting
@@ -18,8 +30,8 @@
  *
  * What it does settle: the preview really serves, the turn really streams, files really
  * changed, a reconnect backfills with no gap and no duplicate, a closed project really
- * restores from R2 with its git history, another account really cannot see any of it, and what
- * each turn cost and how long it took.
+ * restores from R2 without falling back to the template, another account really cannot see
+ * any of it, and what each turn cost and how long it took.
  */
 
 /**
@@ -429,8 +441,8 @@ async function main(): Promise<void> {
     [`/sessions/${sessionId}/turns`, { method: "POST", body: JSON.stringify({ message: "hi" }) }],
   ] as const) {
     const res = await bob.request(path, init);
-    // 404 rather than 403 — see the amendment in docs/PLAN.md §6. A 403 would confirm the row
-    // exists, which is itself a fact about someone else's data.
+    // 404 rather than 403: a 403 would confirm the row exists, which is itself a fact about
+    // someone else's data.
     if (res.status === 404) pass(`404 on ${path.split("/")[1]}`, path);
     else fail(`404 on ${path.split("/")[1]}`, `${path} answered ${res.status}`);
   }
@@ -453,7 +465,7 @@ async function main(): Promise<void> {
     pass("project deleted", JSON.stringify(removed));
   }
 
-  // ── The numbers the "Done when" asks for ──────────────────────────────────
+  // ── Cost and latency per turn, recorded for each run ──────────────────────
   heading("cost and latency per turn");
   console.log(
     `  ${"turn".padEnd(12)} ${"wall".padStart(8)} ${"agent".padStart(8)} ${"in".padStart(8)} ${"out".padStart(7)}  commit`,

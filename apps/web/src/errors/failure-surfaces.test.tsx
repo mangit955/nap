@@ -1,5 +1,5 @@
 /**
- * One render test per failure mode, which is what `docs/PLAN.md` §4 asks for by name:
+ * One render test per failure mode, the bar every failure surface is held to:
  * five modes, five tests, zero generic messages.
  *
  * Each asserts two things — the specific sentence, and the recovery. The second is the half that

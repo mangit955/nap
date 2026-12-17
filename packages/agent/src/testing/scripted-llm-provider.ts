@@ -4,8 +4,8 @@
  * Every test of the agent loop needs a model but has no interest in one: what such a test
  * asserts is the *sequence* — which tools ran, in what order, what events came out — and
  * a real model makes that non-deterministic and expensive. Scripting the responses turns
- * those tests into pure functions of their input, which is what lets `docs/PLAN.md` §3
- * keep them in the free suite.
+ * those tests into pure functions of their input, which is what keeps them in the free
+ * suite (`docs/testing.md`).
  *
  * The script is a list of turns, each a list of responses handed out in order by
  * successive `complete()` calls. Running past the end of either list **throws**, for the

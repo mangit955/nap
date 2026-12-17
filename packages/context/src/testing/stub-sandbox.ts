@@ -13,7 +13,7 @@
  *
  * This lives here, small and local, instead of reaching for the full in-memory fake next
  * door: the fake belongs to the sandbox package, and this package is not allowed to depend
- * on it — they are siblings (docs/PLAN.md §0).
+ * on it — they are siblings (`docs/architecture.md`).
  */
 
 import type {

@@ -13,7 +13,7 @@ import { MAX_FILE_BYTES } from "./routes.ts";
 /**
  * Everything here dispatches through `app.request()` against the same fake sandbox the rest
  * of the workspace tests with, so the routes are exercised end to end with no network, no
- * container and no cost — the testing strategy in docs/PLAN.md §3.
+ * container and no cost — the testing strategy in docs/testing.md.
  */
 
 const SESSION = "0b7f8f1e-3c2a-4d5b-9e6f-1a2b3c4d5e6f";

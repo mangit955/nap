@@ -24,8 +24,7 @@ them, nor a task spec — link to it instead.
 | `harbor/README.md` | How the agent is measured: Terminal-Bench under Harbor | Before touching `harbor/` or the `Benchmark` workflow, or quoting a score |
 | `docs/napbench-*.md` | What funded runs found, Terminal-Bench's included | Before spending on a real run, or quoting one |
 | `apps/web/src/docs/` | What the public is told about how it works (`/docs`) | Before changing a mechanism a reader was promised |
-| `docs/PLAN.md` | What v1 was. Frozen | When touching something v1 built |
-| tag `pre-slim-2026-12` | The archive: past PRs' proof and research, v1's `PROGRESS.md`, `NAPBENCH.md` (the retired homemade benchmark; its code is at tag `napbench-v1`) and its reports | When a link or a write-up points there: `git show pre-slim-2026-12:<path>` |
+| tag `pre-slim-2026-12` | The archive: past PRs' proof and research, v1's build plan `PLAN.md` and its log `PROGRESS.md`, `NAPBENCH.md` (the retired homemade benchmark; its code is at tag `napbench-v1`) and its reports | When a link or a write-up points there: `git show pre-slim-2026-12:<path>` |
 
 **The archive is one tag, not a folder.** Proof, research notes and frozen logs left `main` for
 tag `pre-slim-2026-12`; a live doc links there by URL. PR screenshots and recordings go to a
@@ -100,7 +99,7 @@ on every push; fix the cause, never `--no-verify`. `harbor/` is Python and has i
 - **Read a library's installed types before writing against it** — `node_modules/<pkg>/**/*.d.ts`,
   not memory.
 - **An env key becomes required in the change that first reads it**, never before.
-- **Comments explain why, to a reader who has never seen the plan.** No task IDs in `src`
+- **Comments explain why, to a reader who has never seen the task.** No task IDs in `src`
   (enforced by `test/comments.ts`); cite a doc section or say the reason.
 - **Never assert on model prose** — assert on tool calls, events and their order, and files.
 
@@ -137,7 +136,7 @@ name: `web`, `api`…), then read the ones that touch your change in full with
 
 ## Session protocol
 
-V1's task list is frozen in `docs/PLAN.md` §4, its log in the archive tag. Work since is GitHub issues in
+V1's plan and log are in the archive tag. Work since is GitHub issues in
 `mangit955/nap` — a wayfinder map with child tickets and native dependencies
 (`docs/agents/issue-tracker.md`).
 

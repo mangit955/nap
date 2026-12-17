@@ -49,8 +49,10 @@ reads every ten seconds instead. Follow-up drafts show a local Draft marker.
 
 The session list keeps scrolling with its scrollbar hidden; the account footer stays outside it.
 Sidebar width/collapse preferences are saved locally. Small screens use the existing modal drawer.
-Bulk actions, cross-section drag, message search, automatic settling, title regeneration and
-existing-PR import remain deferred as specified in `docs/nap-navigation-plan.html`.
+Bulk actions, cross-section drag, message search, title regeneration and existing-PR import
+remain deferred, as the archived
+[navigation plan](https://github.com/mangit955/nap/blob/pre-slim-2026-12/docs/nap-navigation-plan.html)
+specified.
 
 ## Register the deployment's GitHub App
 

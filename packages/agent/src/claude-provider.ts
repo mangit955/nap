@@ -3,8 +3,8 @@
  *
  * This is the only module in the repo that knows which model we run, how hard it is asked
  * to think, or what an SDK error looks like. That is the whole point of the port — see
- * `docs/PLAN.md` §0 — so those decisions stay in one file rather than spreading across
- * every caller.
+ * `LLMProvider` in `docs/architecture.md` — so those decisions stay in one file rather than
+ * spreading across every caller.
  *
  * Four choices here are worth explaining, because none is obvious from the code:
  *

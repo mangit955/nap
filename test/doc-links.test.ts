@@ -54,7 +54,7 @@ describe("docs/media holds only what a live file embeds", () => {
   });
 
   it("does not count a mention in a file it does not check", () => {
-    const files = [{ path: "docs/PLAN.md", contents: "docs/media/hero.png" }];
+    const files = [{ path: "notes.txt", contents: "docs/media/hero.png" }];
     expect(findUnusedMedia(files, ["docs/media/hero.png"])).toEqual(["docs/media/hero.png"]);
   });
 });
@@ -148,11 +148,6 @@ describe("the checker catches a dead citation", () => {
     const files = [
       { path: "apps/web/src/a.tsx", contents: "// node_modules/next/dist/docs/01-app/page.md" },
     ];
-    expect(findDeadCitations(files, only())).toEqual([]);
-  });
-
-  it("leaves historical records as written", () => {
-    const files = [{ path: "docs/PLAN.md", contents: "docs/GOTCHAS.md" }];
     expect(findDeadCitations(files, only())).toEqual([]);
   });
 

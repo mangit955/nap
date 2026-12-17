@@ -122,8 +122,8 @@ const DRAWN_ELSEWHERE = [
 ] as const satisfies readonly NapEventType[];
 
 /**
- * One case per event type the transcript draws. `docs/PLAN.md` §4 asks for a defined treatment
- * for every one, so the coverage is structural: a new member of the union fails to compile here
+ * One case per event type the transcript draws. Every one needs a defined treatment, so the
+ * coverage is structural: a new member of the union fails to compile here
  * until it has a case or is named above, rather than quietly rendering as nothing.
  */
 const CASES = [

@@ -241,7 +241,7 @@ describe("a project somebody is looking at", () => {
 
 describe("a project with a turn in flight", () => {
   it("is never reaped, however idle the log says it is", async () => {
-    // The assertion `docs/PLAN.md` §4 calls this task's reason to exist. Destroying a sandbox
+    // The assertion the reaper exists to keep. Destroying a sandbox
     // mid-turn takes the workspace out from under an agent that is writing to it.
     const result = await sweep({ isBusy: async () => true });
 

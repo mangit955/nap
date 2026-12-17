@@ -7,7 +7,7 @@
  *
  * **No content is copied here — no message text, no diffs, no command output.** All of it is
  * already in the `events` table, addressable by the very ids these lines carry, and that table
- * is the audit log by design (docs/PLAN.md §5). Logs are a second home with a different
+ * is the audit log by design. Logs are a second home with a different
  * retention, a different destination and different readers, and putting a user's private
  * project through it a second time buys nothing that following the ids into the log does not.
  * Sizes are reported instead, which is enough to tell "the model said nothing" from "the model

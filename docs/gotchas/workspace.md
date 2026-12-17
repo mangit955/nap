@@ -22,7 +22,7 @@ Learned the hard way; don't rediscover them. Read this before touching package l
 
 - **Turbo hashes only a package's own files, plus what `globalDependencies` in `turbo.json` names.** Every package tsconfig extends `tsconfig.base.json`, which sits outside them all, so until it was listed an edit there replayed `turbo run typecheck` from cache and stayed green while CI failed. A root file that a package task reads belongs in that list. One that no package task reads does not: `biome.json` (Biome runs from the root, not through turbo), `README.md`, the root `tsconfig.json`, and anything else that would only bust every cache for nothing. The lockfile and `turbo.json` are hashed already. `test/turbo-global-deps.test.ts` fails when a workspace tsconfig extends a root file that is not listed.
 
-- **Bun installs and dispatches; Node executes.** `bun run` honours a binary's shebang, so Vitest and Next.js run under Node. Only `apps/api` and our own entrypoints use the Bun runtime. This is deliberate — see "Bun/Node split" in `docs/PLAN.md`.
+- **Bun installs and dispatches; Node executes.** `bun run` honours a binary's shebang unless `--bun` is passed, so Vitest and Next.js run under Node. Only `apps/api` and our own entrypoints use the Bun runtime. This is deliberate. Vitest stays the runner: `bun test` lacks the named projects and `*.test-d.ts` mode `docs/testing.md` relies on, and hoists `mock.module` differently from `vi.mock`.
 
 - **The integration suite loads `apps/api/.env` itself**, via `test/integration-setup.ts`. Bun auto-loads that file for the API, but Vitest runs under Node, which does not — so without it every integration run would need the variables exported by hand.
 
