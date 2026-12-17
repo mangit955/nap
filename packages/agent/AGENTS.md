@@ -3,8 +3,8 @@
 Rules for every edit here. Before touching prompts, caching, streaming, OpenRouter or cost, list
 the rest with `bun run gotchas model` and read the ones that touch your change.
 
-- **Tools run in the sandbox, never on the API host.** `agent` imports the `SandboxManager`
-  interface, never the E2B adapter (`docs/architecture.md`).
+- **`agent` imports the `SandboxManager` interface, never the E2B adapter**
+  (`docs/architecture.md`).
 - **The tool set is declared in `src/tools/definitions.ts` and chosen per turn by `toolset.ts`**
   from facts about the turn (ADR-0020). `TOOL_NAMES` is only ever added to: the event log accepts
   that closed list. `computer` is offered only to image-capable models when a desktop is composed.

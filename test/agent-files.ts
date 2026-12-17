@@ -41,15 +41,9 @@ export function agentFiles(tracked: readonly string[]): {
 } {
   const own = tracked.filter((path) => !PRODUCT.test(path));
   return {
-    agents: own.filter((path) => path === "AGENTS.md" || path.endsWith("/AGENTS.md")),
-    claude: own.filter((path) => path === "CLAUDE.md" || path.endsWith("/CLAUDE.md")),
+    agents: own.filter((path) => /(^|\/)AGENTS\.md$/.test(path)),
+    claude: own.filter((path) => /(^|\/)CLAUDE\.md$/.test(path)),
   };
-}
-
-/** The folder a file is in, `""` at the root. */
-function folderOf(path: string): string {
-  const slash = path.lastIndexOf("/");
-  return slash === -1 ? "" : path.slice(0, slash);
 }
 
 /** Runs of non-whitespace, as `wc -w` counts words. */
@@ -70,10 +64,10 @@ export function findAgentFileProblems(files: ReadonlyMap<string, string>): Agent
   const mapRow = MAP_ROW.exec(files.get("AGENTS.md") ?? "")?.[0] ?? "";
   const problems: AgentFileProblem[] = [];
   for (const path of agents) {
-    const folder = folderOf(path);
-    const pair = folder === "" ? "CLAUDE.md" : `${folder}/CLAUDE.md`;
+    const pair = path.replace(/AGENTS\.md$/, "CLAUDE.md");
     if (!files.has(pair)) problems.push({ path, problem: `no ${pair} beside it` });
-    if (folder === "") continue;
+    if (path === "AGENTS.md") continue;
+    const folder = path.slice(0, -"/AGENTS.md".length);
     const words = countWords(files.get(path) ?? "");
     if (words > AREA_WORD_LIMIT) {
       problems.push({ path, problem: `${words} words, over ${AREA_WORD_LIMIT}` });
@@ -83,8 +77,7 @@ export function findAgentFileProblems(files: ReadonlyMap<string, string>): Agent
     }
   }
   for (const path of claude) {
-    const folder = folderOf(path);
-    const pair = folder === "" ? "AGENTS.md" : `${folder}/AGENTS.md`;
+    const pair = path.replace(/CLAUDE\.md$/, "AGENTS.md");
     if (files.get(path) !== CLAUDE_IMPORT) {
       problems.push({ path, problem: "is not exactly the line @AGENTS.md" });
     }

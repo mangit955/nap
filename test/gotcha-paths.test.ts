@@ -1,11 +1,13 @@
-import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { agentFiles } from "./agent-files.ts";
+import { agentFiles, trackedPaths } from "./agent-files.ts";
 import { findDeadGotchaPaths, type GotchaFile } from "./gotcha-paths.ts";
 
 const repoRoot = join(import.meta.dirname, "..");
+
+/** Listed once: every test below reads the same tree. */
+const tracked = trackedPaths(repoRoot);
 
 /**
  * Names that read as paths but are not meant to resolve, each with why. Add one only for a name
@@ -22,9 +24,6 @@ const ILLUSTRATIVE = new Map<string, string>([
   ["core/streaming.js", "a file inside the installed `openai` package"],
   ["layout-router.js", "a file inside the installed `next` package"],
   ["client/components/app-router.js", "a file inside the installed `next` package"],
-  ["PLAN.md", "AGENTS.md names it as archived at tag pre-slim-2026-12, not on main"],
-  ["PROGRESS.md", "AGENTS.md names it as archived at tag pre-slim-2026-12, not on main"],
-  ["NAPBENCH.md", "AGENTS.md names it as archived at tag pre-slim-2026-12, not on main"],
   [".nap/skills", "CONTEXT.md's skill folder in a user's project, not in this repo"],
   ["report.json", "CONTEXT.md's artefact a Harbor trial writes at run time"],
   ["trajectory.json", "CONTEXT.md's artefact a Harbor trial writes at run time"],
@@ -38,21 +37,15 @@ function gotchaFiles(): GotchaFile[] {
   const gotchas = readdirSync(join(repoRoot, "docs/gotchas"))
     .filter((name) => name.endsWith(".md"))
     .map((name) => `docs/gotchas/${name}`);
-  return [...gotchas, ...agentFiles(trackedPaths()).agents, "CONTEXT.md"].map((path) => ({
+  return [...gotchas, ...agentFiles(tracked).agents, "CONTEXT.md"].map((path) => ({
     path,
     contents: readFileSync(join(repoRoot, path), "utf8"),
   }));
 }
 
-function trackedPaths(): string[] {
-  return execFileSync("git", ["ls-files", "-z"], { cwd: repoRoot, encoding: "utf8" })
-    .split("\0")
-    .filter((path) => path !== "");
-}
-
 describe("every path a gotchas file names resolves", () => {
   it("holds across the real tree", () => {
-    expect(findDeadGotchaPaths(gotchaFiles(), trackedPaths(), ILLUSTRATIVE)).toEqual([]);
+    expect(findDeadGotchaPaths(gotchaFiles(), tracked, ILLUSTRATIVE)).toEqual([]);
   });
 
   it("actually reads gotchas that cite paths", () => {
@@ -66,7 +59,6 @@ describe("every path a gotchas file names resolves", () => {
   it("allowlists only names that really are missing", () => {
     // An entry whose file came back, or was never missing, is a hole for a real rename to hide in.
     // Each is cited bare and as a folder, since a folder is allowlisted without its slash.
-    const tracked = trackedPaths();
     const stale = [...ILLUSTRATIVE.keys()].filter(
       (name) =>
         findDeadGotchaPaths(

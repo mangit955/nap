@@ -25,7 +25,7 @@ them, nor a task spec — link to it instead.
 | `harbor/README.md` | How the agent is measured: Terminal-Bench under Harbor | Before touching `harbor/` or the `Benchmark` workflow, or quoting a score |
 | `docs/napbench-*.md` | What funded runs found, Terminal-Bench's included | Before spending on a real run, or quoting one |
 | `apps/web/src/docs/` | What the public is told about how it works (`/docs`) | Before changing a mechanism a reader was promised |
-| tag `pre-slim-2026-12` | The archive: past PRs' proof and research, v1's build plan `PLAN.md` and its log `PROGRESS.md`, `NAPBENCH.md` (the retired homemade benchmark; its code is at tag `napbench-v1`) and its reports, load testing and the Kubernetes deployment (ADR 0038) | When a link or a write-up points there: `git show pre-slim-2026-12:<path>` |
+| tag `pre-slim-2026-12` | The archive: past PRs' proof and research, v1's build plan PLAN.md and its log PROGRESS.md, NAPBENCH.md (the retired homemade benchmark; its code is at tag `napbench-v1`) and its reports, load testing and the Kubernetes deployment (ADR 0038) | When a link or a write-up points there: `git show pre-slim-2026-12:<path>` |
 
 **The archive is one tag, not a folder.** Proof, research notes and frozen logs left `main` for
 tag `pre-slim-2026-12`; a live doc links there by URL. PR screenshots and recordings go to a
@@ -107,8 +107,6 @@ Full detail, and the component ownership table, in `docs/architecture.md`.
   Playwright belongs to `apps/verify-nap` alone, never to anything that ships. A new workspace
   package fails the test until it is added to the rule table there.
 - **Tools run in the sandbox, never on the API host.**
-- **Area rules** — the API's three processes, the agent's tool set — are in each area's
-  `AGENTS.md` (table above).
 - **Event store before event bus**: append durably, then fan out.
 
 ## Gotchas

@@ -25,7 +25,7 @@ describe("the agent files", () => {
 
   it("are found: the root and at least five areas", () => {
     // Guards against the check passing because the listing came back empty.
-    const { agents } = agentFiles([...realFiles().keys()]);
+    const { agents } = agentFiles(trackedPaths(repoRoot));
     expect(agents).toContain("AGENTS.md");
     expect(agents.length).toBeGreaterThanOrEqual(6);
   });

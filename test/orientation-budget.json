@@ -1,5 +1,5 @@
 {
-  "AGENTS.md": 1717,
+  "AGENTS.md": 1697,
   "CONTEXT.md": 3040,
   "apps/api/AGENTS.md": 187,
   "apps/web/AGENTS.md": 194,
@@ -14,7 +14,7 @@
   "docs/gotchas/web.md": 1752,
   "docs/gotchas/workspace.md": 441,
   "docs/testing.md": 445,
-  "packages/agent/AGENTS.md": 217,
+  "packages/agent/AGENTS.md": 207,
   "packages/db/AGENTS.md": 137,
   "packages/sandbox/AGENTS.md": 195
 }
