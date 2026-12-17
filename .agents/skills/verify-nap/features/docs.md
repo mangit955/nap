@@ -67,5 +67,4 @@ resize --width 1440 --height 900
   still move the scroll position, so check the "On this page" mark within one command's view (open
   the list after the jump and `shot`). Set it back to 1440×900 before a recipe that expects the
   default width.
-- The fixture serves a copy of `apps/web/src` taken at startup. An edit made after `verify-nap:up`
-  does not reach it until it is copied into `.scratch/verify-nap-<id>/web/src`.
+- The fixture serves a copy of `apps/web` taken at startup: see the skill's first proof standard.

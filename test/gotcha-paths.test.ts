@@ -29,16 +29,19 @@ const ILLUSTRATIVE = new Map<string, string>([
 
 /**
  * The gotchas, plus the other files that name code for an agent to act on: the agent files and the
- * glossary, which cite where a rule is enforced or a concept decided.
+ * glossary, which cite where a rule is enforced or a concept decided, and docs/testing.md, which
+ * names the tests that guard what no component test can see.
  */
 function gotchaFiles(): GotchaFile[] {
   const gotchas = readdirSync(join(repoRoot, "docs/gotchas"))
     .filter((name) => name.endsWith(".md"))
     .map((name) => `docs/gotchas/${name}`);
-  return [...gotchas, ...agentFiles(tracked).agents, "CONTEXT.md"].map((path) => ({
-    path,
-    contents: readFileSync(join(repoRoot, path), "utf8"),
-  }));
+  return [...gotchas, ...agentFiles(tracked).agents, "CONTEXT.md", "docs/testing.md"].map(
+    (path) => ({
+      path,
+      contents: readFileSync(join(repoRoot, path), "utf8"),
+    }),
+  );
 }
 
 describe("every path a gotchas file names resolves", () => {

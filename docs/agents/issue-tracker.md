@@ -8,7 +8,7 @@ Issues live in `mangit955/nap`. Use `gh`, which finds the repo from the clone.
   "publish to the issue tracker" means this.
 - **Read**: `gh issue view <n> --comments`. A skill's "fetch the relevant ticket" means this.
 - **List**: `gh issue list --state open --json number,title,body,labels,comments`, with `--label`
-  and `--state` filters.
+  filters.
 - **Comment**: `gh issue comment <n> --body "..."`. **Label**: `gh issue edit <n> --add-label "..."`
   / `--remove-label "..."`. **Close**: `gh issue close <n> --comment "..."`.
 - Issues and PRs share one number space, so a bare `#42` may be either: try `gh pr view 42`, then
@@ -20,7 +20,7 @@ PRs too, with the `gh pr` equivalents of the commands above, skipping authors wh
 
 ## Wayfinding operations
 
-Used by `/wayfinder`. The **map** is one issue; its **children** are the tickets.
+Used by `/wayfinder`.
 
 - **Map**: an issue labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body
   (`gh issue create --label wayfinder:map`).

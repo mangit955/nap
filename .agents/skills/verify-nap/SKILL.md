@@ -40,8 +40,7 @@ On startup it:
 - seeds one finished session, **Seeded notes app**, with `src/App.tsx` and `src/components/NoteList.tsx`;
 - serves the web app from a copy of `apps/web` (`src`, `public`, its configs) taken at start, under the run directory (Next
   allows one dev server per app directory, so this does not collide with your own `bun run dev`).
-  **An edit to `apps/web` after start is not served**: stop and start again to see it. Editing the
-  copy hot-reloads, but proves nothing about your commit;
+  **An edit to `apps/web` after start is not served** (see the first proof standard);
 - starts its own headless Chrome with its own profile. Every driver command attaches to that
   Chrome, so the sign-in and the open page carry over from one command to the next.
 
@@ -127,7 +126,9 @@ the change in red over a faded copy of the page. A box far from the area you cha
 
 Proof standards:
 
-- Prove the commit: start the fixture after your last edit to `apps/web`.
+- Prove the commit: capture on a fixture started after your last edit to `apps/web`. To iterate
+  before that, edit the run's copy under `.scratch/verify-nap-<id>/web/` (it hot-reloads), but
+  copy-edits prove nothing about the commit.
 - Go through the user's path: sign in, click and type. Don't write to the database and don't call
   the API directly to set up the state you want to show.
 - Capture the action as well as its result. For a steer that means the composer with the text in

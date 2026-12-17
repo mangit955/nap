@@ -8,8 +8,8 @@ recipe came from an ARIA snapshot of a live fixture run, not from the source.
 
 - A fixture from `bun run verify-nap:up` is running, and `bun run verify-nap doctor` prints `ok`
   on every line.
-- `bun run verify-nap signin` has signed in as `verify@nap.test`. The first sign-in of a run lands
-  on `/welcome`, since the account has no key; `goto /dashboard` from there.
+- `bun run verify-nap signin` has signed in as `verify@nap.test`; from the first sign-in's
+  `/welcome` (no key saved), `goto /dashboard`.
 - The session list holds **Seeded notes app** (status `Unread`), whose files are `src/App.tsx`,
   `src/components/NoteList.tsx` and `package.json`.
 - Every project previews the same static page. Its iframe is titled `App preview`, and inside it
