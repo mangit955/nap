@@ -4,12 +4,12 @@
   "docs/architecture.md": 1671,
   "docs/commands.md": 1918,
   "docs/gotchas/README.md": 217,
-  "docs/gotchas/api.md": 1764,
+  "docs/gotchas/api.md": 1777,
   "docs/gotchas/contracts.md": 317,
-  "docs/gotchas/model.md": 1520,
-  "docs/gotchas/sandbox.md": 1568,
+  "docs/gotchas/model.md": 1653,
+  "docs/gotchas/sandbox.md": 1553,
   "docs/gotchas/testing.md": 431,
-  "docs/gotchas/web.md": 1647,
+  "docs/gotchas/web.md": 1698,
   "docs/gotchas/workspace.md": 441,
   "docs/testing.md": 445
 }

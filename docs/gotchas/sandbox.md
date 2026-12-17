@@ -68,9 +68,9 @@ Read before touching `packages/sandbox`, `packages/storage`, snapshots, the desk
 
 - **A committed turn snapshots at its end; a failed snapshot never fails the turn or shows.** `tearDownProject` reuses an unchanged snapshot, but a failing `latestFor` falls through to capture.
 
-- **Destroying a sandbox appends `preview.stopped` to every session of its project; resuming is a queued request under the lease.** Resume failures are a `system.notice`, never `turn.failed`. Open applies the same sandbox quota as a turn.
+- **Destroying a sandbox appends `preview.stopped` to every session of its project.** A failed resume is a `system.notice`, never `turn.failed`: no turn ran. Queuing a resume is `api.md`'s.
 
-- **Opening a project is the only thing that continues a job, and `continuationFor` is pure.** The restored workspace's HEAD outranks the log's sha. A round begun and never answered is finished, not begun again (`announce: false`); a job left `repairing` is repaired from the recorded failure. Open resolves model access like a turn.
+- **Opening a project is the only thing that continues a job, and `continuationFor` is pure.** The restored workspace's HEAD outranks the log's sha. A round begun and never answered is finished, not begun again (`announce: false`); a job left `repairing` is repaired from the recorded failure.
 
 - **A test writing to the real bucket deletes every key it wrote**, collected from `snapshots.listFor`. Orphans are found only by joining `ListObjectsV2` against `snapshots`.
 

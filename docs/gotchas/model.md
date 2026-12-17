@@ -10,6 +10,8 @@ Read before touching `packages/agent`, prompts, caching, streaming, OpenRouter, 
 
 - **Images nested in a `tool_result` are mapped and counted at both levels.** Keep the outer result's id, error flag and cache marker; count a nested image at the image estimate, not as base64 text. Free tests prove only the request shape.
 
+- **New code that can spend real money defaults to the free path, with spending behind a flag.** `bun run harness` runs on `ScriptedLLMProvider` and `InMemorySandboxManager` unless given `--real`; build the fake half first.
+
 - **Read the `claude-api` skill only for an Anthropic API question this file does not answer, then pin the answer here.** Never answer from memory, but don't load it by default: it inlines its whole doc set.
 
 - **The build-mode command guard refuses `2>/dev/null`**, including `bash -c '…' 2>/dev/null`, because `/dev` is a system directory. Loosening it needs a failing test first (#434). Task machines allow it.
@@ -19,6 +21,8 @@ Read before touching `packages/agent`, prompts, caching, streaming, OpenRouter, 
 - **The SDK takes `signal` in its second argument**: `messages.stream(body, { signal })`. Under `exactOptionalPropertyTypes` type it `signal?: AbortSignal | undefined`.
 
 - **A throttle can arrive as a 200 whose stream fails, with `status` undefined.** Match on the error's `type` (`rate_limit_error`, `overloaded_error`) before `status`, and take the message from `body.error.message` (`describeError`), or vendor JSON reaches the chat. Rate limits get their own longer backoff.
+
+- **A billing refusal is told by a 402 or by its sentence, never by status or error type alone.** OpenRouter sends a key over its limit as a 403, Anthropic's "credit balance is too low" is a 400, and a refusal inside an opened stream has no status and type `api_error`. `isBillingRefusal` checks 402 or `@nap/shared/billing-refusal`'s wording before any retry rule, and the turn ends `billing_refused` with no fallback. The SDK's `ErrorType` also lists `billing_error`, which `isBillingRefusal` does not read: a refusal carrying only that type, with no 402 and no known wording, ends as an ordinary failure.
 
 - **Construct the SDK with `maxRetries: 0`.** `ClaudeProvider` owns the retry loop; the SDK's own retries make attempt counts untestable.
 
@@ -36,11 +40,11 @@ Read before touching `packages/agent`, prompts, caching, streaming, OpenRouter, 
 
 - **The prompt's facts must match `packages/sandbox/template/` exactly.** A wrong claim (a `public/` directory, a Tailwind config file) makes a confident agent write files nothing serves.
 
-- **OpenRouter's Anthropic Messages endpoint is the only route, for every vendor.** Its docs hedge that the endpoint is for Anthropic models; that was measured and is not a restriction. Base URL is `https://openrouter.ai/api` (the SDK appends `/v1/messages`). Non-Anthropic models there return Anthropic-shaped `tool_use` and `usage`, which keeps `toTokenUsage` honest; never use the OpenAI-shaped `/chat/completions`, whose usage shape under-counts. `toOpenRouterModel` prefixes `anthropic/` only to an id with no `/`.
+- **OpenRouter's Anthropic Messages endpoint is the only route, for every vendor.** Its docs hedge that the endpoint is for Anthropic models; that was measured and is not a restriction. Base URL is `https://openrouter.ai/api` (the SDK appends `/v1/messages`). Non-Anthropic models there return Anthropic-shaped `tool_use` and `usage`, which keeps `toTokenUsage` honest; never use the OpenAI-shaped `/chat/completions`, whose usage shape under-counts. `toOpenRouterModel` prefixes `anthropic/` only to an id with no `/`. Claude through OpenRouter costs Anthropic's price plus a fee: it buys access, never savings; savings come from choosing a cheaper model.
 
-- **`NAP_MODEL_BASE_URL` moves the host and nothing else.** With it set the API never asks OpenRouter's catalog. Three traps: the SDK reads `ANTHROPIC_BASE_URL` for any client built without a `baseURL`; in the web app only free-tier turns use the deployment's client; a script's platform is a flag, not `NAP_PLATFORM`. The computer-use scripts ignore it. Setup is in `apps/api/.env.example`.
+- **`NAP_MODEL_BASE_URL` moves the host and nothing else.** With it set the API never asks OpenRouter's catalog. Three traps: the SDK reads `ANTHROPIC_BASE_URL` for any client built without a `baseURL`, so `createClientForKey` pins each vendor's host for a saved key; in the web app only free-tier turns use the deployment's client; a script's platform is a flag, not `NAP_PLATFORM`. The computer-use scripts ignore it. Setup is in `apps/api/.env.example`.
 
-- **Whether a model accepts thinking off depends on the version.** Newer versions answer `thinking: {type: "disabled"}` with a 400, so compaction summaries use adaptive thinking at `low`, with `SUMMARY_REASONING_TOKENS` added to the ceiling in the request. Titles still go without thinking, so their lines refuse a version marked `reasoning.mandatory`. Anthropic's own API spells versions with hyphens (`toDirectAnthropicModel`).
+- **Whether a model accepts thinking off depends on the version.** Newer versions answer `thinking: {type: "disabled"}` with a 400, so compaction summaries use adaptive thinking at `low`, with `SUMMARY_REASONING_TOKENS` added to the ceiling in the request. Titles still go without thinking, so the Luna and Haiku lines refuse a version marked `reasoning.mandatory`. Anthropic's own API spells versions with hyphens (`toDirectAnthropicModel`).
 
 - **OpenRouter reserves the whole `max_tokens` against the balance before running**, answering 402 if it cannot. Budget by the ceiling on this route. A 402 is not retried.
 
@@ -48,9 +52,9 @@ Read before touching `packages/agent`, prompts, caching, streaming, OpenRouter, 
 
 - **A non-Anthropic vision answer fills every schema property, and may report a cache counter as `null`.** Read a blank string as absent on the way in, and parse usage counters as `nullish()`.
 
-- **Prompt caching is a prefix match with a per-model minimum, and uses explicit per-block `cache_control` only.** Too short a prefix silently does not cache (1024 tokens binds, for Sonnet). The top-level automatic form is first-party only. A breakpoint looks back at most 20 positions, so the marker moves to the end each step, plus up to two on settled history: four in all, the API's ceiling.
+- **Prompt caching is a prefix match with a per-model minimum, and uses explicit per-block `cache_control` only.** Too short a prefix silently does not cache, and the minimums are not monotonic (512 on Opus 5, 1024 on Sonnet 5, more on older models). Our tools-plus-system prefix estimates at about 1188 tokens against Sonnet's 1024, so a prompt trim can end caching unnoticed; only `prompt-caching.integration.test.ts` measures it. The top-level automatic form is first-party only. Markers go on the system block, on the last block of the last message (a breakpoint looks back at most 20 positions, so it moves each step), and on up to two messages marked `cacheBreakpoint`: four, the API's ceiling.
 
-- **Nothing that varies between turns may sit before the conversation, tool declarations included.** A per-turn fact goes at the end of the turn's own message; a repair turn refuses `ask_user` at execution rather than undeclaring it. Screenshots in a turn are cut to text in batches, never per step. `cache-prefix.test.ts` and ADR-0024.
+- **Nothing that varies between turns may sit before the conversation, tool declarations included.** App-test turns are the deliberate exception: they declare a narrower set and miss the cache. A per-turn fact goes at the end of the turn's own message; a repair turn refuses `ask_user` at execution rather than undeclaring it. Screenshots in a turn are cut to text in batches, never per step. `cache-prefix.test.ts` and ADR-0024.
 
 - **Streamed reasoning and text are coalesced, and the assembled `result.text` is emitted only when nothing was streamed.** Emitting both prints the answer twice; dropping the fallback silences a route with no deltas. The SDK hands over the piece then the running total: forward the first. Flush before the refusal and error branches. `display: "summarized"` is required, or Opus streams empty thinking.
 
@@ -62,6 +66,6 @@ Read before touching `packages/agent`, prompts, caching, streaming, OpenRouter, 
 
 - **Prose already shown cannot be retried, only continued.** `ClaudeProvider` retries only while no text was shown; after that `AgentService` puts the shown words in the conversation and asks for the rest.
 
-- **The SDK's `timeout` stops at the response headers.** `ClaudeProvider` arms its own idle window (`STREAM_IDLE_TIMEOUT_MS`) that counts bytes, not events, because pings and SSE comments never reach a listener. A stall and a cancel both surface as `APIUserAbortError`; the watch's own flag tells them apart, and a cancel always wins. After retries and one fallback a turn ends as `turn.failed` with reason `model_unavailable`, which is not the API's 409 refusal of the same name (`api.md`).
+- **The SDK's `timeout` stops at the response headers.** `ClaudeProvider` arms its own idle window (`STREAM_IDLE_TIMEOUT_MS`) that counts bytes, not events, because pings and SSE comments never reach a listener. A stall and a cancel both surface as `APIUserAbortError`; the watch's own flag tells them apart, and a cancel always wins.
 
-- **A billing refusal is told by a 402 or by its sentence, never by status or error type alone.** OpenRouter sends a key over its limit as a 403, Anthropic's "credit balance is too low" is a 400, and a refusal inside an opened stream has no status and type `api_error`. `isBillingRefusal` checks 402 or `@nap/shared/billing-refusal`'s wording before any retry rule, and the turn ends `billing_refused` with no fallback. The SDK's `ErrorType` also lists `billing_error`, which `isBillingRefusal` does not read: a refusal carrying only that type, with no 402 and no known wording, ends as an ordinary failure. Add the type as a third signal, with a test, if one is seen.
+- **The `turn.failed` reason `model_unavailable` means retries and the one fallback ran out; it is not the API's 409 refusal code of the same name** (`api.md`). The fallback (`NAP_FALLBACK_MODEL`) runs once per turn, never on a person's own key, never after a non-retryable error.

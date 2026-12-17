@@ -47,7 +47,9 @@ leases, the three entrypoints.
 
 - **Better Auth maps `session` to `authSessions` by explicit `modelName`, with an explicit four-key `schema`.** `usePlural: true` maps it to `sessions`, the chat table. Ids need `advanced.database.generateId: "uuid"`. Field names are drizzle properties, not columns.
 
-- **`resolveTurnAccess` decides the model, the effort and who pays, together, and returns a concrete version, never a line.** Every route that queues sandbox work calls it before writing. Unset `NAP_FREE_MODEL` means no free tier (`byok_required`); setting it is a spending decision. A line with no usable version answers the 409 refusal code `model_unavailable` before anything is written. That is not the `turn.failed` reason of the same name, which means retries and the fallback ran out (`model.md`). The free tier has its own `TurnRateLimiter` instance. `/models` and the refusal follow the same rules, and a test keeps them agreeing.
+- **`resolveTurnAccess` decides the model, the effort and who pays, together, and returns a concrete version, never a line.** Every route that queues sandbox work calls it before writing. Unset `NAP_FREE_MODEL` means no free tier (`byok_required`); setting it is a spending decision. The free tier has its own `TurnRateLimiter` instance. `/models` and the refusal follow the same rules, and a test keeps them agreeing.
+
+- **`model_unavailable` from `resolveTurnAccess` is a 409 refusal sent before anything is written: a line with no usable version. It is not the `turn.failed` reason of the same name** (`model.md`), which means a running turn's retries and fallback ran out. The dashboard's composer gives the draft back on the 409.
 
 - **A credential never reaches an event payload or a log line**, and a direct Anthropic key needs the `anthropic/` prefix removed (`toDirectAnthropicModel`). Clients are cached by `platform + apiKey`; `createClient` is injectable so tests make no live calls.
 
@@ -63,7 +65,7 @@ leases, the three entrypoints.
 
 - **Authorization is deny-by-default in `app.ts`, and another user's resource is 404, never 403.** Public paths are listed in `require-user.ts`; a missing `authenticate` refuses everyone. Ownership is filtered in the query, and in-memory fakes filter too. `route-coverage.test.ts` fails on an unclassified route.
 
-- **Spending limits are applied route by route, and a route that queues work must join a list.** Both limits, quota first: `POST /sessions/:id/turns`, `…/steers`, `…/tests` (through `refuse`), `POST /sessions/start`, and GitHub feedback approval. Quota only: `POST /projects/:projectId/open`. Neither: `POST /github/import` and GitHub publish. Rate limits are 429 with `Retry-After`; the sandbox quota is 409 `sandbox_quota_exceeded`. A refused attempt consumes nothing, the window slides, and a project that already has a sandbox skips the quota.
+- **Spending limits are applied route by route, and a route that queues work must join a list.** Both limits: `POST /sessions/:id/turns`, `…/steers`, `…/tests` (through `refuse`), `POST /sessions/start`, and GitHub feedback approval. Quota only: `POST /projects/:projectId/open`. Neither: `POST /github/import` and GitHub publish. Rate limits are 429 with `Retry-After`; the sandbox quota is 409 `sandbox_quota_exceeded`. A refused attempt consumes nothing, the window slides, and a project that already has a sandbox skips the quota.
 
 - **The rate limiter is a Postgres table on the database's clock.** Count and insert run in one transaction under a per-user, per-tier `pg_advisory_xact_lock`. `tier` keeps free and paid apart. The quota is checked before the rate limit, because the rate check records.
 

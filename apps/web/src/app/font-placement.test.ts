@@ -19,7 +19,7 @@ import { describe, expect, it } from "vitest";
  *
  * Read from source because the alternative is a production build and a server: what Next
  * actually preloads per route was measured that way when the faces moved, and is in
- * `docs/gotchas/web.md`.
+ * `docs/gotchas/web.md` at tag `pre-slim-2026-12`.
  */
 
 const APP = dirname(new URL(import.meta.url).pathname);

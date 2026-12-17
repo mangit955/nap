@@ -8,7 +8,7 @@ Read before touching `apps/web`: components, the landing page, browser checks.
 
 - **What a project is doing is `projects/project-phase.ts`, a pure function whose clause order is the contract.** Its cases are single frames jsdom cannot show, so only its own test guards them.
 
-- **jsdom parses `<dialog>` but implements neither `showModal` nor `close`;** stub both to toggle `open`. Close on backdrop click with native `closedby="any"`, not a click handler.
+- **jsdom parses `<dialog>` but implements neither `showModal` nor `close`;** stub both to toggle `open`. The stub hides the focus trap, Escape and inert backdrop, which are the reasons to use a real `<dialog>` at all. Close on backdrop click with native `closedby="any"`, not a click handler.
 
 - **Build fixture events once and reuse them when a test compares two renders.** Fresh events renumber `seq`, so the preview's frame key moves on every rerender.
 
@@ -34,7 +34,7 @@ Read before touching `apps/web`: components, the landing page, browser checks.
 
 - **A sent message is held at the top by end space sized each pass, not by a scroll lock.** The rules are in `chat/transcript-scroll.ts`. Chrome's scroll anchoring and floor clamping move `scrollTop` without a reader scrolling. Prompt bubbles carry `data-turn-prompt`.
 
-- **The transcript attributes messages by `turnId`, never by position.** A turn's prompt is logged before the `turn.started` saying who wrote it. With no `turn.started` in view, a message is the user's. Retry is fed only user messages.
+- **The transcript attributes messages by `turnId`, never by position.** A turn's prompt is logged before the `turn.started` saying who wrote it. With no `turn.started` in view, a message is the user's.
 
 - **A turn boundary is a plain `<div>`, not `role="separator"`**, which is for widgets (the pane splitter). An `aria-label` is not text content.
 
@@ -46,7 +46,7 @@ Read before touching `apps/web`: components, the landing page, browser checks.
 
 - **The dashboard enters the workspace at static `/p/new`, then `replaceState`s to `/p/<id>`.** The way in is recorded in `workspace/workspace-entry.ts`, and the record is not cleared after. Check `window.location`, not `usePathname`, which lags. `next dev` runs effects twice, so take a failed start's reason only from an uncancelled effect.
 
-- **The composer's glide into the workspace is a FLIP (`useSendGlide`), because neither kind of view transition survives Next's navigation.** Only a frame at `/p/new` entered by a start plays it, within a second of the send. A frame leaving mid-glide hands over its drawn box and progress. Only the composer moves, its translate clamped to every clipping box; overflow is never touched. A `ResizeObserver` re-aims until it lands. The starting view's panel layout is never saved and is handed to the project (`handOverPanelLayout`). Read a probe's transform after paint.
+- **The composer's glide into the workspace is a FLIP (`useSendGlide`), because neither kind of view transition survives Next's navigation.** React's `<ViewTransition>` never calls `startViewTransition` for this `router.push`, and a hand-made `document.startViewTransition` stalls the navigation. Only a frame at `/p/new` entered by a start plays it, within a second of the send. A frame leaving mid-glide hands over its drawn box and progress. Only the composer moves, its translate clamped to every clipping box; overflow is never touched. A `ResizeObserver` re-aims until it lands. The starting view's panel layout is never saved and is handed to the project (`handOverPanelLayout`). Read a probe's transform after paint.
 
 - **A remembered project's log (`hooks/remembered-logs.ts`) is drawn only by the transcript, never handed to `events`.** Doing so points the preview at a swept sandbox and replays old events as news; `use-session-log.test.tsx` fails if any fold reads it. Sign-out and delete clear it; `testing/setup.ts` clears it after each test.
 
@@ -88,6 +88,6 @@ Read before touching `apps/web`: components, the landing page, browser checks.
 
 - **Two Tailwind utilities for one property on one element: generated CSS order decides.** Keep a property's utilities in one place per state, as the session menu's `TONE` does.
 
-- **The turn minimap finds bubbles by `data-turn-prompt`, and a click scrolls through `useTranscriptScroll`'s `jump`, never a bare `scrollTo`.** A jump ends when the scroll says it arrived, never by guessing from inputs or a stillness timer. Lit ticks are written to the DOM from a rAF-throttled listener, not state.
+- **The turn minimap finds bubbles by `data-turn-prompt`, and a click scrolls through `useTranscriptScroll`'s `jump`, never a bare `scrollTo`.** A jump ends when `scrollTo`'s promise says it arrived, never by guessing from inputs. Only where `scrollTo` returns no promise does 150ms without a `scroll` event stand in, and a busy main thread can end a jump early there. Lit ticks are written to the DOM from a rAF-throttled listener, not state.
 
 - **Links inside the app are `next/link`.** `<Link>` cancels the click in React's handler, so a document listener must use the capture phase; nothing under `app/settings/` may read the request (`app/settings-static.test.ts`).
