@@ -17,6 +17,7 @@ them, nor a task spec — link to it instead.
 | `docs/commands.md` | Every script: what it needs and what it costs | Before running anything beyond the everyday commands below |
 | `docs/testing.md` | How the suites are split, what a test may assert | Before adding a suite or a test file kind |
 | `docs/gotchas/` | *Why* the code is shaped this way — one file per area | `bun run gotchas <area>` before touching it (table below) |
+| `<area>/AGENTS.md` | The few rules that hold on every edit in `apps/api`, `apps/web`, `packages/agent`, `packages/sandbox`, `packages/db` | Before editing there; Claude Code loads it (via its `CLAUDE.md`) when it reads a file in that folder |
 | `CONTEXT.md` | What things are called — one concept, one name | Before naming a concept in code, a test or an issue |
 | `docs/adr/` | What was decided and why — choices expensive to reverse | The ADRs touching whatever you are about to change |
 | `docs/DEPLOY.md` | How it is deployed (Render + Vercel), what each process scales and drains on | Before touching anything that runs in production |
@@ -24,7 +25,7 @@ them, nor a task spec — link to it instead.
 | `harbor/README.md` | How the agent is measured: Terminal-Bench under Harbor | Before touching `harbor/` or the `Benchmark` workflow, or quoting a score |
 | `docs/napbench-*.md` | What funded runs found, Terminal-Bench's included | Before spending on a real run, or quoting one |
 | `apps/web/src/docs/` | What the public is told about how it works (`/docs`) | Before changing a mechanism a reader was promised |
-| tag `pre-slim-2026-12` | The archive: past PRs' proof and research, v1's build plan `PLAN.md` and its log `PROGRESS.md`, `NAPBENCH.md` (the retired homemade benchmark; its code is at tag `napbench-v1`) and its reports | When a link or a write-up points there: `git show pre-slim-2026-12:<path>` |
+| tag `pre-slim-2026-12` | The archive: past PRs' proof and research, v1's build plan PLAN.md and its log PROGRESS.md, NAPBENCH.md (the retired homemade benchmark; its code is at tag `napbench-v1`) and its reports, load testing and the Kubernetes deployment (ADR 0038) | When a link or a write-up points there: `git show pre-slim-2026-12:<path>` |
 
 **The archive is one tag, not a folder.** Proof, research notes and frozen logs left `main` for
 tag `pre-slim-2026-12`; a live doc links there by URL. PR screenshots and recordings go to a
@@ -39,9 +40,6 @@ live only there. A funded run's headline figures live in `docs/napbench-*.md`
 and may be quoted in the README and on the landing page (linking to the write-up), never beside
 mechanism numbers. Only the landing page's figures are enforced, against their report, by
 `apps/web/src/landing/benchmark-tasks.test.ts`.
-
-**Retired areas.** Load testing and the Kubernetes deployment are gone from `main`; their code and
-reports are at tag `pre-slim-2026-12` (ADR 0038).
 
 ## Everyday commands
 
@@ -62,12 +60,9 @@ bun run verify-nap:up     # the real web app on fakes, to drive a UI change like
 bun run test:integration  # real services; most of it costs money — when to run it: docs/commands.md
 ```
 
-**A T3 Code worktree sets itself up** in the background: `t3.json` runs `scripts/setup-worktree.ts`,
-which installs, then symlinks the main checkout's env files in. Setup is running while
-`kill -0 "$(cat .t3/setup-running)"` succeeds: poll that, and run no `bun install` of your own.
-`bun run ready` does that wait for you, and re-runs setup when it never ran, failed, or a
-checkout changed the lockfile — run it first in any worktree. Never edit an env file that is a
-symlink: it is the main checkout's.
+**A T3 Code worktree sets itself up** in the background (install, then the main checkout's env
+files symlinked in; `docs/commands.md`). Run `bun run ready` first in any worktree, and no
+`bun install` of your own. Never edit an env file that is a symlink: it is the main checkout's.
 
 **Always `bun run test`, never `bun test`** — the bare form runs Bun's own runner over Vitest
 files. Anything that spends money (`--real`, `test:integration`) needs the user's approval first.
@@ -111,11 +106,7 @@ Full detail, and the component ownership table, in `docs/architecture.md`.
   `sandbox`, `storage`, `capture`, `db`, `verify`} → `shared`.
   Playwright belongs to `apps/verify-nap` alone, never to anything that ships. A new workspace
   package fails the test until it is added to the rule table there.
-- **`apps/api` is three processes from one image** — `index.ts` serves, `worker.ts` executes turns,
-  `reaper.ts` sweeps (exactly one) — all composed once by `bootNap` in `src/boot.ts`.
-- **Tools run in the sandbox, never on the API host.** The tool set is declared in
-  `packages/agent/src/tools/definitions.ts` and chosen per turn by `toolset.ts`; `TOOL_NAMES` is only
-  ever added to. `computer` is offered only to image-capable models when a desktop is composed.
+- **Tools run in the sandbox, never on the API host.**
 - **Event store before event bus**: append durably, then fan out.
 
 ## Gotchas

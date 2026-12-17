@@ -1,6 +1,8 @@
 {
-  "AGENTS.md": 1767,
-  "CONTEXT.md": 7887,
+  "AGENTS.md": 1697,
+  "CONTEXT.md": 3134,
+  "apps/api/AGENTS.md": 187,
+  "apps/web/AGENTS.md": 194,
   "docs/architecture.md": 1671,
   "docs/commands.md": 1918,
   "docs/gotchas/README.md": 217,
@@ -11,5 +13,8 @@
   "docs/gotchas/testing.md": 457,
   "docs/gotchas/web.md": 1752,
   "docs/gotchas/workspace.md": 441,
-  "docs/testing.md": 445
+  "docs/testing.md": 445,
+  "packages/agent/AGENTS.md": 207,
+  "packages/db/AGENTS.md": 137,
+  "packages/sandbox/AGENTS.md": 195
 }

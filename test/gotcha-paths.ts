@@ -1,5 +1,6 @@
 /**
- * Keeps every repository path a gotchas file names pointing at something that exists.
+ * Keeps every repository path a gotchas file names pointing at something that exists. The test
+ * runs it over the agent files and `CONTEXT.md` too, which cite code the same way.
  *
  * `docs/gotchas/` explains *why* code is shaped the way it is, and it does that by naming the
  * code: `apps/web/src/glow/lit-box.tsx`, `use-pulse.ts`, `src/boot.ts`. Nothing else follows those
