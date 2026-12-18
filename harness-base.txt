@@ -1,0 +1,37 @@
+$ bun run packages/runtime/scripts/harness.ts "add a dark mode toggle"
+Dry run on a scripted model and an in-memory sandbox. Pass --real to spend.
+
+  1  user.message    add a dark mode toggle
+  2  job.started     add a dark mode toggle
+  3  preview.ready   https://5173-4e8ef4dd-165e-4baf-9c16-9f819b941d65.sandbox.invalid
+  4  turn.started
+  5  skills.discovered react-components
+  6  context.usage   4814 input tokens (estimated)
+  7  context.usage   4814 input tokens (estimated)
+  8  tool.call       computer actions
+  9  computer.screenshot computer_1 1024×768 computer/d6ab4322-c207-4422-835d-1601be2851a0/4c7719ef-426c-4464-89f4-6406627dc760/7b6dbb1e-ffa7-4ed5-9a10-117468e4ad54/computer_1.jpg
+ 10  tool.result     computer ok Completed 4 computer actions. Screenshot 1024×768.
+ 11  context.usage   7118 input tokens (estimated)
+ 12  context.usage   7118 input tokens (estimated)
+ 13  tool.call       skill {"name":"react-components"}
+ 14  skill.loaded    react-components /home/user/app/.nap/skills/react-components/SKILL.md
+ 15  tool.result     skill ok <skill name="react-components" directory="/home/user/app/.nap/skills/react-components"> The project…
+ 16  context.usage   7309 input tokens (estimated)
+ 17  agent.thinking  The project has no toggle yet, so I will add one component.
+ 18  agent.message   I'll add the component.
+ 19  context.usage   1200 input tokens (reported)
+ 20  tool.call       write_file {"path":"/home/user/app/src/DarkModeToggle.tsx","contents":"export function DarkModeToggle() {\n re…
+ 21  file.changed    created /home/user/app/src/DarkModeToggle.tsx
+ 22  tool.result     write_file ok Wrote /home/user/app/src/DarkModeToggle.tsx (77 characters).
+ 23  context.usage   7417 input tokens (estimated)
+ 24  agent.thinking  The file is written. Nothing else is needed.
+ 25  agent.message   Added the toggle component.
+ 26  context.usage   1400 input tokens (reported)
+ 27  turn.completed  2600 in / 110 out, 6ms, commit 0000000000000000000000000000000000000000
+ 28  verification.started
+ 29  verification.completed typecheck absent, lint absent, build passed, test absent, preview passed
+ 30  job.checkpointed 0000000000000000000000000000000000000000
+ 31  job.completed   verified
+
+Done in 0.0s — commit 0000000000000000000000000000000000000000
+Session usage: 2600 in / 110 out
