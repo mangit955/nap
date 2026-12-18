@@ -32,14 +32,23 @@ def dedent(block: list[str]) -> list[str]:
 
 A = base("packages/agent/src/agent-service.ts")
 
-# Names on the class that change: `#run` would collide with the public `run`, and `#turn`
-# would read `turn.turn` in the parts that take the Turn as `turn`.
-RENAMES = {"run": "loop", "turn": "llm", "turns": "llms"}
+# What turn-context.ts and turn-tools.ts reach on a Turn: these lose their `#`, and nothing else
+# does. `#turn` becomes `llm`, so the parts, which take the Turn as `turn`, never read `turn.turn`.
+PUBLIC = {
+    "request", "budget", "turn", "messages", "tools", "hooks", "helpers",
+    "lastCompactionStep", "reportedInput", "inputEstimate", "nativeContext", "nativeUsage",
+    "usageIncomplete", "awaiting",
+    "estimate", "headroom", "emit", "delivered", "cancelled", "fail", "toolContext",
+}
+RENAMES = {"turn": "llm"}
 MOVED = {"checkContext", "compact", "runTools", "runOne"}
 
 
 def member(name: str) -> str:
-    return RENAMES.get(name, name)
+    """How `#name` is written after the split."""
+    if name in PUBLIC:
+        return RENAMES.get(name, name)
+    return "#" + name
 
 
 def class_rewrite(line: str) -> str:
@@ -49,7 +58,7 @@ def class_rewrite(line: str) -> str:
         line = re.sub(rf"this\.#{name}\(\)", f"{name}(this)", line)
         line = re.sub(rf"this\.#{name}\(", f"{name}(this, ", line)
     line = re.sub(r"this\.#(\w+)", lambda m: f"this.{member(m.group(1))}", line)
-    # Declarations and comment mentions: `#name` -> `name`.
+    # Declarations and comment mentions: `#name` -> `name` for the public ones.
     line = re.sub(r"(?<![\w.])#(\w+)", lambda m: member(m.group(1)), line)
     return line
 
@@ -59,8 +68,8 @@ def part_rewrite(line: str) -> str:
     for name in MOVED:
         line = re.sub(rf"this\.#{name}\(\)", f"{name}(turn)", line)
         line = re.sub(rf"this\.#{name}\(", f"{name}(turn, ", line)
-    line = re.sub(r"this\.#(\w+)", lambda m: f"turn.{member(m.group(1))}", line)
-    line = re.sub(r"(?<![\w.])#(\w+)", lambda m: member(m.group(1)), line)
+    line = re.sub(r"this\.#(\w+)", lambda m: f"turn.{member(m.group(1)).lstrip('#')}", line)
+    line = re.sub(r"(?<![\w.])#(\w+)", lambda m: member(m.group(1)).lstrip("#"), line)
     return line
 
 
@@ -218,9 +227,52 @@ def write(path: str, lines: list[str]) -> None:
         f.write(text)
 
 
-write("packages/agent/src/agent-service.ts", service + [""])
-write("packages/agent/src/turn.ts", turn)
-write("packages/agent/src/turn-context.ts", context)
-write("packages/agent/src/turn-tools.ts", tools)
-write("packages/agent/src/safety/shell-syntax.ts", syntax + [""])
-write("packages/agent/src/safety/commands.ts", commands)
+# Two passes: `split.py <base>` writes the files, Biome then formats them and drops unused
+# imports, and `split.py <base> --edits` applies the hand edits below to Biome's output.
+if "--edits" not in sys.argv:
+    write("packages/agent/src/agent-service.ts", service + [""])
+    write("packages/agent/src/turn.ts", turn)
+    write("packages/agent/src/turn-context.ts", context)
+    write("packages/agent/src/turn-tools.ts", tools)
+    write("packages/agent/src/safety/shell-syntax.ts", syntax + [""])
+    write("packages/agent/src/safety/commands.ts", commands)
+
+# Hand edits, each a comment or a name a reviewer asked for; verify.ts lists every one.
+EDITS = {
+    "packages/agent/src/turn.ts": [
+        (
+            " * `docs/architecture.md`.\n */",
+            " * `docs/architecture.md`.\n *\n * Where each part lives: the loop is here, measuring and compacting the context is in\n * `turn-context.ts`, and running a batch of tool calls is in `turn-tools.ts`.\n */",
+        ),
+        (
+            " * service would let them corrupt each other silently.\n */\nexport class Turn {",
+            " * service would let them corrupt each other silently.\n *\n * Its public members are what `turn-context.ts` and `turn-tools.ts` read and change, on the turn\n * itself, never a copy; the rest stays private. Nothing else may hold a `Turn`\n * (`test/turn-holders.test.ts`).\n */\nexport class Turn {",
+        ),
+        # The model conversation held for this step is an LLMTurn, not a Turn: named as compact names it.
+        ("// `llm` is by the time it is recorded.\n      const turn = this.llm;", "// `llm` is by the time it is recorded.\n      const lead = this.llm;"),
+        ("        turn.complete({", "        lead.complete({"),
+        ("this.budget.recordUsage(result.usage, weightsOf(turn));", "this.budget.recordUsage(result.usage, weightsOf(lead));"),
+    ],
+    "packages/agent/src/turn-tools.ts": [
+        ("see the note at the top of this file.", "see the note at the top of `turn.ts`."),
+    ],
+    "packages/agent/src/safety/commands.ts": [
+        (
+            " *     pass for the command.\n",
+            " *     pass for the command. That reading of the shell is `shell-syntax.ts`.\n",
+        ),
+    ],
+}
+
+
+def apply_edits() -> None:
+    for path, edits in EDITS.items():
+        text = open(path).read()
+        for old, new in edits:
+            assert text.count(old) == 1, (path, old)
+            text = text.replace(old, new)
+        open(path, "w").write(text)
+
+
+if "--edits" in sys.argv:
+    apply_edits()

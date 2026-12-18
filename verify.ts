@@ -6,11 +6,12 @@
  * member of class Turn, is scanned into tokens: string and template literals stay whole,
  * comments stay whole (whitespace collapsed), whitespace is dropped, and Biome's trailing commas
  * are dropped. Then only the stated rewrites are undone:
- *   - base `this.#x` and head `this.x` / (in the moved functions) `turn.x` all become `SELF.x`,
- *     with base names mapped forward: #run -> loop, #turn -> llm, #turns -> llms;
+ *   - inside class Turn, `this.#x`, `this.x` and (in the moved functions) `turn.x` all become
+ *     `SELF.x`, with `#turn` mapped to its new name `llm` (which members are public is tsc's to
+ *     check, not this);
  *   - a call `f(this, …)` / `f(turn, …)` to a member that became a function becomes `SELF.f(…)`;
  *   - the moved functions' `export async function f(turn: Turn, …)` is compared as `async f(…)`;
- *   - `#name` in a comment is compared as the forward-mapped `name` (strings are never touched);
+ *   - `#name` in a Turn comment is compared as `name` (strings are never touched);
  *   - a leading `export` keyword is ignored.
  * Anything else that differs is printed in full.
  */
@@ -23,7 +24,7 @@ const loaded = require("typescript"); const ts: typeof import("typescript") = lo
 
 const BASE = process.argv[2] ?? "";
 const SRC = "packages/agent/src/";
-const FORWARD: Record<string, string> = { run: "loop", turn: "llm", turns: "llms" };
+const FORWARD: Record<string, string> = { turn: "llm" };
 const MOVED = new Set(["checkContext", "compact", "runTools", "runOne"]);
 
 const fwd = (name: string) => FORWARD[name] ?? name;
@@ -36,7 +37,7 @@ function source(path: string, rev?: string): string {
 
 function scan(text: string, side: "base" | "head", moved: boolean, turnClass = true): string[] {
   // Private names are rewritten only in class Turn; NapAgentService keeps its own.
-  const strip = side === "base" && turnClass;
+  const strip = turnClass;
   // Leaf tokens from the parser, so strings, templates and regexes come whole; comments from the
   // trivia before each leaf, and after the last one.
   const file = ts.createSourceFile("x.ts", text, ts.ScriptTarget.Latest, true);
@@ -131,8 +132,10 @@ function declarations(text: string, side: "base" | "head"): Map<string, string[]
       const cls = statement.name.text;
       for (const member of statement.members) {
         const raw = member.name?.getText() ?? "constructor";
-        const name = cls === "Turn" && side === "base" && raw.startsWith("#") ? fwd(raw.slice(1)) : raw;
-        add(`${cls}.${name}`, member, false, cls === "Turn");
+        const name = cls === "Turn" && raw.startsWith("#") ? fwd(raw.slice(1)) : raw;
+        // `run` and `#run` both exist: a private name that collides keeps its `#` as its key.
+        const key = out.has(`${cls}.${name}`) ? `${cls}.${raw}` : `${cls}.${name}`;
+        add(key, member, false, cls === "Turn");
       }
       // The class's own doc and heading, without its members.
       const head = text.slice(statement.getFullStart(), statement.members.pos);
