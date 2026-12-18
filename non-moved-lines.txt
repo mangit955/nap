@@ -1,0 +1,143 @@
++/**
++ * The loopback bridge from a host port to a port inside a local Docker container: one listening
++ * server per bridged port, and one `docker exec` forwarder per connection. Apart from
++ * `computer-local-sandbox.ts` so the manager can be read whole; the manager owns the resources and
++ * calls these with them.
++ */
++
++import type { SandboxError } from "@nap/shared/ports/sandbox-manager";
++import type { Result } from "@nap/shared/result";
++import { failure, success } from "./computer-local-process.ts";
++
++export type ContainerResource = {
++
++export async function openBridge(
++    connectBridge(resource, bridge, socket);
++    await closeBridge(bridge);
++function connectBridge(resource: ContainerResource, bridge: Bridge, socket: Socket): void {
++export function closeBridge(bridge: Bridge): Promise<void> {
++/**
++ * Opening the local Docker sandbox: checking the repository and Docker, building or reusing the
++ * image from this checkout, verifying it, and answering with the settings a manager is made from.
++ * Apart from `computer-local-sandbox.ts` so the manager can be read whole;
++ * `LocalDockerSandboxManager.open` makes the manager from what this answers.
++ */
++
++import { tmpdir } from "node:os";
++import { basename, join, relative, resolve, sep } from "node:path";
++import type { Result } from "@nap/shared/result";
++import { z } from "zod";
++import {
++  ADMIN_TIMEOUT_MS,
++  MAX_ADMIN_STDERR_BYTES,
++  MAX_ADMIN_STDOUT_BYTES,
++  type ProcessOutcome,
++  parseJson,
++  processMessage,
++  runProcess,
++} from "./computer-local-process.ts";
++
++export const LABEL_IMAGE_DIGEST = "dev.nap.local.image-digest";
++export const LabelsSchema = z.record(z.string(), z.string()).nullish();
++/** What `LocalDockerSandboxManager.open` is given. */
++export type OpenOptions = {
++};
++
++/** What the manager's constructor is given once its image is verified. */
++export type ManagerOptions = {
++};
++
++export async function openLocalDocker(
++  options: OpenOptions,
++): Promise<Result<ManagerOptions, { message: string }>> {
++  let result: Result<ManagerOptions, { message: string }> | undefined;
++      if (options.signal?.aborted || (built?.status === "failed" && built.reason === "cancelled")) {
++              value: {
++              },
++}
++/**
++ * Running a host process for the local Docker sandbox, with byte caps and a deadline, and the
++ * result helpers every part of it answers with. Apart from `computer-local-sandbox.ts` so the
++ * manager can be read whole.
++ */
++
++import type { SandboxError } from "@nap/shared/ports/sandbox-manager";
++import type { Result } from "@nap/shared/result";
++
++export const ADMIN_TIMEOUT_MS = 30_000;
++export const MAX_ADMIN_STDOUT_BYTES = 22_000_000;
++export const MAX_ADMIN_STDERR_BYTES = 2_000_000;
++export type ProcessOutcome =
++export type ProcessOptions = {
++export function success<T>(value: T): Result<T, SandboxError> {
++  return { ok: true, value };
++}
++
++export function failure(code: SandboxError["code"], message: string): Result<never, SandboxError> {
++export function processMessage(outcome: ProcessOutcome): string {
++export function runProcess(
++export function parseJson(text: string): unknown {
++export function noSuchContainer(outcome: ProcessOutcome): boolean {
++export function delay(ms: number): Promise<void> {
++/**
++ * `LocalDockerSandboxManager`: the `SandboxManager` port on local Docker containers, behind
++ * `bun run computer:local`. Running host processes is `computer-local-process.ts`, opening the
++ * image `computer-local-open.ts`, and the loopback bridge `computer-local-bridge.ts`.
++ */
++
++import type { ChildProcessWithoutNullStreams } from "node:child_process";
++import { randomUUID } from "node:crypto";
++import { appendFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
++import { join, posix } from "node:path";
++import { type ContainerResource, closeBridge, openBridge } from "./computer-local-bridge.ts";
++import {
++  LABEL_IMAGE_DIGEST,
++  LabelsSchema,
++  type ManagerOptions,
++  type OpenOptions,
++  openLocalDocker,
++} from "./computer-local-open.ts";
++import {
++  ADMIN_TIMEOUT_MS,
++  delay,
++  failure,
++  MAX_ADMIN_STDERR_BYTES,
++  MAX_ADMIN_STDOUT_BYTES,
++  noSuchContainer,
++  type ProcessOptions,
++  type ProcessOutcome,
++  parseJson,
++  processMessage,
++  runProcess,
++  success,
++} from "./computer-local-process.ts";
++  private constructor(options: ManagerOptions) {
++  static async open(
++    options: OpenOptions,
++  ): Promise<Result<LocalDockerSandboxManager, { message: string }>> {
++    const opened = await openLocalDocker(options);
++    return opened.ok ? { ok: true, value: new LocalDockerSandboxManager(opened.value) } : opened;
++    return openBridge(resource, port);
++    await Promise.all([...resource.bridges.values()].map((bridge) => closeBridge(bridge)));
++/**
++ * What `composeNap` is given and what it gives back: its settings, its role, its dependencies and
++ * the composed pieces. Apart from the wiring in `compose.ts` so the contract can be read on its own;
++ * `compose.ts` re-exports every type here, so importers keep its path.
++ */
++
++import type { SingleAgentRuntime } from "@nap/runtime/single-agent-runtime";
++import type { TurnWorker } from "@nap/runtime/turn-worker";
++import type { EncryptionKey } from "./account/secret-box.ts";
++import type { UpgradeWebSocket } from "./app.ts";
++import type { GitBroker } from "./github/git-broker.ts";
++import type { Metrics } from "./metrics.ts";
++import type { TurnRegistry } from "./turns/registry.ts";
++
++
++import { open } from "./account/secret-box.ts";
++import { createApp } from "./app.ts";
++import type { ComposedNap, NapDeps } from "./compose-deps.ts";
++import { ServerGitBroker } from "./github/git-broker.ts";
++import { createMetrics } from "./metrics.ts";
++// The contract lives in `compose-deps.ts`; importers keep this path.
++export type { ComposedNap, NapConfig, NapDeps, NapRole } from "./compose-deps.ts";
