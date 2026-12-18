@@ -346,7 +346,11 @@ const PackageJson = z.object({
 });
 
 /** Runs git; `-z` in `args` splits on NUL, so a path with a quote, tab or newline survives. */
-function git(root: string, args: readonly string[], allowed: readonly number[] = [0]): string[] {
+export function git(
+  root: string,
+  args: readonly string[],
+  allowed: readonly number[] = [0],
+): string[] {
   const result = spawnSync("git", ["-c", "core.quotePath=false", ...args], {
     cwd: root,
     encoding: "utf8",

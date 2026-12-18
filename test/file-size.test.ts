@@ -4,14 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import {
-  explain,
-  FILE_SIZE_LIMIT,
-  isMeasured,
-  lineCount,
-  oversized,
-} from "../scripts/file-size.ts";
-import { compareToAllowance } from "../scripts/unused-code.ts";
+import { checkSizes, FILE_SIZE_LIMIT, isMeasured, lineCount } from "../scripts/file-size.ts";
 
 describe("lineCount", () => {
   it("counts lines as wc -l does, and a last line with no newline too", () => {
@@ -41,37 +34,33 @@ describe("isMeasured", () => {
   });
 });
 
-describe("oversized and explain", () => {
+describe("checkSizes", () => {
   const limit = FILE_SIZE_LIMIT;
-  const check = (lines: Record<string, number>, allowance: Record<string, number>) =>
-    explain(compareToAllowance(oversized(lines), allowance), lines);
 
   it("passes when every file over the limit is listed at its count", () => {
-    expect(
-      check({ "a.ts": limit + 5, "b.ts": limit, "c.test.ts": 5000 }, { "a.ts": limit + 5 }),
-    ).toEqual([]);
+    expect(checkSizes({ "a.ts": limit + 5, "b.ts": limit }, { "a.ts": limit + 5 })).toEqual([]);
   });
 
   it("fails a new file over the limit", () => {
-    expect(check({ "a.ts": limit + 1 }, {})).toEqual([
+    expect(checkSizes({ "a.ts": limit + 1 }, {})).toEqual([
       `a.ts: ${limit + 1} lines, over the ${limit}-line limit. Split it; never add it to file-size-allowance.json.`,
     ]);
   });
 
   it("fails a listed file that grew", () => {
-    expect(check({ "a.ts": 900 }, { "a.ts": 850 })).toEqual([
+    expect(checkSizes({ "a.ts": 900 }, { "a.ts": 850 })).toEqual([
       "a.ts: 900 lines, 850 allowed. It may only shrink: move the new code to another file.",
     ]);
   });
 
   it("fails a shrink the allowance does not record: smaller, under the limit, or gone", () => {
-    expect(check({ "a.ts": 840, "b.ts": 300 }, { "a.ts": 850, "b.ts": 900, "c.ts": 1000 })).toEqual(
-      [
-        "a.ts: 840 lines, 850 allowed. Lower it to 840 in file-size-allowance.json.",
-        "b.ts: 300 lines, under the limit now. Remove it from file-size-allowance.json.",
-        "c.ts: gone. Remove it from file-size-allowance.json.",
-      ],
-    );
+    expect(
+      checkSizes({ "a.ts": 840, "b.ts": 300 }, { "a.ts": 850, "b.ts": 900, "c.ts": 1000 }),
+    ).toEqual([
+      "a.ts: 840 lines, 850 allowed. Lower it to 840 in file-size-allowance.json.",
+      "b.ts: 300 lines, under the limit now. Remove it from file-size-allowance.json.",
+      "c.ts: gone. Remove it from file-size-allowance.json.",
+    ]);
   });
 });
 
@@ -157,7 +146,7 @@ describe("the file-size gate", () => {
       const root = repo({ "big.ts": lines(FILE_SIZE_LIMIT + 1) }, {}, { git: false });
       const failed = run(root);
       expect(failed.status).not.toBe(0);
-      expect(failed.stderr).toContain("git ls-files exited");
+      expect(failed.stderr).toMatch(/git ls-files .* exited/);
     });
   });
 });
