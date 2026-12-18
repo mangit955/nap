@@ -42,6 +42,9 @@ jobs:
       # Copied blocks of code, held to duplicate-code-allowance.json. Under a second.
       - run: bun run duplicate-code
 
+      # Source files over 800 lines, held to file-size-allowance.json. Under a second.
+      - run: bun run file-size
+
       - run: bun run test
 
       # Deliberately NOT run here: `bun run test:integration` hits real E2B and
