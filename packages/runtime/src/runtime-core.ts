@@ -12,14 +12,12 @@ import type { FailedAttempt } from "@nap/shared/ports/context-engine";
 import type { PendingEvent } from "@nap/shared/ports/event-store";
 import type { ModelCredentials } from "@nap/shared/ports/llm-provider";
 import type { QueueLeaseIdentity } from "@nap/shared/ports/project-computer-access";
-import type { TurnOutcome } from "@nap/shared/ports/runtime";
 import type { SessionRecord } from "@nap/shared/ports/session-store";
 import type { RequestSteering } from "@nap/shared/ports/steer-queue";
 import type { RestoreDeps } from "./acquire-sandbox.ts";
 import { EventSink } from "./event-sink.ts";
 import { SessionHistory } from "./session-history.ts";
 import type { SingleAgentRuntimeOptions } from "./single-agent-runtime.ts";
-import type { CheckFailure } from "./verify-turn.ts";
 
 /**
  * What every part of a runtime call reads: its options, and the defaults resolved from them once,
@@ -104,38 +102,6 @@ export type JobRun = {
   /** False once a `job.completed` has been written for it. */
   open: boolean;
   previewPort: number | null;
-};
-
-/**
- * What a job leaves to do after its rounds, carried across them by `driveJob`.
- */
-export type JobTail = {
-  /**
-   * The snapshot of the newest round that committed. At most one is ever in flight, because the
-   * next round does not begin until it has settled.
-   */
-  preserving: Promise<void>;
-  /** Whether any round this loop ran committed — the one thing worth a new picture. */
-  changed: boolean;
-};
-
-/**
- * Where the loop is picked up: after a turn this process just ran, or at whatever a restart
- * found in the log. See `continue-job.ts`.
- */
-export type JobEntry = {
-  /** The turn to arbitrate — or, for a continued job, the commit it left behind. */
-  outcome: TurnOutcome;
-  /** A failure already recorded, to repair from without asking the project again. */
-  failed: CheckFailure | null;
-  /** Whether the first round writes its own `verification.started`. */
-  announce: boolean;
-  /**
-   * Whether that first arbitration follows a turn this loop ran, and so has work to snapshot
-   * and something new to photograph. False for a continuation: it is arbitrating a commit that
-   * was preserved before the process died.
-   */
-  fresh: boolean;
 };
 
 /**

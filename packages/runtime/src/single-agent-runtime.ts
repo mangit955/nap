@@ -10,7 +10,7 @@
  * and in the order they were emitted. A subscriber that received an event which was never
  * written would be shown history that does not exist, and it would then reconnect, replay
  * from the log, and find the event gone. The agent emits synchronously while persistence is
- * asynchronous, so the sink below serializes the two rather than letting them race.
+ * asynchronous, so the sink (`event-sink.ts`) serializes the two rather than letting them race.
  *
  * **A failed turn commits nothing.** The workspace stays at the last good commit, so a
  * refusal or a crash leaves a project someone can still open. This is structural rather
@@ -35,9 +35,10 @@
  * checkpoint, which is a state the user can usually close with one sentence.
  *
  * **Where each part lives.** This file holds the entry points and the options. A message's turn
- * is `message-turn.ts`, an app test `app-test-turn.ts`, a resume `resume-session.ts`; all three
- * run a turn through `turn-attempt.ts` and a job through `job-loop.ts`, and touch the project
- * through `project-steps.ts`. `runtime-core.ts` has the state they share.
+ * is `message-turn.ts`, an app test `app-test-turn.ts`, a resume `resume-session.ts`. Each runs
+ * its turns through `turn-attempt.ts` and touches the project through `project-steps.ts`; a
+ * message and a resume run their job through `job-loop.ts`. `runtime-core.ts` has the state they
+ * share.
  */
 
 import { TEMPLATE_DEV_PORT } from "@nap/sandbox/template";

@@ -1,7 +1,7 @@
-// Fails when a source file grows past FILE_SIZE_LIMIT lines: an agent cannot read a file that size
-// whole, so it reads a window, edits against the part it saw, and misses the part it did not. The
-// files already over the limit are listed in file-size-allowance.json with their line counts, and
-// that list may only shrink.
+// Fails when a source file grows past FILE_SIZE_LIMIT lines. An agent reads a file that size in
+// windows, or whole at the cost of the files it needs beside it; either way it edits against the
+// part it saw and misses the part it did not. The files already over the limit are listed in
+// file-size-allowance.json with their line counts, and that list may only shrink.
 //
 //   bun run file-size
 //
@@ -19,14 +19,15 @@ import { compareToAllowance, type Mismatch } from "./unused-code.ts";
 
 /**
  * 800 lines of this repo's TypeScript is about 36 KB, or 9,000 tokens: one Read shows it whole,
- * with room for the files beside it. At 800, twelve files were over, one pull request each; at 600
- * it was 27, and the omni review bar already calls a file pushed past 1,000 a must-fix.
+ * with room for the files beside it. At 800, twelve files were over, one pull request each to
+ * bring under; at 600 it was 27.
  */
 export const FILE_SIZE_LIMIT = 800;
 
-// What agents write and read as code. Python is harbor/'s alone and is not measured here.
+// What agents write and read as code. Python is harbor/'s alone and is not measured here, nor are
+// stylesheets, which are read by selector rather than top to bottom.
 const SOURCE = /\.[cm]?[jt]sx?$/;
-// Test files are left out for now: 27 of them are over the limit, and a test file is read one
+// Test files are left out for now: 26 of them are over the limit, and a test file is read one
 // `describe` at a time, by the name of the test that failed. They come in once source is done.
 const TEST = /\.test(?:-d)?\.[cm]?[jt]sx?$/;
 

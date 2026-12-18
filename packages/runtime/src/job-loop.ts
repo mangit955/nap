@@ -13,9 +13,7 @@ import type { VerificationResult } from "@nap/verify/run-checks";
 import { finishRepositoryJob, photograph, preserve } from "./project-steps.ts";
 import { type JobReviewRequest, reviewJob } from "./review-round.ts";
 import {
-  type JobEntry,
   type JobRun,
-  type JobTail,
   type Payload,
   type RuntimeCore,
   scopeFor,
@@ -23,6 +21,38 @@ import {
 } from "./runtime-core.ts";
 import { repair } from "./turn-attempt.ts";
 import { type CheckFailure, failureOf, toVerifiedChecks, verifyTurn } from "./verify-turn.ts";
+
+/**
+ * What a job leaves to do after its rounds, carried across them by `driveJob`.
+ */
+type JobTail = {
+  /**
+   * The snapshot of the newest round that committed. At most one is ever in flight, because the
+   * next round does not begin until it has settled.
+   */
+  preserving: Promise<void>;
+  /** Whether any round this loop ran committed — the one thing worth a new picture. */
+  changed: boolean;
+};
+
+/**
+ * Where the loop is picked up: after a turn this process just ran, or at whatever a restart
+ * found in the log. See `continue-job.ts`.
+ */
+type JobEntry = {
+  /** The turn to arbitrate — or, for a continued job, the commit it left behind. */
+  outcome: TurnOutcome;
+  /** A failure already recorded, to repair from without asking the project again. */
+  failed: CheckFailure | null;
+  /** Whether the first round writes its own `verification.started`. */
+  announce: boolean;
+  /**
+   * Whether that first arbitration follows a turn this loop ran, and so has work to snapshot
+   * and something new to photograph. False for a continuation: it is arbitrating a commit that
+   * was preserved before the process died.
+   */
+  fresh: boolean;
+};
 
 /**
  * The job, turn by turn, until something ends it.
@@ -256,7 +286,7 @@ async function driveRounds(
  *
  * **A composition that was asked to `trust` never gets here at all**, in the sense that it
  * returns on the first branch below: the job closes unverified, exactly as v1's turns ended.
- * See `verification` on the options for why that switch exists.
+ * See `SingleAgentRuntimeOptions.verification` for why that switch exists.
  *
  * **A red verification leaves the job open**, at `repairing`, and is the one path that writes
  * no `job.completed`: it returns the check that said no, for the caller to prompt a repair

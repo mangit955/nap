@@ -92,21 +92,25 @@ describe("the file-size gate", () => {
     }
   });
 
-  // The whole script against a real git repository, so a git call that lists nothing, or an
-  // allowance it stops reading, fails here rather than passing every file as small.
+  // The whole script against a real git repository, so an allowance it stops reading, a file it
+  // stops finding, or a git call that fails, fails here rather than passing every file as small.
   describe("run over a repository", () => {
     const roots: string[] = [];
     afterEach(() => {
       for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
     });
 
-    const repo = (files: Record<string, string>, allowance: Record<string, number>) => {
+    const repo = (
+      files: Record<string, string>,
+      allowance: Record<string, number>,
+      { git = true } = {},
+    ) => {
       const root = mkdtempSync(join(tmpdir(), "file-size-"));
       roots.push(root);
       // The script measures the repository it sits in, and finds zod beside it.
       cpSync("scripts", join(root, "scripts"), { recursive: true });
       symlinkSync(join(process.cwd(), "node_modules"), join(root, "node_modules"));
-      execFileSync("git", ["init", "-q"], { cwd: root });
+      if (git) execFileSync("git", ["init", "-q"], { cwd: root });
       for (const [path, text] of Object.entries(files)) writeFileSync(join(root, path), text);
       writeFileSync(join(root, "file-size-allowance.json"), JSON.stringify(allowance));
       return root;
@@ -127,6 +131,33 @@ describe("the file-size gate", () => {
         JSON.stringify({ "big.ts": FILE_SIZE_LIMIT + 1 }),
       );
       expect(run(root).status).toBe(0);
+    });
+
+    // A file removed from the working tree but still in the index is listed by git and gone from
+    // disk; reading it would throw, and block every commit after an unstaged `rm`.
+    it("counts a file deleted from disk but still in the index as gone, not as an error", () => {
+      const root = repo(
+        { "small.ts": lines(3), "big.ts": lines(FILE_SIZE_LIMIT + 1) },
+        {
+          "big.ts": FILE_SIZE_LIMIT + 1,
+        },
+      );
+      execFileSync("git", ["add", "small.ts", "big.ts"], { cwd: root });
+      rmSync(join(root, "small.ts"));
+      expect(run(root).status).toBe(0);
+
+      rmSync(join(root, "big.ts"));
+      const gone = run(root);
+      expect(gone.status).toBe(1);
+      expect(gone.stderr).toContain("big.ts: gone.");
+    });
+
+    // With an empty allowance, a git call that listed nothing would pass every file as small.
+    it("fails when git cannot list the files", () => {
+      const root = repo({ "big.ts": lines(FILE_SIZE_LIMIT + 1) }, {}, { git: false });
+      const failed = run(root);
+      expect(failed.status).not.toBe(0);
+      expect(failed.stderr).toContain("git ls-files exited");
     });
   });
 });

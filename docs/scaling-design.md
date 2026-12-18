@@ -330,7 +330,7 @@ admission, durable before any execution.
 | **Worker dies after appending events, before settling?** | The log holds `turn.started` / `user.message` / `job.started` under that turnId. The row stays `leased` until expiry, then `orphaned`. **Never requeued**, so a second execution of that request is unreachable by construction. |
 | **How does a continuation know the Turn already exists?** | It does not need to. Continuation never re-runs a request; it folds the log and asks `continuationFor` what the *Job* needs. The turnId is used by the janitor, to close the right Turn. |
 | **Repair Turns?** | Distinct `crypto.randomUUID()` per repair, still generated in the worker. A repair is a distinct Turn (ADR-0006); it shares the request's lease, not its id. The repair budget is counted from `verification.started` in the log (`job-state.ts:99`), so it survives worker death without resetting. |
-| **Resume requests?** | Same rule — `request.id` is the resume's first turnId, which is what `#resumeLogged` currently generates for itself. |
+| **Resume requests?** | Same rule — `request.id` is the resume's first turnId, which `resumeLogged` (`resume-session.ts`) takes from `ContinueOptions`. |
 
 ### Continuation is a queued resume request
 
@@ -800,7 +800,7 @@ implies a race that the schema has already made impossible.
 
 ### B-6 — thumbnail capture concurrency is not worker concurrency
 
-`#photograph` runs after every committed turn. At `NAP_WORKER_CONCURRENCY=5` that is up to five
+`photograph` (`project-steps.ts`) runs after every committed turn. At `NAP_WORKER_CONCURRENCY=5` that is up to five
 simultaneous Chromium page loads in one pod.
 
 **Resolution: a per-worker semaphore, `NAP_CAPTURE_CONCURRENCY=1`.** One capture at a time per
