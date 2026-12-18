@@ -1,6 +1,8 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { git } from "../scripts/check-changed.ts";
+import { SPECIFIER } from "./architecture.ts";
 
 /**
  * Only the agent service and the turn's own parts may import `packages/agent/src/turn.ts`.
@@ -22,15 +24,14 @@ const HOLDERS: Record<string, string> = {
   "packages/agent/src/turn-tools.ts": "a part of the turn, given the turn by its loop",
 };
 
-const SPECIFIER = /\bfrom\s+["']([^"']+)["']|\bimport\s*\(\s*["']([^"']+)["']\s*\)/g;
-
+/** Every source file in the workspaces and test/, tracked or not, as absolute paths. */
 function sources(): string[] {
-  const roots = ["apps", "packages", "test"].map((group) => join(repoRoot, group));
-  return roots.flatMap((root) =>
-    readdirSync(root, { recursive: true, withFileTypes: true })
-      .filter((entry) => entry.isFile() && /\.(ts|tsx|mts|mjs|js)$/.test(entry.name))
-      .map((entry) => join(entry.parentPath, entry.name))
-      .filter((path) => !/\/(node_modules|\.next|dist|\.turbo)\//.test(path)),
+  return (
+    git(repoRoot, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"])
+      .filter((path) => /^(apps|packages|test)\//.test(path) && /\.(ts|tsx|mts|mjs|js)$/.test(path))
+      .map((path) => join(repoRoot, path))
+      // Deleted from disk but still in the index until the change is committed.
+      .filter((path) => existsSync(path))
   );
 }
 
@@ -46,7 +47,7 @@ function importersOfTurn(files: readonly string[]): string[] {
   return files
     .filter((file) =>
       [...readFileSync(file, "utf8").matchAll(SPECIFIER)].some((match) =>
-        namesTurn(file, match[1] ?? match[2] ?? ""),
+        namesTurn(file, match[1] ?? ""),
       ),
     )
     .map((file) => file.slice(repoRoot.length + 1))

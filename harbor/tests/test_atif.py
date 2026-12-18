@@ -187,7 +187,9 @@ class TestEventContract:
         emits = sum(
             path.read_text().count('type: "context.usage"')
             for path in AGENT_SRC.rglob("*.ts")
+            # Tests and the published fakes (testing/) are not the agent's own emits.
             if not path.name.endswith(".test.ts")
+            and "testing" not in path.relative_to(AGENT_SRC).parts
         )
 
         assert emits == 3, f"{AGENT_SRC} now writes context.usage {emits} times"
