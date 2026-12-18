@@ -128,7 +128,7 @@ const EXCLUSIVE_EXTERNALS: Record<string, { owner: string; reason: string }> = {
  * That is the cheap direction to be wrong in — a commented-out illegal import is still a decision
  * somebody should have to defend — but it is why a failure can name a line with no code on it.
  */
-const SPECIFIER = /\b(?:from|import|require)\s*\(?\s*["']([^"']+)["']/g;
+export const SPECIFIER = /\b(?:from|import|require)\s*\(?\s*["']([^"']+)["']/g;
 
 /** `@nap/db/schema` → `@nap/db`. Every package exports `./*`, so specifiers are deep. */
 function packageOf(specifier: string): string {
