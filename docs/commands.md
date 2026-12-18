@@ -15,14 +15,14 @@ bun run test:fast         # unit + type + web — the Docker-free inner loop
 bun run check:changed     # Biome, typecheck of the changed packages and their dependents, every node test in
                           # the changed packages plus test/, the tests elsewhere that import or name a changed
                           # file, the unused-code check if code or a dependency changed, the duplicate-code
-                          # check if code changed, and the Python gates if Python changed — against the merge
-                          # base with origin/main, uncommitted and untracked files included; free. <ref> picks
-                          # another base, --staged is the pre-commit hook. Component tests (.test.tsx) run by
-                          # import only; tests that read another package's files without naming them are
-                          # listed in scripts/check-changed.ts. A changed setup file runs its project;
-                          # biome.json runs Biome over the repo. db tests run only when Docker is up; a
-                          # computer suite only when it, its namesake, or a file it reads changed. CI still
-                          # runs everything
+                          # and file-size checks if code changed, and the Python gates if Python changed —
+                          # against the merge base with origin/main, uncommitted and untracked files
+                          # included; free. <ref> picks another base, --staged is the pre-commit hook.
+                          # Component tests (.test.tsx) run by import only; tests that read another
+                          # package's files without naming them are listed in scripts/check-changed.ts.
+                          # A changed setup file runs its project; biome.json runs Biome over the repo.
+                          # db tests run only when Docker is up; a computer suite only when it, its
+                          # namesake, or a file it reads changed. CI still runs everything
 bun run test:integration [<file>...]  # needs something external. Run it before merging a PR
                           # that changes what an integration suite covers, passing only those
                           # files; each file's doc comment or `describe` says what it covers. A
@@ -135,6 +135,8 @@ bun run duplicate-code    # jscpd: blocks of code copied rather than shared, the
                           # they span held to duplicate-code-allowance.json, which may only go down; under
                           # a second, free. The threshold and what is skipped (tests, imports) are explained
                           # in scripts/duplicate-code.ts. CI's check job runs it
+bun run file-size         # non-test source over 800 lines, held to file-size-allowance.json, which may
+                          # only shrink; instant, free. Why 800: scripts/file-size.ts. CI's check job runs it
 bun run build             # turbo build
 bun run dev               # turbo dev — api on :3001, web on :3000; copy apps/api/.env.example to .env first
 bun run dev:worker        # the second process: claims queued turns and serves nothing. Same database,

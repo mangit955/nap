@@ -2,8 +2,8 @@
 // suites take: Biome over the changed files, typecheck of the packages they live in and every
 // package that depends on those, every test in the changed packages and every test elsewhere
 // that imports or reads a changed file, knip's unused-code check when code or a dependency
-// changed, jscpd's duplicate-code check when code changed, and the Python gates when Python
-// changed. CI still runs everything; this is the inner loop and the pre-commit hook.
+// changed, jscpd's duplicate-code check and the file-size check when code changed, and the Python
+// gates when Python changed. CI still runs everything; this is the inner loop and the pre-commit hook.
 //
 //   bun run check:changed            changes since the merge base with origin/main, committed or not
 //   bun run check:changed <ref>      changes since the merge base with <ref>
@@ -300,6 +300,12 @@ export function planChecks(input: PlanInput): Plan {
     steps.push({ name: "duplicate-code", commands: [["bun", "run", "duplicate-code"]] });
   }
 
+  // Measuring every source file takes a few milliseconds. A deleted file counts: one the allowance
+  // lists has to leave it in the same change.
+  if (global || paths.some((path) => CODE.test(path) || path === "file-size-allowance.json")) {
+    steps.push({ name: "file-size", commands: [["bun", "run", "file-size"]] });
+  }
+
   if (
     paths.some((path) => path.endsWith(".py") || /^harbor\/(pyproject\.toml|uv\.lock)$/.test(path))
   ) {
@@ -340,7 +346,11 @@ const PackageJson = z.object({
 });
 
 /** Runs git; `-z` in `args` splits on NUL, so a path with a quote, tab or newline survives. */
-function git(root: string, args: readonly string[], allowed: readonly number[] = [0]): string[] {
+export function git(
+  root: string,
+  args: readonly string[],
+  allowed: readonly number[] = [0],
+): string[] {
   const result = spawnSync("git", ["-c", "core.quotePath=false", ...args], {
     cwd: root,
     encoding: "utf8",

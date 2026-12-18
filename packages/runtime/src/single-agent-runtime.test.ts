@@ -41,7 +41,8 @@ import type { SnapshotStore } from "@nap/shared/ports/snapshot-store";
 import { TurnAbortError } from "@nap/shared/turn-abort";
 import { InMemoryObjectStore } from "@nap/storage/testing/in-memory-object-store";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { commitMessage, SingleAgentRuntime } from "./single-agent-runtime.ts";
+import { commitMessage } from "./project-steps.ts";
+import { SingleAgentRuntime } from "./single-agent-runtime.ts";
 import { withoutAnnouncement } from "./testing/preview-announcement.ts";
 
 const SESSION_ID = "2a3f8a24-6c1b-4e0e-9b6f-3a5c0a1d9e77";

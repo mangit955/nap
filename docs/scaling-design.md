@@ -330,7 +330,7 @@ admission, durable before any execution.
 | **Worker dies after appending events, before settling?** | The log holds `turn.started` / `user.message` / `job.started` under that turnId. The row stays `leased` until expiry, then `orphaned`. **Never requeued**, so a second execution of that request is unreachable by construction. |
 | **How does a continuation know the Turn already exists?** | It does not need to. Continuation never re-runs a request; it folds the log and asks `continuationFor` what the *Job* needs. The turnId is used by the janitor, to close the right Turn. |
 | **Repair Turns?** | Distinct `crypto.randomUUID()` per repair, still generated in the worker. A repair is a distinct Turn (ADR-0006); it shares the request's lease, not its id. The repair budget is counted from `verification.started` in the log (`job-state.ts:99`), so it survives worker death without resetting. |
-| **Resume requests?** | Same rule — `request.id` is the resume's first turnId, which is what `#resumeLogged` currently generates for itself. |
+| **Resume requests?** | Same rule — `request.id` is the resume's first turnId, which `resumeLogged` (`resume-session.ts`) takes from `ContinueOptions`. |
 
 ### Continuation is a queued resume request
 
@@ -360,9 +360,9 @@ leased ──renewal returns 0 rows──► worker self-aborts (≤ expiry+15s)
 ```
 
 **Nothing on this path spends a token without a human present.** That is `CONTEXT.md`'s *Continue*
-principle and `single-agent-runtime.ts:270` — *"an autonomous loop that spends tokens with nobody
-watching is a bill, and a crash loop plus auto-continue is a large one"* — carried into a
-distributed system unchanged.
+principle and `resumeSession` in `single-agent-runtime.ts` — *"an autonomous loop that spends
+tokens with nobody watching is a bill, and a crash loop plus auto-continue is a large one"* —
+carried into a distributed system unchanged.
 
 Two consequences the design did not anticipate, both recorded in `docs/gotchas/api.md`:
 the row carries a concrete model, so **an open can now be refused for a model nobody asked for**;
@@ -723,7 +723,7 @@ the code.
 
 `foldJobs` derives `headSha` **only** from `turn.completed.commitSha` or `job.checkpointed`
 (`job-state.ts:126–142`). The commit itself happens earlier, inside `finalize`
-(`single-agent-runtime.ts:754`), and the sha reaches the log only when the agent emits
+(`runAttempt` in `turn-attempt.ts`), and the sha reaches the log only when the agent emits
 `turn.completed`.
 
 A worker dying in that gap leaves a real git commit in the sandbox and a log saying nothing was
@@ -800,7 +800,7 @@ implies a race that the schema has already made impossible.
 
 ### B-6 — thumbnail capture concurrency is not worker concurrency
 
-`#photograph` runs after every committed turn. At `NAP_WORKER_CONCURRENCY=5` that is up to five
+`photograph` (`project-steps.ts`) runs after every committed turn. At `NAP_WORKER_CONCURRENCY=5` that is up to five
 simultaneous Chromium page loads in one pod.
 
 **Resolution: a per-worker semaphore, `NAP_CAPTURE_CONCURRENCY=1`.** One capture at a time per

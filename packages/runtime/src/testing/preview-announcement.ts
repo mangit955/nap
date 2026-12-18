@@ -5,7 +5,7 @@
  * events is the dev server's timing rather than a contract — an instant fake puts it after
  * `turn.started` today, and any extra `await` before the agent would move it. What *is* the
  * contract is that it comes after the prompt and before the first ending emitted after it was
- * started (`SingleAgentRuntime#startPreviewAnnouncement`). This checks exactly that and hands
+ * started (`startPreviewAnnouncement` in `project-steps.ts`). This checks exactly that and hands
  * back the rest of the log, so a test can go on asserting the exact order of everything else.
  */
 

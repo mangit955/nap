@@ -57,7 +57,7 @@ The alternative of moving the last snapshot off the lease is still D2's answer: 
 - A card can be one turn stale, or keep the previous picture when a project is closed within seconds of its last turn. That was already possible when a capture failed.
 - A job's repairs still wait for a backup between attempts, which is the price of every commit being durable before the next one is made.
 - `BoundedPageCapture` is gone. The lane's bound replaces it, and it starts work without yielding, so no permit can be handed out twice.
-- Reversing D1 means awaiting the shot inside `#photograph` again. Reversing D2 needs the second claim described above.
+- Reversing D1 means awaiting the shot inside `photograph` (`project-steps.ts`) again. Reversing D2 needs the second claim described above.
 
 ### Known limitations
 

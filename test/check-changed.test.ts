@@ -371,6 +371,27 @@ describe("planChecks", () => {
     }
   });
 
+  it("runs the file-size check when code or its allowance changes", () => {
+    const runsIt = (path: string | ChangedFile) => step(plan([path]), "file-size") !== undefined;
+    for (const path of [
+      "packages/shared/src/a.ts",
+      "apps/web/src/b.tsx",
+      "scripts/file-size.ts",
+      "file-size-allowance.json",
+      "bun.lock",
+    ]) {
+      expect(runsIt(path), path).toBe(true);
+    }
+    // A listed file that is deleted has to leave the allowance in the same change.
+    expect(runsIt({ path: "packages/shared/src/gone.ts", present: false })).toBe(true);
+    expect(step(plan(["packages/shared/src/a.ts"]), "file-size")?.commands).toEqual([
+      ["bun", "run", "file-size"],
+    ]);
+    for (const path of ["docs/commands.md", "apps/web/package.json", "harbor/a.py"]) {
+      expect(runsIt(path), path).toBe(false);
+    }
+  });
+
   it("hands Biome every present file and lets Biome skip the kinds it cannot read", () => {
     expect(step(plan(["a.py", "b.ts"]), "biome")?.commands).toEqual([
       [...BIOME_CHECK, "--no-errors-on-unmatched", "--files-ignore-unknown=true", "a.py", "b.ts"],

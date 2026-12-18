@@ -28,7 +28,7 @@ function ev<T extends NapEventType>(type: T, payload: Extract<NapEvent, { type: 
 
 /**
  * A second turn on the same session. Repair turns get a scope and a `turnId` of their own
- * (`packages/runtime/src/single-agent-runtime.ts`), and that id is what ties a synthesized
+ * (`packages/runtime/src/job-loop.ts`), and that id is what ties a synthesized
  * prompt to the `turn.started` that says who wrote it.
  */
 const REPAIR_TURN = "9d2e3f4a-5b6c-4d7e-9f80-1a2b3c4d5e60";
