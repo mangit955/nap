@@ -9,7 +9,7 @@
  * to grow its own copy of the wiring and then drift from this one.
  *
  * So this file takes the infrastructure as arguments and returns the composed pieces, and
- * `index.ts` is left as the thin thing that reads the environment and calls it. **It decides no
+ * `bootNap` in `boot.ts` is the thin thing that reads the environment and calls it. **It decides no
  * policy of its own** — every number comes from `config`, every port from the caller — and that
  * is what makes a composition with fakes the same system rather than a similar one.
  *

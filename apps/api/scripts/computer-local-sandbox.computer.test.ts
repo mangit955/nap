@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -359,6 +360,51 @@ describe.sequential("LocalDockerSandboxManager boundaries", () => {
       (args) => args[0] === "container" && args[1] === "rm" && args[2] === "--force",
     );
     expect(removals).toHaveLength(1);
+  });
+
+  it("writes one evidence log per manager: what it opened with, then each sandbox's life", async () => {
+    // The log is what a reliability run reads back to prove every container it made was removed,
+    // and nothing else checks it: a manager that dropped its evidence file would pass every other
+    // test here.
+    const manager = await openManager({ memoryMB: 1_024, ttlMs: 60_000 });
+    const created = await manager.create("project-evidence");
+    if (!created.ok) throw new Error(created.error.message);
+    expect(await manager.destroy(created.value.id)).toEqual({ ok: true, value: undefined });
+    await manager.close();
+
+    const evidence = join(directory, "evidence");
+    const files = readdirSync(evidence);
+    expect(files).toEqual([expect.stringMatching(/^manager-[0-9a-f-]{36}\.ndjson$/)]);
+    const events = readFileSync(join(evidence, files[0] ?? ""), "utf8")
+      .trim()
+      .split("\n")
+      .map((line): unknown => JSON.parse(line));
+    expect(events).toEqual([
+      {
+        event: "opened",
+        image: expect.stringMatching(/^nap-local-sandbox:[0-9a-f]{24}$/),
+        imageDigest: expect.stringMatching(/^[0-9a-f]{64}$/),
+        memoryMB: 1_024,
+        runId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+        ttlMs: 60_000,
+      },
+      {
+        event: "created",
+        containerId: created.value.id,
+        projectId: "project-evidence",
+        at: expect.any(String),
+      },
+      {
+        event: "destroyed",
+        containerId: created.value.id,
+        projectId: "project-evidence",
+        at: expect.any(String),
+      },
+      { event: "closed", failedContainers: 0, at: expect.any(String) },
+    ]);
+    const opened = events[0] as { image: string; imageDigest: string; runId: string };
+    expect(opened.image).toBe(`nap-local-sandbox:${opened.imageDigest.slice(0, 24)}`);
+    expect(files[0]).toBe(`manager-${opened.runId}.ndjson`);
   });
 
   it("removes the exact container when startup labels do not match", async () => {
