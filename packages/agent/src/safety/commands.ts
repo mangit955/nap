@@ -14,7 +14,7 @@
  *     in its own right: command substitutions, a shell's `-c` script in any flag cluster
  *     (`bash -lc`), a here-string fed to a shell, and what `eval` is given. Options are read the
  *     way their command reads them, so a wrapper's `-u root` or a shell's `-o pipefail` cannot
- *     pass for the command.
+ *     pass for the command. That reading of the shell is `shell-syntax.ts`.
  *   - **An over-eager guard is as bad as a missing one**. An agent that
  *     cannot run `bun add`, `bun run build` or `rm -rf node_modules/.vite` cannot do the job.
  *     So rules match on the *head* of a segment, never anywhere in the string: the word

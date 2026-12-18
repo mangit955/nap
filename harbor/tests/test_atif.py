@@ -25,7 +25,7 @@ from nap_harbor.trial import ATIF_FILENAME, RESULT_FILENAME, TRAJECTORY_FILENAME
 REPO = Path(__file__).resolve().parents[2]
 EVENTS_TS = REPO / "packages" / "shared" / "src" / "events.ts"
 PORTS_REVIEWER_TS = REPO / "packages" / "shared" / "src" / "ports" / "reviewer.ts"
-#: Every agent source file, since a turn's loop is split across several (``turn*.ts``).
+#: Every non-test source file of the agent package, since a turn's emits are split across files.
 AGENT_SRC = REPO / "packages" / "agent" / "src"
 
 USAGE = {"inputTokens": 100, "outputTokens": 10, "cacheWriteTokens": 0, "cacheReadTokens": 50}
