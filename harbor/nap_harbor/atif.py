@@ -131,7 +131,8 @@ NOTES = (
 REVIEW_ATTEMPTS_PER_CLAIM = 2
 
 #: A model request writes one ``context.usage`` before it and, usually, one after it, when the turn
-#: has a context budget (``packages/agent/src/agent-service.ts``); a third is the next request's.
+#: has a context budget (``packages/agent/src/turn.ts``); a third is the next request's, and
+#: compaction's are in ``turn-context.ts``.
 _USAGES_PER_RESPONSE = 2
 
 

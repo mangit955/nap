@@ -25,7 +25,8 @@ from nap_harbor.trial import ATIF_FILENAME, RESULT_FILENAME, TRAJECTORY_FILENAME
 REPO = Path(__file__).resolve().parents[2]
 EVENTS_TS = REPO / "packages" / "shared" / "src" / "events.ts"
 PORTS_REVIEWER_TS = REPO / "packages" / "shared" / "src" / "ports" / "reviewer.ts"
-AGENT_SERVICE_TS = REPO / "packages" / "agent" / "src" / "agent-service.ts"
+#: Every agent source file, since a turn's loop is split across several (``turn*.ts``).
+AGENT_SRC = REPO / "packages" / "agent" / "src"
 
 USAGE = {"inputTokens": 100, "outputTokens": 10, "cacheWriteTokens": 0, "cacheReadTokens": 50}
 REVIEW_USAGE = {"inputTokens": 40, "outputTokens": 4, "cacheWriteTokens": 0, "cacheReadTokens": 20}
@@ -183,9 +184,13 @@ class TestEventContract:
         """Steps end at the usage before a request, counting one before and one after each
         (``_USAGES_PER_RESPONSE``), plus native compaction's. A new or removed emit fails here,
         so whoever changes it checks the boundary rule in ``_Builder.usage`` too."""
-        emits = AGENT_SERVICE_TS.read_text().count('type: "context.usage"')
+        emits = sum(
+            path.read_text().count('type: "context.usage"')
+            for path in AGENT_SRC.rglob("*.ts")
+            if not path.name.endswith(".test.ts")
+        )
 
-        assert emits == 3, f"{AGENT_SERVICE_TS} now writes context.usage {emits} times"
+        assert emits == 3, f"{AGENT_SRC} now writes context.usage {emits} times"
 
     def test_retries_a_claims_review_as_often_as_nap_does(self):
         found = re.search(r"REVIEW_ATTEMPTS_PER_CLAIM = (\d+);", PORTS_REVIEWER_TS.read_text())
