@@ -1,0 +1,9 @@
+
+ RUN  v4.1.10 /Users/manasraghuwanshi/.t3/worktrees/nap/chore-split-api-files-2b837c30e24e5739
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  22:01:38
+   Duration  30.89s (transform 48ms, setup 10ms, import 139ms, tests 30.62s, environment 0ms)
+

@@ -1,0 +1,9 @@
+exec {"exitCode":0,"stdout":"hi\n"}
+preview url ok true
+destroy {"ok":true}
+close {"ok":true}
+evidence file manager-<run>.ndjson
+{"event":"opened","image":"nap-local-sandbox:9b8813c8b1b121f4d3730a73","imageDigest":"9b8813c8b1b121f4d3730a7389c6f65a3e8dbb61500c751e656cb2812f916987","memoryMB":1024,"runId":"<runId>","ttlMs":120000}
+{"event":"created","containerId":"<containerId>","projectId":"evidence-probe","at":"<at>"}
+{"event":"destroyed","containerId":"<containerId>","projectId":"evidence-probe","at":"<at>"}
+{"event":"closed","failedContainers":0,"at":"<at>"}
