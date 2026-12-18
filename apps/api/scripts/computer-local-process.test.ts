@@ -75,6 +75,14 @@ describe("runProcess", () => {
 
     expect(outcome).toMatchObject({ status: "failed", reason: "spawn" });
   });
+
+  it("answers a command spawn refuses outright as a spawn failure, without throwing", async () => {
+    // Node throws from `spawn` itself, before any child exists, for a name it cannot pass to the
+    // OS; that is a different path from a child that fails to start.
+    const outcome = await runProcess("sh\0", []);
+
+    expect(outcome).toMatchObject({ status: "failed", reason: "spawn", stdout: "", stderr: "" });
+  });
 });
 
 describe("the helpers beside it", () => {
