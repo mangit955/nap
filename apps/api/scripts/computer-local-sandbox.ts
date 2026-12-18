@@ -1,3 +1,9 @@
+/**
+ * `LocalDockerSandboxManager`: the `SandboxManager` port on local Docker containers, behind
+ * `bun run computer:local`. Running host processes is `computer-local-process.ts`, opening the
+ * image `computer-local-open.ts`, and the loopback bridge `computer-local-bridge.ts`.
+ */
+
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { appendFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -22,7 +28,7 @@ import {
   type ManagerOptions,
   type OpenOptions,
   openLocalDocker,
-} from "./computer-local-image.ts";
+} from "./computer-local-open.ts";
 import {
   ADMIN_TIMEOUT_MS,
   delay,
@@ -111,7 +117,8 @@ export class LocalDockerSandboxManager implements SandboxManager {
   static async open(
     options: OpenOptions,
   ): Promise<Result<LocalDockerSandboxManager, { message: string }>> {
-    return await openLocalDocker(options, (settings) => new LocalDockerSandboxManager(settings));
+    const opened = await openLocalDocker(options);
+    return opened.ok ? { ok: true, value: new LocalDockerSandboxManager(opened.value) } : opened;
   }
 
   create(projectId: string): Promise<Result<Sandbox, SandboxError>> {

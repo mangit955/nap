@@ -1,8 +1,8 @@
 /**
  * Opening the local Docker sandbox: checking the repository and Docker, building or reusing the
- * image from this checkout, and verifying it before a manager exists. Apart from
- * `computer-local-sandbox.ts` so the manager can be read whole; the manager's private constructor
- * is reached through `construct`, which `LocalDockerSandboxManager.open` passes in.
+ * image from this checkout, verifying it, and answering with the settings a manager is made from.
+ * Apart from `computer-local-sandbox.ts` so the manager can be read whole;
+ * `LocalDockerSandboxManager.open` makes the manager from what this answers.
  */
 
 import { createHash, randomUUID } from "node:crypto";
@@ -118,10 +118,9 @@ export type ManagerOptions = {
   evidenceFile?: string;
 };
 
-export async function openLocalDocker<Manager>(
+export async function openLocalDocker(
   options: OpenOptions,
-  construct: (options: ManagerOptions) => Manager,
-): Promise<Result<Manager, { message: string }>> {
+): Promise<Result<ManagerOptions, { message: string }>> {
   if (options.signal?.aborted) return startupFailure("Local Docker startup was cancelled.");
 
   const repositoryRoot = resolve(options.repositoryRoot);
@@ -156,7 +155,7 @@ export async function openLocalDocker<Manager>(
     return startupFailure(`Local Docker is unavailable: ${processMessage(docker)}`);
 
   const context = mkdtempSync(join(tmpdir(), "nap-local-image-"));
-  let result: Result<Manager, { message: string }> | undefined;
+  let result: Result<ManagerOptions, { message: string }> | undefined;
   let cleanupFailed = false;
   try {
     copyTemplate(repositoryRoot, context);
@@ -259,14 +258,14 @@ export async function openLocalDocker<Manager>(
           } else {
             result = {
               ok: true,
-              value: construct({
+              value: {
                 runId,
                 image,
                 imageDigest,
                 memoryMB,
                 ttlMs,
                 ...(evidenceFile === undefined ? {} : { evidenceFile }),
-              }),
+              },
             };
           }
         }
