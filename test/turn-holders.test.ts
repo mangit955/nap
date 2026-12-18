@@ -37,10 +37,11 @@ function sources(): string[] {
 
 /** Whether `specifier`, imported from `file`, names turn.ts. */
 function namesTurn(file: string, specifier: string): boolean {
-  if (specifier === "@nap/agent/turn" || specifier === "@nap/agent/turn.ts") return true;
+  // Any extension or none: TypeScript resolves `./turn`, `./turn.ts` and `./turn.js` alike.
+  const bare = specifier.replace(/\.[cm]?[jt]sx?$/, "");
+  if (bare === "@nap/agent/turn") return true;
   if (!specifier.startsWith(".")) return false;
-  const target = resolve(dirname(file), specifier);
-  return target === join(repoRoot, TURN) || target === join(repoRoot, TURN.replace(/\.ts$/, ""));
+  return resolve(dirname(file), bare) === join(repoRoot, TURN.replace(/\.ts$/, ""));
 }
 
 function importersOfTurn(files: readonly string[]): string[] {
