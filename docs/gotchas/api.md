@@ -29,7 +29,7 @@ leases, the three entrypoints.
 
 - **The notify bus sends `{sessionId, seq}`, never the event; the log is the delivery.** `NOTIFY` caps payloads at 8000 bytes. `LISTEN` needs its own connection, never a transaction pooler (`NAP_LISTEN_DATABASE_URL`). postgres.js re-issues `LISTEN` silently, so liveness comes from the echo channel `/readyz` reads. A subscription's cursor starts at the head, and a notification arriving first wins; cursors never move back. Catch-up is one `readTails` query for all sessions, and notification reads are coalesced.
 
-- **All three processes come from one composition (`compose.ts`), and `role` only gates loops.** `index.ts` only reads the environment, builds real clients and handles signals, so tests and fixtures build the same system with fakes. The reaper must be exactly one process (`replicas: 1` plus a `pg_try_advisory_lock`), and its sweep is asked to `holdProcessOpen` or the process exits. The janitor runs beside it on its own ticker, not under the lock.
+- **All three processes come from one composition (`compose.ts`), and `role` only gates loops.** Its types are in `compose-deps.ts`, and `createApp`'s argument in `compose-app.ts`. `index.ts` only reads the environment, builds real clients and handles signals, so tests and fixtures build the same system with fakes. The reaper must be exactly one process (`replicas: 1` plus a `pg_try_advisory_lock`), and its sweep is asked to `holdProcessOpen` or the process exits. The janitor runs beside it on its own ticker, not under the lock.
 
 - **A cancel wake-up names a request and only triggers a renewal.** Send it after `requestCancel` returns. `NapDeps.cancels` is required and nullable, because a missing one compiles into a fifteen-second stop button. See ADR-0023.
 

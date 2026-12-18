@@ -1,6 +1,4 @@
 {
-  "apps/api/scripts/computer-local-sandbox.ts": 1211,
-  "apps/api/src/compose.ts": 994,
   "apps/web/src/chat/chat-transcript.tsx": 845,
   "apps/web/src/chat/transcript.ts": 933,
   "apps/web/src/dashboard/session-list.tsx": 957,
