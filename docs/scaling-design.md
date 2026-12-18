@@ -360,9 +360,9 @@ leased ──renewal returns 0 rows──► worker self-aborts (≤ expiry+15s)
 ```
 
 **Nothing on this path spends a token without a human present.** That is `CONTEXT.md`'s *Continue*
-principle and `single-agent-runtime.ts:270` — *"an autonomous loop that spends tokens with nobody
-watching is a bill, and a crash loop plus auto-continue is a large one"* — carried into a
-distributed system unchanged.
+principle and `resumeSession` in `single-agent-runtime.ts` — *"an autonomous loop that spends
+tokens with nobody watching is a bill, and a crash loop plus auto-continue is a large one"* —
+carried into a distributed system unchanged.
 
 Two consequences the design did not anticipate, both recorded in `docs/gotchas/api.md`:
 the row carries a concrete model, so **an open can now be refused for a model nobody asked for**;
@@ -723,7 +723,7 @@ the code.
 
 `foldJobs` derives `headSha` **only** from `turn.completed.commitSha` or `job.checkpointed`
 (`job-state.ts:126–142`). The commit itself happens earlier, inside `finalize`
-(`single-agent-runtime.ts:754`), and the sha reaches the log only when the agent emits
+(`runAttempt` in `turn-attempt.ts`), and the sha reaches the log only when the agent emits
 `turn.completed`.
 
 A worker dying in that gap leaves a real git commit in the sandbox and a log saying nothing was
