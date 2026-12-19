@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { combineRuns } from "./harbor-combine.ts";
-import { readJob, renderReport, summarise } from "./harbor-report.ts";
+import { readJob, summarise } from "./harbor-report.ts";
+import { renderReport } from "./harbor-report-markdown.ts";
 
 /** Run 48222762578, cut to five of its trials, as its artifact holds them. */
 const CUT_OFF_RUN = fileURLToPath(

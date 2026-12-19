@@ -9,11 +9,11 @@ import {
   failureKind,
   readJob,
   readJson,
-  renderReport,
   summarise,
   type TrialRecord,
   wilsonInterval,
 } from "./harbor-report.ts";
+import { renderReport } from "./harbor-report-markdown.ts";
 import { SCRIPTED_MODEL } from "./harbor-task-args.ts";
 import type { TaskTurnResult } from "./task-turn.ts";
 
