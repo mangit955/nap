@@ -398,9 +398,7 @@ describe("planChecks", () => {
       "apps/web/src/b.tsx",
       "scripts/complexity.ts",
       "complexity-allowance.json",
-      // What Biome reads, and so which functions it scores.
-      "biome.json",
-      "packages/shared/biome.jsonc",
+      // git lists the files it scores, and .gitignore decides that.
       ".gitignore",
       "bun.lock",
     ]) {

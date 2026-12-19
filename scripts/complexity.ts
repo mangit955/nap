@@ -1,9 +1,8 @@
 // Fails when a function grows more tangled than it is today. A function that nests branches and
 // loops deep is one an agent edits against the path it traced and breaks the paths it did not.
 // Biome's noExcessiveCognitiveComplexity scores each function (SonarSource's cognitive complexity:
-// one point per branch or loop, more the deeper it sits); this holds every source function Biome
-// lints that is over COMPLEXITY_LIMIT to complexity-allowance.json, by file and name, and that list
-// may only shrink.
+// one point per branch or loop, more the deeper it sits); this holds every source function over
+// COMPLEXITY_LIMIT to complexity-allowance.json, by file and name, and that list may only shrink.
 //
 //   bun run complexity
 //
@@ -13,17 +12,20 @@
 // total, so a new tangle fails even in the change that simplifies another. An entry is a name, not
 // an identity: two functions of one file that share a name (two `useEffect(…)` callbacks) are told
 // apart by order, so trading a score between them at exactly the same number goes unseen.
-// A `biome-ignore` comment, a biome.json setting or a nested Biome configuration that would hide a
-// function from the rule fails too: the allowance is the one list of exceptions, and it can be read
-// in one place. The files measured are git's list, as for file-size, not Biome's own walk.
+// The files scored are git's list, as file-size measures them, under a Biome configuration of this
+// script's own, so nothing in the repo's Biome configuration can excuse one. A `biome-ignore`
+// comment, which travels with the file, fails instead: the allowance is the one list of
+// exceptions, and it can be read in one place.
 // CI's `check` job and check:changed both run this. Tested in test/complexity.test.ts.
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parse } from "@babel/parser";
 import { z } from "zod";
-import { isMeasured, measuredFiles } from "./source-files.ts";
+import { git } from "./check-changed.ts";
+import { measuredFiles } from "./source-files.ts";
 
 /**
  * Biome's default, and SonarSource's. When the allowance was first written, 219 source functions
@@ -32,8 +34,7 @@ import { isMeasured, measuredFiles } from "./source-files.ts";
  */
 export const COMPLEXITY_LIMIT = 15;
 
-const RULE_NAME = "noExcessiveCognitiveComplexity";
-export const RULE = `complexity/${RULE_NAME}`;
+export const RULE = "complexity/noExcessiveCognitiveComplexity";
 
 /** One function over the limit: where Biome put it, what this calls it, and its score. */
 export type Offender = {
@@ -296,27 +297,42 @@ export function suppressions(source: string): number[] {
 
 const AllowanceSchema = z.record(z.string(), z.record(z.string(), z.int().positive()));
 
-/**
- * Every function over the limit in the given files, named. The files are git's list, not Biome's
- * own walk, and Biome is told not to read .gitignore: a tracked file .gitignore matches (added with
- * `git add -f`) is measured like any other, rather than skipped without a word.
- */
+// The whole of Biome's configuration for this run, in a folder holding nothing but the files
+// measured. The repo's biome.json, any nested one, `extends`, `files.includes` and .gitignore can
+// each keep a file from Biome, or raise the limit for it; none of them is in that folder, so the
+// files git lists are the files scored, at Biome's default limit.
+const BIOME_CONFIG = {
+  vcs: { enabled: false },
+  files: { includes: ["**"] },
+  formatter: { enabled: false },
+  assist: { enabled: false },
+  linter: { enabled: true },
+};
+
+/** Biome's report on the given files, scored in a folder of their own. */
+function lintAlone(root: string, files: readonly string[]): string {
+  const alone = mkdtempSync(join(tmpdir(), "complexity-"));
+  try {
+    for (const file of files) {
+      mkdirSync(dirname(join(alone, file)), { recursive: true });
+      copyFileSync(join(root, file), join(alone, file));
+    }
+    writeFileSync(join(alone, "biome.json"), JSON.stringify(BIOME_CONFIG));
+    const biome = spawnSync(
+      join(import.meta.dirname, "../node_modules/.bin/biome"),
+      ["lint", `--only=${RULE}`, "--reporter=json", "--max-diagnostics=none", "."],
+      { cwd: alone, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+    );
+    // Biome reports these as infos, so it exits 0 with offenders; anything else is a failed run.
+    if (biome.status !== 0) throw new Error(`biome exited ${biome.status}\n${biome.stderr}`);
+    return biome.stdout;
+  } finally {
+    rmSync(alone, { recursive: true, force: true });
+  }
+}
+
+/** Every function over the limit in the given files, named. */
 function measure(root: string, files: readonly string[]): Offender[] {
-  const biome = spawnSync(
-    join(root, "node_modules/.bin/biome"),
-    [
-      "lint",
-      `--only=${RULE}`,
-      "--reporter=json",
-      "--max-diagnostics=none",
-      "--vcs-use-ignore-file=false",
-      ...files,
-    ],
-    { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
-  );
-  // Biome reports these as infos, so it exits 0 with offenders; anything else is a failed run.
-  if (biome.status !== 0) throw new Error(`biome exited ${biome.status}\n${biome.stderr}`);
-  const found = readBiomeReport(biome.stdout).filter(({ file }) => isMeasured(file));
   const parsed = new Map<string, { source: string; functions: Named[] }>();
   const load = (file: string) => {
     const source = readFileSync(join(root, file), "utf8");
@@ -324,7 +340,7 @@ function measure(root: string, files: readonly string[]): Offender[] {
     parsed.set(file, loaded);
     return loaded;
   };
-  const named = found.map(({ file, at: biomeAt, score }) => {
+  const named = readBiomeReport(lintAlone(root, files)).map(({ file, at: biomeAt, score }) => {
     const { source, functions } = parsed.get(file) ?? load(file);
     const at = utf16Column(source, biomeAt);
     const name = nameAt(functions, at);
@@ -332,38 +348,6 @@ function measure(root: string, files: readonly string[]): Offender[] {
     return { file, name, line: at.line, score };
   });
   return numberRepeats(named.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line));
-}
-
-const LinterSchema = z.looseObject({
-  enabled: z.boolean().optional(),
-  includes: z.unknown().optional(),
-});
-const BiomeConfigSchema = z.looseObject({
-  linter: LinterSchema.optional(),
-  overrides: z.array(z.looseObject({ linter: LinterSchema.optional() })).optional(),
-});
-
-/**
- * What in Biome's configuration would hide functions from the rule, one line each: the rule named
- * anywhere (an override can raise its limit for some paths, and Biome then reports nothing there
- * to check the limit against), the linter narrowed by `includes`, or turned off for some paths.
- * `--only` overrides the rule being set to "off", so that one is harmless. `files.includes`
- * narrows formatting and every lint rule along with this one, so it is left to review.
- */
-export function configProblems(config: unknown): string[] {
-  const { linter, overrides = [] } = BiomeConfigSchema.parse(config);
-  const where = [
-    ...(JSON.stringify(config).includes(RULE_NAME) ? ["names the rule"] : []),
-    ...(linter?.includes !== undefined ? ["sets linter.includes"] : []),
-    ...overrides.flatMap(({ linter: own }) => [
-      ...(own?.enabled === false ? ["turns the linter off in an override"] : []),
-      ...(own?.includes !== undefined ? ["sets linter.includes in an override"] : []),
-    ]),
-  ];
-  return where.map(
-    (what) =>
-      `biome.json ${what}, which can hide functions from ${RULE}. Undo it: complexity-allowance.json is the one list of exceptions.`,
-  );
 }
 
 /** One line per suppression in a measured file that would hide a function from the rule. */
@@ -376,41 +360,13 @@ function suppressed(root: string, files: readonly string[]): string[] {
   );
 }
 
-/**
- * The Biome configurations other than the root's that apply to some measured file: one in any
- * folder above it. A nested `biome.json` that extends the root's can turn the linter off for its
- * folder, and configProblems reads the root's alone, so there is to be none.
- */
-export function nestedConfigs(files: readonly string[], exists: (path: string) => boolean) {
-  const folders = new Set(
-    files.flatMap((file) => {
-      const parts = file.split("/").slice(0, -1);
-      return parts.map((_, index) => parts.slice(0, index + 1).join("/"));
-    }),
-  );
-  return [...folders]
-    .flatMap((folder) => [`${folder}/biome.json`, `${folder}/biome.jsonc`])
-    .filter(exists)
-    .sort()
-    .map(
-      (path) =>
-        `${path}: a Biome configuration below the root's, which can hide functions from ${RULE}. Remove it: biome.json at the root is the only one.`,
-    );
-}
-
 function main(root: string): number {
   const files = measuredFiles(root);
   const offenders = measure(root, files);
   const allowance = AllowanceSchema.parse(
     JSON.parse(readFileSync(join(root, "complexity-allowance.json"), "utf8")),
   );
-  const config = JSON.parse(readFileSync(join(root, "biome.json"), "utf8"));
-  const problems = [
-    ...configProblems(config),
-    ...nestedConfigs(files, (path) => existsSync(join(root, path))),
-    ...suppressed(root, files),
-    ...checkComplexity(offenders, allowance),
-  ];
+  const problems = [...suppressed(root, files), ...checkComplexity(offenders, allowance)];
   if (problems.length === 0) {
     console.log(
       `complexity: every function over ${COMPLEXITY_LIMIT} is in complexity-allowance.json, at its score.`,
@@ -422,5 +378,8 @@ function main(root: string): number {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = main(join(import.meta.dirname, ".."));
+  // The repository the command runs in, which is the one this script sits in except under test.
+  const [root] = git(process.cwd(), ["rev-parse", "--show-toplevel"]);
+  if (root === undefined) throw new Error("not inside a git repository");
+  process.exitCode = main(root);
 }

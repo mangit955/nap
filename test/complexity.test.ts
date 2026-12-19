@@ -1,13 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import {
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -15,10 +7,8 @@ import { parse } from "yaml";
 import {
   COMPLEXITY_LIMIT,
   checkComplexity,
-  configProblems,
   nameAt,
   namedFunctions,
-  nestedConfigs,
   numberRepeats,
   type Offender,
   RULE,
@@ -151,53 +141,6 @@ describe("suppressions", () => {
   });
 });
 
-describe("configProblems", () => {
-  it("passes the repo's own biome.json, and a rule switched off, which --only overrides", () => {
-    expect(configProblems(JSON.parse(readFileSync("biome.json", "utf8")))).toEqual([]);
-    expect(configProblems({ linter: { rules: { complexity: "off" } } })).toEqual([]);
-  });
-
-  it("fails each setting that could hide a function from the rule", () => {
-    const limit = { level: "info", options: { maxAllowedComplexity: 100 } };
-    const found = (config: object) => configProblems(config).map((line) => line.split(",")[0]);
-    expect(
-      found({
-        overrides: [{ linter: { rules: { complexity: { [RULE.split("/")[1] ?? ""]: limit } } } }],
-      }),
-    ).toEqual(["biome.json names the rule"]);
-    expect(found({ linter: { includes: ["**", "!a.ts"] } })).toEqual([
-      "biome.json sets linter.includes",
-    ]);
-    expect(
-      found({
-        overrides: [
-          { includes: ["a.ts"], linter: { enabled: false } },
-          { linter: { includes: [] } },
-        ],
-      }),
-    ).toEqual([
-      "biome.json turns the linter off in an override",
-      "biome.json sets linter.includes in an override",
-    ]);
-  });
-});
-
-describe("nestedConfigs", () => {
-  it("finds a Biome configuration in any folder above a measured file, and not the root's", () => {
-    const present = new Set([
-      "biome.json",
-      "packages/a/biome.jsonc",
-      "packages/a/src/x/biome.json",
-    ]);
-    expect(
-      nestedConfigs(["packages/a/src/x/y.ts", "packages/a/z.ts", "apps/b.ts", "top.ts"], (path) =>
-        present.has(path),
-      ).map((line) => line.split(":")[0]),
-    ).toEqual(["packages/a/biome.jsonc", "packages/a/src/x/biome.json"]);
-    expect(nestedConfigs(["top.ts"], (path) => present.has(path))).toEqual([]);
-  });
-});
-
 describe("numberRepeats", () => {
   it("tells two functions of one file with one name apart by order", () => {
     const offender = (file: string, line: number): Offender => ({
@@ -298,7 +241,9 @@ describe("the complexity gate", () => {
 
   // The whole script, Biome included, over a directory of its own, so a report it stops reading or
   // a function it stops finding fails here rather than passing everything.
-  describe("run over a directory", () => {
+  // The real script, Biome included, run in a bare repository, so a report it stops reading or a
+  // file it stops finding fails here rather than passing everything.
+  describe("run in a repository", () => {
     const roots: string[] = [];
     afterEach(() => {
       for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
@@ -310,27 +255,19 @@ describe("the complexity gate", () => {
     const setUp = (allowance: object) => {
       const root = mkdtempSync(join(tmpdir(), "complexity-"));
       roots.push(root);
-      cpSync("scripts", join(root, "scripts"), { recursive: true });
-      symlinkSync(join(process.cwd(), "node_modules"), join(root, "node_modules"));
-      // Suppressions are looked for in the files git lists.
       execFileSync("git", ["init", "-q"], { cwd: root });
-      // The copied scripts have tangles of their own, which are not what this is about. Like the
-      // repo's, it reads .gitignore.
-      writeFileSync(
-        join(root, "biome.json"),
-        JSON.stringify({
-          vcs: { enabled: true, clientKind: "git", useIgnoreFile: true },
-          files: { includes: ["**", "!scripts"] },
-        }),
-      );
       writeFileSync(join(root, "a.ts"), nested(6));
       // A test file over the limit is not measured.
       writeFileSync(join(root, "a.test.ts"), nested(8));
       writeFileSync(join(root, "complexity-allowance.json"), JSON.stringify(allowance));
       return root;
     };
-    const run = (root: string) =>
-      spawnSync("bun", [join(root, "scripts/complexity.ts")], { cwd: root, encoding: "utf8" });
+    const script = join(process.cwd(), "scripts/complexity.ts");
+    const run = (root: string) => spawnSync("bun", [script], { cwd: root, encoding: "utf8" });
+    const write = (root: string, path: string, text: string) => {
+      mkdirSync(join(root, path, ".."), { recursive: true });
+      writeFileSync(join(root, path), text);
+    };
 
     it("fails a new tangle, a worse one and an unrecorded improvement, and passes a match", () => {
       const root = setUp({});
@@ -347,30 +284,54 @@ describe("the complexity gate", () => {
 
       writeFileSync(join(root, "a.ts"), nested(3));
       expect(run(root).stderr).toContain("a.ts tangled: no longer over 15, or gone.");
+    });
 
-      // A tracked file .gitignore matches is measured all the same: git lists it, so Biome reads it.
-      writeFileSync(join(root, "a.ts"), nested(6));
-      writeFileSync(join(root, ".gitignore"), "a.ts\n");
-      execFileSync("git", ["add", "-f", "a.ts"], { cwd: root });
-      expect(run(root).status).toBe(0);
-      writeFileSync(join(root, "a.ts"), nested(7));
-      expect(run(root).stderr).toContain("a.ts:1 tangled: complexity 28, 21 allowed.");
-
-      // A nested configuration that turns the linter off hides the tangle; it is what fails.
-      mkdirSync(join(root, "sub"));
-      writeFileSync(join(root, "sub/b.ts"), nested(6));
+    // Every way the repo's own Biome configuration could keep a file from Biome, or raise the
+    // limit for it; none reaches the folder the script lints in.
+    it("scores a new tangle whatever Biome's configuration in the repo says", () => {
+      const root = setUp({ "a.ts": { tangled: 21 } });
+      const limit = { level: "info", options: { maxAllowedComplexity: 100 } };
       writeFileSync(
-        join(root, "sub/biome.json"),
-        '{"root":false,"extends":"//","linter":{"enabled":false}}',
+        join(root, "biome.json"),
+        JSON.stringify({
+          vcs: { enabled: true, clientKind: "git", useIgnoreFile: true },
+          extends: ["./extra.json"],
+          files: { includes: ["**", "!**/dist", "!skipped"] },
+          linter: { includes: ["**", "!off"] },
+          overrides: [
+            {
+              includes: ["raised/**"],
+              linter: { rules: { complexity: { [RULE.split("/")[1] ?? ""]: limit } } },
+            },
+            { includes: ["js-off/**"], javascript: { linter: { enabled: false } } },
+          ],
+        }),
       );
-      writeFileSync(join(root, "a.ts"), nested(6));
-      const nestedRun = run(root);
-      expect(nestedRun.status).toBe(1);
-      expect(nestedRun.stderr).toContain("sub/biome.json: a Biome configuration below the root's");
-      expect(nestedRun.stderr).not.toContain("a.ts:1");
-      rmSync(join(root, "sub"), { recursive: true });
+      writeFileSync(join(root, "extra.json"), JSON.stringify({ linter: { enabled: false } }));
+      writeFileSync(join(root, ".gitignore"), "dist/\n");
+      const hidden = [
+        "skipped/t.ts",
+        "off/t.ts",
+        "raised/t.ts",
+        "js-off/t.ts",
+        "nest/t.ts",
+        "dist/t.ts",
+      ];
+      for (const path of hidden) write(root, path, nested(6));
+      write(root, "nest/biome.json", '{"root":false,"extends":"//","linter":{"enabled":false}}');
+      execFileSync("git", ["add", "-f", "dist/t.ts"], { cwd: root });
 
-      // Hidden from Biome, the tangle reads as gone; the suppression itself is what fails.
+      const result = run(root);
+      expect(result.status).toBe(1);
+      for (const path of hidden)
+        expect(result.stderr, path).toContain(
+          `${path}:1 tangled: complexity 21, over the 15 limit.`,
+        );
+    });
+
+    // Hidden from Biome, the tangle would read as gone; the suppression itself is what fails.
+    it("fails a biome-ignore that hides a function from the rule", () => {
+      const root = setUp({ "a.ts": { tangled: 21 } });
       writeFileSync(join(root, "a.ts"), `// biome-ignore lint/${RULE}: x\n${nested(6)}`);
       const hidden = run(root);
       expect(hidden.status).toBe(1);

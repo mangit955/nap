@@ -16,7 +16,7 @@ bun run check:changed     # Biome, typecheck of the changed packages and their d
                           # the changed packages plus test/, the tests elsewhere that import or name a changed
                           # file, the unused-code check if code or a dependency changed, the duplicate-code,
                           # file-size and complexity checks if code or what they read changed (an allowance,
-                          # biome.json, .gitignore), and the Python gates if Python changed —
+                          # .gitignore), and the Python gates if Python changed —
                           # against the merge base with origin/main, uncommitted and untracked files
                           # included; free. <ref> picks another base, --staged is the pre-commit hook.
                           # Component tests (.test.tsx) run by import only; tests that read another
@@ -140,9 +140,9 @@ bun run file-size         # fails on any non-test source file over 800 lines; th
                           # split it. Instant, free. Why 800: scripts/file-size.ts. CI's check job runs it
 bun run complexity        # Biome's cognitive complexity: each non-test function over 15 is listed by file
                           # and name in complexity-allowance.json at its score, and a new one, a rise or an
-                          # unrecorded fall fails, as does a biome-ignore, a biome.json setting or a nested
-                          # Biome config that hides a function from it; about a second, free. Why 15:
-                          # scripts/complexity.ts.
+                          # unrecorded fall fails, as does a biome-ignore of the rule. It scores git's list
+                          # of source files under a Biome config of its own, so biome.json can't excuse
+                          # one; about a second, free. Why 15: scripts/complexity.ts.
                           # CI's check job runs it
 bun run build             # turbo build
 bun run dev               # turbo dev — api on :3001, web on :3000; copy apps/api/.env.example to .env first

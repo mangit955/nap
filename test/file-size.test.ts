@@ -27,6 +27,7 @@ describe("isMeasured", () => {
       "a/b.test-d.ts",
       "a/b.integration.test.ts",
       "a/b.computer.test.ts",
+      "apps/web/public/replays/app/assets/index-abc.js",
       "a/b.py",
       "a/b.json",
       "a/b.md",

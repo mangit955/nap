@@ -132,12 +132,8 @@ const WHOLE_REPO_CHECKS = [
   { name: "duplicate-code", inputs: /^duplicate-code-allowance\.json$/ },
   // Source files over 800 lines, of the files git lists, which .gitignore decides.
   { name: "file-size", inputs: /^\.gitignore$/ },
-  // Biome's cognitive complexity per function, over the source files git lists, checked against
-  // every Biome configuration that could hide one.
-  {
-    name: "complexity",
-    inputs: /^complexity-allowance\.json$|(?:^|\/)biome\.jsonc?$|^\.gitignore$/,
-  },
+  // Biome's cognitive complexity per function, over the source files git lists.
+  { name: "complexity", inputs: /^complexity-allowance\.json$|^\.gitignore$/ },
 ];
 // Names too common to mean anything when a test mentions them: dozens of tests write their own
 // package.json into a temporary directory. A change to a real one reaches its tests by typecheck
