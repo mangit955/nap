@@ -2,8 +2,9 @@ pre-commit:
   jobs:
     # One definition of "my change is green": the hook is the same command an agent runs by hand,
     # scoped to the staged files — what this commit adds on top of HEAD, and so on top of commits
-    # that already passed. The checks read the working tree, as the hook's Biome and typecheck jobs
+    # that already passed. Most checks read the working tree, as the hook's Biome and typecheck jobs
     # always did, so an unstaged fix can let a commit through; CI runs everything on the push.
+    # file-size and complexity read the commit itself, from git's index.
     # Unlike the hook before it, this runs `db` tests when a commit reaches them and `docker info`
     # answers, which starts a Postgres container. What runs for which files, and why `integration`
     # never does, is in scripts/check-changed.ts.

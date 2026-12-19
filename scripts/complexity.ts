@@ -16,10 +16,12 @@
 // simplifies another.
 // An entry is a slot, named by where a function sits: a function holds its slot's score or less.
 // A callback is named by its call and the variable that call's result is assigned to (`const go =
-// useCallback(…)` is `go = useCallback(…)`), so most slots name one function. One that cannot be (`useEffect(…)`) is named by its call, and two
-// of a name in one file are numbered by score, highest first, so moving them changes nothing. A
-// new function written in place of a deleted one of the same slot name takes its slot, at no more
-// than its score: no function grows more tangled, which is what this guards.
+// useCallback(…)` is `go = useCallback(…)`), so most slots name one function. One that cannot be
+// (`useEffect(…)`) is named by its call alone, and two of a name in one file are numbered by order;
+// two that only swapped places, holding the same scores between them, pass. What a name cannot
+// tell apart: a new function written in place of a deleted one of its name takes that slot, at no
+// more than its score, and two of a name trading exactly equal amounts look like a swap. Neither
+// leaves the code more tangled than the allowance says.
 // The files scored are git's list, as file-size measures them, under a Biome configuration of this
 // script's own, so nothing in the repo's Biome configuration can excuse one. A `biome-ignore`
 // comment, which travels with the file, fails instead: the allowance is the one list of
@@ -214,20 +216,46 @@ export function nameAt(functions: readonly Named[], at: Position): string | unde
 const keyOf = (file: string, name: string) => `${file}\0${name}`;
 
 /**
- * Two functions of one file with one name are told apart by score, highest first, then by order:
- * `run`, `run #2`. Not by order alone, so two that swap places keep their names.
+ * Two functions of one file with one name are told apart by order: `run`, `run #2`. Not by score,
+ * which would let one rise unseen while another of its name fell further.
  */
 export function numberRepeats(offenders: readonly Offender[]): Offender[] {
-  const ranked = [...offenders].sort((a, b) => b.score - a.score);
   const seen = new Map<string, number>();
-  const named = new Map<Offender, string>();
-  for (const offender of ranked) {
+  return offenders.map((offender) => {
     const key = keyOf(offender.file, offender.name);
     const count = (seen.get(key) ?? 0) + 1;
     seen.set(key, count);
-    named.set(offender, count === 1 ? offender.name : `${offender.name} #${count}`);
+    return count === 1 ? offender : { ...offender, name: `${offender.name} #${count}` };
+  });
+}
+
+const sameScores = (a: readonly number[], b: readonly (number | undefined)[]) =>
+  a.length === b.length && [...a].sort().join() === [...b].sort().join();
+
+/**
+ * Same-named functions that only swapped places, renamed back to the entries they hold: the
+ * scores between them are the allowance's exactly, so each takes the entry at its own score.
+ */
+function settleSwaps(offenders: readonly Offender[], allowance: Allowance): Offender[] {
+  const groups = new Map<string, Offender[]>();
+  for (const offender of offenders) {
+    const key = keyOf(offender.file, offender.name.replace(/ #\d+$/, ""));
+    groups.set(key, [...(groups.get(key) ?? []), offender]);
   }
-  return offenders.map((offender) => ({ ...offender, name: named.get(offender) ?? offender.name }));
+  const settled = new Map<Offender, string>();
+  for (const group of groups.values()) {
+    const scores = group.map((offender) => offender.score);
+    const allowed = group.map((offender) => allowedScore(allowance, offender));
+    if (group.length < 2 || !sameScores(scores, allowed)) continue;
+    // Equal multisets, so every score finds a free entry of its own.
+    const free = group.map((offender, index) => ({ name: offender.name, score: allowed[index] }));
+    for (const offender of group) {
+      const index = free.findIndex(({ score }) => score === offender.score);
+      const [slot] = free.splice(index, 1);
+      if (slot !== undefined) settled.set(offender, slot.name);
+    }
+  }
+  return offenders.map((o) => ({ ...o, name: settled.get(o) ?? o.name }));
 }
 
 const where = (file: string, name: string, line?: number) =>
@@ -294,7 +322,8 @@ function matchRenames(offenders: readonly Offender[], allowance: Allowance) {
  * What is wrong, one line per function, given every source function over the limit and the
  * allowance; empty when each is listed at its score and nothing listed has gone.
  */
-export function checkComplexity(offenders: readonly Offender[], allowance: Allowance): string[] {
+export function checkComplexity(measured: readonly Offender[], allowance: Allowance): string[] {
+  const offenders = settleSwaps(measured, allowance);
   const { gone, renames, kept } = matchRenames(offenders, allowance);
   const problems = offenders.flatMap((offender) => {
     const allowed = allowedScore(allowance, offender);
@@ -323,7 +352,8 @@ export function checkComplexity(offenders: readonly Offender[], allowance: Allow
  * that went, unless a new function may be it renamed, which only a person can tell. Nothing is
  * added or raised.
  */
-export function lowerAllowance(offenders: readonly Offender[], allowance: Allowance): Allowance {
+export function lowerAllowance(measured: readonly Offender[], allowance: Allowance): Allowance {
+  const offenders = settleSwaps(measured, allowance);
   const { kept } = matchRenames(offenders, allowance);
   const found = new Map(
     offenders.map((offender) => [keyOf(offender.file, offender.name), offender]),

@@ -143,6 +143,33 @@ describe("the file-size gate", () => {
       expect(run(root, "--nope").status).toBe(2);
     });
 
+    // git reads `:0:x.ts` as stage 0 of `x.ts`, so a file named `0:x.ts` must be read by its blob.
+    it("reads a staged file whose name git could read as a stage, as itself", () => {
+      const root = repo({ "0:x.ts": lines(FILE_SIZE_LIMIT + 1), "x.ts": lines(3) });
+      execFileSync("git", ["add", "."], { cwd: root });
+      const staged = run(root, "--staged");
+      expect(staged.status).toBe(1);
+      expect(staged.stderr).toContain(`0:x.ts: ${FILE_SIZE_LIMIT + 1} lines`);
+    });
+
+    // git refuses to commit while a merge has unmerged paths, so the index's conflict stages are no
+    // commit's content; reading one would measure a side of the merge, not the result.
+    it("skips an unmerged path with --staged", () => {
+      const root = repo({ "x.ts": lines(3) });
+      const git = (...args: string[]) =>
+        spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: root });
+      git("add", ".");
+      git("commit", "-qm", "base");
+      git("checkout", "-qb", "big");
+      writeFileSync(join(root, "x.ts"), lines(FILE_SIZE_LIMIT + 1));
+      git("commit", "-qam", "big");
+      git("checkout", "-q", "-");
+      writeFileSync(join(root, "x.ts"), lines(4));
+      git("commit", "-qam", "small");
+      expect(git("merge", "-q", "big").status).not.toBe(0);
+      expect(run(root, "--staged").status).toBe(0);
+    });
+
     // A git call that listed nothing would pass every file as small.
     it("fails when git cannot list the files", () => {
       const root = repo({ "big.ts": lines(FILE_SIZE_LIMIT + 1) }, { git: false });

@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -188,22 +188,6 @@ describe("numberRepeats", () => {
       ),
     ).toEqual(["a.ts run", "a.ts run #2", "b.ts run"]);
   });
-
-  // By order alone, moving one above the other would swap their names and fail both.
-  it("numbers them by score, highest first, so two that swap places keep their names", () => {
-    const at = (line: number, score: number): Offender => ({
-      file: "a.ts",
-      name: "run",
-      line,
-      score,
-    });
-    const named = (offenders: Offender[]) =>
-      numberRepeats(offenders)
-        .map(({ name, score }) => `${name}=${score}`)
-        .sort();
-    expect(named([at(1, 30), at(9, 20)])).toEqual(["run #2=20", "run=30"]);
-    expect(named([at(1, 20), at(9, 30)])).toEqual(["run #2=20", "run=30"]);
-  });
 });
 
 describe("checkComplexity", () => {
@@ -265,6 +249,31 @@ describe("checkComplexity", () => {
       "a.ts:7 start: complexity 30, the score of a.ts run, which went. If it is that function renamed or moved, rename its entry in complexity-allowance.json; if it is new, simplify it.",
       "c.ts:7 move: complexity 18, the score of b.ts move, which went. If it is that function renamed or moved, rename its entry in complexity-allowance.json; if it is new, simplify it.",
     ]);
+  });
+
+  // Same-named functions are told apart by order. Two that only swapped places hold the same
+  // scores between them, so they pass; any other change is read by order, which sees a rise.
+  it("passes same-named functions that swapped places, and fails one that rose as another fell", () => {
+    const at = (name: string, line: number, score: number): Offender => ({
+      file: "a.ts",
+      name,
+      line,
+      score,
+    });
+    const allowance = { "a.ts": { "useEffect(…)": 30, "useEffect(…) #2": 20 } };
+    expect(
+      checkComplexity([at("useEffect(…)", 1, 20), at("useEffect(…) #2", 9, 30)], allowance),
+    ).toEqual([]);
+    expect(
+      lowerAllowance([at("useEffect(…)", 1, 20), at("useEffect(…) #2", 9, 30)], allowance),
+    ).toEqual(allowance);
+    const traded = checkComplexity(
+      [at("useEffect(…)", 1, 16), at("useEffect(…) #2", 9, 25)],
+      allowance,
+    );
+    expect(
+      traded.some((line) => line.includes("#2: complexity 25, 20 allowed. It may only fall")),
+    ).toBe(true);
   });
 
   it("matches one gone entry to one new function at most", () => {
@@ -397,6 +406,17 @@ describe("the complexity gate", () => {
       expect(run(root, "--staged").status).toBe(1);
       execFileSync("git", ["add", "complexity-allowance.json"], { cwd: root });
       expect(run(root, "--staged").status).toBe(0);
+    });
+
+    // The index holds a symlink as its target's path, which is not code; the working tree reads
+    // the file it points to, which is measured under its own name.
+    it("skips a staged symlink with --staged", () => {
+      const root = setUp({ "a.ts": { tangled: 21 } });
+      symlinkSync("./a.ts", join(root, "link.ts"));
+      execFileSync("git", ["add", "."], { cwd: root });
+      const staged = run(root, "--staged");
+      expect(staged.stderr).toBe("");
+      expect(staged.status).toBe(0);
     });
 
     it("refuses a flag it does not know, and --staged with --lower", () => {

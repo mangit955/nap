@@ -45,15 +45,44 @@ function measuredFiles(root: string): string[] {
   );
 }
 
+// One line of `git ls-files -s`: mode, blob, stage, then a tab and the path.
+const INDEX_ENTRY = /^(\d{6}) ([0-9a-f]+) (\d)\t(.*)$/s;
+
 /**
- * Files as git's index holds them, which is what the next commit will: `git cat-file --batch`, one
- * process for every file, with paths and output separated by NUL. A path missing from the index
- * throws, as a failed read would otherwise pass for an empty file.
+ * Each regular file in git's index with its blob, the next commit's content. A symlink is held as
+ * its target's path, which is not code, and a submodule as a commit: both are left out, as is an
+ * unmerged path, which a commit cannot hold.
  */
-export function readIndex(root: string, paths: readonly string[]): Map<string, string> {
-  const result = spawnSync("git", ["cat-file", "--batch", "-Z"], {
+function indexBlobs(root: string): Map<string, string> {
+  const blobs = new Map<string, string>();
+  for (const line of git(root, ["ls-files", "-s", "-z"])) {
+    const [, mode, blob, stage, path] = INDEX_ENTRY.exec(line) ?? [];
+    if (path === undefined || blob === undefined)
+      throw new Error(`unreadable index entry: ${line}`);
+    if (stage === "0" && (mode === "100644" || mode === "100755")) blobs.set(path, blob);
+  }
+  return blobs;
+}
+
+/**
+ * Files as git's index holds them, which is what the next commit will. Read by blob, not by
+ * `:path`, which git parses (`:0:x.ts` is stage 0 of `x.ts`); one `git cat-file --batch` for all.
+ * A path not in the index throws, as a failed read would otherwise pass for an empty file.
+ */
+export function readIndex(
+  root: string,
+  paths: readonly string[] | "measured",
+): Map<string, string> {
+  const blobs = indexBlobs(root);
+  const wanted = paths === "measured" ? [...blobs.keys()].filter(isMeasured) : paths;
+  const ids = wanted.map((path) => {
+    const blob = blobs.get(path);
+    if (blob === undefined) throw new Error(`${path}: not in git's index`);
+    return blob;
+  });
+  const result = spawnSync("git", ["cat-file", "--batch"], {
     cwd: root,
-    input: paths.map((path) => `:${path}\0`).join(""),
+    input: ids.map((id) => `${id}\n`).join(""),
     maxBuffer: 1024 * 1024 * 1024,
   });
   if (result.status !== 0)
@@ -61,11 +90,10 @@ export function readIndex(root: string, paths: readonly string[]): Map<string, s
   const out: Buffer = result.stdout;
   const texts = new Map<string, string>();
   let at = 0;
-  for (const path of paths) {
-    const end = out.indexOf(0, at);
-    const header = out.subarray(at, end).toString("utf8");
-    const size = /^[0-9a-f]+ blob (\d+)$/.exec(header)?.[1];
-    if (size === undefined) throw new Error(`${path}: not in git's index (${header})`);
+  for (const path of wanted) {
+    const end = out.indexOf(10, at);
+    const size = /^[0-9a-f]+ blob (\d+)$/.exec(out.subarray(at, end).toString("utf8"))?.[1];
+    if (size === undefined) throw new Error(`${path}: git cat-file could not read its blob`);
     texts.set(path, out.subarray(end + 1, end + 1 + Number(size)).toString("utf8"));
     at = end + 1 + Number(size) + 1;
   }
@@ -77,11 +105,6 @@ export function readIndex(root: string, paths: readonly string[]): Map<string, s
  * next commit as the pre-commit hook checks it. The index holds no untracked file.
  */
 export function readSources(root: string, staged: boolean): Map<string, string> {
-  if (!staged)
-    return new Map(
-      measuredFiles(root).map((path) => [path, readFileSync(join(root, path), "utf8")]),
-    );
-  // An unmerged path is listed once per stage; a commit cannot hold one, so reading it throws.
-  const paths = new Set(git(root, ["ls-files", "-z", "--cached"]).filter(isMeasured));
-  return readIndex(root, [...paths]);
+  if (staged) return readIndex(root, "measured");
+  return new Map(measuredFiles(root).map((path) => [path, readFileSync(join(root, path), "utf8")]));
 }
