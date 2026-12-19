@@ -9,10 +9,11 @@
  * Only relative `extends` are followed. One that names a package resolves into node_modules, and
  * turbo already hashes the lockfile that pins it.
  */
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { repoFiles, workspaceDirs } from "./repo-files.ts";
 
 const repoRoot = join(import.meta.dirname, "..");
 
@@ -140,12 +141,8 @@ describe("finding root configs turbo does not hash", () => {
 describe("turbo.json", () => {
   it("lists every root config a workspace tsconfig extends in globalDependencies", () => {
     const turbo = TurboJson.parse(parseJsonc(readFileSync(join(repoRoot, "turbo.json"), "utf8")));
-    const workspaces = ["apps", "packages"].flatMap((group) =>
-      readdirSync(join(repoRoot, group), { withFileTypes: true })
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => `${group}/${entry.name}`)
-        .filter((dir) => existsSync(join(repoRoot, dir, "tsconfig.json"))),
-    );
+    const files = repoFiles(repoRoot);
+    const workspaces = workspaceDirs(files).filter((dir) => files.includes(`${dir}/tsconfig.json`));
     expect(workspaces.length).toBeGreaterThan(0);
     expect(
       missingGlobalDependencies(repoRoot, workspaces, turbo.globalDependencies ?? [], readTsconfig),

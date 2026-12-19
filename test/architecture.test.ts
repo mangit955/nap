@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -7,56 +7,43 @@ import {
   type Manifest,
   type PackageSources,
 } from "./architecture.ts";
+import { repoFiles, workspaceDirs } from "./repo-files.ts";
 
 const repoRoot = join(import.meta.dirname, "..");
 
-/** Every `.ts`/`.tsx` under `dir`, or nothing if the directory does not exist. */
-function readTypeScriptFiles(dir: string, prefix: string): { path: string; contents: string }[] {
-  if (!existsSync(dir)) return [];
+// The walk hits every TypeScript file in the repo, and five tests want it. Reading it once
+// keeps this file's cost where it was before the import check existed.
+const files = repoFiles(repoRoot);
+
+/** Every `.ts`/`.tsx` under `dir`, a repo-relative folder. */
+function readTypeScriptFiles(dir: string): { path: string; contents: string }[] {
   return (
-    readdirSync(dir, { recursive: true, withFileTypes: true })
+    files
       // `.tsx` as well as `.ts`: a React component's imports are dependency
       // edges exactly like a module's.
-      .filter((f) => f.isFile() && (f.name.endsWith(".ts") || f.name.endsWith(".tsx")))
-      .map((f) => {
-        const absolute = join(f.parentPath, f.name);
-        return {
-          path: `${prefix}/${absolute.slice(dir.length + 1)}`,
-          contents: readFileSync(absolute, "utf8"),
-        };
-      })
+      .filter((path) => path.startsWith(`${dir}/`) && /\.tsx?$/.test(path))
+      .map((path) => ({ path, contents: readFileSync(join(repoRoot, path), "utf8") }))
   );
 }
 
-// The walk hits every TypeScript file in the repo, and five tests want it. Reading it once
-// keeps this file's cost where it was before the import check existed.
-const workspacePackages: PackageSources[] = ["packages", "apps"].flatMap((group) =>
-  readdirSync(join(repoRoot, group), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => {
-      const dir = join(repoRoot, group, entry.name);
-      const parsed = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as {
-        name: string;
-        dependencies?: Record<string, string>;
-        devDependencies?: Record<string, string>;
-      };
-      const at = `${group}/${entry.name}`;
-      return {
-        manifest: {
-          name: parsed.name,
-          dependencies: Object.keys(parsed.dependencies ?? {}),
-          devDependencies: Object.keys(parsed.devDependencies ?? {}),
-        },
-        // `scripts/` as well as `src`: a script is where the real credentials and the real
-        // composition live, so an undeclared import there resolves by hoisting exactly as
-        // one in `src` does.
-        files: [
-          ...readTypeScriptFiles(join(dir, "src"), `${at}/src`),
-          ...readTypeScriptFiles(join(dir, "scripts"), `${at}/scripts`),
-        ],
-      };
-    }),
-);
+const workspacePackages: PackageSources[] = workspaceDirs(files).map((at) => {
+  const parsed = JSON.parse(readFileSync(join(repoRoot, at, "package.json"), "utf8")) as {
+    name: string;
+    dependencies?: Record<string, string>;
+    devDependencies?: Record<string, string>;
+  };
+  return {
+    manifest: {
+      name: parsed.name,
+      dependencies: Object.keys(parsed.dependencies ?? {}),
+      devDependencies: Object.keys(parsed.devDependencies ?? {}),
+    },
+    // `scripts/` as well as `src`: a script is where the real credentials and the real
+    // composition live, so an undeclared import there resolves by hoisting exactly as
+    // one in `src` does.
+    files: [...readTypeScriptFiles(`${at}/src`), ...readTypeScriptFiles(`${at}/scripts`)],
+  };
+});
 
 function readWorkspacePackages(): PackageSources[] {
   return workspacePackages;

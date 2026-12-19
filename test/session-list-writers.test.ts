@@ -1,6 +1,7 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { repoFiles } from "./repo-files.ts";
 
 /**
  * Every file that writes what a session card draws announces it to the owner's open tabs, and boot
@@ -44,22 +45,10 @@ const QUIET: Record<string, string> = {
 type Source = { path: string; contents: string };
 
 function shippedSources(): Source[] {
-  return ["packages", "apps"].flatMap((group) =>
-    readdirSync(join(repoRoot, group), { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .flatMap((entry) => {
-        const srcDir = join(repoRoot, group, entry.name, "src");
-        if (!existsSync(srcDir)) return [];
-        return readdirSync(srcDir, { recursive: true, withFileTypes: true })
-          .filter((f) => f.isFile() && /\.tsx?$/.test(f.name))
-          .map((f) => join(f.parentPath, f.name))
-          .filter((path) => !/\.test(-d)?\.tsx?$|\/testing\//.test(path))
-          .map((path) => ({
-            path: path.slice(repoRoot.length + 1),
-            contents: readFileSync(path, "utf8"),
-          }));
-      }),
-  );
+  return repoFiles(repoRoot)
+    .filter((path) => /^(packages|apps)\/[^/]+\/src\/.+\.tsx?$/.test(path))
+    .filter((path) => !/\.test(-d)?\.tsx?$|\/testing\//.test(path))
+    .map((path) => ({ path, contents: readFileSync(join(repoRoot, path), "utf8") }));
 }
 
 function silentWriters(sources: Source[]): string[] {
