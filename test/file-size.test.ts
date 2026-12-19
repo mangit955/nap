@@ -68,7 +68,8 @@ describe("the file-size gate", () => {
 
   it("is the script package.json names", () => {
     const manifest = JSON.parse(readFileSync("package.json", "utf8"));
-    expect(manifest.scripts["file-size"]).toBe("bun scripts/file-size.ts");
+    // A committed .env, which Bun would load, could point git at another index.
+    expect(manifest.scripts["file-size"]).toBe("bun --no-env-file scripts/file-size.ts");
   });
 
   // The whole script against a real git repository, so a file it stops finding, or a git call

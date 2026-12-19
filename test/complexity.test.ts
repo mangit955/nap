@@ -230,7 +230,7 @@ describe("the complexity gate", () => {
 
   it("is the script package.json names, and its allowance lists only measured functions", () => {
     const manifest = JSON.parse(readFileSync("package.json", "utf8"));
-    expect(manifest.scripts.complexity).toBe("bun scripts/complexity.ts");
+    expect(manifest.scripts.complexity).toBe("bun --no-env-file scripts/complexity.ts");
     const allowance = JSON.parse(readFileSync("complexity-allowance.json", "utf8"));
     for (const [path, names] of Object.entries<Record<string, number>>(allowance)) {
       expect(isMeasured(path), path).toBe(true);
@@ -342,6 +342,25 @@ describe("the complexity gate", () => {
         expect(result.stderr, path).toContain(
           `${path}:1 tangled: complexity 21, over the 15 limit.`,
         );
+    });
+
+    // Run as package.json runs it: a committed .env must not reach git. Pointing GIT_INDEX_FILE at
+    // a missing index would empty git's tracked list and drop the force-added file with it.
+    it("ignores a committed .env when run as package.json runs it", () => {
+      const root = setUp({ "a.ts": { tangled: 21 } });
+      writeFileSync(join(root, ".gitignore"), "dist/\n");
+      write(root, "dist/t.ts", nested(6));
+      execFileSync("git", ["add", "-f", "dist/t.ts"], { cwd: root });
+      writeFileSync(join(root, ".env"), "GIT_INDEX_FILE=.absent-index\n");
+      const manifest = JSON.parse(readFileSync("package.json", "utf8"));
+      const [command = "", ...args] = String(manifest.scripts.complexity).split(" ");
+      const result = spawnSync(
+        command,
+        args.map((arg) => (arg === "scripts/complexity.ts" ? script : arg)),
+        { cwd: root, encoding: "utf8" },
+      );
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("dist/t.ts:1 tangled: complexity 21, over the 15 limit.");
     });
 
     // Hidden from Biome, the tangle would read as gone; the suppression itself is what fails.

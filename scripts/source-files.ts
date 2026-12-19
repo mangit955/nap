@@ -26,7 +26,9 @@ export function isMeasured(path: string): boolean {
  * Every measured file in the repository at root: tracked ones and untracked ones git does not
  * ignore, so a new file is measured before it is ever added. A file deleted from the working tree
  * but not yet from the index is gone, not empty. `git` throws on a failed call, which would
- * otherwise list nothing and pass.
+ * otherwise list nothing and pass. git also obeys its environment (`GIT_INDEX_FILE` names another
+ * index, and the tracked files go), so the gates run with `bun --no-env-file`: a committed .env
+ * never reaches it.
  */
 export function measuredFiles(root: string): string[] {
   return git(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]).filter(
