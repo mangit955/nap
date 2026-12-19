@@ -1,6 +1,7 @@
 /**
  * A benchmark report written out as `report.md`: what `summarise` in `harbor-report.ts` found, in
- * the words and tables a reader sees. Nothing here counts; every figure comes from the report.
+ * the words and tables a reader sees. The figures are the report's; the one worked out here is the
+ * pass rate over the trials the provider never cut off, beside the cut-off note.
  */
 
 import type { z } from "zod";
