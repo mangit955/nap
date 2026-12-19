@@ -1,5 +1,5 @@
 import { NavigationSchema, type SessionSummary } from "@nap/shared/session-navigation";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { showToast } from "../ui/toasts.ts";
 import { sessionActions, working } from "./session-list-actions.ts";
 
@@ -37,14 +37,20 @@ const row = (name: string, activity: SessionSummary["activity"] = "completed"): 
   titling: false,
 });
 
-function setup(rows: SessionSummary[], onApply = vi.fn(async () => true)) {
+function setup(rows: SessionSummary[], { live = true } = {}) {
+  const onApply = vi.fn(async () => true);
   const onDelete = vi.fn();
   const byId = new Map(rows.map((each) => [each.projectId, each]));
-  return { onApply, onDelete, ...sessionActions({ onApply, byId, now: NOW, onDelete }) };
+  const handlers = live ? { onApply, onDelete } : { onApply: undefined, onDelete: undefined };
+  return { onApply, onDelete, ...sessionActions({ ...handlers, byId, now: NOW }) };
 }
 
 beforeEach(() => {
   vi.mocked(showToast).mockClear();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 it("treats a working or queued row as working, and every other activity as not", () => {
@@ -115,13 +121,9 @@ it("sends nothing for no steps, unknown ids, or a list with nowhere to send them
   actions.archive(["missing"]);
   expect(onApply).not.toHaveBeenCalled();
 
-  const readOnly = sessionActions({
-    onApply: undefined,
-    byId: new Map([[idle.projectId, idle]]),
-    now: NOW,
-    onDelete: undefined,
-  });
+  const readOnly = setup([idle], { live: false });
   expect(() => readOnly.actions.archive([idle.projectId])).not.toThrow();
+  expect(() => readOnly.actions.remove([idle.projectId])).not.toThrow();
 });
 
 it("pins, marks unread at the later of the turn's finish and its activity, and deletes by id", () => {
@@ -164,5 +166,4 @@ it("says what it copied, or that it could not", async () => {
     description: "Check clipboard access and try again.",
     tone: "error",
   });
-  vi.unstubAllGlobals();
 });
