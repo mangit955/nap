@@ -259,6 +259,7 @@ describe("checkComplexity", () => {
       name,
       line,
       score,
+      base: "useEffect(…)",
     });
     const allowance = { "a.ts": { "useEffect(…)": 30, "useEffect(…) #2": 20 } };
     expect(
@@ -274,6 +275,19 @@ describe("checkComplexity", () => {
     expect(
       traded.some((line) => line.includes("#2: complexity 25, 20 allowed. It may only fall")),
     ).toBe(true);
+  });
+
+  // A key that only looks numbered is a name of its own, not one of `f`'s repeats.
+  it("does not take a property named like a repeat for one", () => {
+    const allowance = { "a.ts": { f: 20, "f #2": 16 } };
+    const problems = checkComplexity(
+      [
+        { file: "a.ts", name: "f", line: 1, score: 16, base: "f" },
+        { file: "a.ts", name: "f #2", line: 9, score: 20, base: "f #2" },
+      ],
+      allowance,
+    );
+    expect(problems.some((line) => line.includes("f #2: complexity 20, 16 allowed."))).toBe(true);
   });
 
   it("matches one gone entry to one new function at most", () => {
@@ -301,6 +315,30 @@ describe("lowerAllowance", () => {
         "b.ts": { gone: 40 },
       }),
     ).toEqual({ "a.ts": { run: 20, begin: 25 } });
+  });
+
+  // Two of a name that moved and changed: which entry is whose is unclear until the rise is fixed,
+  // and lowering one by position could leave no order of the code that passes.
+  it("lowers nothing of a name in a file while one of that name is over its entry", () => {
+    const at = (name: string, line: number, score: number): Offender => ({
+      file: "a.ts",
+      name,
+      line,
+      score,
+      base: "run",
+    });
+    const allowance = { "a.ts": { run: 20, "run #2": 18, "run #3": 16, other: 30 } };
+    expect(
+      lowerAllowance(
+        [
+          at("run", 1, 18),
+          at("run #2", 5, 19),
+          at("run #3", 9, 16),
+          { ...at("other", 12, 25), base: "other" },
+        ],
+        allowance,
+      ),
+    ).toEqual({ "a.ts": { run: 20, "run #2": 18, "run #3": 16, other: 25 } });
   });
 
   it("never adds an entry or raises one", () => {
@@ -417,6 +455,17 @@ describe("the complexity gate", () => {
       const staged = run(root, "--staged");
       expect(staged.stderr).toBe("");
       expect(staged.status).toBe(0);
+    });
+
+    // Biome skips a file over 1 MiB with a bare warning; the gate names it rather than pass it.
+    it("names a file too large for Biome to score", () => {
+      const root = setUp({ "a.ts": { tangled: 21 } });
+      writeFileSync(join(root, "huge.ts"), "export const x = 1;\n".repeat(60_000));
+      const result = run(root);
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain(
+        "too large for Biome to score (over 1 MiB), so split: huge.ts",
+      );
     });
 
     it("refuses a flag it does not know, and --staged with --lower", () => {

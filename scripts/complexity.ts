@@ -20,8 +20,9 @@
 // (`useEffect(…)`) is named by its call alone, and two of a name in one file are numbered by order;
 // two that only swapped places, holding the same scores between them, pass. What a name cannot
 // tell apart: a new function written in place of a deleted one of its name takes that slot, at no
-// more than its score, and two of a name trading exactly equal amounts look like a swap. Neither
-// leaves the code more tangled than the allowance says.
+// more than its score; two of a name trading exactly equal amounts look like a swap; and when one
+// of several of a name drops under the limit, those after it move up into its slot and the one
+// before. None leaves the code more tangled than the allowance says, slot by slot.
 // The files scored are git's list, as file-size measures them, under a Biome configuration of this
 // script's own, so nothing in the repo's Biome configuration can excuse one. A `biome-ignore`
 // comment, which travels with the file, fails instead: the allowance is the one list of
@@ -56,6 +57,8 @@ export type Offender = {
   readonly name: string;
   readonly line: number;
   readonly score: number;
+  /** The name before `numberRepeats` numbered it (`run` for `run #2`); the name itself if unset. */
+  readonly base?: string;
 };
 type Allowance = Readonly<Record<string, Readonly<Record<string, number>>>>;
 type Position = { readonly line: number; readonly column: number };
@@ -225,9 +228,13 @@ export function numberRepeats(offenders: readonly Offender[]): Offender[] {
     const key = keyOf(offender.file, offender.name);
     const count = (seen.get(key) ?? 0) + 1;
     seen.set(key, count);
-    return count === 1 ? offender : { ...offender, name: `${offender.name} #${count}` };
+    const name = count === 1 ? offender.name : `${offender.name} #${count}`;
+    return { ...offender, name, base: offender.name };
   });
 }
+
+/** The same-named functions of one file, together: by the name they had before numbering. */
+const groupOf = (offender: Offender) => keyOf(offender.file, offender.base ?? offender.name);
 
 const sameScores = (a: readonly number[], b: readonly (number | undefined)[]) =>
   a.length === b.length && [...a].sort().join() === [...b].sort().join();
@@ -239,7 +246,7 @@ const sameScores = (a: readonly number[], b: readonly (number | undefined)[]) =>
 function settleSwaps(offenders: readonly Offender[], allowance: Allowance): Offender[] {
   const groups = new Map<string, Offender[]>();
   for (const offender of offenders) {
-    const key = keyOf(offender.file, offender.name.replace(/ #\d+$/, ""));
+    const key = groupOf(offender);
     groups.set(key, [...(groups.get(key) ?? []), offender]);
   }
   const settled = new Map<Offender, string>();
@@ -358,9 +365,18 @@ export function lowerAllowance(measured: readonly Offender[], allowance: Allowan
   const found = new Map(
     offenders.map((offender) => [keyOf(offender.file, offender.name), offender]),
   );
+  // A function over its entry may be one of its name that moved: which entry is whose is unclear
+  // until it is fixed, so no entry of that name and file is lowered or dropped meanwhile.
+  const risen = offenders.filter((o) => o.score > (allowedScore(allowance, o) ?? o.score));
+  const held = (entry: Entry) =>
+    risen.some(
+      (o) =>
+        o.file === entry.file &&
+        (entry.name === (o.base ?? o.name) || entry.name.startsWith(`${o.base ?? o.name} #`)),
+    );
   const lowered: Record<string, Record<string, number>> = {};
   for (const entry of entries(allowance)) {
-    const score = found.get(keyOf(entry.file, entry.name))?.score;
+    const score = held(entry) ? entry.score : found.get(keyOf(entry.file, entry.name))?.score;
     if (score === undefined && !kept.has(keyOf(entry.file, entry.name))) continue;
     const scores = lowered[entry.file] ?? {};
     scores[entry.name] = Math.min(score ?? entry.score, entry.score);
@@ -417,6 +433,25 @@ const BIOME_CONFIG = {
 // another configuration, BIOME_BINARY another program, NODE_OPTIONS code of its own.
 const ENVIRONMENT = ["PATH", "HOME", "TMPDIR", "SystemRoot"];
 
+// Biome's whole report on a file over its 1 MiB limit: a bare `lint` warning at line 0.
+const SkippedSchema = z.object({
+  diagnostics: z.array(
+    z.object({
+      category: z.string(),
+      location: z.object({ path: z.string(), start: z.object({ line: z.number() }) }),
+    }),
+  ),
+});
+
+/** The files Biome would not read for their size, which the strict reader would refuse unnamed. */
+function tooLarge(json: string): string[] {
+  const parsed = SkippedSchema.safeParse(JSON.parse(json));
+  if (!parsed.success) return [];
+  return parsed.data.diagnostics
+    .filter(({ category, location }) => category === "lint" && location.start.line === 0)
+    .map(({ location }) => location.path);
+}
+
 /**
  * Biome's report on the given files, scored in a folder of their own, with each diagnostic's path
  * put back. Each file is copied in under a flat name of its own (`7-routes.ts`), since Biome skips
@@ -448,8 +483,12 @@ function lintAlone(sources: ReadonlyMap<string, string>): ReturnType<typeof read
     );
     // Biome reports these as infos, so it exits 0 with offenders; anything else is a failed run.
     if (biome.status !== 0) throw new Error(`biome exited ${biome.status}\n${biome.stderr}`);
+    const original = (copy: string) => files[Number(/^(\d+)-/.exec(copy)?.[1] ?? Number.NaN)];
+    const skipped = tooLarge(biome.stdout).map((copy) => original(copy) ?? copy);
+    if (skipped.length > 0)
+      throw new Error(`too large for Biome to score (over 1 MiB), so split: ${skipped.join(", ")}`);
     return readBiomeReport(biome.stdout).map((found) => {
-      const file = files[Number(/^(\d+)-/.exec(found.file)?.[1] ?? Number.NaN)];
+      const file = original(found.file);
       if (file === undefined)
         throw new Error(`Biome reported a file it was not given: ${found.file}`);
       return { ...found, file };
