@@ -116,7 +116,8 @@ uv run --directory harbor --extra harbor harbor run -d terminal-bench/terminal-b
 bun run packages/runtime/scripts/harbor-report.ts <jobs>/<name>   # writes report.md and report.json
 ```
 
-The report (`packages/runtime/src/harbor-report.ts`) gives:
+The report (counted by `packages/runtime/src/harbor-report.ts`, written out by
+`harbor-report-markdown.ts` beside it) gives:
 
 - **Pass rate** over every trial the job planned (its `lock.json`), with a harness error or a
   trial the job never finished counted as a failure, and its 95% Wilson interval. At 25 tasks
