@@ -1,0 +1,20 @@
+R1 SessionList: identical once the run is put back
+R1 sessionActions: body is base lines 257-358 less `working`, token for token
+R1 working: the base line, token for token
+expected, head only: re-export in apps/web/src/chat/transcript.ts
+expected, head only: re-export in apps/web/src/chat/chat-transcript.tsx
+expected, head only: comments before an import in apps/web/src/chat/transcript-items.ts
+expected, head only: directive in apps/web/src/chat/chat-transcript-items.tsx
+expected, head only: comments before an import in apps/web/src/chat/chat-transcript-items.tsx
+expected, head only: directive in apps/web/src/workspace/thread-details-rows.tsx
+expected, head only: comments before an import in apps/web/src/workspace/thread-details-rows.tsx
+expected, head only: comments before an import in apps/web/src/workspace/thread-details-git.ts
+expected, head only: directive in apps/web/src/dashboard/session-list-parts.tsx
+expected, head only: comments before an import in apps/web/src/dashboard/session-list-parts.tsx
+stated: apps/web/src/chat/transcript.ts no longer exports SteerStatus
+exports of apps/web/src/chat/transcript.ts: the same as base, 8 names
+exports of apps/web/src/chat/chat-transcript.tsx: the same as base, 2 names
+exports of apps/web/src/workspace/thread-details.tsx: the same as base, 6 names
+exports of apps/web/src/dashboard/session-list.tsx: the same as base, 2 names
+154 head import bindings reach base's targets or the split's own files
+82 of 82 base declarations identical; 0 unexplained differences

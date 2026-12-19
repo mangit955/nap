@@ -1,0 +1,21 @@
+CAUGHT  header deleted: DIFFERS comments before an import in apps/web/src/chat/transcript.ts (apps/web/src/chat/transcript.ts -> apps/web/src/chat/transcript.ts) at token
+CAUGHT  class name: DIFFERS SandboxRow (apps/web/src/workspace/thread-details.tsx -> apps/web/src/workspace/thread-details-rows.tsx) at token 21
+CAUGHT  JSX copy: DIFFERS SteerMessage (apps/web/src/chat/chat-transcript.tsx -> apps/web/src/chat/chat-transcript-items.tsx) at token 213
+CAUGHT  dep array: DIFFERS DetailsMenu (apps/web/src/workspace/thread-details.tsx -> apps/web/src/workspace/thread-details-rows.tsx) at token 357
+CAUGHT  toast verb in sessionActions: DIFFERS sessionActions body (R1) at token 470
+CAUGHT  two hooks swapped in SessionList: DIFFERS SessionList (R1) at token 486
+CAUGHT  a row's key: DIFFERS SessionList (R1) at token 4054
+CAUGHT  UNLANDED_STEERS: DIFFERS UNLANDED_STEERS (apps/web/src/chat/transcript.ts -> apps/web/src/chat/transcript-items.ts) at token 16
+CAUGHT  COPIED_MS: DIFFERS COPIED_MS (apps/web/src/chat/chat-transcript.tsx -> apps/web/src/chat/chat-transcript-items.tsx) at token 4
+CAUGHT  working: DIFFERS working (R1) at token 19
+CAUGHT  a comment: DIFFERS useProjectGitHub (apps/web/src/workspace/thread-details.tsx -> apps/web/src/workspace/thread-details-git.ts) at token 0
+CAUGHT  call argument: R1: call or run not found
+CAUGHT  import retargeted: IMPORT Check from lucide-react#CheckCheck: base imported it as lucide-react#Check
+CAUGHT  inline vs popover: DIFFERS useThreadDetails (apps/web/src/workspace/thread-details.tsx -> apps/web/src/workspace/thread-details.tsx) at token 45
+CAUGHT  use client dropped: 
+CAUGHT  re-export dropped: 
+CAUGHT  reworded comment edited further: 
+CAUGHT  a word in a rewrapped comment: DIFFERS Speaker (apps/web/src/chat/transcript.ts -> apps/web/src/chat/transcript-items.ts) at token 0
+CAUGHT  fold order: DIFFERS buildTranscript (apps/web/src/chat/transcript.ts -> apps/web/src/chat/transcript.ts) at token 1587
+19 of 19 planted changes caught
+working tree unchanged by the run: True

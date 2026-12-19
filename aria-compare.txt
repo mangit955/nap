@@ -1,0 +1,8 @@
+ARIA trees, main (f3a5e483) vs head (ec9f9593), ids/durations/clock times normalised:
+  identical: 01-dashboard-and-draft-details.aria.yml
+  identical: 03-bulk-bar.aria.yml
+  identical but for a row age: 04-linked-project-inline-details.aria.yml: ['-        - link "Scratch now Seeded notes app +3 −1":', '+        - link "Scratch 1m Seeded notes app +3 −1":', '-          - text: now Seeded notes app +3 −1', '+          - text: 1m Seeded notes app +3 −1']
+  identical: 07-steer-read-and-tool-calls.aria.yml
+  identical: 08-compaction.aria.yml
+  identical but for a row age: 09-popover-details.aria.yml: ['-        - \'link "linked-app now Linked PR app #10 open 1 feedback"\':', '+        - \'link "linked-app 1m Linked PR app #10 open 1 feedback"\':']
+  identical but for a row age: 11-popover-closed-by-escape.aria.yml: ['-        - \'link "linked-app now Linked PR app #10 open 1 feedback"\':', '+        - \'link "linked-app 1m Linked PR app #10 open 1 feedback"\':']

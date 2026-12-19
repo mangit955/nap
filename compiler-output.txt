@@ -1,0 +1,32 @@
+Compiler outcome per component and hook (base | head):
+  same    ChatTranscript: compiled
+  same    Row: compiled
+  same    Item: compiled
+  same    CopyButton: compiled
+  same    RepairPrompt: compiled
+  same    Meta: compiled
+  same    TurnFailure: compiled
+  same    SteerMessage: compiled
+  same    ComputerRecordingRow: compiled
+  same    useThreadDetails: compiled
+  same    ThreadDetailsPanel: compiled
+  same    DraftThreadDetails: compiled
+  same    DetailsFrame: compiled
+  same    ThreadDetailsToggle: compiled
+  same    SandboxRow: compiled
+  same    ChangesRow: compiled
+  same    DetailsSection: compiled
+  same    OpenInRow: skipped: Support value blocks (conditional, logical, optional chaining, etc) within a try/catch sta
+  same    TargetIcon: compiled
+  same    BranchRow: compiled
+  same    GitActionsRow: compiled
+  same    SplitRow: compiled
+  same    DetailsMenu: compiled
+  same    ScriptsDialog: compiled
+  same    useProjectGitHub: compiled
+  same    useBranchComparison: compiled
+  same    PlainShell: compiled
+  same    SessionList: skipped: (BuildHIR::lowerExpression) Handle ??= operators in AssignmentExpression
+  same    BulkBar: compiled
+  compiled code differs: SessionList
+54 of 55 base top-level functions and constants compile to identical code; 0 unexplained

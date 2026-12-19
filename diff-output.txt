@@ -1,0 +1,33 @@
+== 01-dashboard-and-draft-details.png  (base 01-base-01-dashboard-and-draft-details.png, head 01-head-01-dashboard-and-draft-details.png)
+changed: 136 of 1296000 pixels (0.010%)
+box: x=17 y=20 398×334
+== 03-bulk-bar.png  (base 02-base-03-bulk-bar.png, head 02-head-03-bulk-bar.png)
+changed: 500 of 1296000 pixels (0.039%)
+box: x=17 y=16 401×338
+== 04-linked-project-inline-details.png  (base 03-base-04-linked-project-inline-details.png, head 03-head-04-linked-project-inline-details.png)
+changed: 444 of 1296000 pixels (0.034%)
+box: x=17 y=16 220×184
+== 07-steer-read-and-tool-calls.png  (base 04-base-07-steer-read-and-tool-calls.png, head 04-head-07-steer-read-and-tool-calls.png)
+changed: 366 of 1296000 pixels (0.028%)
+box: x=17 y=17 1067×101
+== 08-compaction.png  (base 05-base-08-compaction.png, head 05-head-08-compaction.png)
+changed: 271 of 1296000 pixels (0.021%)
+box: x=17 y=16 23×102
+== 09-popover-details.png  (base 06-base-09-popover-details.png, head 06-head-09-popover-details.png)
+changed: 379 of 800000 pixels (0.047%)
+box: x=17 y=16 220×183
+== 11-popover-closed-by-escape.png  (base 07-base-11-popover-closed-by-escape.png, head 07-head-11-popover-closed-by-escape.png)
+changed: 422 of 800000 pixels (0.053%)
+box: x=17 y=16 220×183
+== 02-session-menu.png  (base base-02-session-menu.png, head head-02-session-menu.png)
+changed: 133 of 1170720 pixels (0.011%)
+box: x=18 y=19 397×292
+== 05-branch-menu.png  (base base-05-branch-menu.png, head head-05-branch-menu.png)
+changed: 451 of 1170720 pixels (0.039%)
+box: x=17 y=17 220×183
+== 06-git-actions-menu.png  (base base-06-git-actions-menu.png, head head-06-git-actions-menu.png)
+changed: 318 of 1170720 pixels (0.027%)
+box: x=18 y=16 219×184
+== 10-open-in-menu-in-popover.png  (base base-10-open-in-menu-in-popover.png, head head-10-open-in-menu-in-popover.png)
+changed: 414 of 713000 pixels (0.058%)
+box: x=17 y=16 220×183

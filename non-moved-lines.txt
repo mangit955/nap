@@ -1,0 +1,140 @@
+apps/web/src/chat/chat-transcript-items.tsx: "use client";
+apps/web/src/chat/chat-transcript-items.tsx: 
+apps/web/src/chat/chat-transcript-items.tsx: /**
+apps/web/src/chat/chat-transcript-items.tsx:  * The transcript's own cards and lines: a reply's copy button, a repair prompt, a meta line, a
+apps/web/src/chat/chat-transcript-items.tsx:  * failed turn, a message sent mid-turn and a recording marker. `ChatTranscript`
+apps/web/src/chat/chat-transcript-items.tsx:  * (`chat-transcript.tsx`) decides which item is drawn where; these draw one each.
+apps/web/src/chat/chat-transcript-items.tsx:  */
+apps/web/src/chat/chat-transcript-items.tsx: 
+apps/web/src/chat/chat-transcript-items.tsx: import { use, useEffect, useState } from "react";
+apps/web/src/chat/chat-transcript-items.tsx: import { ShowcaseContext } from "../ui/showcase.ts";
+apps/web/src/chat/chat-transcript-items.tsx: import { WorkLogRow } from "./work-log-rows.tsx";
+apps/web/src/chat/chat-transcript-items.tsx: 
+apps/web/src/chat/chat-transcript-items.tsx: export type FailedTurn = Extract<TurnEnd, { outcome: "failed" }>;
+apps/web/src/chat/chat-transcript-items.tsx: export function CopyButton({ text }: { text: string }) {
+apps/web/src/chat/chat-transcript-items.tsx: export function RepairPrompt({ text }: { text: string }) {
+apps/web/src/chat/chat-transcript-items.tsx: export function Meta({ children }: { children: React.ReactNode }) {
+apps/web/src/chat/chat-transcript-items.tsx: export function TurnFailure({
+apps/web/src/chat/chat-transcript-items.tsx: export function SteerMessage({
+apps/web/src/chat/chat-transcript-items.tsx: export function ComputerRecordingRow({
+apps/web/src/chat/chat-transcript.tsx: import { type ReactNode, use, useLayoutEffect, useMemo, useRef, useState } from "react";
+apps/web/src/chat/chat-transcript.tsx: import {
+apps/web/src/chat/chat-transcript.tsx:   ComputerRecordingRow,
+apps/web/src/chat/chat-transcript.tsx:   CopyButton,
+apps/web/src/chat/chat-transcript.tsx:   type FailedTurn,
+apps/web/src/chat/chat-transcript.tsx:   Meta,
+apps/web/src/chat/chat-transcript.tsx:   RepairPrompt,
+apps/web/src/chat/chat-transcript.tsx:   type RetryHandler,
+apps/web/src/chat/chat-transcript.tsx:   SteerMessage,
+apps/web/src/chat/chat-transcript.tsx:   TurnFailure,
+apps/web/src/chat/chat-transcript.tsx: } from "./chat-transcript-items.tsx";
+apps/web/src/chat/chat-transcript.tsx: import type { TranscriptItem } from "./transcript.ts";
+apps/web/src/chat/chat-transcript.tsx: export type { RetryHandler } from "./chat-transcript-items.tsx";
+apps/web/src/chat/transcript-items.ts: /**
+apps/web/src/chat/transcript-items.ts:  * What a transcript is made of: the items `buildTranscript` (`transcript.ts`) folds an event
+apps/web/src/chat/transcript-items.ts:  * log into, and the parts they share. Read by the fold, by `timeline.ts` and by every
+apps/web/src/chat/transcript-items.ts:  * component that draws an item.
+apps/web/src/chat/transcript-items.ts:  */
+apps/web/src/chat/transcript-items.ts: 
+apps/web/src/chat/transcript-items.ts: import type { PlanStatus } from "@nap/shared/plan-mode";
+apps/web/src/chat/transcript-items.ts: import type { AppTestState } from "../computer/app-test-state.ts";
+apps/web/src/chat/transcript-items.ts: 
+apps/web/src/chat/transcript-items.ts: 
+apps/web/src/chat/transcript.ts: import type { NapEventOf, ToolName } from "@nap/shared/events";
+apps/web/src/chat/transcript.ts: import { foldAppTests } from "../computer/app-test-state.ts";
+apps/web/src/chat/transcript.ts: import type { CompactionItem, FileChange, TranscriptItem } from "./transcript-items.ts";
+apps/web/src/chat/transcript.ts: export type {
+apps/web/src/chat/transcript.ts:   CompactionItem,
+apps/web/src/chat/transcript.ts:   FileChange,
+apps/web/src/chat/transcript.ts:   HelperRun,
+apps/web/src/chat/transcript.ts:   LoadedSkill,
+apps/web/src/chat/transcript.ts:   SteerStatus,
+apps/web/src/chat/transcript.ts:   TranscriptItem,
+apps/web/src/chat/transcript.ts: } from "./transcript-items.ts";
+apps/web/src/chat/transcript.ts: export { UNLANDED_STEERS } from "./transcript-items.ts";
+apps/web/src/dashboard/session-actions.ts: import { type SessionSummary, sessionSection } from "@nap/shared/session-navigation";
+apps/web/src/dashboard/session-actions.ts: import type { ApplyOptions, NavigationStep } from "../projects/use-session-navigation.ts";
+apps/web/src/dashboard/session-actions.ts: import { seenChange } from "./session-rows.ts";
+apps/web/src/dashboard/session-actions.ts: 
+apps/web/src/dashboard/session-actions.ts: /** A row that is working or queued: settling, snoozing, archiving or deleting it waits. */
+apps/web/src/dashboard/session-actions.ts: export const working = (row: SessionSummary) =>
+apps/web/src/dashboard/session-actions.ts:   row.activity === "working" || row.activity === "queued";
+apps/web/src/dashboard/session-actions.ts: 
+apps/web/src/dashboard/session-actions.ts: /**
+apps/web/src/dashboard/session-actions.ts:  * What the session list (`session-list.tsx`) does to rows: every change ends as `NavigationStep`s
+apps/web/src/dashboard/session-actions.ts:  * handed to `onApply`. Built afresh on each render of the list, from that render's values.
+apps/web/src/dashboard/session-actions.ts:  */
+apps/web/src/dashboard/session-actions.ts: export function sessionActions({
+apps/web/src/dashboard/session-actions.ts:   onApply,
+apps/web/src/dashboard/session-actions.ts:   byId,
+apps/web/src/dashboard/session-actions.ts:   now,
+apps/web/src/dashboard/session-actions.ts:   onDelete,
+apps/web/src/dashboard/session-actions.ts: }: {
+apps/web/src/dashboard/session-actions.ts:   onApply: ((steps: NavigationStep[], options?: ApplyOptions) => Promise<boolean>) | undefined;
+apps/web/src/dashboard/session-actions.ts:   byId: ReadonlyMap<string, SessionSummary>;
+apps/web/src/dashboard/session-actions.ts:   now: number;
+apps/web/src/dashboard/session-actions.ts:   onDelete: ((id: string) => void) | undefined;
+apps/web/src/dashboard/session-actions.ts: }) {
+apps/web/src/dashboard/session-actions.ts:   return { apply, rowsFor, actions };
+apps/web/src/dashboard/session-actions.ts: }
+apps/web/src/dashboard/session-list-parts.tsx: "use client";
+apps/web/src/dashboard/session-list-parts.tsx: 
+apps/web/src/dashboard/session-list-parts.tsx: /**
+apps/web/src/dashboard/session-list-parts.tsx:  * Two pieces of the session list (`session-list.tsx`) that hold no state of the list's own:
+apps/web/src/dashboard/session-list-parts.tsx:  * a row's plain shell before the drag layer loads, and the bar a multi-selection shows.
+apps/web/src/dashboard/session-list-parts.tsx:  */
+apps/web/src/dashboard/session-list-parts.tsx: 
+apps/web/src/dashboard/session-list-parts.tsx: import { X } from "lucide-react";
+apps/web/src/dashboard/session-list-parts.tsx: import type { ReactNode } from "react";
+apps/web/src/dashboard/session-list-parts.tsx: 
+apps/web/src/dashboard/session-list-parts.tsx: export type ShellProps = {
+apps/web/src/dashboard/session-list-parts.tsx: export function PlainShell({ id, marker, as: Element = "li", className, children }: ShellProps) {
+apps/web/src/dashboard/session-list-parts.tsx: export function BulkBar({
+apps/web/src/dashboard/session-list.tsx: import { ChevronDown } from "lucide-react";
+apps/web/src/dashboard/session-list.tsx: import { sessionActions, working } from "./session-actions.ts";
+apps/web/src/dashboard/session-list.tsx: import { BulkBar, PlainShell, type ShellProps } from "./session-list-parts.tsx";
+apps/web/src/dashboard/session-list.tsx:   const { apply, rowsFor, actions } = sessionActions({ onApply, byId, now, onDelete });
+apps/web/src/workspace/thread-details-git.ts: import { type ProjectGitHub, ProjectGitHubSchema } from "@nap/shared/github-protocol";
+apps/web/src/workspace/thread-details-git.ts: import { useCallback, useEffect, useRef, useState } from "react";
+apps/web/src/workspace/thread-details-git.ts: import type { FetchJson } from "../files/use-project-files.ts";
+apps/web/src/workspace/thread-details-git.ts: import { githubRequest } from "../github/request.ts";
+apps/web/src/workspace/thread-details-git.ts: import { diffTotals } from "./thread-details-logic.ts";
+apps/web/src/workspace/thread-details-git.ts: export function useProjectGitHub(
+apps/web/src/workspace/thread-details-git.ts: export function useBranchComparison(
+apps/web/src/workspace/thread-details-rows.tsx: "use client";
+apps/web/src/workspace/thread-details-rows.tsx: 
+apps/web/src/workspace/thread-details-rows.tsx: /**
+apps/web/src/workspace/thread-details-rows.tsx:  * The thread details card's rows: T3 Code's section, select, split and plain rows, the menu a
+apps/web/src/workspace/thread-details-rows.tsx:  * row opens and the project scripts dialog. `thread-details.tsx` decides which rows a card
+apps/web/src/workspace/thread-details-rows.tsx:  * has; these draw them.
+apps/web/src/workspace/thread-details-rows.tsx:  */
+apps/web/src/workspace/thread-details-rows.tsx: 
+apps/web/src/workspace/thread-details-rows.tsx: import type { RepositoryEnvironment } from "@nap/shared/github-protocol";
+apps/web/src/workspace/thread-details-rows.tsx:   type ReactNode,
+apps/web/src/workspace/thread-details-rows.tsx:   type RefObject,
+apps/web/src/workspace/thread-details-rows.tsx:   useEffect,
+apps/web/src/workspace/thread-details-rows.tsx:   useId,
+apps/web/src/workspace/thread-details-rows.tsx:   useLayoutEffect,
+apps/web/src/workspace/thread-details-rows.tsx:   useRef,
+apps/web/src/workspace/thread-details-rows.tsx:   useState,
+apps/web/src/workspace/thread-details-rows.tsx: } from "react";
+apps/web/src/workspace/thread-details-rows.tsx: import { formatDiffCount, type quickAction } from "./thread-details-logic.ts";
+apps/web/src/workspace/thread-details-rows.tsx: 
+apps/web/src/workspace/thread-details-rows.tsx: export function SandboxRow({ state }: { state: string }) {
+apps/web/src/workspace/thread-details-rows.tsx: export function ChangesRow({
+apps/web/src/workspace/thread-details-rows.tsx: export function DetailsSection({
+apps/web/src/workspace/thread-details-rows.tsx: export function OpenInRow({ targets }: { targets: OpenInTarget[] }) {
+apps/web/src/workspace/thread-details-rows.tsx: export function BranchRow({
+apps/web/src/workspace/thread-details-rows.tsx: export function GitActionsRow({
+apps/web/src/workspace/thread-details-rows.tsx: export function ScriptsDialog({
+apps/web/src/workspace/thread-details.tsx: import { GitPullRequest, Plus, SquareMenu, Wrench } from "lucide-react";
+apps/web/src/workspace/thread-details.tsx: import { useBranchComparison, useProjectGitHub } from "./thread-details-git.ts";
+apps/web/src/workspace/thread-details.tsx: import {
+apps/web/src/workspace/thread-details.tsx:   BranchRow,
+apps/web/src/workspace/thread-details.tsx:   ChangesRow,
+apps/web/src/workspace/thread-details.tsx:   DetailsSection,
+apps/web/src/workspace/thread-details.tsx:   GitActionsRow,
+apps/web/src/workspace/thread-details.tsx:   OpenInRow,
+apps/web/src/workspace/thread-details.tsx:   SandboxRow,
+apps/web/src/workspace/thread-details.tsx:   ScriptsDialog,
+apps/web/src/workspace/thread-details.tsx: } from "./thread-details-rows.tsx";
