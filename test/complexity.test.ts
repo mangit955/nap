@@ -321,8 +321,8 @@ describe("the complexity gate", () => {
       write(root, "nest/biome.json", '{"root":false,"extends":"//","linter":{"enabled":false}}');
       writeFileSync(join(root, ".gitignore"), "dist/\nnode_modules/\n");
       execFileSync("git", ["add", "-f", "dist/t.ts", "lib/node_modules/x/t.ts"], { cwd: root });
-      // Bun loads .env into the script's environment, and Biome would read its configuration
-      // from the path this names: one that raises the limit everywhere.
+      // Bun loads .env into the script's environment. Biome would read its configuration from
+      // the path BIOME_CONFIG_PATH names: one that raises the limit everywhere.
       write(
         root,
         "swap/biome.json",
@@ -330,7 +330,11 @@ describe("the complexity gate", () => {
           linter: { rules: { complexity: { [RULE.split("/")[1] ?? ""]: limit } } },
         }),
       );
-      writeFileSync(join(root, ".env"), `BIOME_CONFIG_PATH=${join(root, "swap")}\n`);
+      // NODE_OPTIONS would run code inside Biome's Node launcher; this one would only crash it.
+      writeFileSync(
+        join(root, ".env"),
+        `BIOME_CONFIG_PATH=${join(root, "swap")}\nNODE_OPTIONS=--require=${join(root, "absent.cjs")}\n`,
+      );
 
       const result = run(root);
       expect(result.status).toBe(1);

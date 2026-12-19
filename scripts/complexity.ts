@@ -16,6 +16,9 @@
 // script's own, so nothing in the repo's Biome configuration can excuse one. A `biome-ignore`
 // comment, which travels with the file, fails instead: the allowance is the one list of
 // exceptions, and it can be read in one place.
+// This stops a function being excused by configuration, a comment or a path. It does not stop code
+// written to defeat it (a Bun preload, a patched launcher, an edit to this script), which is as
+// plain in review as an edit to the allowance.
 // CI's `check` job and check:changed both run this. Tested in test/complexity.test.ts.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -310,12 +313,15 @@ const BIOME_CONFIG = {
   linter: { enabled: true },
 };
 
+// The environment Biome starts with: enough for its Node launcher to find node and run. Not the
+// script's own, which Bun fills from a committed .env: BIOME_CONFIG_PATH there would swap in
+// another configuration, BIOME_BINARY another program, NODE_OPTIONS code of its own.
+const ENVIRONMENT = ["PATH", "HOME", "TMPDIR", "SystemRoot"];
+
 /**
  * Biome's report on the given files, scored in a folder of their own, with each diagnostic's path
  * put back. Each file is copied in under a flat name of its own (`7-routes.ts`), since Biome skips
- * some paths whatever its configuration says, `node_modules` among them. Biome starts with no
- * `BIOME_*` variable, which Bun would otherwise load from a committed .env: `BIOME_CONFIG_PATH`
- * would swap in another configuration, and `BIOME_BINARY` another program.
+ * some paths whatever its configuration says, `node_modules` among them.
  */
 function lintAlone(root: string, files: readonly string[]): ReturnType<typeof readBiomeReport> {
   const alone = mkdtempSync(join(tmpdir(), "complexity-"));
@@ -324,7 +330,9 @@ function lintAlone(root: string, files: readonly string[]): ReturnType<typeof re
       copyFileSync(join(root, file), join(alone, `${index}-${basename(file)}`));
     writeFileSync(join(alone, "biome.json"), JSON.stringify(BIOME_CONFIG));
     const env = Object.fromEntries(
-      Object.entries(process.env).filter(([key]) => !key.startsWith("BIOME_")),
+      ENVIRONMENT.flatMap((key) =>
+        process.env[key] === undefined ? [] : [[key, process.env[key]]],
+      ),
     );
     const biome = spawnSync(
       join(import.meta.dirname, "../node_modules/.bin/biome"),
