@@ -98,6 +98,14 @@ error: script "file-size" exited with code 1
 complexity: packages/shared/src/tangled-proof.TS:1 tangled: complexity 21, over the 15 limit. Simplify it; never add it to complexity-allowance.json.
 [exit 1]
 
+== 2n. file-size: 900 lines ended by lone carriage returns, in a folder biome.json leaves out
+
+[1m$ bun run file-size 2>&1 | grep -v '^$'[0m
+$ bun --no-env-file scripts/file-size.ts
+file-size: packages/db/drizzle/oversized-proof.ts: 900 lines, over the 800-line limit. Split it: move a part that stands on its own to a file of its own.
+error: script "file-size" exited with code 1
+[exit 1]
+
 == 3. a Claude Code agent worktree, with its own biome.json, under .claude/worktrees/
 
 [1m$ git worktree list | grep .claude/worktrees[0m
@@ -110,7 +118,7 @@ complexity: packages/shared/src/tangled-proof.TS:1 tangled: complexity 21, over 
 [exit 0]
 
 [1m$ bun run lint 2>&1 | grep -E '^ *×|Checked|Found [0-9]+ error'; bun run lint >/dev/null 2>&1[0m
-Checked 1384 files in 495ms. No fixes applied.
+Checked 1384 files in 657ms. No fixes applied.
 [exit 0]
 
 [1m$ bun scripts/duplicate-code.ts[0m
