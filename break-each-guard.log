@@ -66,6 +66,18 @@ complexity: packages/db/drizzle/tangled-proof.ts:1 tangled: complexity 21, over 
 complexity: packages/shared/src/dist/tangled-proof.ts:1 tangled: complexity 21, over the 15 limit. Simplify it; never add it to complexity-allowance.json.
 [exit 1]
 
+== 2j. complexity: the new function, with a .env pointing BIOME_CONFIG_PATH at a config raising the limit to 100
+
+[1m$ bun scripts/complexity.ts 2>&1 | grep -c 'tangled-proof.ts:1 tangled'[0m
+1
+[exit 1]
+
+== 2k. complexity: the new function force-added under a node_modules/ folder
+
+[1m$ bun scripts/complexity.ts[0m
+complexity: packages/shared/src/node_modules/x/tangled-proof.ts:1 tangled: complexity 21, over the 15 limit. Simplify it; never add it to complexity-allowance.json.
+[exit 1]
+
 == 3. a Claude Code agent worktree, with its own biome.json, under .claude/worktrees/
 
 [1m$ git worktree list | grep .claude/worktrees[0m
@@ -78,10 +90,10 @@ complexity: packages/shared/src/dist/tangled-proof.ts:1 tangled: complexity 21, 
 [exit 0]
 
 [1m$ bun run lint 2>&1 | tail -3[0m
-Checked 1384 files in 494ms. No fixes applied.
-Found 2 warnings.
-Found 2 infos.
-[exit 0]
+
+error: script "biome" exited with code 1
+error: script "lint" exited with code 1
+[exit 1]
 
 [1m$ bun scripts/duplicate-code.ts[0m
 duplicate-code: every count matches duplicate-code-allowance.json.
