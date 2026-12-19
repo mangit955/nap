@@ -17,13 +17,13 @@ complexity: packages/shared/src/tangled-proof.ts:1 tangled: complexity 21, over 
 == 2b. complexity: a listed function made worse: check-changed planChecks, listed at 24
 
 [1m$ bun scripts/complexity.ts[0m
-complexity: scripts/check-changed.ts:243 planChecks: complexity 29, 24 allowed. It may only fall: move the new branching into a function of its own.
+complexity: scripts/check-changed.ts:239 planChecks: complexity 29, 24 allowed. It may only fall: move the new branching into a function of its own.
 [exit 1]
 
 == 2c. complexity: an improvement the allowance does not record
 
 [1m$ bun scripts/complexity.ts[0m
-complexity: scripts/check-changed.ts:243 planChecks: complexity 24, 25 allowed. Lower it to 24 in complexity-allowance.json.
+complexity: scripts/check-changed.ts:239 planChecks: complexity 24, 25 allowed. Lower it to 24 in complexity-allowance.json.
 [exit 1]
 
 [1m$ bun scripts/complexity.ts[0m
@@ -36,22 +36,34 @@ complexity: every function over 15 is in complexity-allowance.json, at its score
 complexity: packages/shared/src/tangled-proof.ts:1: a biome-ignore that covers complexity/noExcessiveCognitiveComplexity. Remove it and simplify the function instead: complexity-allowance.json is the one list of exceptions, and it only shrinks.
 [exit 1]
 
-== 2e. complexity: the new function exempted by a biome.json override that raises its limit
+== 2e. complexity: the new function, with a biome.json override raising its limit to 100
 
 [1m$ bun scripts/complexity.ts[0m
-complexity: biome.json names the rule, which can hide functions from complexity/noExcessiveCognitiveComplexity. Undo it: complexity-allowance.json is the one list of exceptions.
+complexity: packages/shared/src/tangled-proof.ts:1 tangled: complexity 21, over the 15 limit. Simplify it; never add it to complexity-allowance.json.
 [exit 1]
 
-== 2f. complexity: the new function behind a nested biome.json that turns the linter off
+== 2f. complexity: the new function, behind a nested biome.json that turns the linter off
 
 [1m$ bun scripts/complexity.ts[0m
-complexity: packages/shared/src/vnew/biome.json: a Biome configuration below the root's, which can hide functions from complexity/noExcessiveCognitiveComplexity. Remove it: biome.json at the root is the only one.
+complexity: packages/shared/src/vnew/tangled-proof.ts:1 tangled: complexity 21, over the 15 limit. Simplify it; never add it to complexity-allowance.json.
 [exit 1]
 
 == 2g. complexity: the new function in a file .gitignore matches, force-added with git add -f
 
 [1m$ bun scripts/complexity.ts[0m
 complexity: packages/shared/src/tangled-proof.ts:1 tangled: complexity 21, over the 15 limit. Simplify it; never add it to complexity-allowance.json.
+[exit 1]
+
+== 2h. complexity: the new function in a folder biome.json excludes (packages/db/drizzle), untracked
+
+[1m$ bun scripts/complexity.ts[0m
+complexity: packages/db/drizzle/tangled-proof.ts:1 tangled: complexity 21, over the 15 limit. Simplify it; never add it to complexity-allowance.json.
+[exit 1]
+
+== 2i. complexity: the new function force-added under dist/ (gitignored and excluded by biome.json)
+
+[1m$ bun scripts/complexity.ts[0m
+complexity: packages/shared/src/dist/tangled-proof.ts:1 tangled: complexity 21, over the 15 limit. Simplify it; never add it to complexity-allowance.json.
 [exit 1]
 
 == 3. a Claude Code agent worktree, with its own biome.json, under .claude/worktrees/
@@ -66,7 +78,7 @@ complexity: packages/shared/src/tangled-proof.ts:1 tangled: complexity 21, over 
 [exit 0]
 
 [1m$ bun run lint 2>&1 | tail -3[0m
-Checked 1384 files in 498ms. No fixes applied.
+Checked 1384 files in 494ms. No fixes applied.
 Found 2 warnings.
 Found 2 infos.
 [exit 0]
@@ -90,7 +102,7 @@ complexity: every function over 15 is in complexity-allowance.json, at its score
 [1m$ git status --short .claude[0m
 [exit 0]
 
-== 3b. the same, with the .gitignore line taken out (file-size is unaffected either way: git lists a nested worktree as one directory entry)
+== 3b. the same, with the .gitignore line taken out (file-size and complexity are unaffected either way: git lists a nested worktree as one directory entry)
 
 [1m$ bun run lint 2>&1 | grep -m1 nested[0m
   × Found a nested root configuration, but there's already a root configuration.
@@ -103,7 +115,4 @@ duplicate-code: lines: 101205 duplicated, 115 allowed. Share the copy instead.
 
 [1m$ bun scripts/unused-code.ts 2>&1 | head -1[0m
 unused-code: unlisted: 255 unused, 0 allowed. Delete them.
-[exit 1]
-
-[1m$ bun scripts/complexity.ts 2>&1 | grep -m1 nested[0m
 [exit 1]
