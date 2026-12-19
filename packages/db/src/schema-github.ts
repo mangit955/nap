@@ -3,8 +3,8 @@
  * repository, the pull requests its jobs publish, the feedback read back from them, and the
  * webhook deliveries waiting to be processed.
  *
- * They sit apart from `schema.ts` only to keep each file small enough to read whole; it is one
- * schema, and `drizzle.config.ts` lists both files so drizzle-kit generates it as one.
+ * They sit apart from `schema.ts` only to keep each file small enough to read whole: it is one
+ * schema.
  */
 
 import type {
