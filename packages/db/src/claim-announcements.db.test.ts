@@ -21,7 +21,8 @@ import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { PostgresGitHubStore } from "./github-store.ts";
 import { PostgresTurnQueue } from "./postgres-turn-queue.ts";
-import { githubInstallations, repositoryFeedback, turnRequests, users } from "./schema.ts";
+import { turnRequests, users } from "./schema.ts";
+import { githubInstallations, repositoryFeedback } from "./schema-github.ts";
 import { createProjectSession } from "./session-bootstrap.ts";
 import { PostgresSessionStartStore } from "./session-start-store.ts";
 

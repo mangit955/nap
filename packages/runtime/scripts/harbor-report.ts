@@ -11,7 +11,8 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { readJob, renderReport, summarise } from "../src/harbor-report.ts";
+import { readJob, summarise } from "../src/harbor-report.ts";
+import { renderReport } from "../src/harbor-report-markdown.ts";
 
 const [jobDir, out] = process.argv.slice(2);
 if (jobDir === undefined || process.argv.length > 4) {

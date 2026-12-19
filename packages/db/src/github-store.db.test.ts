@@ -12,16 +12,13 @@ import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
 import { PostgresGitHubStore } from "./github-store.ts";
+import { projects, sessions, turnRequests, users } from "./schema.ts";
 import {
   githubDeliveries,
   githubInstallations,
   projectRepositories,
-  projects,
   repositoryFeedback,
-  sessions,
-  turnRequests,
-  users,
-} from "./schema.ts";
+} from "./schema-github.ts";
 
 let connection: postgres.Sql;
 let db: PostgresJsDatabase;

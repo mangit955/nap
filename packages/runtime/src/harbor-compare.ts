@@ -13,11 +13,11 @@ import type { Result } from "@nap/shared/result";
 import {
   type BenchmarkReport,
   passedTrial,
-  renderAnswerLeaks,
   summarise,
   type TrialRecord,
   trialModel,
 } from "./harbor-report.ts";
+import { renderAnswerLeaks } from "./harbor-report-markdown.ts";
 
 type ComparisonSide = {
   /** The agent's name as its report gives it, or `?` when no trial recorded one. */

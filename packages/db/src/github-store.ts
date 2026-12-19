@@ -40,17 +40,15 @@ import {
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import { projects, sessions, turnRequests } from "./schema.ts";
 import {
   githubConnectionStates,
   githubDeliveries,
   githubInstallations,
   projectRepositories,
-  projects,
   repositoryFeedback,
   repositoryJobs,
-  sessions,
-  turnRequests,
-} from "./schema.ts";
+} from "./schema-github.ts";
 
 const MAX_DELIVERY_ATTEMPTS = 5;
 

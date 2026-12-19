@@ -10,15 +10,8 @@ import type {
 } from "@nap/shared/ports/session-start-store";
 import { and, eq } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import {
-  githubInstallations,
-  projectRepositories,
-  projects,
-  sessionStarts,
-  sessions,
-  turnRequests,
-  users,
-} from "./schema.ts";
+import { projects, sessionStarts, sessions, turnRequests, users } from "./schema.ts";
+import { githubInstallations, projectRepositories } from "./schema-github.ts";
 
 export type PostgresSessionStartStoreOptions = {
   /**

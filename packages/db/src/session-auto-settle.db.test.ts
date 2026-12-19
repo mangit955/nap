@@ -4,15 +4,13 @@ import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { PostgresGitHubStore } from "./github-store.ts";
+import { projects, turnRequests, users } from "./schema.ts";
 import {
   githubInstallations,
   projectRepositories,
-  projects,
   repositoryFeedback,
   repositoryJobs,
-  turnRequests,
-  users,
-} from "./schema.ts";
+} from "./schema-github.ts";
 import { createProjectSession } from "./session-bootstrap.ts";
 import { PostgresSessionNavigationStore } from "./session-navigation-store.ts";
 

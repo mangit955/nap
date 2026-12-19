@@ -4,13 +4,8 @@ import { and, eq } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { afterAll, beforeAll, expect, inject, it } from "vitest";
-import {
-  githubInstallations,
-  projectRepositories,
-  projects,
-  turnRequests,
-  users,
-} from "./schema.ts";
+import { projects, turnRequests, users } from "./schema.ts";
+import { githubInstallations, projectRepositories } from "./schema-github.ts";
 import { PostgresSessionStartStore } from "./session-start-store.ts";
 
 let connection: postgres.Sql;

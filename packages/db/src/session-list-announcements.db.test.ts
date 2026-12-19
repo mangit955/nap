@@ -27,13 +27,8 @@ import { PostgresProjectStore } from "./postgres-project-store.ts";
 import { PostgresProjectTitleStore } from "./postgres-project-title-store.ts";
 import { PostgresSessionStore } from "./postgres-session-store.ts";
 import { PostgresTurnQueue } from "./postgres-turn-queue.ts";
-import {
-  githubInstallations,
-  projects,
-  repositoryFeedback,
-  turnRequests,
-  users,
-} from "./schema.ts";
+import { projects, turnRequests, users } from "./schema.ts";
+import { githubInstallations, repositoryFeedback } from "./schema-github.ts";
 import { createProjectSession } from "./session-bootstrap.ts";
 import { PostgresSessionNavigationStore } from "./session-navigation-store.ts";
 import { PostgresSessionStartStore } from "./session-start-store.ts";
