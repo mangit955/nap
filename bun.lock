@@ -6,6 +6,7 @@
       "name": "nap",
       "devDependencies": {
         "@babel/core": "7.29.0",
+        "@babel/parser": "7.29.14",
         "@biomejs/biome": "2.5.7",
         "@nap/agent": "workspace:*",
         "@nap/context": "workspace:*",

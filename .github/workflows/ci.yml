@@ -42,8 +42,11 @@ jobs:
       # Copied blocks of code, held to duplicate-code-allowance.json. Under a second.
       - run: bun run duplicate-code
 
-      # Source files over 800 lines, held to file-size-allowance.json. Under a second.
+      # Source files over 800 lines: none may be. Under a second.
       - run: bun run file-size
+
+      # Functions more tangled than complexity-allowance.json allows. About a second.
+      - run: bun run complexity
 
       - run: bun run test
 

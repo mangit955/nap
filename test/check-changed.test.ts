@@ -50,12 +50,13 @@ const setupFiles = {
   "test/integration-setup.ts": "integration",
 };
 
-function plan(paths: readonly (string | ChangedFile)[], docker = true): Plan {
+function plan(paths: readonly (string | ChangedFile)[], docker = true, staged = false): Plan {
   const files = paths.map((path) => (typeof path === "string" ? { path, present: true } : path));
   return planChecks({
     files,
     workspaces,
     docker,
+    staged,
     tests,
     testsNaming,
     setupFiles,
@@ -95,7 +96,8 @@ describe("planChecks", () => {
 
   it("treats a root package.json edit as a script edit, not a repo-wide change", () => {
     const result = plan(["package.json"]);
-    expect(names(result)).toEqual(["biome", "tests"]);
+    // file-size and complexity run because their scripts there are how they skip .env.
+    expect(names(result)).toEqual(["biome", "tests", "file-size", "complexity"]);
     expect(step(result, "tests")?.commands[0]).toContain("related");
   });
 
@@ -371,21 +373,60 @@ describe("planChecks", () => {
     }
   });
 
-  it("runs the file-size check when code or its allowance changes", () => {
+  it("runs the file-size check when code changes", () => {
     const runsIt = (path: string | ChangedFile) => step(plan([path]), "file-size") !== undefined;
     for (const path of [
       "packages/shared/src/a.ts",
       "apps/web/src/b.tsx",
       "scripts/file-size.ts",
-      "file-size-allowance.json",
+      // git lists the files it measures, and every .gitignore decides that.
+      ".gitignore",
+      "apps/web/.gitignore",
+      // Its script there runs it without loading .env.
+      "package.json",
       "bun.lock",
     ]) {
       expect(runsIt(path), path).toBe(true);
     }
-    // A listed file that is deleted has to leave the allowance in the same change.
-    expect(runsIt({ path: "packages/shared/src/gone.ts", present: false })).toBe(true);
     expect(step(plan(["packages/shared/src/a.ts"]), "file-size")?.commands).toEqual([
       ["bun", "run", "file-size"],
+    ]);
+    for (const path of ["docs/commands.md", "apps/web/package.json", "harbor/a.py"]) {
+      expect(runsIt(path), path).toBe(false);
+    }
+  });
+
+  // The pre-commit hook checks the next commit, so these two read the index, not the working tree:
+  // a tangle staged and then undone on disk would otherwise pass the hook and fail CI.
+  it("runs file-size and complexity over the index when checking what is staged", () => {
+    const staged = plan(["packages/shared/src/a.ts"], true, true);
+    expect(step(staged, "file-size")?.commands).toEqual([["bun", "run", "file-size", "--staged"]]);
+    expect(step(staged, "complexity")?.commands).toEqual([
+      ["bun", "run", "complexity", "--staged"],
+    ]);
+  });
+
+  it("runs the complexity check when code or its allowance changes", () => {
+    const runsIt = (path: string | ChangedFile) => step(plan([path]), "complexity") !== undefined;
+    for (const path of [
+      "packages/shared/src/a.ts",
+      "packages/shared/src/b.TS",
+      "apps/web/src/b.tsx",
+      "scripts/complexity.ts",
+      "complexity-allowance.json",
+      // git lists the files it scores, and every .gitignore decides that.
+      ".gitignore",
+      "apps/web/.gitignore",
+      // Its script there runs it without loading .env.
+      "package.json",
+      "bun.lock",
+    ]) {
+      expect(runsIt(path), path).toBe(true);
+    }
+    // A listed function's file that is deleted has to leave the allowance in the same change.
+    expect(runsIt({ path: "packages/shared/src/gone.ts", present: false })).toBe(true);
+    expect(step(plan(["packages/shared/src/a.ts"]), "complexity")?.commands).toEqual([
+      ["bun", "run", "complexity"],
     ]);
     for (const path of ["docs/commands.md", "apps/web/package.json", "harbor/a.py"]) {
       expect(runsIt(path), path).toBe(false);
@@ -404,7 +445,8 @@ describe("planChecks", () => {
 // These read every test file and run git, which takes seconds on a loaded machine.
 describe("planChecks on the real tree", { timeout: 30_000 }, () => {
   const root = process.cwd();
-  const planFor = async (paths: string[]) => planChecks(await readInputs(root, paths, false));
+  const planFor = async (paths: string[]) =>
+    planChecks(await readInputs(root, paths, false, false));
 
   it("runs the desktop build hash test for every desktop source", async () => {
     const result = await planFor([...DESKTOP_SOURCES]);
@@ -433,7 +475,7 @@ describe("planChecks on the real tree", { timeout: 30_000 }, () => {
   });
 
   it("finds the tests that run a script in another process, with what the script imports", async () => {
-    const { processRunners: found } = await readInputs(root, [], false);
+    const { processRunners: found } = await readInputs(root, [], false, false);
     const driver = "packages/sandbox/src/desktop-driver-cli.test.ts";
     expect(found).toMatchObject({ [driver]: expect.arrayContaining(["@nap/shared"]) });
     // The change that slipped through before: something the script imports, in a package the
@@ -447,7 +489,7 @@ describe("planChecks on the real tree", { timeout: 30_000 }, () => {
   // A process runner reaches a package through other packages' package.json dependencies, which
   // the made-up workspaces above stand in for; this holds that walk to the manifests on disk.
   it("reads each workspace's dependencies from its real package.json", async () => {
-    const { workspaces: found } = await readInputs(root, [], false);
+    const { workspaces: found } = await readInputs(root, [], false, false);
     const manifest = (dir: string) =>
       JSON.parse(readFileSync(`${dir}/package.json`, "utf8")) as {
         dependencies?: Record<string, string>;
@@ -482,7 +524,7 @@ describe("planChecks on the real tree", { timeout: 30_000 }, () => {
       triggersBySuite.set(suite, triggers);
     }
     // One read of the repo for every candidate, then one plan per candidate on its own.
-    const inputs = await readInputs(root, [...triggersBySuite.values()].flat(), false);
+    const inputs = await readInputs(root, [...triggersBySuite.values()].flat(), false, false);
     for (const [suite, triggers] of triggersBySuite) {
       const chosen = triggers.map(
         (path) =>

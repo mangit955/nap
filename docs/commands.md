@@ -14,8 +14,9 @@ bun run test              # unit + type + web + db + computer suites — determi
 bun run test:fast         # unit + type + web — the Docker-free inner loop
 bun run check:changed     # Biome, typecheck of the changed packages and their dependents, every node test in
                           # the changed packages plus test/, the tests elsewhere that import or name a changed
-                          # file, the unused-code check if code or a dependency changed, the duplicate-code
-                          # and file-size checks if code changed, and the Python gates if Python changed —
+                          # file, the unused-code check if code or a dependency changed, the duplicate-code,
+                          # file-size and complexity checks if code or what they read changed (an allowance,
+                          # a .gitignore), and the Python gates if Python changed —
                           # against the merge base with origin/main, uncommitted and untracked files
                           # included; free. <ref> picks another base, --staged is the pre-commit hook.
                           # Component tests (.test.tsx) run by import only; tests that read another
@@ -135,8 +136,16 @@ bun run duplicate-code    # jscpd: blocks of code copied rather than shared, the
                           # they span held to duplicate-code-allowance.json, which may only go down; under
                           # a second, free. The threshold and what is skipped (tests, imports) are explained
                           # in scripts/duplicate-code.ts. CI's check job runs it
-bun run file-size         # non-test source over 800 lines, held to file-size-allowance.json, which may
-                          # only shrink; instant, free. Why 800: scripts/file-size.ts. CI's check job runs it
+bun run file-size         # fails on any non-test source file over 800 lines; there is no allowance, so
+                          # split it. Instant, free. --staged reads the next commit from git's index (the
+                          # hook does). Why 800: scripts/file-size.ts. CI's check job runs it
+bun run complexity        # Biome's cognitive complexity: each non-test function over 15 is listed by file
+                          # and name in complexity-allowance.json at its score, and a new one, a rise or an
+                          # unrecorded fall fails, as does a biome-ignore of the rule. It scores git's list
+                          # of source files under a Biome config of its own, so biome.json can't excuse
+                          # one; about a second, free. --lower writes each fall into the allowance (never
+                          # an addition, a rise or a rename); --staged reads git's index, as the hook does.
+                          # Why 15: scripts/complexity.ts. CI's check job runs it
 bun run build             # turbo build
 bun run dev               # turbo dev — api on :3001, web on :3000; copy apps/api/.env.example to .env first
 bun run dev:worker        # the second process: claims queued turns and serves nothing. Same database,
