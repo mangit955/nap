@@ -1,10 +1,11 @@
 import { eq } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PostgresSessionStore } from "./postgres-session-store.ts";
 import { projects, users } from "./schema.ts";
 import { createProjectSession } from "./session-bootstrap.ts";
+import { testDatabaseUrl } from "./testing/test-database.ts";
 
 /**
  * Against a real Postgres, because everything worth checking here is a constraint the
@@ -18,7 +19,7 @@ let db: PostgresJsDatabase;
 let owner: string;
 
 beforeAll(async () => {
-  sql = postgres(inject("postgresUrl"), { max: 4 });
+  sql = postgres(testDatabaseUrl(), { max: 4 });
   db = drizzle(sql);
   const [user] = await db
     .insert(users)

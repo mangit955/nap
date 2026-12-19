@@ -4,8 +4,9 @@ import { NapEventSchema } from "@nap/shared/events";
 import { and, sql as drizzleSql, eq } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { events, projects, sessions, snapshots, users } from "./schema.ts";
+import { testDatabaseUrl } from "./testing/test-database.ts";
 
 /**
  * These run against a real Postgres in a container, not a fake, because the things worth
@@ -20,7 +21,7 @@ let sql: postgres.Sql;
 let db: PostgresJsDatabase;
 
 beforeAll(() => {
-  sql = postgres(inject("postgresUrl"), { max: 4 });
+  sql = postgres(testDatabaseUrl(), { max: 4 });
   db = drizzle(sql);
 });
 

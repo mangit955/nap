@@ -20,7 +20,7 @@ import type { SessionListOwner } from "@nap/shared/ports/session-list-channel";
 import { eq, inArray } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { PostgresGitHubStore } from "./github-store.ts";
 import { PostgresProjectSandboxStore } from "./postgres-project-sandbox-store.ts";
 import { PostgresProjectStore } from "./postgres-project-store.ts";
@@ -33,6 +33,7 @@ import { createProjectSession } from "./session-bootstrap.ts";
 import { PostgresSessionNavigationStore } from "./session-navigation-store.ts";
 import { PostgresSessionStartStore } from "./session-start-store.ts";
 import { countingTransactions } from "./testing/counting-transactions.ts";
+import { testDatabaseUrl } from "./testing/test-database.ts";
 
 let writer: postgres.Sql;
 let observer: postgres.Sql;
@@ -41,8 +42,8 @@ let owner: string;
 let nextInstallationId = 930_000;
 
 beforeAll(async () => {
-  writer = postgres(inject("postgresUrl"), { max: 4 });
-  observer = postgres(inject("postgresUrl"), { max: 1 });
+  writer = postgres(testDatabaseUrl(), { max: 4 });
+  observer = postgres(testDatabaseUrl(), { max: 1 });
   await observer`select 1`;
   const counted = countingTransactions(drizzle(writer));
   db = counted.db;

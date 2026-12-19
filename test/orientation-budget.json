@@ -10,10 +10,10 @@
   "docs/gotchas/contracts.md": 317,
   "docs/gotchas/model.md": 1704,
   "docs/gotchas/sandbox.md": 1548,
-  "docs/gotchas/testing.md": 457,
+  "docs/gotchas/testing.md": 460,
   "docs/gotchas/web.md": 1752,
   "docs/gotchas/workspace.md": 441,
-  "docs/testing.md": 554,
+  "docs/testing.md": 578,
   "packages/agent/AGENTS.md": 207,
   "packages/db/AGENTS.md": 140,
   "packages/sandbox/AGENTS.md": 195

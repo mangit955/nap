@@ -25,15 +25,20 @@ export const POSTGRES_IMAGE = "postgres:17-alpine";
 /** `packages/db/drizzle`, resolved from this file rather than from the process cwd. */
 export const MIGRATIONS_FOLDER = join(import.meta.dirname, "..", "..", "drizzle");
 
+/** The `db` suite has run inside it on 32 workers; at the default 100, 16 ran out. */
+const MAX_CONNECTIONS = 1000;
+
 export type MigratedPostgres = {
   url: string;
   stop: () => Promise<void>;
 };
 
 export async function startMigratedPostgres(): Promise<MigratedPostgres> {
-  const container: StartedPostgreSqlContainer = await new PostgreSqlContainer(
-    POSTGRES_IMAGE,
-  ).start();
+  const container: StartedPostgreSqlContainer = await new PostgreSqlContainer(POSTGRES_IMAGE)
+    // The `db` suite runs a file per worker at once, each with pools of up to eight. The limit is
+    // the throwaway server's own, not the production budget test/connection-budget.ts holds to.
+    .withCommand(["postgres", "-c", `max_connections=${MAX_CONNECTIONS}`])
+    .start();
   const url = container.getConnectionUri();
 
   // Migrations run here, so every caller sees an already-migrated database. This is also the

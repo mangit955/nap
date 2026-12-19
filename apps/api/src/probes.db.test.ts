@@ -2,7 +2,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { createDatabase, pingDatabase } from "@nap/db/client";
 import { InMemoryEventBus } from "@nap/db/testing/in-memory-event-bus";
 import { InMemoryEventStore } from "@nap/db/testing/in-memory-event-store";
-import { describe, expect, inject, it } from "vitest";
+import { testDatabaseUrl } from "@nap/db/testing/test-database";
+import { describe, expect, it } from "vitest";
 import { createApp } from "./app.ts";
 import { createHealthProbe, type HealthCheck } from "./health.ts";
 import { createLogger } from "./logger.ts";
@@ -38,7 +39,7 @@ function appWithReadiness(probe: () => Promise<unknown>, extra: HealthCheck[] = 
 
 describe("the probe endpoints against a real database", () => {
   it("answers readiness 200 while Postgres is reachable", async () => {
-    const { db, close } = createDatabase(inject("postgresUrl"), { max: 1 });
+    const { db, close } = createDatabase(testDatabaseUrl(), { max: 1 });
     try {
       const app = appWithReadiness(() => pingDatabase(db));
 
@@ -51,7 +52,7 @@ describe("the probe endpoints against a real database", () => {
   });
 
   it("answers readiness 503 and liveness 200 once Postgres is gone", async () => {
-    const { db, close } = createDatabase(inject("postgresUrl"), { max: 1 });
+    const { db, close } = createDatabase(testDatabaseUrl(), { max: 1 });
     await close();
 
     const app = appWithReadiness(() => pingDatabase(db));
@@ -65,7 +66,7 @@ describe("the probe endpoints against a real database", () => {
   });
 
   it("answers readiness 503 when the event listener has stopped delivering", async () => {
-    const { db, close } = createDatabase(inject("postgresUrl"), { max: 1 });
+    const { db, close } = createDatabase(testDatabaseUrl(), { max: 1 });
     try {
       let listening = false;
       const app = appWithReadiness(

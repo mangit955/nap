@@ -14,15 +14,11 @@
 
 import { createDatabase } from "@nap/db/client";
 import { accounts, authSessions, projects, users } from "@nap/db/schema";
-// Type-only, and deliberately empty: it brings in the module augmentation that types
-// `inject("postgresUrl")`. That declaration lives beside the `globalSetup` that provides the
-// value, and this app's tsconfig covers only its own `src`, so without this the call is
-// `inject(never)`. A value import would pull the testcontainers module in at load time.
-import type {} from "@nap/db/testing/global-setup";
 import { InMemoryEventBus } from "@nap/db/testing/in-memory-event-bus";
 import { InMemoryEventStore } from "@nap/db/testing/in-memory-event-store";
+import { testDatabaseUrl } from "@nap/db/testing/test-database";
 import { and, eq } from "drizzle-orm";
-import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createApp } from "../app.ts";
 import { createLogger } from "../logger.ts";
@@ -43,7 +39,7 @@ let auth: ReturnType<typeof createAuth>;
 const realFetch = globalThis.fetch;
 
 beforeAll(() => {
-  db = createDatabase(inject("postgresUrl"), { max: 4 });
+  db = createDatabase(testDatabaseUrl(), { max: 4 });
   auth = createAuth(db.db, {
     secret: "a-test-secret-that-is-long-enough-to-be-a-secret",
     baseUrl: API_ORIGIN,

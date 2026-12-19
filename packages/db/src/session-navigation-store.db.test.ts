@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { projects, turnRequests, users } from "./schema.ts";
 import {
   githubInstallations,
@@ -12,13 +12,14 @@ import {
 } from "./schema-github.ts";
 import { createProjectSession } from "./session-bootstrap.ts";
 import { PostgresSessionNavigationStore } from "./session-navigation-store.ts";
+import { testDatabaseUrl } from "./testing/test-database.ts";
 
 let connection: postgres.Sql;
 let db: PostgresJsDatabase;
 let store: PostgresSessionNavigationStore;
 let owner: string;
 beforeAll(async () => {
-  connection = postgres(inject("postgresUrl"), { max: 3 });
+  connection = postgres(testDatabaseUrl(), { max: 3 });
   db = drizzle(connection);
   store = new PostgresSessionNavigationStore(db);
   const [user] = await db

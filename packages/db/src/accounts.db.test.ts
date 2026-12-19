@@ -17,15 +17,16 @@
 
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { afterAll, beforeAll, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vitest";
 import { accounts, users } from "./schema.ts";
+import { testDatabaseUrl } from "./testing/test-database.ts";
 
 let sql: postgres.Sql;
 let db: PostgresJsDatabase;
 let userId: string;
 
 beforeAll(async () => {
-  sql = postgres(inject("postgresUrl"), { max: 4 });
+  sql = postgres(testDatabaseUrl(), { max: 4 });
   db = drizzle(sql);
 
   const [person] = await db

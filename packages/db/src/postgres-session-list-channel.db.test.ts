@@ -9,7 +9,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { PostgresNotifyTransport } from "./postgres-notify-transport.ts";
 import {
   PostgresSessionListChannel,
@@ -17,6 +17,7 @@ import {
 } from "./postgres-session-list-channel.ts";
 import { users } from "./schema.ts";
 import { createProjectSession } from "./session-bootstrap.ts";
+import { testDatabaseUrl } from "./testing/test-database.ts";
 
 const connections: postgres.Sql[] = [];
 let setup: postgres.Sql;
@@ -24,7 +25,7 @@ let db: PostgresJsDatabase;
 let owner: string;
 
 beforeAll(async () => {
-  setup = postgres(inject("postgresUrl"), { max: 2 });
+  setup = postgres(testDatabaseUrl(), { max: 2 });
   db = drizzle(setup);
   const [user] = await db
     .insert(users)
@@ -44,8 +45,8 @@ afterAll(async () => {
 
 /** One process: its pool, its own `LISTEN` connection, and the channel over them. */
 function replica(name = randomUUID()) {
-  const notifier = postgres(inject("postgresUrl"), { max: 2 });
-  const listener = postgres(inject("postgresUrl"), {
+  const notifier = postgres(testDatabaseUrl(), { max: 2 });
+  const listener = postgres(testDatabaseUrl(), {
     max: 1,
     connection: { application_name: name },
   });

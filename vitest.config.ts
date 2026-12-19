@@ -109,9 +109,11 @@ export default defineConfig({
             "{packages,apps}/*/src/**/*.db.test.ts",
             "{packages,apps}/*/scripts/**/*.db.test.ts",
           ],
+          // One shared container, and in it one database per worker, so these files run in
+          // parallel with each other and with every other project. Leaving parallelism on is what
+          // keeps them there: Vitest runs a project with `fileParallelism: false` alone, after
+          // all the rest. See packages/db/src/testing/test-database.ts.
           globalSetup: ["./packages/db/src/testing/global-setup.ts"],
-          // One shared container; parallel files would contend over the same tables.
-          fileParallelism: false,
         },
       },
       {

@@ -15,11 +15,12 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { PendingEvent, StoredEvent } from "@nap/shared/ports/event-store";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { PostgresEventStore } from "./postgres-event-store.ts";
 import { PostgresNotifyEventBus } from "./postgres-notify-event-bus.ts";
 import { PostgresNotifyTransport } from "./postgres-notify-transport.ts";
 import { events, projects, sessions, users } from "./schema.ts";
+import { testDatabaseUrl } from "./testing/test-database.ts";
 
 let sql: postgres.Sql;
 let db: PostgresJsDatabase;
@@ -30,7 +31,7 @@ const connections: postgres.Sql[] = [];
 const buses: PostgresNotifyEventBus[] = [];
 
 beforeAll(() => {
-  sql = postgres(inject("postgresUrl"), { max: 5 });
+  sql = postgres(testDatabaseUrl(), { max: 5 });
   db = drizzle(sql);
   store = new PostgresEventStore(db);
 });
@@ -51,8 +52,8 @@ afterAll(async () => {
  * processes, each with a `LISTEN` of its own, hearing an event neither of them appended.
  */
 async function replica(options: { now?: () => number } = {}): Promise<PostgresNotifyEventBus> {
-  const notifier = postgres(inject("postgresUrl"), { max: 2 });
-  const listener = postgres(inject("postgresUrl"), { max: 1 });
+  const notifier = postgres(testDatabaseUrl(), { max: 2 });
+  const listener = postgres(testDatabaseUrl(), { max: 1 });
   connections.push(notifier, listener);
 
   const bus = new PostgresNotifyEventBus({

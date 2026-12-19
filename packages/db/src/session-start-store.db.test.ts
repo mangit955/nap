@@ -3,17 +3,18 @@ import type { AdmittedSessionStart } from "@nap/shared/ports/session-start-store
 import { and, eq } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { afterAll, beforeAll, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vitest";
 import { projects, turnRequests, users } from "./schema.ts";
 import { githubInstallations, projectRepositories } from "./schema-github.ts";
 import { PostgresSessionStartStore } from "./session-start-store.ts";
+import { testDatabaseUrl } from "./testing/test-database.ts";
 
 let connection: postgres.Sql;
 let db: PostgresJsDatabase;
 let store: PostgresSessionStartStore;
 let owner: string;
 beforeAll(async () => {
-  connection = postgres(inject("postgresUrl"), { max: 3 });
+  connection = postgres(testDatabaseUrl(), { max: 3 });
   db = drizzle(connection);
   store = new PostgresSessionStartStore(db, { claims: null });
   const [user] = await db

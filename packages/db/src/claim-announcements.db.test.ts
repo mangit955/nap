@@ -18,13 +18,14 @@ import type { ImportRepository } from "@nap/shared/ports/github-store";
 import { eq, inArray } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PostgresGitHubStore } from "./github-store.ts";
 import { PostgresTurnQueue } from "./postgres-turn-queue.ts";
 import { turnRequests, users } from "./schema.ts";
 import { githubInstallations, repositoryFeedback } from "./schema-github.ts";
 import { createProjectSession } from "./session-bootstrap.ts";
 import { PostgresSessionStartStore } from "./session-start-store.ts";
+import { testDatabaseUrl } from "./testing/test-database.ts";
 
 let writer: postgres.Sql;
 let observer: postgres.Sql;
@@ -33,9 +34,9 @@ let owner: string;
 let nextInstallationId = 910_000;
 
 beforeAll(async () => {
-  writer = postgres(inject("postgresUrl"), { max: 4 });
+  writer = postgres(testDatabaseUrl(), { max: 4 });
   // Another connection, so what it reads is what any other process would: committed rows only.
-  observer = postgres(inject("postgresUrl"), { max: 1 });
+  observer = postgres(testDatabaseUrl(), { max: 1 });
   await observer`select 1`;
   db = drizzle(writer);
   const [user] = await db

@@ -1,6 +1,7 @@
 import postgres from "postgres";
-import { afterEach, describe, expect, inject, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { PostgresAdvisoryLock } from "./postgres-advisory-lock.ts";
+import { testDatabaseUrl } from "./testing/test-database.ts";
 
 /**
  * The lock against a real Postgres, because there is nothing else to test it against: what is
@@ -17,7 +18,7 @@ const locks: PostgresAdvisoryLock[] = [];
 
 /** One reaper process: its own connection, its own lock object, the same key. */
 function reaper(name = "nap:test-sweep"): PostgresAdvisoryLock {
-  const sql = postgres(inject("postgresUrl"), { max: 1 });
+  const sql = postgres(testDatabaseUrl(), { max: 1 });
   connections.push(sql);
   const lock = new PostgresAdvisoryLock(sql, name);
   locks.push(lock);

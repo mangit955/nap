@@ -2,10 +2,11 @@ import { randomUUID } from "node:crypto";
 import { eq, sql as sqlOf } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PostgresCapacityReconciler } from "./postgres-capacity-reconciler.ts";
 import { PostgresSandboxCapacity } from "./postgres-sandbox-capacity.ts";
 import { projects, sandboxReservations, users } from "./schema.ts";
+import { testDatabaseUrl } from "./testing/test-database.ts";
 
 /**
  * The ceiling that bounds the bill, against a real Postgres — because what is being tested is
@@ -32,7 +33,7 @@ let capacity: PostgresSandboxCapacity;
 beforeAll(() => {
   // More than one connection, or a burst of concurrent transactions would be serialized by the
   // pool before the advisory lock ever saw them — and the test would pass without testing.
-  sql = postgres(inject("postgresUrl"), { max: 16 });
+  sql = postgres(testDatabaseUrl(), { max: 16 });
   db = drizzle(sql);
   capacity = new PostgresSandboxCapacity(db, { perUser: PER_USER, total: TOTAL });
 });
@@ -208,7 +209,7 @@ describe("under concurrency", () => {
   it("holds the ceiling across two processes sharing one database", async () => {
     // A second pool and a second instance is what a second API pod *is* from the database's
     // point of view: no shared memory, no shared counter, only the rows and the lock.
-    const otherSql = postgres(inject("postgresUrl"), { max: 16 });
+    const otherSql = postgres(testDatabaseUrl(), { max: 16 });
     const other = new PostgresSandboxCapacity(drizzle(otherSql), {
       perUser: PER_USER,
       total: TOTAL,

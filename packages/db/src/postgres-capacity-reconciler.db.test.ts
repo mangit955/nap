@@ -2,9 +2,10 @@ import { randomUUID } from "node:crypto";
 import { eq, sql as sqlOf } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PostgresCapacityReconciler } from "./postgres-capacity-reconciler.ts";
 import { projects, sandboxReservations, users } from "./schema.ts";
+import { testDatabaseUrl } from "./testing/test-database.ts";
 
 /**
  * Reclamation against a real Postgres, because every rule here is a `where` clause.
@@ -24,7 +25,7 @@ let db: PostgresJsDatabase;
 let reconciler: PostgresCapacityReconciler;
 
 beforeAll(() => {
-  sql = postgres(inject("postgresUrl"), { max: 4 });
+  sql = postgres(testDatabaseUrl(), { max: 4 });
   db = drizzle(sql);
   reconciler = new PostgresCapacityReconciler(db);
 });

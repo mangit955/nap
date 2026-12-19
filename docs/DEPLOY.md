@@ -133,8 +133,9 @@ Add these repository Actions secrets at
   [Vercel account tokens](https://vercel.com/account/tokens). A CLI login's refreshable token
   is unsuitable for CI. Rotate the Actions secret before the access token expires.
 
-Merging to `main` runs both CI jobs before the production job. `apps/web/vercel.json` disables
-automatic Git deployments from `main`; preview branches remain enabled. The release script
+Merging to `main` runs every CI job (`check`, the four `test` shards, `python`) before the
+production job. `apps/web/vercel.json` disables automatic Git deployments from `main`; preview
+branches remain enabled. The release script
 uses Vercel's deployment API with an explicit SHA instead of a branch-based deploy hook, so
 another merge cannot change which frontend is deployed.
 

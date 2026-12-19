@@ -2,7 +2,7 @@
 
 Read before writing tests, fakes, mutation checks.
 
-- **For a check that includes the `db` project, unset `VITEST_MAX_WORKERS` and `VITEST_MIN_WORKERS`; pass `--maxWorkers` instead.** Vitest 4.1.10 reapplies the env value after `fileParallelism: false` clamps workers to one, so shared-database files race.
+- **A `db` test connects through `testDatabaseUrl()`, its worker's own database; never set `fileParallelism: false` on the project**, which Vitest then runs alone, after everything else. Roles and `pg_stat_activity` span the server: name them per file.
 
 - **`docker info` working does not mean testcontainers can reach Docker.** Testcontainers reads `DOCKER_HOST`, then `~/.testcontainers.properties`, then `/var/run/docker.sock`, which Docker Desktop repoints at its own socket; the `db` suite then fails with "Could not find a working container runtime strategy". Set `docker.host=` in the properties file to `docker context inspect --format '{{.Endpoints.docker.Host}}'`.
 

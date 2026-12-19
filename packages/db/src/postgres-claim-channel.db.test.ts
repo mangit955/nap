@@ -9,9 +9,10 @@
 
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
-import { afterEach, describe, expect, inject, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { PostgresClaimChannel } from "./postgres-claim-channel.ts";
 import { PostgresNotifyTransport } from "./postgres-notify-transport.ts";
+import { testDatabaseUrl } from "./testing/test-database.ts";
 
 const connections: postgres.Sql[] = [];
 
@@ -20,8 +21,8 @@ afterEach(async () => {
 });
 
 function replica(name = randomUUID()) {
-  const notifier = postgres(inject("postgresUrl"), { max: 2 });
-  const listener = postgres(inject("postgresUrl"), {
+  const notifier = postgres(testDatabaseUrl(), { max: 2 });
+  const listener = postgres(testDatabaseUrl(), {
     max: 1,
     connection: { application_name: name },
   });
