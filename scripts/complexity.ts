@@ -11,7 +11,9 @@
 // A function over the limit that is not listed fails: simplify it. A listed function whose score
 // rose fails too. One that fell, fell under the limit, or went fails until the allowance is lowered
 // to match in the same change, so each simplification locks in; `--lower` writes those, and only
-// those: it never adds an entry, raises one or renames one, which stay decisions made by hand.
+// those: it never adds an entry, raises one or renames one, which stay decisions made by hand,
+// and it leaves alone a name in a file while one function of it is new or over its entry, since
+// which entry is whose is unclear until then.
 // Entries are per function, not one total, so a new tangle fails even in the change that
 // simplifies another.
 // An entry is a slot, named by where a function sits: a function holds its slot's score or less.
@@ -288,14 +290,54 @@ function renamedFrom(offender: Offender, gone: readonly Entry[], claimed: Readon
   );
 }
 
-function compareListed(offender: Offender, allowed: number): string[] {
+/**
+ * The entries of a function's name in its file: the name, and its numbered repeats. Only numbering
+ * writes ` #` after a name; a private member is `> #x` or `.#x`, never `x #`.
+ */
+const ofName = (entry: Entry, file: string, base: string) =>
+  entry.file === file && (entry.name === base || entry.name.startsWith(`${base} #`));
+
+/**
+ * The names, per file, whose entries cannot be told apart from their functions: one of the name
+ * is over its entry, or is new beside listed ones. Functions of one name are numbered by order,
+ * so either may be one that moved or was inserted, and the numbers after it shifted.
+ */
+function unclearNames(offenders: readonly Offender[], allowance: Allowance): Set<string> {
+  const listed = entries(allowance);
+  const unclear = new Set<string>();
+  for (const offender of offenders) {
+    const base = offender.base ?? offender.name;
+    const allowed = allowedScore(allowance, offender);
+    const shifted =
+      allowed === undefined
+        ? listed.some((entry) => ofName(entry, offender.file, base))
+        : offender.score > allowed;
+    if (shifted) unclear.add(keyOf(offender.file, base));
+  }
+  return unclear;
+}
+
+type Context = { readonly unclear: boolean; readonly numbered: boolean };
+
+function compareListed(
+  offender: Offender,
+  allowed: number,
+  { unclear, numbered }: Context,
+): string[] {
   if (offender.score === allowed) return [];
   const prefix = `${where(offender.file, offender.name, offender.line)}: complexity ${offender.score}, ${allowed} allowed.`;
-  return [
-    offender.score > allowed
-      ? `${prefix} It may only fall: move the new branching into a function of its own.`
-      : `${prefix} Lower it to ${offender.score} in complexity-allowance.json.`,
-  ];
+  // Numbered by order: an untouched function is blamed when one of its name above it changed.
+  const shifted = numbered
+    ? " If a function of this name above it went, moved or is new, the numbers shifted: renumber its entries by hand."
+    : "";
+  if (offender.score > allowed)
+    return [
+      `${prefix} It may only fall: move the new branching into a function of its own.${shifted}`,
+    ];
+  const by = unclear
+    ? " by hand once the others of its name are settled; --lower leaves the name alone until then."
+    : ".";
+  return [`${prefix} Lower it to ${offender.score} in complexity-allowance.json${by}`];
 }
 
 /** The score the allowance records for a function, read as own keys: `constructor` is a name too. */
@@ -332,14 +374,23 @@ function matchRenames(offenders: readonly Offender[], allowance: Allowance) {
 export function checkComplexity(measured: readonly Offender[], allowance: Allowance): string[] {
   const offenders = settleSwaps(measured, allowance);
   const { gone, renames, kept } = matchRenames(offenders, allowance);
+  const unclear = unclearNames(offenders, allowance);
+  const listed = entries(allowance);
   const problems = offenders.flatMap((offender) => {
     const allowed = allowedScore(allowance, offender);
-    if (allowed !== undefined) return compareListed(offender, allowed);
+    const base = offender.base ?? offender.name;
+    const numbered = listed.filter((entry) => ofName(entry, offender.file, base)).length > 1;
+    const context = { unclear: unclear.has(keyOf(offender.file, base)), numbered };
+    if (allowed !== undefined) return compareListed(offender, allowed, context);
     const at = where(offender.file, offender.name, offender.line);
     const from = renames.get(offender);
+    // Listed others of its name: it may be one of them, pushed down by a new one above it.
+    const pushed = context.unclear
+      ? " If a function of this name above it is new, the numbers shifted and this may be a listed one: simplify the new one instead."
+      : "";
     if (from === undefined)
       return [
-        `${at}: complexity ${offender.score}, over the ${COMPLEXITY_LIMIT} limit. Simplify it; never add it to complexity-allowance.json.`,
+        `${at}: complexity ${offender.score}, over the ${COMPLEXITY_LIMIT} limit. Simplify it; never add it to complexity-allowance.json.${pushed}`,
       ];
     return [
       `${at}: complexity ${offender.score}, the score of ${where(from.file, from.name)}, which went. If it is that function renamed or moved, rename its entry in complexity-allowance.json; if it is new, simplify it.`,
@@ -365,15 +416,14 @@ export function lowerAllowance(measured: readonly Offender[], allowance: Allowan
   const found = new Map(
     offenders.map((offender) => [keyOf(offender.file, offender.name), offender]),
   );
-  // A function over its entry may be one of its name that moved: which entry is whose is unclear
-  // until it is fixed, so no entry of that name and file is lowered or dropped meanwhile.
-  const risen = offenders.filter((o) => o.score > (allowedScore(allowance, o) ?? o.score));
+  // Which entry is whose is unclear for these names, so none of their entries is lowered or
+  // dropped: lowering one by position could leave no order of the code that passes.
+  const unclear = [...unclearNames(offenders, allowance)];
   const held = (entry: Entry) =>
-    risen.some(
-      (o) =>
-        o.file === entry.file &&
-        (entry.name === (o.base ?? o.name) || entry.name.startsWith(`${o.base ?? o.name} #`)),
-    );
+    unclear.some((key) => {
+      const [file = "", base = ""] = key.split("\0");
+      return ofName(entry, file, base);
+    });
   const lowered: Record<string, Record<string, number>> = {};
   for (const entry of entries(allowance)) {
     const score = held(entry) ? entry.score : found.get(keyOf(entry.file, entry.name))?.score;
@@ -433,6 +483,9 @@ const BIOME_CONFIG = {
 // another configuration, BIOME_BINARY another program, NODE_OPTIONS code of its own.
 const ENVIRONMENT = ["PATH", "HOME", "TMPDIR", "SystemRoot"];
 
+/** A file Biome would not score: the developer's to fix, so reported as a finding, not a crash. */
+class TooLarge extends Error {}
+
 // Biome's whole report on a file over its 1 MiB limit: a bare `lint` warning at line 0.
 const SkippedSchema = z.object({
   diagnostics: z.array(
@@ -486,7 +539,9 @@ function lintAlone(sources: ReadonlyMap<string, string>): ReturnType<typeof read
     const original = (copy: string) => files[Number(/^(\d+)-/.exec(copy)?.[1] ?? Number.NaN)];
     const skipped = tooLarge(biome.stdout).map((copy) => original(copy) ?? copy);
     if (skipped.length > 0)
-      throw new Error(`too large for Biome to score (over 1 MiB), so split: ${skipped.join(", ")}`);
+      throw new TooLarge(
+        `too large for Biome to score (over 1 MiB), so split: ${skipped.join(", ")}`,
+      );
     return readBiomeReport(biome.stdout).map((found) => {
       const file = original(found.file);
       if (file === undefined)
@@ -586,5 +641,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (!args.success) {
     console.error("usage: bun run complexity [--staged | --lower]");
     process.exitCode = 2;
-  } else process.exitCode = main(root, args.data);
+  } else {
+    try {
+      process.exitCode = main(root, args.data);
+    } catch (error) {
+      if (!(error instanceof TooLarge)) throw error;
+      console.error(`complexity: ${error.message}`);
+      process.exitCode = 1;
+    }
+  }
 }

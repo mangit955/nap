@@ -341,6 +341,52 @@ describe("lowerAllowance", () => {
     ).toEqual({ "a.ts": { run: 20, "run #2": 18, "run #3": 16, other: 25 } });
   });
 
+  // A new function of a listed name inserted above it takes the listed one's number; lowering by
+  // position would hand the old function's entry to the new one and leave no way back.
+  it("lowers nothing of a name in a file while one of that name is new beside listed ones", () => {
+    const poll = (name: string, line: number, score: number): Offender => ({
+      file: "a.ts",
+      name,
+      line,
+      score,
+      base: "poll",
+    });
+    const allowance = { "a.ts": { poll: 43 } };
+    const inserted = [poll("poll", 74, 21), poll("poll #2", 120, 43)];
+    expect(lowerAllowance(inserted, allowance)).toEqual(allowance);
+    const problems = checkComplexity(inserted, allowance);
+    expect(
+      problems.some((line) =>
+        line.includes("Lower it to 21 in complexity-allowance.json by hand once"),
+      ),
+    ).toBe(true);
+    expect(
+      problems.some(
+        (line) =>
+          line.includes("poll #2: complexity 43, over the 15 limit.") &&
+          line.includes("the numbers shifted"),
+      ),
+    ).toBe(true);
+  });
+
+  it("tells a function of a numbered name that rose that the numbers may have shifted", () => {
+    const at = (name: string, line: number, score: number): Offender => ({
+      file: "a.ts",
+      name,
+      line,
+      score,
+      base: "run",
+    });
+    const problems = checkComplexity([at("run", 1, 25)], { "a.ts": { run: 20, "run #2": 25 } });
+    expect(
+      problems.some(
+        (line) => line.includes("It may only fall") && line.includes("the numbers shifted"),
+      ),
+    ).toBe(true);
+    const single = checkComplexity([{ ...at("go", 1, 25), base: "go" }], { "a.ts": { go: 20 } });
+    expect(single.some((line) => line.includes("shifted"))).toBe(false);
+  });
+
   it("never adds an entry or raises one", () => {
     const lowered = lowerAllowance([offender("a.ts", "run", 40), offender("b.ts", "new", 30)], {
       "a.ts": { run: 30 },
@@ -462,10 +508,11 @@ describe("the complexity gate", () => {
       const root = setUp({ "a.ts": { tangled: 21 } });
       writeFileSync(join(root, "huge.ts"), "export const x = 1;\n".repeat(60_000));
       const result = run(root);
-      expect(result.status).not.toBe(0);
+      expect(result.status).toBe(1);
       expect(result.stderr).toContain(
-        "too large for Biome to score (over 1 MiB), so split: huge.ts",
+        "complexity: too large for Biome to score (over 1 MiB), so split: huge.ts",
       );
+      expect(result.stderr).not.toMatch(/^\s+at /m);
     });
 
     it("refuses a flag it does not know, and --staged with --lower", () => {
