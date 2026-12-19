@@ -33,6 +33,9 @@ describe("isSessionAlreadyLeased", () => {
     expect(isSessionAlreadyLeased(wrapped(leased, 7))).toBe(true);
     expect(isSessionAlreadyLeased(wrapped(leased, 8))).toBe(false);
     expect(isSessionAlreadyLeased({ cause: "text" })).toBe(false);
+    // A function is not an object to the walk, even one carrying a violation's fields.
+    const callable = Object.assign(() => {}, violation("turn_requests_one_leased_per_session"));
+    expect(isSessionAlreadyLeased({ cause: callable })).toBe(false);
     expect(isSessionAlreadyLeased(null)).toBe(false);
     expect(isSessionAlreadyLeased("23505")).toBe(false);
   });
