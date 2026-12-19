@@ -37,6 +37,8 @@ export type PlanInput = {
   readonly workspaces: readonly Workspace[];
   /** Whether a Docker daemon answers: the `db` project starts a Postgres container. */
   readonly docker: boolean;
+  /** Whether this checks the next commit (`--staged`) rather than the working tree. */
+  readonly staged: boolean;
   /** Every `*.test.ts` and `*.test.tsx` in the repo, tracked or untracked. */
   readonly tests: readonly string[];
   /**
@@ -120,20 +122,28 @@ export const TREE_READERS = [
 // Checks that read the whole repo in a second or so, so any code change runs them over all of it;
 // a deleted file included, since it can leave code unused or must leave an allowance with it.
 // Each also runs when one of its own inputs changes. The root package.json is left out of knip's:
-// a dependency change there also changes bun.lock, which is global.
+// a dependency change there also changes bun.lock, which is global. `index` marks a check that can
+// read the next commit from git's index, which it does under --staged; knip and jscpd read only
+// the working tree.
 const WHOLE_REPO_CHECKS = [
   // knip: unused files, exports and dependencies. Besides code it reads each workspace's
   // dependencies, its own configuration, and its allowance.
   {
     name: "unused-code",
     inputs: /^(?:apps|packages)\/[^/]+\/package\.json$|^knip\.jsonc$|^unused-code-allowance\.json$/,
+    index: false,
   },
   // jscpd: blocks of code copied rather than shared.
-  { name: "duplicate-code", inputs: /^duplicate-code-allowance\.json$/ },
-  // Source files over 800 lines, of the files git lists, which .gitignore decides.
-  { name: "file-size", inputs: /^\.gitignore$/ },
-  // Biome's cognitive complexity per function, over the source files git lists.
-  { name: "complexity", inputs: /^complexity-allowance\.json$|^\.gitignore$/ },
+  { name: "duplicate-code", inputs: /^duplicate-code-allowance\.json$/, index: false },
+  // Source files over 800 lines, of the files git lists, which every .gitignore decides. The root
+  // package.json runs it without loading .env.
+  { name: "file-size", inputs: /(?:^|\/)\.gitignore$|^package\.json$/, index: true },
+  // Biome's cognitive complexity per function, over the same files.
+  {
+    name: "complexity",
+    inputs: /^complexity-allowance\.json$|(?:^|\/)\.gitignore$|^package\.json$/,
+    index: true,
+  },
 ];
 // Names too common to mean anything when a test mentions them: dozens of tests write their own
 // package.json into a temporary directory. A change to a real one reaches its tests by typecheck
@@ -236,6 +246,16 @@ function reach(workspaces: readonly Workspace[], names: readonly string[]): Set<
   return seen;
 }
 
+/** The whole-repo checks a change runs: each, if code or one of its own inputs changed. */
+function wholeRepoSteps(paths: readonly string[], global: boolean, staged: boolean): Step[] {
+  return WHOLE_REPO_CHECKS.filter(
+    (check) => global || paths.some((path) => CODE.test(path) || check.inputs.test(path)),
+  ).map((check) => ({
+    name: check.name,
+    commands: [["bun", "run", check.name, ...(staged && check.index ? ["--staged"] : [])]],
+  }));
+}
+
 export function planChecks(input: PlanInput): Plan {
   const present = input.files.filter((file) => file.present).map((file) => file.path);
   const paths = input.files.map((file) => file.path);
@@ -300,10 +320,7 @@ export function planChecks(input: PlanInput): Plan {
     });
   }
 
-  for (const check of WHOLE_REPO_CHECKS) {
-    if (global || paths.some((path) => CODE.test(path) || check.inputs.test(path)))
-      steps.push({ name: check.name, commands: [["bun", "run", check.name]] });
-  }
+  steps.push(...wholeRepoSteps(paths, global, input.staged));
 
   if (
     paths.some((path) => path.endsWith(".py") || /^harbor\/(pyproject\.toml|uv\.lock)$/.test(path))
@@ -536,6 +553,7 @@ export async function readInputs(
   root: string,
   files: readonly string[],
   docker: boolean,
+  staged: boolean,
 ): Promise<PlanInput> {
   const tests = git(root, [
     "ls-files",
@@ -550,6 +568,7 @@ export async function readInputs(
     files: files.map((path) => ({ path, present: existsSync(join(root, path)) })),
     workspaces: readWorkspaces(root),
     docker,
+    staged,
     tests,
     // Only files `related` cannot follow are looked up; the planner decides which of these count.
     testsNaming: testsNaming(root, files.filter(lookedUpByName)),
@@ -579,6 +598,7 @@ async function main(argv: readonly string[]): Promise<number> {
       files,
       // On a loaded machine `docker info` can take several seconds to answer while Docker is up.
       spawnSync("docker", ["info"], { stdio: "ignore", timeout: 30_000 }).status === 0,
+      parsed.data.staged,
     ),
   );
   for (const step of plan.steps) console.log(`  running ${step.name}`);

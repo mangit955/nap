@@ -1,7 +1,8 @@
 // Which files count as source for the gates that measure it: scripts/file-size.ts and
 // scripts/complexity.ts. One definition, so the two cannot drift apart on what they hold to a rule.
 // Tested in test/file-size.test.ts, whose temporary repositories run them.
-import { existsSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { git } from "./check-changed.ts";
 
@@ -38,8 +39,49 @@ export function isMeasured(path: string): boolean {
  * index, and the tracked files go), so the gates run with `bun --no-env-file`: a committed .env
  * never reaches it.
  */
-export function measuredFiles(root: string): string[] {
+function measuredFiles(root: string): string[] {
   return git(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]).filter(
     (path) => isMeasured(path) && existsSync(join(root, path)),
   );
+}
+
+/**
+ * Files as git's index holds them, which is what the next commit will: `git cat-file --batch`, one
+ * process for every file, with paths and output separated by NUL. A path missing from the index
+ * throws, as a failed read would otherwise pass for an empty file.
+ */
+export function readIndex(root: string, paths: readonly string[]): Map<string, string> {
+  const result = spawnSync("git", ["cat-file", "--batch", "-Z"], {
+    cwd: root,
+    input: paths.map((path) => `:${path}\0`).join(""),
+    maxBuffer: 1024 * 1024 * 1024,
+  });
+  if (result.status !== 0)
+    throw new Error(`git cat-file exited ${result.status}: ${result.stderr}`);
+  const out: Buffer = result.stdout;
+  const texts = new Map<string, string>();
+  let at = 0;
+  for (const path of paths) {
+    const end = out.indexOf(0, at);
+    const header = out.subarray(at, end).toString("utf8");
+    const size = /^[0-9a-f]+ blob (\d+)$/.exec(header)?.[1];
+    if (size === undefined) throw new Error(`${path}: not in git's index (${header})`);
+    texts.set(path, out.subarray(end + 1, end + 1 + Number(size)).toString("utf8"));
+    at = end + 1 + Number(size) + 1;
+  }
+  return texts;
+}
+
+/**
+ * Every measured file and its text: from the working tree, or with `staged` from git's index, the
+ * next commit as the pre-commit hook checks it. The index holds no untracked file.
+ */
+export function readSources(root: string, staged: boolean): Map<string, string> {
+  if (!staged)
+    return new Map(
+      measuredFiles(root).map((path) => [path, readFileSync(join(root, path), "utf8")]),
+    );
+  // An unmerged path is listed once per stage; a commit cannot hold one, so reading it throws.
+  const paths = new Set(git(root, ["ls-files", "-z", "--cached"]).filter(isMeasured));
+  return readIndex(root, [...paths]);
 }

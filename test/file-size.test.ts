@@ -103,8 +103,11 @@ describe("the file-size gate", () => {
       for (const [path, text] of Object.entries(files)) writeFileSync(join(root, path), text);
       return root;
     };
-    const run = (root: string) =>
-      spawnSync("bun", [join(root, "scripts/file-size.ts")], { cwd: root, encoding: "utf8" });
+    const run = (root: string, ...flags: string[]) =>
+      spawnSync("bun", [join(root, "scripts/file-size.ts"), ...flags], {
+        cwd: root,
+        encoding: "utf8",
+      });
     const lines = (count: number) => "x\n".repeat(count);
 
     it("fails an untracked file over the limit, and passes once it is split", () => {
@@ -125,6 +128,19 @@ describe("the file-size gate", () => {
       execFileSync("git", ["add", "small.ts"], { cwd: root });
       rmSync(join(root, "small.ts"));
       expect(run(root).status).toBe(0);
+    });
+
+    // The pre-commit hook checks the next commit: what is staged, not what is on disk.
+    it("measures git's index with --staged, not the working tree", () => {
+      const root = repo({ "big.ts": lines(FILE_SIZE_LIMIT + 1) });
+      execFileSync("git", ["add", "big.ts"], { cwd: root });
+      writeFileSync(join(root, "big.ts"), lines(3));
+      writeFileSync(join(root, "loose.ts"), lines(FILE_SIZE_LIMIT + 5));
+      const staged = run(root, "--staged");
+      expect(staged.status).toBe(1);
+      expect(staged.stderr).toContain(`big.ts: ${FILE_SIZE_LIMIT + 1} lines`);
+      expect(staged.stderr).not.toContain("loose.ts");
+      expect(run(root, "--nope").status).toBe(2);
     });
 
     // A git call that listed nothing would pass every file as small.

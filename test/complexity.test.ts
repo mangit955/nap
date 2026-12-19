@@ -7,6 +7,7 @@ import { parse } from "yaml";
 import {
   COMPLEXITY_LIMIT,
   checkComplexity,
+  lowerAllowance,
   nameAt,
   namedFunctions,
   numberRepeats,
@@ -92,6 +93,21 @@ describe("namedFunctions and nameAt", () => {
     expect(at(6, 0)).toBeUndefined();
   });
 
+  // Two calls of one hook in one component are two slots, told apart by what each makes.
+  it("leads a callback's name with the variable its call's result is assigned to", () => {
+    const hooks = [
+      "export function List() {",
+      "  const open = useCallback(() => 1, []);",
+      "  const close = useCallback(() => 2, []);",
+      "  const [state] = useState(() => 3);",
+      "}",
+    ].join("\n");
+    const named = namedFunctions(hooks, "a.tsx");
+    expect(nameAt(named, { line: 2, column: 28 })).toBe("List > open = useCallback(…)");
+    expect(nameAt(named, { line: 3, column: 29 })).toBe("List > close = useCallback(…)");
+    expect(nameAt(named, { line: 4, column: 27 })).toBe("List > useState(…)");
+  });
+
   it("reads JSX in .tsx, and names a handler by its attribute", () => {
     const jsx = "export function List() {\n  return <a onClick={() => go()}>x</a>;\n}";
     const named = namedFunctions(jsx, "a.tsx");
@@ -172,6 +188,22 @@ describe("numberRepeats", () => {
       ),
     ).toEqual(["a.ts run", "a.ts run #2", "b.ts run"]);
   });
+
+  // By order alone, moving one above the other would swap their names and fail both.
+  it("numbers them by score, highest first, so two that swap places keep their names", () => {
+    const at = (line: number, score: number): Offender => ({
+      file: "a.ts",
+      name: "run",
+      line,
+      score,
+    });
+    const named = (offenders: Offender[]) =>
+      numberRepeats(offenders)
+        .map(({ name, score }) => `${name}=${score}`)
+        .sort();
+    expect(named([at(1, 30), at(9, 20)])).toEqual(["run #2=20", "run=30"]);
+    expect(named([at(1, 20), at(9, 30)])).toEqual(["run #2=20", "run=30"]);
+  });
 });
 
 describe("checkComplexity", () => {
@@ -245,6 +277,32 @@ describe("checkComplexity", () => {
   });
 });
 
+describe("lowerAllowance", () => {
+  const offender = (file: string, name: string, score: number): Offender => ({
+    file,
+    name,
+    line: 7,
+    score,
+  });
+
+  it("writes each fall, drops what went, and keeps what may be renamed", () => {
+    expect(
+      lowerAllowance([offender("a.ts", "run", 20), offender("a.ts", "start", 25)], {
+        "a.ts": { run: 30, stop: 18, begin: 25 },
+        "b.ts": { gone: 40 },
+      }),
+    ).toEqual({ "a.ts": { run: 20, begin: 25 } });
+  });
+
+  it("never adds an entry or raises one", () => {
+    const lowered = lowerAllowance([offender("a.ts", "run", 40), offender("b.ts", "new", 30)], {
+      "a.ts": { run: 30 },
+    });
+    expect(lowered).toEqual({ "a.ts": { run: 30 } });
+    expect(checkComplexity([offender("a.ts", "run", 40)], lowered)).toHaveLength(1);
+  });
+});
+
 describe("the complexity gate", () => {
   it("blocks CI's check job", () => {
     const ci = parse(readFileSync(".github/workflows/ci.yml", "utf8"));
@@ -287,7 +345,8 @@ describe("the complexity gate", () => {
       return root;
     };
     const script = join(process.cwd(), "scripts/complexity.ts");
-    const run = (root: string) => spawnSync("bun", [script], { cwd: root, encoding: "utf8" });
+    const run = (root: string, ...flags: string[]) =>
+      spawnSync("bun", [script, ...flags], { cwd: root, encoding: "utf8" });
     const write = (root: string, path: string, text: string) => {
       mkdirSync(join(root, path, ".."), { recursive: true });
       writeFileSync(join(root, path), text);
@@ -308,6 +367,42 @@ describe("the complexity gate", () => {
 
       writeFileSync(join(root, "a.ts"), nested(3));
       expect(run(root).stderr).toContain("a.ts tangled: no longer over 15, or gone.");
+    });
+
+    it("writes falls into the allowance with --lower, and still fails what only a person decides", () => {
+      const root = setUp({ "a.ts": { tangled: 28, gone: 30 } });
+      writeFileSync(join(root, "b.ts"), nested(6).replace("tangled", "fresh"));
+      const lowered = run(root, "--lower");
+      expect(lowered.status).toBe(1);
+      expect(lowered.stderr).toContain("b.ts:1 fresh: complexity 21, over the 15 limit.");
+      expect(lowered.stderr).not.toContain("a.ts");
+      expect(JSON.parse(readFileSync(join(root, "complexity-allowance.json"), "utf8"))).toEqual({
+        "a.ts": { tangled: 21 },
+      });
+    });
+
+    // The pre-commit hook checks the next commit: what is staged, not what is on disk.
+    it("reads the code and the allowance from git's index with --staged", () => {
+      const root = setUp({});
+      execFileSync("git", ["add", "a.ts", "complexity-allowance.json"], { cwd: root });
+      // Simplified on disk only, and an untracked tangle beside it: neither is in the commit.
+      writeFileSync(join(root, "a.ts"), nested(2));
+      writeFileSync(join(root, "c.ts"), nested(7).replace("tangled", "loose"));
+      const staged = run(root, "--staged");
+      expect(staged.status).toBe(1);
+      expect(staged.stderr).toContain("a.ts:1 tangled: complexity 21, over the 15 limit.");
+      expect(staged.stderr).not.toContain("c.ts");
+
+      writeFileSync(join(root, "complexity-allowance.json"), '{"a.ts":{"tangled":21}}');
+      expect(run(root, "--staged").status).toBe(1);
+      execFileSync("git", ["add", "complexity-allowance.json"], { cwd: root });
+      expect(run(root, "--staged").status).toBe(0);
+    });
+
+    it("refuses a flag it does not know, and --staged with --lower", () => {
+      const root = setUp({});
+      expect(run(root, "--stage").status).toBe(2);
+      expect(run(root, "--staged", "--lower").status).toBe(2);
     });
 
     // Every way the repo's own Biome configuration could keep a file from Biome, or raise the

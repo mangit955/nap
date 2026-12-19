@@ -4,16 +4,22 @@
 // one point per branch or loop, more the deeper it sits); this holds every source function over
 // COMPLEXITY_LIMIT to complexity-allowance.json, by file and name, and that list may only shrink.
 //
-//   bun run complexity
+//   bun run complexity            the working tree, untracked files included
+//   bun run complexity --staged   the next commit, as git's index holds it (the pre-commit hook)
+//   bun run complexity --lower    write each fall into the allowance, then check
 //
 // A function over the limit that is not listed fails: simplify it. A listed function whose score
 // rose fails too. One that fell, fell under the limit, or went fails until the allowance is lowered
-// to match in the same change, so each simplification locks in. Entries are per function, not one
-// total, so a new tangle fails even in the change that simplifies another. An entry is a name, not
-// an identity: two functions of one file that share a name (two `useEffect(…)` callbacks) are told
-// apart by order, so trading a score between them at exactly the same number goes unseen. Likewise
-// a new function that replaces a listed one of the same name (`useCallback(…)` in the same
-// component) inherits its entry, at no more than its score.
+// to match in the same change, so each simplification locks in; `--lower` writes those, and only
+// those: it never adds an entry, raises one or renames one, which stay decisions made by hand.
+// Entries are per function, not one total, so a new tangle fails even in the change that
+// simplifies another.
+// An entry is a slot, named by where a function sits: a function holds its slot's score or less.
+// A callback is named by its call and the variable that call's result is assigned to (`const go =
+// useCallback(…)` is `go = useCallback(…)`), so most slots name one function. One that cannot be (`useEffect(…)`) is named by its call, and two
+// of a name in one file are numbered by score, highest first, so moving them changes nothing. A
+// new function written in place of a deleted one of the same slot name takes its slot, at no more
+// than its score: no function grows more tangled, which is what this guards.
 // The files scored are git's list, as file-size measures them, under a Biome configuration of this
 // script's own, so nothing in the repo's Biome configuration can excuse one. A `biome-ignore`
 // comment, which travels with the file, fails instead: the allowance is the one list of
@@ -24,14 +30,14 @@
 // edit to the allowance.
 // CI's `check` job and check:changed both run this. Tested in test/complexity.test.ts.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { type ParserPlugin, parse } from "@babel/parser";
 import { z } from "zod";
 import { git } from "./check-changed.ts";
-import { LINE_BREAK, measuredFiles } from "./source-files.ts";
+import { LINE_BREAK, readIndex, readSources } from "./source-files.ts";
 
 /**
  * Biome's default, and SonarSource's. When the allowance was first written, 219 source functions
@@ -135,15 +141,22 @@ function ownName(fn: Node, parent: Node | undefined, grand: Node | undefined, so
   if (own !== undefined || parent === undefined) return own ?? "anonymous";
   if (parent.type === "ReturnStatement" || parent.body === fn) return "returned";
   if (parent.callee === fn) return "iife";
-  if (CALL.has(parent.type)) return callName(parent, source);
+  if (CALL.has(parent.type)) return callName(parent, grand, source);
   return placeName(parent, grand, source) ?? "anonymous";
 }
 
-/** `callee(…)`, or `callee("first")` when the first argument is a string, as a route's path is. */
-function callName(call: Node, source: string): string {
+/**
+ * `callee(…)`, or `callee("first")` when the first argument is a string, as a route's path is; led
+ * by the variable the call's result is assigned to, as in `go = useCallback(…)`, so that two calls
+ * of one hook in one component are told apart by what they make.
+ */
+function callName(call: Node, grand: Node | undefined, source: string): string {
   const [first] = Array.isArray(call.arguments) ? call.arguments : [];
   const label = isNode(first) && first.type === "StringLiteral" ? JSON.stringify(first.value) : "…";
-  return `${textOf(call.callee, source)}(${label})`;
+  const named = `${textOf(call.callee, source)}(${label})`;
+  const binding =
+    grand?.type === "VariableDeclarator" && grand.init === call ? keyName(grand.id) : undefined;
+  return binding === undefined ? named : `${binding} = ${named}`;
 }
 
 /** The variable, property, assignment, export or JSX attribute a function is the value of. */
@@ -200,15 +213,21 @@ export function nameAt(functions: readonly Named[], at: Position): string | unde
 
 const keyOf = (file: string, name: string) => `${file}\0${name}`;
 
-/** Two functions of one file with one name are told apart by order: `run`, `run #2`. */
+/**
+ * Two functions of one file with one name are told apart by score, highest first, then by order:
+ * `run`, `run #2`. Not by order alone, so two that swap places keep their names.
+ */
 export function numberRepeats(offenders: readonly Offender[]): Offender[] {
+  const ranked = [...offenders].sort((a, b) => b.score - a.score);
   const seen = new Map<string, number>();
-  return offenders.map((offender) => {
+  const named = new Map<Offender, string>();
+  for (const offender of ranked) {
     const key = keyOf(offender.file, offender.name);
     const count = (seen.get(key) ?? 0) + 1;
     seen.set(key, count);
-    return count === 1 ? offender : { ...offender, name: `${offender.name} #${count}` };
-  });
+    named.set(offender, count === 1 ? offender.name : `${offender.name} #${count}`);
+  }
+  return offenders.map((offender) => ({ ...offender, name: named.get(offender) ?? offender.name }));
 }
 
 const where = (file: string, name: string, line?: number) =>
@@ -251,34 +270,73 @@ function allowedScore(allowance: Allowance, { file, name }: Offender): number | 
 }
 
 /**
+ * The listed functions no longer found, and for each unlisted one, the gone entry it may be
+ * renamed or moved from: one each at most.
+ */
+function matchRenames(offenders: readonly Offender[], allowance: Allowance) {
+  const present = new Set(offenders.map(({ file, name }) => keyOf(file, name)));
+  const gone = entries(allowance).filter(({ file, name }) => !present.has(keyOf(file, name)));
+  const renames = new Map<Offender, Entry>();
+  const claimed = new Set<Entry>();
+  for (const offender of offenders) {
+    if (allowedScore(allowance, offender) !== undefined) continue;
+    const from = renamedFrom(offender, gone, claimed);
+    if (from === undefined) continue;
+    claimed.add(from);
+    renames.set(offender, from);
+  }
+  // By key: each call to `entries` makes new objects, so a caller cannot look one up by itself.
+  const kept = new Set([...claimed].map(({ file, name }) => keyOf(file, name)));
+  return { gone, renames, kept };
+}
+
+/**
  * What is wrong, one line per function, given every source function over the limit and the
  * allowance; empty when each is listed at its score and nothing listed has gone.
  */
 export function checkComplexity(offenders: readonly Offender[], allowance: Allowance): string[] {
-  const present = new Set(offenders.map(({ file, name }) => keyOf(file, name)));
-  const gone = entries(allowance).filter(({ file, name }) => !present.has(keyOf(file, name)));
-  const renamed = new Set<Entry>();
+  const { gone, renames, kept } = matchRenames(offenders, allowance);
   const problems = offenders.flatMap((offender) => {
     const allowed = allowedScore(allowance, offender);
     if (allowed !== undefined) return compareListed(offender, allowed);
     const at = where(offender.file, offender.name, offender.line);
-    const from = renamedFrom(offender, gone, renamed);
+    const from = renames.get(offender);
     if (from === undefined)
       return [
         `${at}: complexity ${offender.score}, over the ${COMPLEXITY_LIMIT} limit. Simplify it; never add it to complexity-allowance.json.`,
       ];
-    renamed.add(from);
     return [
       `${at}: complexity ${offender.score}, the score of ${where(from.file, from.name)}, which went. If it is that function renamed or moved, rename its entry in complexity-allowance.json; if it is new, simplify it.`,
     ];
   });
   const removed = gone
-    .filter((entry) => !renamed.has(entry))
+    .filter(({ file, name }) => !kept.has(keyOf(file, name)))
     .map(
       ({ file, name }) =>
         `${where(file, name)}: no longer over ${COMPLEXITY_LIMIT}, or gone. Remove it from complexity-allowance.json.`,
     );
   return [...problems, ...removed].sort();
+}
+
+/**
+ * The allowance with every fall written in: a listed function's lower score, and no entry for one
+ * that went, unless a new function may be it renamed, which only a person can tell. Nothing is
+ * added or raised.
+ */
+export function lowerAllowance(offenders: readonly Offender[], allowance: Allowance): Allowance {
+  const { kept } = matchRenames(offenders, allowance);
+  const found = new Map(
+    offenders.map((offender) => [keyOf(offender.file, offender.name), offender]),
+  );
+  const lowered: Record<string, Record<string, number>> = {};
+  for (const entry of entries(allowance)) {
+    const score = found.get(keyOf(entry.file, entry.name))?.score;
+    if (score === undefined && !kept.has(keyOf(entry.file, entry.name))) continue;
+    const scores = lowered[entry.file] ?? {};
+    scores[entry.name] = Math.min(score ?? entry.score, entry.score);
+    lowered[entry.file] = scores;
+  }
+  return lowered;
 }
 
 /** A code-point column, as Biome counts, as the UTF-16 column Babel counts, on that line. */
@@ -334,11 +392,12 @@ const ENVIRONMENT = ["PATH", "HOME", "TMPDIR", "SystemRoot"];
  * put back. Each file is copied in under a flat name of its own (`7-routes.ts`), since Biome skips
  * some paths whatever its configuration says, `node_modules` among them.
  */
-function lintAlone(root: string, files: readonly string[]): ReturnType<typeof readBiomeReport> {
+function lintAlone(sources: ReadonlyMap<string, string>): ReturnType<typeof readBiomeReport> {
+  const files = [...sources.keys()];
   const alone = mkdtempSync(join(tmpdir(), "complexity-"));
   try {
-    for (const [index, file] of files.entries())
-      copyFileSync(join(root, file), join(alone, `${index}-${basename(file)}`));
+    for (const [index, [file, text]] of [...sources].entries())
+      writeFileSync(join(alone, `${index}-${basename(file)}`), text);
     writeFileSync(join(alone, "biome.json"), JSON.stringify(BIOME_CONFIG));
     const env = Object.fromEntries(
       ENVIRONMENT.flatMap((key) =>
@@ -371,10 +430,10 @@ function lintAlone(root: string, files: readonly string[]): ReturnType<typeof re
 }
 
 /** Every function over the limit in the given files, named. */
-function measure(root: string, files: readonly string[]): Offender[] {
+function measure(sources: ReadonlyMap<string, string>): Offender[] {
   const parsed = new Map<string, { source: string; functions: Named[] }>();
   const load = (file: string) => {
-    const source = readFileSync(join(root, file), "utf8");
+    const source = sources.get(file) ?? "";
     let functions: Named[];
     try {
       functions = namedFunctions(source, file);
@@ -388,7 +447,7 @@ function measure(root: string, files: readonly string[]): Offender[] {
     parsed.set(file, loaded);
     return loaded;
   };
-  const named = lintAlone(root, files).map(({ file, at: biomeAt, score }) => {
+  const named = lintAlone(sources).map(({ file, at: biomeAt, score }) => {
     const { source, functions } = parsed.get(file) ?? load(file);
     const at = utf16Column(source, biomeAt);
     const name = nameAt(functions, at);
@@ -407,9 +466,8 @@ const SPLIT_BREAK = /[\u2028\u2029\u0085]/;
  * One line per suppression in a measured file that would hide a function from the rule, and per
  * file whose lines Biome and JavaScript would count differently.
  */
-function unreadable(root: string, files: readonly string[]): string[] {
-  return files.flatMap((path) => {
-    const source = readFileSync(join(root, path), "utf8");
+function unreadable(sources: ReadonlyMap<string, string>): string[] {
+  return [...sources].flatMap(([path, source]) => {
     if (SPLIT_BREAK.test(source))
       return [
         `${path}: holds U+2028, U+2029 or U+0085, which Biome reads as a space and JavaScript as a line break. Write it as an escape, such as \\u2028.`,
@@ -421,13 +479,26 @@ function unreadable(root: string, files: readonly string[]): string[] {
   });
 }
 
-function main(root: string): number {
-  const files = measuredFiles(root);
-  const offenders = measure(root, files);
-  const allowance = AllowanceSchema.parse(
-    JSON.parse(readFileSync(join(root, "complexity-allowance.json"), "utf8")),
-  );
-  const problems = [...unreadable(root, files), ...checkComplexity(offenders, allowance)];
+const ALLOWANCE = "complexity-allowance.json";
+
+// No flag, `--staged` or `--lower`. Lowering the index's view would write the working tree's file
+// from another version of the code, so the two do not combine.
+const Args = z
+  .union([z.tuple([]), z.tuple([z.enum(["--staged", "--lower"])])])
+  .transform(([flag]) => ({ staged: flag === "--staged", lower: flag === "--lower" }));
+
+function main(root: string, { staged, lower }: z.infer<typeof Args>): number {
+  const sources = readSources(root, staged);
+  const offenders = measure(sources);
+  const text = staged
+    ? readIndex(root, [ALLOWANCE]).get(ALLOWANCE)
+    : readFileSync(join(root, ALLOWANCE), "utf8");
+  let allowance = AllowanceSchema.parse(JSON.parse(text ?? ""));
+  if (lower) {
+    allowance = lowerAllowance(offenders, allowance);
+    writeFileSync(join(root, ALLOWANCE), `${JSON.stringify(allowance, null, 2)}\n`);
+  }
+  const problems = [...unreadable(sources), ...checkComplexity(offenders, allowance)];
   if (problems.length === 0) {
     console.log(
       `complexity: every function over ${COMPLEXITY_LIMIT} is in complexity-allowance.json, at its score.`,
@@ -442,5 +513,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   // The repository the command runs in, which is the one this script sits in except under test.
   const [root] = git(process.cwd(), ["rev-parse", "--show-toplevel"]);
   if (root === undefined) throw new Error("not inside a git repository");
-  process.exitCode = main(root);
+  const args = Args.safeParse(process.argv.slice(2));
+  if (!args.success) {
+    console.error("usage: bun run complexity [--staged | --lower]");
+    process.exitCode = 2;
+  } else process.exitCode = main(root, args.data);
 }

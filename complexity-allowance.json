@@ -43,7 +43,7 @@
     "runOnce > body": 41
   },
   "apps/api/scripts/verify-nap-github.ts": {
-    "fakeGitHub > GitHubApp(…)": 23
+    "fakeGitHub > app = GitHubApp(…)": 23
   },
   "apps/api/scripts/verify-nap-model.ts": {
     "verifyNapProvider > startTurn > complete": 16
@@ -73,7 +73,7 @@
     "registerComputerScreenshotRoutes > app.get(\"/sessions/:sessionId/computer/screenshots/:seq\")": 16
   },
   "apps/api/src/env.ts": {
-    "BaseSchema.superRefine(…)": 34
+    "EnvSchema = BaseSchema.superRefine(…)": 34
   },
   "apps/api/src/github/app.ts": {
     "GitHubApp > authorizeInstallation": 16,
@@ -166,7 +166,7 @@
   },
   "apps/web/src/chat/turn-minimap.tsx": {
     "TurnMinimap": 21,
-    "TurnMinimap > useCallback(…)": 23
+    "TurnMinimap > measure = useCallback(…)": 23
   },
   "apps/web/src/chat/use-composer-scroll.ts": {
     "useComposerScroll > useEffect(…) > key": 21,
@@ -204,13 +204,13 @@
     "ComputerInputSurface > onClick": 20,
     "ComputerInputSurface > onKeyDown": 26,
     "ComputerInputSurface > text": 20,
-    "ComputerInputSurface > useEffectEvent(…)": 16
+    "ComputerInputSurface > wheel = useEffectEvent(…)": 16
   },
   "apps/web/src/computer/computer-pane.tsx": {
     "ComputerPane": 85
   },
   "apps/web/src/computer/computer-recovery-notice.tsx": {
-    "ComputerRecoveryNotice > useCallback(…)": 18,
+    "ComputerRecoveryNotice > abandon = useCallback(…)": 18,
     "ComputerRecoveryNotice > useEffect(…) > check": 36
   },
   "apps/web/src/computer/live-desktop-frame.tsx": {
@@ -218,7 +218,7 @@
   },
   "apps/web/src/computer/recording-viewer.tsx": {
     "RecordingPlayer > useEffect(…) > onTime": 22,
-    "RecordingPlayer > useEffectEvent(…)": 19
+    "RecordingPlayer > handleKey = useEffectEvent(…)": 19
   },
   "apps/web/src/computer/use-computer-control.ts": {
     "useComputerControl > useEffect(…) > drain": 44,
@@ -284,8 +284,8 @@
     "useProject > useEffect(…) > iife": 16
   },
   "apps/web/src/projects/use-session-navigation.ts": {
-    "useSessionNavigation > useCallback(…)": 27,
-    "useSessionNavigation > useCallback(…) > entries.reduce(…) > previous.then(…)": 40
+    "useSessionNavigation > send = useCallback(…)": 27,
+    "useSessionNavigation > enqueue = useCallback(…) > done = entries.reduce(…) > previous.then(…)": 40
   },
   "apps/web/src/settings/connections-overview.tsx": {
     "ConnectionsOverview": 30
@@ -310,7 +310,7 @@
   },
   "apps/web/src/workspace/use-publication-admission.ts": {
     "usePublicationAdmission > publish": 17,
-    "usePublicationAdmission > useCallback(…)": 27
+    "usePublicationAdmission > check = useCallback(…)": 27
   },
   "apps/web/src/workspace/workbench.tsx": {
     "Workbench > keyboard": 18,
@@ -323,8 +323,8 @@
     "ClaudeTurn > complete": 20
   },
   "packages/agent/src/native-compaction.ts": {
-    "claudeCompaction > returned > transport.subscribe(…)": 30,
-    "codexCompaction > returned > transport.subscribe(…)": 44
+    "claudeCompaction > returned > unsubscribe = transport.subscribe(…)": 30,
+    "codexCompaction > returned > unsubscribe = transport.subscribe(…)": 44
   },
   "packages/agent/src/reviewer.ts": {
     "NapReviewer > review": 41
@@ -515,7 +515,7 @@
     "runChecks": 16
   },
   "scripts/check-changed.ts": {
-    "planChecks": 24
+    "planChecks": 20
   },
   "scripts/production-release.ts": {
     "releaseProduction": 44
