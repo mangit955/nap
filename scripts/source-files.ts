@@ -15,16 +15,17 @@ const SOURCE = /\.[cm]?[jt]sx?$/i;
 const TEST = /\.test(?:-d)?\.[cm]?[jt]sx?$/i;
 // The recorded replays Next serves from apps/web/public as they are: minified bundles built
 // elsewhere, 118 functions over the complexity limit each, which nobody edits. biome.json leaves
-// out the same folder.
-const BUILT = /^apps\/web\/public\/replays\//;
+// out the whole folder; only the bundles themselves are left out here, so a file written beside
+// them is still measured.
+const BUILT = /^apps\/web\/public\/replays\/.+\/assets\/[^/]+\.js$/;
 
-/** Whether a repo-relative path is a source file the gates measure. */
 /**
  * Every line break JavaScript counts. A file whose lines end in lone carriage returns runs in Bun
  * as the many lines it is, so splitting on `\n` alone would let it pass for one line.
  */
 export const LINE_BREAK = /\r\n|[\r\n\u2028\u2029]/;
 
+/** Whether a repo-relative path is a source file the gates measure. */
 export function isMeasured(path: string): boolean {
   return SOURCE.test(path) && !TEST.test(path) && !BUILT.test(path);
 }

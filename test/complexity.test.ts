@@ -205,6 +205,13 @@ describe("checkComplexity", () => {
     ]);
   });
 
+  // The allowance is parsed JSON, so a name is looked up as its own key, never on the prototype.
+  it("treats a function named like an object property as any other", () => {
+    expect(checkComplexity([offender("a.ts", "constructor", 20)], { "a.ts": {} })).toEqual([
+      "a.ts:7 constructor: complexity 20, over the 15 limit. Simplify it; never add it to complexity-allowance.json.",
+    ]);
+  });
+
   // A rename or a move is not a new tangle; saying so keeps the fix to moving the entry.
   it("names a function renamed in its file, or moved with its name, at the same score", () => {
     expect(
@@ -377,6 +384,18 @@ describe("the complexity gate", () => {
       const hidden = run(root);
       expect(hidden.status).toBe(1);
       expect(hidden.stderr).toContain(`a.ts:1: a biome-ignore that covers ${RULE}.`);
+    });
+
+    // Biome reads U+2028, U+2029 and U+0085 as spaces and JavaScript as line breaks, so either
+    // could hide a suppression from the scan or give a function another's name.
+    it("fails a file holding a character Biome and JavaScript break lines on differently", () => {
+      for (const separator of ["\u2028", "\u2029", "\u0085"]) {
+        const root = setUp({ "a.ts": { tangled: 21 } });
+        writeFileSync(join(root, "a.ts"), `/* biome-ignore${separator}lint: x */\n${nested(6)}`);
+        const hidden = run(root);
+        expect(hidden.status, JSON.stringify(separator)).toBe(1);
+        expect(hidden.stderr).toContain("a.ts: holds U+2028, U+2029 or U+0085");
+      }
     });
   });
 });

@@ -34,6 +34,8 @@ describe("isMeasured", () => {
       "a/b.mjs",
       "a/b.cjs",
       "a/testing/fake.ts",
+      "apps/web/public/replays/helper.ts",
+      "apps/web/public/replays/app/assets/index.ts",
       "apps/web/public/lib/t.ts",
       "a/b.TS",
       "a/b.Jsx",

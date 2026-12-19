@@ -240,6 +240,12 @@ function compareListed(offender: Offender, allowed: number): string[] {
   ];
 }
 
+/** The score the allowance records for a function, read as own keys: `constructor` is a name too. */
+function allowedScore(allowance: Allowance, { file, name }: Offender): number | undefined {
+  const scores = Object.hasOwn(allowance, file) ? allowance[file] : undefined;
+  return scores !== undefined && Object.hasOwn(scores, name) ? scores[name] : undefined;
+}
+
 /**
  * What is wrong, one line per function, given every source function over the limit and the
  * allowance; empty when each is listed at its score and nothing listed has gone.
@@ -249,7 +255,7 @@ export function checkComplexity(offenders: readonly Offender[], allowance: Allow
   const gone = entries(allowance).filter(({ file, name }) => !present.has(keyOf(file, name)));
   const renamed = new Set<Entry>();
   const problems = offenders.flatMap((offender) => {
-    const allowed = allowance[offender.file]?.[offender.name];
+    const allowed = allowedScore(allowance, offender);
     if (allowed !== undefined) return compareListed(offender, allowed);
     const at = where(offender.file, offender.name, offender.line);
     const from = renamedFrom(offender, gone, renamed);
@@ -379,14 +385,27 @@ function measure(root: string, files: readonly string[]): Offender[] {
   return numberRepeats(named.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line));
 }
 
-/** One line per suppression in a measured file that would hide a function from the rule. */
-function suppressed(root: string, files: readonly string[]): string[] {
-  return files.flatMap((path) =>
-    suppressions(readFileSync(join(root, path), "utf8")).map(
+// Characters Biome reads as spaces and JavaScript as line breaks. Where they disagree, a suppression
+// can hide from the scan below and Biome's line can name another function, so a file may not hold
+// one; none does, and a string that needs one can write it as an escape.
+const SPLIT_BREAK = /[\u2028\u2029\u0085]/;
+
+/**
+ * One line per suppression in a measured file that would hide a function from the rule, and per
+ * file whose lines Biome and JavaScript would count differently.
+ */
+function unreadable(root: string, files: readonly string[]): string[] {
+  return files.flatMap((path) => {
+    const source = readFileSync(join(root, path), "utf8");
+    if (SPLIT_BREAK.test(source))
+      return [
+        `${path}: holds U+2028, U+2029 or U+0085, which Biome reads as a space and JavaScript as a line break. Write it as an escape, such as \\u2028.`,
+      ];
+    return suppressions(source).map(
       (line) =>
         `${path}:${line}: a biome-ignore that covers ${RULE}. Remove it and simplify the function instead: complexity-allowance.json is the one list of exceptions, and it only shrinks.`,
-    ),
-  );
+    );
+  });
 }
 
 function main(root: string): number {
@@ -395,7 +414,7 @@ function main(root: string): number {
   const allowance = AllowanceSchema.parse(
     JSON.parse(readFileSync(join(root, "complexity-allowance.json"), "utf8")),
   );
-  const problems = [...suppressed(root, files), ...checkComplexity(offenders, allowance)];
+  const problems = [...unreadable(root, files), ...checkComplexity(offenders, allowance)];
   if (problems.length === 0) {
     console.log(
       `complexity: every function over ${COMPLEXITY_LIMIT} is in complexity-allowance.json, at its score.`,
