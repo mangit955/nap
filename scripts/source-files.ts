@@ -12,9 +12,10 @@ const SOURCE = /\.[cm]?[jt]sx?$/;
 // complexity limit, and a test file is read one `describe` at a time, by the name of the test that
 // failed. Bringing them in is separate work.
 const TEST = /\.test(?:-d)?\.[cm]?[jt]sx?$/;
-// Next serves apps/web/public as it is: what is there was built elsewhere (the replay bundles are
-// minified), so nobody edits it and its line count and function scores say nothing.
-const BUILT = /^apps\/web\/public\//;
+// The recorded replays Next serves from apps/web/public as they are: minified bundles built
+// elsewhere, 118 functions over the complexity limit each, which nobody edits. biome.json leaves
+// out the same folder.
+const BUILT = /^apps\/web\/public\/replays\//;
 
 /** Whether a repo-relative path is a source file the gates measure. */
 export function isMeasured(path: string): boolean {

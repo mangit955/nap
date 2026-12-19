@@ -308,7 +308,6 @@ describe("the complexity gate", () => {
         }),
       );
       writeFileSync(join(root, "extra.json"), JSON.stringify({ linter: { enabled: false } }));
-      writeFileSync(join(root, ".gitignore"), "dist/\n");
       const hidden = [
         "skipped/t.ts",
         "off/t.ts",
@@ -316,10 +315,22 @@ describe("the complexity gate", () => {
         "js-off/t.ts",
         "nest/t.ts",
         "dist/t.ts",
+        "lib/node_modules/x/t.ts",
       ];
       for (const path of hidden) write(root, path, nested(6));
       write(root, "nest/biome.json", '{"root":false,"extends":"//","linter":{"enabled":false}}');
-      execFileSync("git", ["add", "-f", "dist/t.ts"], { cwd: root });
+      writeFileSync(join(root, ".gitignore"), "dist/\nnode_modules/\n");
+      execFileSync("git", ["add", "-f", "dist/t.ts", "lib/node_modules/x/t.ts"], { cwd: root });
+      // Bun loads .env into the script's environment, and Biome would read its configuration
+      // from the path this names: one that raises the limit everywhere.
+      write(
+        root,
+        "swap/biome.json",
+        JSON.stringify({
+          linter: { rules: { complexity: { [RULE.split("/")[1] ?? ""]: limit } } },
+        }),
+      );
+      writeFileSync(join(root, ".env"), `BIOME_CONFIG_PATH=${join(root, "swap")}\n`);
 
       const result = run(root);
       expect(result.status).toBe(1);

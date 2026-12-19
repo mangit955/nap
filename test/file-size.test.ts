@@ -19,7 +19,15 @@ describe("lineCount", () => {
 
 describe("isMeasured", () => {
   it("measures source of every JavaScript and TypeScript kind, and no test file", () => {
-    for (const path of ["a/b.ts", "a/b.tsx", "a/b.js", "a/b.mjs", "a/b.cjs", "a/testing/fake.ts"])
+    for (const path of [
+      "a/b.ts",
+      "a/b.tsx",
+      "a/b.js",
+      "a/b.mjs",
+      "a/b.cjs",
+      "a/testing/fake.ts",
+      "apps/web/public/lib/t.ts",
+    ])
       expect(isMeasured(path), path).toBe(true);
     for (const path of [
       "a/b.test.ts",

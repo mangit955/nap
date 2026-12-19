@@ -18,9 +18,9 @@
 // exceptions, and it can be read in one place.
 // CI's `check` job and check:changed both run this. Tested in test/complexity.test.ts.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parse } from "@babel/parser";
 import { z } from "zod";
@@ -300,7 +300,8 @@ const AllowanceSchema = z.record(z.string(), z.record(z.string(), z.int().positi
 // The whole of Biome's configuration for this run, in a folder holding nothing but the files
 // measured. The repo's biome.json, any nested one, `extends`, `files.includes` and .gitignore can
 // each keep a file from Biome, or raise the limit for it; none of them is in that folder, so the
-// files git lists are the files scored, at Biome's default limit.
+// files git lists are the files scored, at Biome's default limit. Biome's rule itself leaves out
+// getters, setters and `static {}` blocks: those are not scored, here or anywhere.
 const BIOME_CONFIG = {
   vcs: { enabled: false },
   files: { includes: ["**"] },
@@ -309,23 +310,42 @@ const BIOME_CONFIG = {
   linter: { enabled: true },
 };
 
-/** Biome's report on the given files, scored in a folder of their own. */
-function lintAlone(root: string, files: readonly string[]): string {
+/**
+ * Biome's report on the given files, scored in a folder of their own, with each diagnostic's path
+ * put back. Each file is copied in under a flat name of its own (`7-routes.ts`), since Biome skips
+ * some paths whatever its configuration says, `node_modules` among them. Biome starts with no
+ * `BIOME_*` variable, which Bun would otherwise load from a committed .env: `BIOME_CONFIG_PATH`
+ * would swap in another configuration, and `BIOME_BINARY` another program.
+ */
+function lintAlone(root: string, files: readonly string[]): ReturnType<typeof readBiomeReport> {
   const alone = mkdtempSync(join(tmpdir(), "complexity-"));
   try {
-    for (const file of files) {
-      mkdirSync(dirname(join(alone, file)), { recursive: true });
-      copyFileSync(join(root, file), join(alone, file));
-    }
+    for (const [index, file] of files.entries())
+      copyFileSync(join(root, file), join(alone, `${index}-${basename(file)}`));
     writeFileSync(join(alone, "biome.json"), JSON.stringify(BIOME_CONFIG));
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter(([key]) => !key.startsWith("BIOME_")),
+    );
     const biome = spawnSync(
       join(import.meta.dirname, "../node_modules/.bin/biome"),
-      ["lint", `--only=${RULE}`, "--reporter=json", "--max-diagnostics=none", "."],
-      { cwd: alone, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+      [
+        "lint",
+        `--config-path=${alone}`,
+        `--only=${RULE}`,
+        "--reporter=json",
+        "--max-diagnostics=none",
+        ".",
+      ],
+      { cwd: alone, env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
     );
     // Biome reports these as infos, so it exits 0 with offenders; anything else is a failed run.
     if (biome.status !== 0) throw new Error(`biome exited ${biome.status}\n${biome.stderr}`);
-    return biome.stdout;
+    return readBiomeReport(biome.stdout).map((found) => {
+      const file = files[Number(/^(\d+)-/.exec(found.file)?.[1] ?? Number.NaN)];
+      if (file === undefined)
+        throw new Error(`Biome reported a file it was not given: ${found.file}`);
+      return { ...found, file };
+    });
   } finally {
     rmSync(alone, { recursive: true, force: true });
   }
@@ -340,7 +360,7 @@ function measure(root: string, files: readonly string[]): Offender[] {
     parsed.set(file, loaded);
     return loaded;
   };
-  const named = readBiomeReport(lintAlone(root, files)).map(({ file, at: biomeAt, score }) => {
+  const named = lintAlone(root, files).map(({ file, at: biomeAt, score }) => {
     const { source, functions } = parsed.get(file) ?? load(file);
     const at = utf16Column(source, biomeAt);
     const name = nameAt(functions, at);
