@@ -32,17 +32,21 @@ export function isMeasured(path: string): boolean {
 }
 
 /**
- * Every measured file in the repository at root: tracked ones and untracked ones git does not
- * ignore, so a new file is measured before it is ever added. A file deleted from the working tree
- * but not yet from the index is gone, not empty. `git` throws on a failed call, which would
- * otherwise list nothing and pass. git also obeys its environment (`GIT_INDEX_FILE` names another
- * index, and the tracked files go), so the gates run with `bun --no-env-file`: a committed .env
- * never reaches it.
+ * The repository's files at root, as the gates and the repo-wide tests in test/ see them: tracked
+ * ones and untracked ones git does not ignore, so a new file is checked before it is ever added.
+ * Asked of git rather than read off the disk, because a checkout holds folders git ignores: a
+ * package deleted on main leaves its `node_modules` behind, and a walk of `packages/*` once found
+ * a "package" with no `src` and threw. A file deleted from the working tree but not yet from the
+ * index is gone, not empty. `git` throws on a failed call, which would otherwise list nothing and
+ * pass. git also obeys its environment (`GIT_INDEX_FILE` names another index, and the tracked
+ * files go), so the gates run with `bun --no-env-file`: a committed .env never reaches it.
  */
-function measuredFiles(root: string): string[] {
-  return git(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]).filter(
-    (path) => isMeasured(path) && existsSync(join(root, path)),
+export function repoFiles(root: string): string[] {
+  // A path git cannot merge is in the index once per side, so it would otherwise be read twice.
+  const paths = new Set(
+    git(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]),
   );
+  return [...paths].filter((path) => existsSync(join(root, path)));
 }
 
 // One line of `git ls-files -s`: mode, blob, stage, then a tab and the path.
@@ -106,5 +110,9 @@ export function readIndex(
  */
 export function readSources(root: string, staged: boolean): Map<string, string> {
   if (staged) return readIndex(root, "measured");
-  return new Map(measuredFiles(root).map((path) => [path, readFileSync(join(root, path), "utf8")]));
+  return new Map(
+    repoFiles(root)
+      .filter(isMeasured)
+      .map((path) => [path, readFileSync(join(root, path), "utf8")]),
+  );
 }

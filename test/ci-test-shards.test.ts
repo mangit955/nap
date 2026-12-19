@@ -9,21 +9,13 @@ import { z } from "zod";
  * the suite run nowhere while every job shows green.
  */
 
-const Steps = z.array(z.object({ run: z.string().optional() }));
-
-const Workflow = z.object({
-  jobs: z.record(z.string(), z.object({ steps: Steps })).and(
-    z.object({
-      test: z.object({
-        strategy: z.object({
-          "fail-fast": z.boolean(),
-          matrix: z.object({ shard: z.array(z.number()) }),
-        }),
-        steps: Steps,
-      }),
-    }),
-  ),
+const Job = z.object({
+  steps: z.array(z.object({ run: z.string().optional() })),
+  strategy: z
+    .object({ "fail-fast": z.boolean(), matrix: z.object({ shard: z.array(z.number()) }) })
+    .optional(),
 });
+const Workflow = z.object({ jobs: z.record(z.string(), Job) });
 
 /** `bun run test` and any arguments, not `test:py` or `test:integration`. */
 const RUNS_THE_SUITE = /^bun run test(\s|$)/;
@@ -36,24 +28,30 @@ function workflow() {
   );
 }
 
-/** What is wrong with a test job's shards: the matrix must be exactly 1 to the total, in order. */
-function shardProblems(shards: readonly number[], runs: readonly string[]): string[] {
+/** What is wrong with a test job's shards, if anything: the matrix must be 1 to the total, in order. */
+function shardProblem(shards: readonly number[], runs: readonly string[]): string | undefined {
   const commands = runs.filter((run) => RUNS_THE_SUITE.test(run));
-  if (commands.length !== 1)
-    return [`expected one \`bun run test\` step, found ${commands.length}`];
+  if (commands.length !== 1) return `expected one \`bun run test\` step, found ${commands.length}`;
   const total = Number(SHARDED.exec(commands[0] ?? "")?.[1]);
-  if (!Number.isInteger(total)) return [`\`${commands[0]}\` is not split by the matrix's shard`];
+  if (!Number.isInteger(total)) return `\`${commands[0]}\` is not split by the matrix's shard`;
   const expected = Array.from({ length: total }, (_, i) => i + 1);
   return JSON.stringify(shards) === JSON.stringify(expected)
-    ? []
-    : [`the matrix runs shards ${shards.join(", ")} of ${total}`];
+    ? undefined
+    : `the matrix runs shards ${shards.join(", ")} of ${total}`;
+}
+
+/** CI's `test` job, which must be a matrix. */
+function testJob() {
+  const job = workflow().jobs.test;
+  if (job?.strategy === undefined) throw new Error("ci.yml has no `test` job with a matrix");
+  return { ...job, strategy: job.strategy };
 }
 
 describe("CI's test shards", () => {
   it("run every shard of the suite, each once", () => {
-    const { test } = workflow().jobs;
+    const test = testJob();
     const runs = test.steps.flatMap((step) => (step.run === undefined ? [] : [step.run]));
-    expect(shardProblems(test.strategy.matrix.shard, runs)).toEqual([]);
+    expect(shardProblem(test.strategy.matrix.shard, runs)).toBeUndefined();
   });
 
   it("are the only place the suite runs, so no job runs it a second time whole", () => {
@@ -64,18 +62,18 @@ describe("CI's test shards", () => {
   });
 
   it("let every shard finish when one fails, so all of a push's failures are seen", () => {
-    expect(workflow().jobs.test.strategy["fail-fast"]).toBe(false);
+    expect(testJob().strategy["fail-fast"]).toBe(false);
   });
 
   it("catch a matrix that misses a shard, repeats one, or is unsplit", () => {
     // biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression, kept literal.
     const run = "bun run test --shard=${{ matrix.shard }}/4";
-    expect(shardProblems([1, 2, 3, 4], [run])).toEqual([]);
-    expect(shardProblems([1, 2, 3], [run])).toEqual(["the matrix runs shards 1, 2, 3 of 4"]);
-    expect(shardProblems([1, 2, 2, 4], [run])).toEqual(["the matrix runs shards 1, 2, 2, 4 of 4"]);
-    expect(shardProblems([1, 2, 3, 4], ["bun run test"])).toEqual([
+    expect(shardProblem([1, 2, 3, 4], [run])).toBeUndefined();
+    expect(shardProblem([1, 2, 3], [run])).toBe("the matrix runs shards 1, 2, 3 of 4");
+    expect(shardProblem([1, 2, 2, 4], [run])).toBe("the matrix runs shards 1, 2, 2, 4 of 4");
+    expect(shardProblem([1, 2, 3, 4], ["bun run test"])).toBe(
       "`bun run test` is not split by the matrix's shard",
-    ]);
-    expect(shardProblems([1], [])).toEqual(["expected one `bun run test` step, found 0"]);
+    );
+    expect(shardProblem([1], [])).toBe("expected one `bun run test` step, found 0");
   });
 });

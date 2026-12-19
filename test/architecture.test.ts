@@ -1,13 +1,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { repoFiles } from "../scripts/source-files.ts";
 import {
   checkDependencyDirection,
   checkSourceImports,
   type Manifest,
   type PackageSources,
 } from "./architecture.ts";
-import { repoFiles, workspaceDirs } from "./repo-files.ts";
+import { workspaceDirs } from "./repo-files.ts";
 
 const repoRoot = join(import.meta.dirname, "..");
 

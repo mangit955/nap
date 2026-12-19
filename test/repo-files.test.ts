@@ -3,7 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { repoFiles, workspaceDirs } from "./repo-files.ts";
+import { repoFiles } from "../scripts/source-files.ts";
+import { repoSources, workspaceDirs } from "./repo-files.ts";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -54,6 +55,20 @@ describe("repoFiles", () => {
     const root = mkdtempSync(join(tmpdir(), "nap-repo-files-"));
     roots.push(root);
     expect(() => repoFiles(root)).toThrow(/git ls-files/);
+  });
+});
+
+describe("repoSources", () => {
+  it("reads the files a test keeps, by repo-relative path", () => {
+    const root = repo({ "src/a.ts": "a", "src/b.md": "b", "src/c.ts": "c" });
+    expect(
+      repoSources(root, (path) => path.endsWith(".ts")).sort((x, y) =>
+        x.path.localeCompare(y.path),
+      ),
+    ).toEqual([
+      { path: "src/a.ts", contents: "a" },
+      { path: "src/c.ts", contents: "c" },
+    ]);
   });
 });
 

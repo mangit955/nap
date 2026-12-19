@@ -1,8 +1,7 @@
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkNoTaskIds, isCheckedSourcePath, type SourceFile } from "./comments.ts";
-import { repoFiles } from "./repo-files.ts";
+import { repoSources } from "./repo-files.ts";
 
 const repoRoot = join(import.meta.dirname, "..");
 
@@ -11,9 +10,7 @@ const repoRoot = join(import.meta.dirname, "..");
 const WORKSPACE_SOURCE = /^(packages|apps)\/[^/]+\/src\/.+\.tsx?$/;
 
 function readWorkspaceSources(): SourceFile[] {
-  return repoFiles(repoRoot)
-    .filter((path) => WORKSPACE_SOURCE.test(path))
-    .map((path) => ({ path, contents: readFileSync(join(repoRoot, path), "utf8") }));
+  return repoSources(repoRoot, (path) => WORKSPACE_SOURCE.test(path));
 }
 
 describe("no task IDs in shipped source", () => {

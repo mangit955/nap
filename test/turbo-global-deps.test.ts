@@ -13,7 +13,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { repoFiles, workspaceDirs } from "./repo-files.ts";
+import { repoFiles } from "../scripts/source-files.ts";
+import { workspaceDirs } from "./repo-files.ts";
 
 const repoRoot = join(import.meta.dirname, "..");
 

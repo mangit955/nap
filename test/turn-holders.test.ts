@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { repoFiles } from "../scripts/source-files.ts";
 import { SPECIFIER } from "./architecture.ts";
-import { repoFiles } from "./repo-files.ts";
 
 /**
  * Only the agent service and the turn's own parts may import `packages/agent/src/turn.ts`.

@@ -41,11 +41,9 @@ function workerCount(project: TestProject): number {
 
 export async function setup(project: TestProject): Promise<void> {
   database = await startMigratedPostgres();
-  const migrated = new URL(database.url);
-  const template = migrated.pathname.slice(1);
-
-  // Connected to the server's own `postgres` database: a template must have no other session.
   const server = new URL(database.url);
+  const template = server.pathname.slice(1);
+  // Connected to the server's own `postgres` database: a template must have no other session.
   server.pathname = "/postgres";
   const admin = postgres(server.toString(), { max: 1 });
   try {

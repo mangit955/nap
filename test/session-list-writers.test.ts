@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { repoFiles } from "./repo-files.ts";
+import { repoSources } from "./repo-files.ts";
 
 /**
  * Every file that writes what a session card draws announces it to the owner's open tabs, and boot
@@ -45,10 +45,12 @@ const QUIET: Record<string, string> = {
 type Source = { path: string; contents: string };
 
 function shippedSources(): Source[] {
-  return repoFiles(repoRoot)
-    .filter((path) => /^(packages|apps)\/[^/]+\/src\/.+\.tsx?$/.test(path))
-    .filter((path) => !/\.test(-d)?\.tsx?$|\/testing\//.test(path))
-    .map((path) => ({ path, contents: readFileSync(join(repoRoot, path), "utf8") }));
+  return repoSources(
+    repoRoot,
+    (path) =>
+      /^(packages|apps)\/[^/]+\/src\/.+\.tsx?$/.test(path) &&
+      !/\.test(-d)?\.tsx?$|\/testing\//.test(path),
+  );
 }
 
 function silentWriters(sources: Source[]): string[] {

@@ -1,7 +1,6 @@
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { repoFiles } from "./repo-files.ts";
+import { repoSources } from "./repo-files.ts";
 
 /**
  * Every file that writes a turn request into the queue also announces a claim wake-up.
@@ -38,10 +37,12 @@ function silentWriters(sources: Source[]): string[] {
 
 /** Shipped source only: a test or a fake may write rows however it likes. */
 function shippedSources(): Source[] {
-  return repoFiles(repoRoot)
-    .filter((path) => /^(packages|apps)\/[^/]+\/src\/.+\.ts$/.test(path))
-    .filter((path) => !/\.test(-d)?\.ts$|\/testing\//.test(path))
-    .map((path) => ({ path, contents: readFileSync(join(repoRoot, path), "utf8") }));
+  return repoSources(
+    repoRoot,
+    (path) =>
+      /^(packages|apps)\/[^/]+\/src\/.+\.ts$/.test(path) &&
+      !/\.test(-d)?\.ts$|\/testing\//.test(path),
+  );
 }
 
 describe("every writer of a turn request announces a claim wake-up", () => {
