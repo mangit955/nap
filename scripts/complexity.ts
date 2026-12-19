@@ -11,7 +11,9 @@
 // to match in the same change, so each simplification locks in. Entries are per function, not one
 // total, so a new tangle fails even in the change that simplifies another. An entry is a name, not
 // an identity: two functions of one file that share a name (two `useEffect(…)` callbacks) are told
-// apart by order, so trading a score between them at exactly the same number goes unseen.
+// apart by order, so trading a score between them at exactly the same number goes unseen. Likewise
+// a new function that replaces a listed one of the same name (`useCallback(…)` in the same
+// component) inherits its entry, at no more than its score.
 // The files scored are git's list, as file-size measures them, under a Biome configuration of this
 // script's own, so nothing in the repo's Biome configuration can excuse one. A `biome-ignore`
 // comment, which travels with the file, fails instead: the allowance is the one list of
