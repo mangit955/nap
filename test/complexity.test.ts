@@ -115,6 +115,16 @@ describe("namedFunctions over every kind of file", () => {
         path,
       ).toEqual(["f"]);
   });
+
+  // Biome scores these; a parser that refused them would stop the gate on an honest file.
+  it("reads decorators and auto-accessors, in TypeScript and JavaScript", () => {
+    const decorated = "@sealed class A { @log() m() {} accessor n = () => 1; }";
+    for (const path of ["a.ts", "a.tsx", "a.js"])
+      expect(
+        namedFunctions(decorated, path).map(({ name }) => name),
+        path,
+      ).toEqual(["A > m", "A > n"]);
+  });
 });
 
 describe("utf16Column", () => {

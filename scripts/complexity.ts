@@ -28,7 +28,7 @@ import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { parse } from "@babel/parser";
+import { type ParserPlugin, parse } from "@babel/parser";
 import { z } from "zod";
 import { git } from "./check-changed.ts";
 import { LINE_BREAK, measuredFiles } from "./source-files.ts";
@@ -161,7 +161,9 @@ type Named = { readonly name: string; readonly loc: Loc };
 /** Every function in a file, named by the functions and classes it sits in: `Outer > inner`. */
 export function namedFunctions(source: string, path: string): Named[] {
   // JSX in .ts would read `<T>x` as an element; .tsx and every JavaScript kind may hold it.
-  const plugins: ("jsx" | "typescript")[] = /\.[cm]?ts$/i.test(path) ? [] : ["jsx"];
+  // Decorators and `accessor` fields are syntax Biome scores, so this must read them too.
+  const plugins: ParserPlugin[] = [["decorators", {}], "decoratorAutoAccessors"];
+  if (!/\.[cm]?ts$/i.test(path)) plugins.push("jsx");
   if (/\.[cm]?tsx?$/i.test(path)) plugins.push("typescript");
   const ast = parse(source, { sourceType: "module", plugins });
   const out: Named[] = [];
@@ -373,7 +375,16 @@ function measure(root: string, files: readonly string[]): Offender[] {
   const parsed = new Map<string, { source: string; functions: Named[] }>();
   const load = (file: string) => {
     const source = readFileSync(join(root, file), "utf8");
-    const loaded = { source, functions: namedFunctions(source, file) };
+    let functions: Named[];
+    try {
+      functions = namedFunctions(source, file);
+    } catch (error) {
+      // Biome scored it, so the syntax is valid: the parser here needs to learn it.
+      throw new Error(`${file}: Biome scored it, but this script could not parse it to name it.`, {
+        cause: error,
+      });
+    }
+    const loaded = { source, functions };
     parsed.set(file, loaded);
     return loaded;
   };
