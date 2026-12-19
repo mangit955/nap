@@ -106,6 +106,22 @@ file-size: packages/db/drizzle/oversized-proof.ts: 900 lines, over the 800-line 
 error: script "file-size" exited with code 1
 [exit 1]
 
+== 2o. complexity: the new function under a biome-ignore whose rule follows U+2028, which Biome reads as a space
+
+[1m$ bun run complexity 2>&1 | grep -v '^$'[0m
+$ bun --no-env-file scripts/complexity.ts
+complexity: packages/shared/src/tangled-proof.ts: holds U+2028, U+2029 or U+0085, which Biome reads as a space and JavaScript as a line break. Write it as an escape, such as \u2028.
+error: script "complexity" exited with code 1
+[exit 1]
+
+== 2p. complexity: the new function in apps/web/public/replays/, beside the bundles left out
+
+[1m$ bun run complexity 2>&1 | grep -v '^$'[0m
+$ bun --no-env-file scripts/complexity.ts
+complexity: apps/web/public/replays/tangled-proof.ts:1 tangled: complexity 21, over the 15 limit. Simplify it; never add it to complexity-allowance.json.
+error: script "complexity" exited with code 1
+[exit 1]
+
 == 3. a Claude Code agent worktree, with its own biome.json, under .claude/worktrees/
 
 [1m$ git worktree list | grep .claude/worktrees[0m
@@ -118,7 +134,7 @@ error: script "file-size" exited with code 1
 [exit 0]
 
 [1m$ bun run lint 2>&1 | grep -E '^ *×|Checked|Found [0-9]+ error'; bun run lint >/dev/null 2>&1[0m
-Checked 1384 files in 657ms. No fixes applied.
+Checked 1384 files in 511ms. No fixes applied.
 [exit 0]
 
 [1m$ bun scripts/duplicate-code.ts[0m
