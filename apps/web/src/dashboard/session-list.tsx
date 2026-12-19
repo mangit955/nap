@@ -1,11 +1,10 @@
 "use client";
 
 import { type SessionSummary, sessionSection } from "@nap/shared/session-navigation";
-import { ChevronDown, X } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import {
   type ComponentType,
   type MouseEvent,
-  type ReactNode,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -14,9 +13,10 @@ import {
   useState,
 } from "react";
 import type { ApplyOptions, NavigationStep } from "../projects/use-session-navigation.ts";
-import { showToast } from "../ui/toasts.ts";
+import { sessionActions, working } from "./session-actions.ts";
 import { SessionContextMenu } from "./session-context-menu.tsx";
 import { SessionDialog, type SessionDialogRequest } from "./session-dialog.tsx";
+import { BulkBar, PlainShell, type ShellProps } from "./session-list-parts.tsx";
 import { type MenuItemId, sessionMenuItems } from "./session-menu.ts";
 import { type RowAction, SessionRow } from "./session-row.tsx";
 import {
@@ -24,7 +24,6 @@ import {
   SETTLED_PAGE,
   SETTLED_START,
   type Shelf,
-  seenChange,
   sessionSource,
   shelveSessions,
   snoozePresets,
@@ -47,23 +46,6 @@ import {
 } from "./sidebar-keys.ts";
 
 type DragModule = typeof import("./sidebar-drag.tsx");
-type ShellProps = {
-  id: string;
-  marker?: boolean;
-  disabled?: boolean;
-  as?: "li" | "div";
-  className?: string;
-  children?: ReactNode;
-};
-
-/** A row's `<li>` before the drag layer has loaded, or where nothing can be dragged. */
-function PlainShell({ id, marker, as: Element = "li", className, children }: ShellProps) {
-  return (
-    <Element data-row-id={marker ? undefined : id} className={className}>
-      {children}
-    </Element>
-  );
-}
 
 let dragModule: DragModule | undefined;
 let dragLoading: Promise<DragModule> | undefined;
@@ -254,108 +236,7 @@ export function SessionList({
 
   // ——— The actions. Everything that changes a row comes through here. ———
 
-  const apply = (steps: NavigationStep[], options?: ApplyOptions) => {
-    if (!onApply || steps.length === 0) return;
-    void (options ? onApply(steps, options) : onApply(steps));
-  };
-  const working = (row: SessionSummary) => row.activity === "working" || row.activity === "queued";
-  const rowsFor = (ids: readonly string[]) =>
-    ids.flatMap((id) => {
-      const row = byId.get(id);
-      return row ? [row] : [];
-    });
-  const counted = (verb: string, count: number) => (count > 1 ? `${verb} ${count} sessions` : verb);
-  const changeEach = (
-    rows: readonly SessionSummary[],
-    change: (row: SessionSummary) => NavigationStep | null,
-    verb: string | undefined,
-  ) => {
-    const steps = rows.flatMap((row) => {
-      const step = change(row);
-      return step ? [step] : [];
-    });
-    apply(steps, { label: verb === undefined ? undefined : counted(verb, steps.length) });
-  };
-  const actions = {
-    pin(row: SessionSummary, pinned: boolean) {
-      changeEach(
-        [row],
-        () => ({ kind: "change", projectId: row.projectId, change: { kind: "pin", pinned } }),
-        pinned ? "Pinned" : "Unpinned",
-      );
-    },
-    settle(ids: readonly string[], value: boolean) {
-      changeEach(
-        rowsFor(ids),
-        (row) =>
-          (sessionSection(row, now) === "done") === value || (value && working(row))
-            ? null
-            : { kind: "change", projectId: row.projectId, change: { kind: "done", value } },
-        value ? undefined : "Un-settled",
-      );
-    },
-    snooze(ids: readonly string[], until: string | null) {
-      changeEach(
-        rowsFor(ids),
-        (row) =>
-          until !== null && working(row)
-            ? null
-            : { kind: "change", projectId: row.projectId, change: { kind: "snooze", until } },
-        until === null ? "Woken" : "Snoozed",
-      );
-    },
-    archive(ids: readonly string[]) {
-      changeEach(
-        rowsFor(ids),
-        (row) =>
-          working(row)
-            ? null
-            : {
-                kind: "change",
-                projectId: row.projectId,
-                change: { kind: "archive", value: true },
-              },
-        "Archived",
-      );
-    },
-    markUnread(row: SessionSummary, unread: boolean) {
-      apply([
-        {
-          kind: "change",
-          projectId: row.projectId,
-          // The later of the two, so marking read covers the finished turn that made it Done.
-          change: {
-            kind: "read",
-            at:
-              row.turnFinishedAt !== null &&
-              (row.activityAt === null || row.turnFinishedAt > row.activityAt)
-                ? row.turnFinishedAt
-                : row.activityAt,
-            unread,
-          },
-        },
-      ]);
-    },
-    seen(row: SessionSummary, quiet: boolean) {
-      const change = seenChange(row, Date.now());
-      if (change) apply([{ kind: "change", projectId: row.projectId, change }], { quiet });
-    },
-    remove(ids: readonly string[]) {
-      for (const id of ids) onDelete?.(id);
-    },
-    async copy(text: string, what: string) {
-      try {
-        await navigator.clipboard.writeText(text);
-        showToast({ title: `${what} copied`, description: text });
-      } catch {
-        showToast({
-          title: "Could not copy",
-          description: "Check clipboard access and try again.",
-          tone: "error",
-        });
-      }
-    },
-  };
+  const { apply, rowsFor, actions } = sessionActions({ onApply, byId, now, onDelete });
 
   /** The drawn neighbours on a row's own shelf, which Move up and Move down swap it with. */
   const neighbours = (row: SessionSummary) => {
@@ -896,62 +777,5 @@ export function SessionList({
     >
       {list}
     </DragLayer>
-  );
-}
-
-/** What a multi-selection can do, in a bar over the list while there is one. */
-function BulkBar({
-  count,
-  canSettle,
-  canPark,
-  canDelete,
-  onSettle,
-  onArchive,
-  onDelete,
-  onClear,
-}: {
-  count: number;
-  canSettle: boolean;
-  canPark: boolean;
-  canDelete: boolean;
-  onSettle: () => void;
-  onArchive: () => void;
-  onDelete: () => void;
-  onClear: () => void;
-}) {
-  const button =
-    "rounded-md px-2 py-1 text-ink-2 hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-accent";
-  return (
-    <div
-      role="toolbar"
-      aria-label="Selected sessions"
-      className="sticky top-0 z-10 mb-1 flex items-center gap-0.5 rounded-md border border-edge bg-field px-2 py-1 text-xs shadow-card-drop"
-    >
-      <span className="flex-1 text-ink-2" aria-live="polite">
-        {count} selected
-      </span>
-      {canSettle && (
-        <button type="button" className={button} onClick={onSettle}>
-          Settle
-        </button>
-      )}
-      {canPark && (
-        <button type="button" className={button} onClick={onArchive}>
-          Archive
-        </button>
-      )}
-      {canDelete && (
-        <button
-          type="button"
-          className={`${button} text-danger hover:text-danger`}
-          onClick={onDelete}
-        >
-          Delete
-        </button>
-      )}
-      <button type="button" aria-label="Clear selection" className={button} onClick={onClear}>
-        <X aria-hidden className="size-3.5" />
-      </button>
-    </div>
   );
 }
