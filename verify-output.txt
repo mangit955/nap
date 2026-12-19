@@ -1,0 +1,48 @@
+
+== packages/db/src/schema.ts -> packages/db/src/schema.ts, packages/db/src/schema-github.ts
+  createdAt: identical (+export), bytes identical -> packages/db/src/schema.ts
+  githubConnectionStates: identical, bytes identical -> packages/db/src/schema-github.ts
+  githubInstallations: identical, bytes identical -> packages/db/src/schema-github.ts
+  projectRepositories: identical, bytes identical -> packages/db/src/schema-github.ts
+  repositoryJobs: identical, bytes identical -> packages/db/src/schema-github.ts
+  repositoryFeedback: identical, bytes identical -> packages/db/src/schema-github.ts
+  githubDeliveries: identical, bytes identical -> packages/db/src/schema-github.ts
+  order in packages/db/src/schema.ts: base order kept
+  order in packages/db/src/schema-github.ts: base order kept
+
+== packages/db/src/postgres-turn-queue.ts -> packages/db/src/postgres-turn-queue.ts, packages/db/src/turn-queue-violations.ts
+  UNIQUE_VIOLATION: identical; new comment leading it in packages/db/src/turn-queue-violations.ts: ["/**\n * Which unique violations `postgres-turn-queue.ts` expects, and s"]
+  ONE_LEASED_PER_SESSION: identical, bytes identical -> packages/db/src/turn-queue-violations.ts
+  SUBMISSION_KEYS: identical, bytes identical -> packages/db/src/turn-queue-violations.ts
+  isSubmissionTaken: identical (+export), bytes identical -> packages/db/src/turn-queue-violations.ts
+  isSessionAlreadyLeased: identical (+export), bytes identical -> packages/db/src/turn-queue-violations.ts
+  uniqueViolations: identical, bytes identical -> packages/db/src/turn-queue-violations.ts
+  order in packages/db/src/postgres-turn-queue.ts: base order kept
+  order in packages/db/src/turn-queue-violations.ts: base order kept
+
+== packages/runtime/src/harbor-report.ts -> packages/runtime/src/harbor-report.ts, packages/runtime/src/harbor-report-markdown.ts
+  FAILURE_KINDS: identical (+export), bytes identical -> packages/runtime/src/harbor-report.ts
+  renderAnswerLeaks: identical, bytes identical -> packages/runtime/src/harbor-report-markdown.ts
+  renderCutoffs: identical, bytes identical -> packages/runtime/src/harbor-report-markdown.ts
+  renderCombined: identical, bytes identical -> packages/runtime/src/harbor-report-markdown.ts
+  percent: identical, bytes identical -> packages/runtime/src/harbor-report-markdown.ts
+  dollars: identical, bytes identical -> packages/runtime/src/harbor-report-markdown.ts
+  renderReport: identical, bytes identical -> packages/runtime/src/harbor-report-markdown.ts
+  RunRefSchema: identical (+export), bytes identical -> packages/runtime/src/harbor-report.ts
+  renderReview: identical, bytes identical -> packages/runtime/src/harbor-report-markdown.ts
+  count: identical, bytes identical -> packages/runtime/src/harbor-report-markdown.ts
+  renderWrote: identical, bytes identical -> packages/runtime/src/harbor-report-markdown.ts
+  order in packages/runtime/src/harbor-report.ts: base order kept
+  order in packages/runtime/src/harbor-report-markdown.ts: base order kept
+
+== all comments
+  packages/db/src/schema.ts: every comment kept
+  packages/db/src/postgres-turn-queue.ts: every comment kept
+  packages/runtime/src/harbor-report.ts: every comment kept
+
+== imports
+  new header comment in packages/db/src/schema.ts: "/**\n * The GitHub integration's tables: the connection hands"
+  new header comment in packages/runtime/src/harbor-report.ts: "/**\n * A benchmark report written out as `report.md`: what `"
+  374 import bindings in 20 files: 0 unexplained
+
+83 of 83 base statements identical (83 byte for byte), 0 unexplained

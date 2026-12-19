@@ -1,0 +1,40 @@
+CAUGHT  queue: SQL `for update skip locked` -> `for update`
+        UNEXPLAINED PostgresTurnQueue: tokens DIFFER, comments lost []
+CAUGHT  queue: claim attempts 4 -> 5
+        UNEXPLAINED CLAIM_ATTEMPTS: tokens DIFFER, comments lost []
+CAUGHT  queue: a statement moved out of the steer transaction (tx -> this.#db)
+        UNEXPLAINED PostgresTurnQueue: tokens DIFFER, comments lost []
+CAUGHT  queue: a word in a comment
+        UNEXPLAINED PostgresTurnQueue: tokens same, comments lost ["// `for update skip locked` is what makes two janitors ticking at once safe: whichever holds"]
+CAUGHT  violations: a submission key dropped
+        UNEXPLAINED SUBMISSION_KEYS: tokens DIFFER, comments lost []
+CAUGHT  violations: cause-chain depth 8 -> 9
+        UNEXPLAINED uniqueViolations: tokens DIFFER, comments lost []
+CAUGHT  violations: SQLSTATE changed
+        UNEXPLAINED UNIQUE_VIOLATION: tokens DIFFER, comments lost []
+CAUGHT  schema-github: repository_jobs cascade -> set null
+        UNEXPLAINED repositoryJobs: tokens DIFFER, comments lost []
+CAUGHT  schema-github: index predicate
+        UNEXPLAINED repositoryJobs: tokens DIFFER, comments lost []
+CAUGHT  schema: createdAt loses its default
+        UNEXPLAINED createdAt: tokens DIFFER, comments lost []
+CAUGHT  report: Wilson z 1.96 -> 1.95
+        UNEXPLAINED wilsonInterval: tokens DIFFER, comments lost []
+CAUGHT  markdown: percent to two places
+        UNEXPLAINED percent: tokens DIFFER, comments lost []
+CAUGHT  markdown: a heading
+        UNEXPLAINED renderReview: tokens DIFFER, comments lost []
+CAUGHT  queue: the two predicates swapped by import aliases
+        UNEXPLAINED import in packages/db/src/postgres-turn-queue.ts: isSubmissionTaken <- isSessionAlreadyLeased from ./turn-queue-violations.ts (base: none)
+CAUGHT  report: its header doc edited
+        UNEXPLAINED comment before an import lost in packages/runtime/src/harbor-report.ts: /**
+CAUGHT  schema-github: users imported as projects
+        UNEXPLAINED import in packages/db/src/schema-github.ts: users <- projects from ./schema.ts (base: none)
+CAUGHT  importer: github-store takes repositoryJobs aliased from another table
+        UNEXPLAINED import in packages/db/src/github-store.ts: repositoryJobs <- repositoryFeedback from ./schema-github.ts (base: repositoryJobs from ./schema.ts)
+CAUGHT  markdown: two spaces inside a string
+        UNEXPLAINED renderReport: tokens DIFFER, comments lost []
+CAUGHT  queue: oldestFirst moved above findIn
+        order in packages/db/src/postgres-turn-queue.ts: CHANGED [0,1,2,6,7,8,9,11,10]
+
+19 of 19 planted changes caught

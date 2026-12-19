@@ -1,0 +1,13 @@
+$ bun run --cwd packages/db db:generate
+No schema changes, nothing to migrate
+$ # drizzle-kit generate from scratch, base vs head
+SQL statements: base 80, head 80
+same statements (drizzle-kit orders them per file)
+snapshot: base == head (keys sorted)
+snapshot: head == committed drizzle/meta/0025_snapshot.json
+$ harbor/run.sh base && harbor/run.sh head   # report, combine, compare, leaks, 4 published reports
+differs only by its output path: ./combined.stderr
+differs only by its output path: ./compare-leaks.stderr
+differs only by its output path: ./report-leaks.stderr
+differs only by its output path: ./report-nap-compare-review-uncapped-48222762578.stderr
+byte-identical: 36 of 40 files

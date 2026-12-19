@@ -1,0 +1,41 @@
+== packages/db/src/schema.ts + packages/db/src/schema-github.ts: 173 added, 154 moved, 19 not moved
+   + * The GitHub integration's tables: the connection handshake, installations, a project's linked
+   + * repository, the pull requests its jobs publish, the feedback read back from them, and the
+   + * webhook deliveries waiting to be processed.
+   + *
+   + * They sit apart from `schema.ts` only to keep each file small enough to read whole; it is one
+   + * schema, and `drizzle.config.ts` lists both files so drizzle-kit generates it as one.
+   +import { sql } from "drizzle-orm";
+   +import {
+   +  boolean,
+   +  index,
+   +  integer,
+   +  jsonb,
+   +  pgTable,
+   +  text,
+   +  timestamp,
+   +  uuid,
+   +} from "drizzle-orm/pg-core";
+   +import { createdAt, projects, sessions, turnRequests, users } from "./schema.ts";
+   +export const createdAt = timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+== packages/db/src/postgres-turn-queue.ts + packages/db/src/turn-queue-violations.ts: 55 added, 50 moved, 5 not moved
+   +import { isSessionAlreadyLeased, isSubmissionTaken } from "./turn-queue-violations.ts";
+   + * Which unique violations `postgres-turn-queue.ts` expects, and so treats as an answer rather than
+   + * an error: a worker losing the race for a session, and a message's id already taken by a retry.
+   +export function isSubmissionTaken(error: unknown): boolean {
+   +export function isSessionAlreadyLeased(error: unknown): boolean {
+== packages/runtime/src/harbor-report.ts + packages/runtime/src/harbor-report-markdown.ts: 282 added, 268 moved, 14 not moved
+   + * A benchmark report written out as `report.md`: what `summarise` in `harbor-report.ts` found, in
+   + * the words and tables a reader sees. Every count comes from the report; what is worked out here is
+   + * only arithmetic over those counts for the prose, such as the pass rate over the trials the
+   + * provider never cut off.
+   +import type { z } from "zod";
+   +import {
+   +  type BenchmarkReport,
+   +  type CombinedRuns,
+   +  FAILURE_KINDS,
+   +  type FailureKind,
+   +  type RunRefSchema,
+   +} from "./harbor-report.ts";
+   +export const FAILURE_KINDS = {
+   +export const RunRefSchema = z.object({ job: z.string(), run: z.string().nullable() });
