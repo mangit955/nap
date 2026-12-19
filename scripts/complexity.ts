@@ -302,42 +302,55 @@ const ofName = (entry: Entry, file: string, base: string) =>
  * is over its entry, or is new beside listed ones. Functions of one name are numbered by order,
  * so either may be one that moved or was inserted, and the numbers after it shifted.
  */
-function unclearNames(offenders: readonly Offender[], allowance: Allowance): Set<string> {
+function unclearNames(
+  offenders: readonly Offender[],
+  allowance: Allowance,
+): Map<string, "new" | "risen"> {
   const listed = entries(allowance);
-  const unclear = new Set<string>();
+  const unclear = new Map<string, "new" | "risen">();
   for (const offender of offenders) {
     const base = offender.base ?? offender.name;
+    const key = keyOf(offender.file, base);
     const allowed = allowedScore(allowance, offender);
-    const shifted =
-      allowed === undefined
-        ? listed.some((entry) => ofName(entry, offender.file, base))
-        : offender.score > allowed;
-    if (shifted) unclear.add(keyOf(offender.file, base));
+    // A new one beside listed ones says more about the numbers than a rise does, so it wins.
+    if (allowed === undefined && listed.some((entry) => ofName(entry, offender.file, base)))
+      unclear.set(key, "new");
+    else if (allowed !== undefined && offender.score > allowed && !unclear.has(key))
+      unclear.set(key, "risen");
   }
   return unclear;
 }
 
-type Context = { readonly unclear: boolean; readonly numbered: boolean };
+type Context = {
+  readonly unclear: boolean;
+  /** One of its name is new beside listed ones, so the numbers may have shifted. */
+  readonly inserted: boolean;
+  readonly numbered: boolean;
+};
 
 function compareListed(
   offender: Offender,
   allowed: number,
-  { unclear, numbered }: Context,
+  { unclear, inserted, numbered }: Context,
 ): string[] {
   if (offender.score === allowed) return [];
   const prefix = `${where(offender.file, offender.name, offender.line)}: complexity ${offender.score}, ${allowed} allowed.`;
   // Numbered by order: an untouched function is blamed when one of its name above it changed.
-  const shifted = numbered
-    ? " If a function of this name above it went, moved or is new, the numbers shifted: renumber its entries by hand."
-    : "";
+  const shifted =
+    numbered || inserted
+      ? " If a function of this name above it went, moved or is new, the numbers shifted: renumber its entries by hand."
+      : "";
   if (offender.score > allowed)
     return [
       `${prefix} It may only fall: move the new branching into a function of its own.${shifted}`,
     ];
-  const by = unclear
-    ? " by hand once the others of its name are settled; --lower leaves the name alone until then."
-    : ".";
-  return [`${prefix} Lower it to ${offender.score} in complexity-allowance.json${by}`];
+  // Which entry is whose is unclear, so no number is given: lowering by position could hand this
+  // entry to a new function, which is what --lower refuses to do.
+  if (unclear)
+    return [
+      `${prefix} Another function of this name is new or over its entry, so which entry is whose is unclear: settle that one first (simplify the new one, or undo the rise). --lower leaves the name alone until then.`,
+    ];
+  return [`${prefix} Lower it to ${offender.score} in complexity-allowance.json.`];
 }
 
 /** The score the allowance records for a function, read as own keys: `constructor` is a name too. */
@@ -380,7 +393,8 @@ export function checkComplexity(measured: readonly Offender[], allowance: Allowa
     const allowed = allowedScore(allowance, offender);
     const base = offender.base ?? offender.name;
     const numbered = listed.filter((entry) => ofName(entry, offender.file, base)).length > 1;
-    const context = { unclear: unclear.has(keyOf(offender.file, base)), numbered };
+    const reason = unclear.get(keyOf(offender.file, base));
+    const context = { unclear: reason !== undefined, inserted: reason === "new", numbered };
     if (allowed !== undefined) return compareListed(offender, allowed, context);
     const at = where(offender.file, offender.name, offender.line);
     const from = renames.get(offender);
@@ -418,7 +432,7 @@ export function lowerAllowance(measured: readonly Offender[], allowance: Allowan
   );
   // Which entry is whose is unclear for these names, so none of their entries is lowered or
   // dropped: lowering one by position could leave no order of the code that passes.
-  const unclear = [...unclearNames(offenders, allowance)];
+  const unclear = [...unclearNames(offenders, allowance).keys()];
   const held = (entry: Entry) =>
     unclear.some((key) => {
       const [file = "", base = ""] = key.split("\0");

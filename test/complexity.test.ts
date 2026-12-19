@@ -355,16 +355,35 @@ describe("lowerAllowance", () => {
     const inserted = [poll("poll", 74, 21), poll("poll #2", 120, 43)];
     expect(lowerAllowance(inserted, allowance)).toEqual(allowance);
     const problems = checkComplexity(inserted, allowance);
-    expect(
-      problems.some((line) =>
-        line.includes("Lower it to 21 in complexity-allowance.json by hand once"),
-      ),
-    ).toBe(true);
+    // No number to lower to: that would hand the listed entry to the new function.
+    expect(problems.some((line) => line.includes("Lower it"))).toBe(false);
+    expect(problems.some((line) => line.includes("poll: complexity 21, 43 allowed. Another"))).toBe(
+      true,
+    );
     expect(
       problems.some(
         (line) =>
           line.includes("poll #2: complexity 43, over the 15 limit.") &&
           line.includes("the numbers shifted"),
+      ),
+    ).toBe(true);
+  });
+
+  // One entry, but a new one of its name inserted above takes that entry's place.
+  it("tells a function that rose beside a new one of its name that the numbers may have shifted", () => {
+    const poll = (name: string, line: number, score: number): Offender => ({
+      file: "a.ts",
+      name,
+      line,
+      score,
+      base: "poll",
+    });
+    const problems = checkComplexity([poll("poll", 74, 55), poll("poll #2", 120, 43)], {
+      "a.ts": { poll: 43 },
+    });
+    expect(
+      problems.some(
+        (line) => line.includes("poll: complexity 55, 43 allowed.") && line.includes("shifted"),
       ),
     ).toBe(true);
   });
