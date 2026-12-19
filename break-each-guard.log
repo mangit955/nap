@@ -89,11 +89,9 @@ complexity: packages/shared/src/node_modules/x/tangled-proof.ts:1 tangled: compl
      900
 [exit 0]
 
-[1m$ bun run lint 2>&1 | tail -3[0m
-
-error: script "biome" exited with code 1
-error: script "lint" exited with code 1
-[exit 1]
+[1m$ bun run lint 2>&1 | grep -E '^ *×|Checked|Found [0-9]+ error'; bun run lint >/dev/null 2>&1[0m
+Checked 1384 files in 496ms. No fixes applied.
+[exit 0]
 
 [1m$ bun scripts/duplicate-code.ts[0m
 duplicate-code: every count matches duplicate-code-allowance.json.
