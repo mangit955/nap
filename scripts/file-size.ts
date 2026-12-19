@@ -9,7 +9,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { measuredFiles } from "./source-files.ts";
+import { LINE_BREAK, measuredFiles } from "./source-files.ts";
 
 /**
  * 800 lines of this repo's TypeScript is about 36 KB, or 9,000 tokens: one Read shows it whole,
@@ -18,11 +18,10 @@ import { measuredFiles } from "./source-files.ts";
  */
 export const FILE_SIZE_LIMIT = 800;
 
-/** Lines as `wc -l` counts them, plus a last line with no newline after it. */
+/** Lines as JavaScript counts them, a last line with no break after it included. */
 export function lineCount(text: string): number {
-  if (text === "") return 0;
-  const newlines = text.split("\n").length - 1;
-  return text.endsWith("\n") ? newlines : newlines + 1;
+  const lines = text.split(LINE_BREAK);
+  return lines.at(-1) === "" ? lines.length - 1 : lines.length;
 }
 
 /** What is wrong, one line per file over the limit, given every measured file's line count. */

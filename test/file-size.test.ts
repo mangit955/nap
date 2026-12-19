@@ -15,6 +15,14 @@ describe("lineCount", () => {
     expect(lineCount("a\nb")).toBe(2);
     expect(lineCount("\n\n")).toBe(2);
   });
+
+  // JavaScript ends a line at any of these, so a file of lone carriage returns is as long as it looks
+  // to Bun, though it has no newline.
+  it("counts every line break JavaScript counts", () => {
+    expect(lineCount("a\rb\r")).toBe(2);
+    expect(lineCount("a\r\nb")).toBe(2);
+    expect(lineCount("a\u2028b\u2029c")).toBe(3);
+  });
 });
 
 describe("isMeasured", () => {

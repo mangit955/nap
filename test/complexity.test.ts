@@ -124,6 +124,13 @@ describe("utf16Column", () => {
     expect(utf16Column(source, { line: 2, column: 22 })).toEqual({ line: 2, column: 24 });
     expect(utf16Column(source, { line: 1, column: 6 })).toEqual({ line: 1, column: 6 });
   });
+
+  it("finds the line after any line break JavaScript counts", () => {
+    expect(utf16Column('a\rb\r\nconst s = "😀", f', { line: 3, column: 14 })).toEqual({
+      line: 3,
+      column: 15,
+    });
+  });
 });
 
 describe("suppressions", () => {

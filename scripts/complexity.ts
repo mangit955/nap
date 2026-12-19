@@ -17,8 +17,9 @@
 // comment, which travels with the file, fails instead: the allowance is the one list of
 // exceptions, and it can be read in one place.
 // This stops a function being excused by configuration, a comment or a path. It does not stop code
-// written to defeat it (a Bun preload, a patched launcher, an edit to this script), which is as
-// plain in review as an edit to the allowance.
+// written to defeat it (a Bun preload or loader, an import that runs a file without a source
+// extension as code, a patched launcher, an edit to this script), which is as plain in review as an
+// edit to the allowance.
 // CI's `check` job and check:changed both run this. Tested in test/complexity.test.ts.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -28,7 +29,7 @@ import { pathToFileURL } from "node:url";
 import { parse } from "@babel/parser";
 import { z } from "zod";
 import { git } from "./check-changed.ts";
-import { measuredFiles } from "./source-files.ts";
+import { LINE_BREAK, measuredFiles } from "./source-files.ts";
 
 /**
  * Biome's default, and SonarSource's. When the allowance was first written, 219 source functions
@@ -272,7 +273,7 @@ export function checkComplexity(offenders: readonly Offender[], allowance: Allow
 
 /** A code-point column, as Biome counts, as the UTF-16 column Babel counts, on that line. */
 export function utf16Column(source: string, at: Position): Position {
-  const line = source.split("\n")[at.line - 1] ?? "";
+  const line = source.split(LINE_BREAK)[at.line - 1] ?? "";
   return { line: at.line, column: [...line].slice(0, at.column).join("").length };
 }
 
@@ -288,7 +289,7 @@ const COVERS_RULE = /^lint(?:\/complexity(?:\/noExcessiveCognitiveComplexity)?)?
 export function suppressions(source: string): number[] {
   if (!source.includes("biome-ignore")) return [];
   return source
-    .split("\n")
+    .split(LINE_BREAK)
     .flatMap((text, index) =>
       [...text.matchAll(SUPPRESSION)].some(([, rules]) =>
         (rules ?? "").split(/\s+/).some((rule) => COVERS_RULE.test(rule)),

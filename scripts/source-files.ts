@@ -19,6 +19,12 @@ const TEST = /\.test(?:-d)?\.[cm]?[jt]sx?$/i;
 const BUILT = /^apps\/web\/public\/replays\//;
 
 /** Whether a repo-relative path is a source file the gates measure. */
+/**
+ * Every line break JavaScript counts. A file whose lines end in lone carriage returns runs in Bun
+ * as the many lines it is, so splitting on `\n` alone would let it pass for one line.
+ */
+export const LINE_BREAK = /\r\n|[\r\n\u2028\u2029]/;
+
 export function isMeasured(path: string): boolean {
   return SOURCE.test(path) && !TEST.test(path) && !BUILT.test(path);
 }
