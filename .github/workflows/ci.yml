@@ -53,8 +53,8 @@ jobs:
       # manual: docs/commands.md says when a PR warrants a run.
 
   # `bun run test`, the command an agent runs, split by file across four runners. On one, it took
-  # 260-310 s of a 300 s job: the runner has four cores, and the suite is CPU-bound. Vitest deals
-  # the files out by path, so every shard gets a share of each project, Docker-backed ones
+  # 200-290 s of a 220-330 s job: the runner has four cores, and the suite is CPU-bound. Vitest
+  # deals the files out by path, so every shard gets a share of each project, Docker-backed ones
   # included. A shard that fails names itself; production waits on all of them.
   test:
     runs-on: ubuntu-latest
