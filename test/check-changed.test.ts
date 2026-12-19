@@ -400,6 +400,7 @@ describe("planChecks", () => {
       "complexity-allowance.json",
       // What Biome reads, and so which functions it scores.
       "biome.json",
+      "packages/shared/biome.jsonc",
       ".gitignore",
       "bun.lock",
     ]) {

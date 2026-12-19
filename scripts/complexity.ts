@@ -13,11 +13,12 @@
 // total, so a new tangle fails even in the change that simplifies another. An entry is a name, not
 // an identity: two functions of one file that share a name (two `useEffect(…)` callbacks) are told
 // apart by order, so trading a score between them at exactly the same number goes unseen.
-// A `biome-ignore` comment, or a biome.json setting, that would hide a function from the rule fails
-// too: the allowance is the one list of exceptions, and it can be read in one place.
+// A `biome-ignore` comment, a biome.json setting or a nested Biome configuration that would hide a
+// function from the rule fails too: the allowance is the one list of exceptions, and it can be read
+// in one place. The files measured are git's list, as for file-size, not Biome's own walk.
 // CI's `check` job and check:changed both run this. Tested in test/complexity.test.ts.
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parse } from "@babel/parser";
@@ -295,25 +296,36 @@ export function suppressions(source: string): number[] {
 
 const AllowanceSchema = z.record(z.string(), z.record(z.string(), z.int().positive()));
 
-/** Every measured function over the limit in the repository at root, named. */
-function measure(root: string): Offender[] {
+/**
+ * Every function over the limit in the given files, named. The files are git's list, not Biome's
+ * own walk, and Biome is told not to read .gitignore: a tracked file .gitignore matches (added with
+ * `git add -f`) is measured like any other, rather than skipped without a word.
+ */
+function measure(root: string, files: readonly string[]): Offender[] {
   const biome = spawnSync(
     join(root, "node_modules/.bin/biome"),
-    ["lint", `--only=${RULE}`, "--reporter=json", "--max-diagnostics=none", "."],
+    [
+      "lint",
+      `--only=${RULE}`,
+      "--reporter=json",
+      "--max-diagnostics=none",
+      "--vcs-use-ignore-file=false",
+      ...files,
+    ],
     { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   );
   // Biome reports these as infos, so it exits 0 with offenders; anything else is a failed run.
   if (biome.status !== 0) throw new Error(`biome exited ${biome.status}\n${biome.stderr}`);
   const found = readBiomeReport(biome.stdout).filter(({ file }) => isMeasured(file));
-  const files = new Map<string, { source: string; functions: Named[] }>();
+  const parsed = new Map<string, { source: string; functions: Named[] }>();
   const load = (file: string) => {
     const source = readFileSync(join(root, file), "utf8");
     const loaded = { source, functions: namedFunctions(source, file) };
-    files.set(file, loaded);
+    parsed.set(file, loaded);
     return loaded;
   };
   const named = found.map(({ file, at: biomeAt, score }) => {
-    const { source, functions } = files.get(file) ?? load(file);
+    const { source, functions } = parsed.get(file) ?? load(file);
     const at = utf16Column(source, biomeAt);
     const name = nameAt(functions, at);
     if (name === undefined) throw new Error(`no function at ${file}:${at.line}:${at.column + 1}`);
@@ -355,8 +367,8 @@ export function configProblems(config: unknown): string[] {
 }
 
 /** One line per suppression in a measured file that would hide a function from the rule. */
-function suppressed(root: string): string[] {
-  return measuredFiles(root).flatMap((path) =>
+function suppressed(root: string, files: readonly string[]): string[] {
+  return files.flatMap((path) =>
     suppressions(readFileSync(join(root, path), "utf8")).map(
       (line) =>
         `${path}:${line}: a biome-ignore that covers ${RULE}. Remove it and simplify the function instead: complexity-allowance.json is the one list of exceptions, and it only shrinks.`,
@@ -364,15 +376,39 @@ function suppressed(root: string): string[] {
   );
 }
 
+/**
+ * The Biome configurations other than the root's that apply to some measured file: one in any
+ * folder above it. A nested `biome.json` that extends the root's can turn the linter off for its
+ * folder, and configProblems reads the root's alone, so there is to be none.
+ */
+export function nestedConfigs(files: readonly string[], exists: (path: string) => boolean) {
+  const folders = new Set(
+    files.flatMap((file) => {
+      const parts = file.split("/").slice(0, -1);
+      return parts.map((_, index) => parts.slice(0, index + 1).join("/"));
+    }),
+  );
+  return [...folders]
+    .flatMap((folder) => [`${folder}/biome.json`, `${folder}/biome.jsonc`])
+    .filter(exists)
+    .sort()
+    .map(
+      (path) =>
+        `${path}: a Biome configuration below the root's, which can hide functions from ${RULE}. Remove it: biome.json at the root is the only one.`,
+    );
+}
+
 function main(root: string): number {
-  const offenders = measure(root);
+  const files = measuredFiles(root);
+  const offenders = measure(root, files);
   const allowance = AllowanceSchema.parse(
     JSON.parse(readFileSync(join(root, "complexity-allowance.json"), "utf8")),
   );
   const config = JSON.parse(readFileSync(join(root, "biome.json"), "utf8"));
   const problems = [
     ...configProblems(config),
-    ...suppressed(root),
+    ...nestedConfigs(files, (path) => existsSync(join(root, path))),
+    ...suppressed(root, files),
     ...checkComplexity(offenders, allowance),
   ];
   if (problems.length === 0) {
