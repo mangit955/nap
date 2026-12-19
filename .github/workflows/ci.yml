@@ -48,7 +48,13 @@ jobs:
       # Functions more tangled than complexity-allowance.json allows. About a second.
       - run: bun run complexity
 
-      - run: bun run test
+      - run: nproc; free -g
+      - run: bunx vitest run --project unit --project types --project web --project db --project computer --reporter=default --reporter=json --outputFile.json=vitest-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vitest-report
+          path: vitest-report.json
 
       # Deliberately NOT run here: `bun run test:integration` hits real E2B and
       # real model calls. It costs money and needs secrets, so it stays
