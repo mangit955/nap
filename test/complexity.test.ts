@@ -7,6 +7,7 @@ import { parse } from "yaml";
 import {
   COMPLEXITY_LIMIT,
   checkComplexity,
+  configProblems,
   nameAt,
   namedFunctions,
   numberRepeats,
@@ -16,7 +17,7 @@ import {
   suppressions,
   utf16Column,
 } from "../scripts/complexity.ts";
-import { isMeasured } from "../scripts/file-size.ts";
+import { isMeasured } from "../scripts/source-files.ts";
 
 const diagnostic = (path: string, line: number, column: number, score: number, max = 15) => ({
   severity: "info",
@@ -138,6 +139,37 @@ describe("suppressions", () => {
       "// biome-ignore format: not lint",
     ].join("\n");
     expect(suppressions(source)).toEqual([1, 2, 3, 4]);
+  });
+});
+
+describe("configProblems", () => {
+  it("passes the repo's own biome.json, and a rule switched off, which --only overrides", () => {
+    expect(configProblems(JSON.parse(readFileSync("biome.json", "utf8")))).toEqual([]);
+    expect(configProblems({ linter: { rules: { complexity: "off" } } })).toEqual([]);
+  });
+
+  it("fails each setting that could hide a function from the rule", () => {
+    const limit = { level: "info", options: { maxAllowedComplexity: 100 } };
+    const found = (config: object) => configProblems(config).map((line) => line.split(",")[0]);
+    expect(
+      found({
+        overrides: [{ linter: { rules: { complexity: { [RULE.split("/")[1] ?? ""]: limit } } } }],
+      }),
+    ).toEqual(["biome.json names the rule"]);
+    expect(found({ linter: { includes: ["**", "!a.ts"] } })).toEqual([
+      "biome.json sets linter.includes",
+    ]);
+    expect(
+      found({
+        overrides: [
+          { includes: ["a.ts"], linter: { enabled: false } },
+          { linter: { includes: [] } },
+        ],
+      }),
+    ).toEqual([
+      "biome.json turns the linter off in an override",
+      "biome.json sets linter.includes in an override",
+    ]);
   });
 });
 

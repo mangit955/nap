@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { checkSizes, FILE_SIZE_LIMIT, isMeasured, lineCount } from "../scripts/file-size.ts";
+import { checkSizes, FILE_SIZE_LIMIT, lineCount } from "../scripts/file-size.ts";
+import { isMeasured } from "../scripts/source-files.ts";
 
 describe("lineCount", () => {
   it("counts lines as wc -l does, and a last line with no newline too", () => {
