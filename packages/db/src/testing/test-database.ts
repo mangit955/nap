@@ -5,12 +5,13 @@
  * file runs, so `db` files run in parallel with each other and with the rest of the suite instead
  * of one at a time after it. Files in one worker still run one after another and share its copy,
  * so a test must still not assume an empty table. Advisory locks, `LISTEN`/`NOTIFY` and table
- * rows all belong to one database; roles and `pg_stat_activity` belong to the whole server, which
- * is why a test that looks a backend up does so by its own `application_name`.
+ * rows all belong to one database; roles, `pg_stat_activity` and `pg_locks` belong to the whole
+ * server, which is why a test that looks a backend or a lock up scopes it to its own
+ * `application_name` or to `current_database()`.
  *
- * Only the server's address is provided, not a database's, so a test cannot reach a database
- * other workers share: `inject("postgresUrl")`, the name a single shared database went by, no
- * longer compiles.
+ * Only the server's address is provided, on its unmigrated `postgres` database, so a test that
+ * skips this fails at its first query rather than sharing a database with other workers.
+ * `inject("postgresUrl")`, the name a single shared database went by, no longer compiles.
  */
 
 import { inject } from "vitest";

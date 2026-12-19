@@ -9,17 +9,24 @@ import { z } from "zod";
  * the suite run nowhere while every job shows green.
  */
 
+const Steps = z.array(z.object({ run: z.string().optional() }));
+
 const Workflow = z.object({
-  jobs: z.object({
-    test: z.object({
-      strategy: z.object({
-        "fail-fast": z.boolean(),
-        matrix: z.object({ shard: z.array(z.number()) }),
+  jobs: z.record(z.string(), z.object({ steps: Steps })).and(
+    z.object({
+      test: z.object({
+        strategy: z.object({
+          "fail-fast": z.boolean(),
+          matrix: z.object({ shard: z.array(z.number()) }),
+        }),
+        steps: Steps,
       }),
-      steps: z.array(z.object({ run: z.string().optional() })),
     }),
-  }),
+  ),
 });
+
+/** `bun run test` and any arguments, not `test:py` or `test:integration`. */
+const RUNS_THE_SUITE = /^bun run test(\s|$)/;
 
 const SHARDED = /^bun run test --shard=\$\{\{ matrix\.shard \}\}\/(\d+)$/;
 
@@ -31,7 +38,7 @@ function workflow() {
 
 /** What is wrong with a test job's shards: the matrix must be exactly 1 to the total, in order. */
 function shardProblems(shards: readonly number[], runs: readonly string[]): string[] {
-  const commands = runs.filter((run) => run.startsWith("bun run test"));
+  const commands = runs.filter((run) => RUNS_THE_SUITE.test(run));
   if (commands.length !== 1)
     return [`expected one \`bun run test\` step, found ${commands.length}`];
   const total = Number(SHARDED.exec(commands[0] ?? "")?.[1]);
@@ -47,6 +54,13 @@ describe("CI's test shards", () => {
     const { test } = workflow().jobs;
     const runs = test.steps.flatMap((step) => (step.run === undefined ? [] : [step.run]));
     expect(shardProblems(test.strategy.matrix.shard, runs)).toEqual([]);
+  });
+
+  it("are the only place the suite runs, so no job runs it a second time whole", () => {
+    const runners = Object.entries(workflow().jobs)
+      .filter(([, job]) => job.steps.some((step) => RUNS_THE_SUITE.test(step.run ?? "")))
+      .map(([name]) => name);
+    expect(runners).toEqual(["test"]);
   });
 
   it("let every shard finish when one fails, so all of a push's failures are seen", () => {

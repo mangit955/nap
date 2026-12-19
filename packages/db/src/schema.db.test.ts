@@ -95,7 +95,7 @@ describe("migrations", () => {
       .values({ email: `${randomUUID()}@example.com`, name: "Before" })
       .returning();
     let sources: { name: string; nameSource: string }[] = [];
-    // Rolled back, so the unscoped statement touches nobody else's rows in the shared container.
+    // Rolled back, so the unscoped statement touches nobody else's rows in the shared database.
     const rolledBack = await db
       .transaction(async (tx) => {
         await tx.insert(projects).values(

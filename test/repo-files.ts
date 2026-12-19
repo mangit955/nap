@@ -13,9 +13,11 @@ import { git } from "../scripts/check-changed.ts";
  * nothing and pass.
  */
 export function repoFiles(root: string): string[] {
-  return git(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]).filter(
-    (path) => existsSync(join(root, path)),
+  // A path git cannot merge is in the index once per side, so it would otherwise be read twice.
+  const paths = new Set(
+    git(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]),
   );
+  return [...paths].filter((path) => existsSync(join(root, path)));
 }
 
 /** `packages/<name>` and `apps/<name>` folders that hold a `package.json` git would commit. */

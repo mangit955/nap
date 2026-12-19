@@ -254,7 +254,8 @@ describe("an API pod and a worker pod over one database", () => {
     //
     // Counted through the rate-limit sweep, which is the first thing a tick does once it is past
     // the lock. This test deliberately reaps *no* project — the idle window is set beyond anything
-    // in the shared container — because every db suite's rows are visible to `idleSince`.
+    // in the shared database — because every row other db files in this worker left is visible to
+    // `idleSince`.
     const userId = await seedUser();
     const ticks = [0, 0];
     const ticking = (which: number): TurnRateLimiter => ({

@@ -95,7 +95,7 @@ function turn(sessionId: string) {
   };
 }
 
-/** Leased by id rather than by `claim`, because the shared container may hold others' rows. */
+/** Leased by id rather than by `claim`, because the shared database may hold others' rows. */
 async function lease(id: string, leaseOwner: string, expiresIn = "1 minute") {
   await writer`
     update turn_requests

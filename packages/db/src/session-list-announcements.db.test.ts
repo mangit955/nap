@@ -146,9 +146,9 @@ describe("PostgresTurnQueue", () => {
     const queue = new PostgresTurnQueue(db, { claims: null, sessionList });
 
     let claimed = await queue.claim("worker-1");
-    // Rows another file left queued in the shared container may come first, and are left leased
-    // to `worker-1`. Harmless only because db files run one at a time and the queue's own test
-    // files empty `turn_requests` before they start.
+    // Rows another file left queued in this worker's database may come first, and are left leased
+    // to `worker-1`. Harmless only because files sharing a database run one at a time and the
+    // queue's own test files empty `turn_requests` before they start.
     while (claimed !== null && claimed.id !== request.id) claimed = await queue.claim("worker-1");
 
     expect(claimed?.id).toBe(request.id);
@@ -470,13 +470,15 @@ describe("PostgresGitHubStore", () => {
       const refresh = store.updateJob(job.jobId, { pullRequestState: "merged" });
       // Until the refresh is waiting on the webhook's row lock, which every version of it does
       // before it writes, so its read of the job has happened by the time the webhook commits.
+      // Only this database's backends: `pg_locks` covers the server, other workers' files too.
       await expect
         .poll(
           async () =>
             (
               await observer<{ n: number }[]>`
-                select count(*)::int as n from pg_locks
-                where not granted and locktype in ('transactionid', 'tuple')
+                select count(*)::int as n from pg_locks l join pg_stat_activity a using (pid)
+                where not l.granted and l.locktype in ('transactionid', 'tuple')
+                  and a.datname = current_database()
               `
             )[0]?.n ?? 0,
           { timeout: 5_000, interval: 10 },
