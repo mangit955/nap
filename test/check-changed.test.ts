@@ -377,6 +377,8 @@ describe("planChecks", () => {
       "packages/shared/src/a.ts",
       "apps/web/src/b.tsx",
       "scripts/file-size.ts",
+      // git lists the files it measures, and .gitignore decides that.
+      ".gitignore",
       "bun.lock",
     ]) {
       expect(runsIt(path), path).toBe(true);
@@ -396,6 +398,9 @@ describe("planChecks", () => {
       "apps/web/src/b.tsx",
       "scripts/complexity.ts",
       "complexity-allowance.json",
+      // What Biome reads, and so which functions it scores.
+      "biome.json",
+      ".gitignore",
       "bun.lock",
     ]) {
       expect(runsIt(path), path).toBe(true);

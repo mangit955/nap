@@ -72,7 +72,7 @@ describe("the file-size gate", () => {
     const repo = (files: Record<string, string>, { git = true } = {}) => {
       const root = mkdtempSync(join(tmpdir(), "file-size-"));
       roots.push(root);
-      // The script measures the repository it sits in, and finds zod beside it.
+      // The script measures the repository it sits in, and finds its imports' packages beside it.
       cpSync("scripts", join(root, "scripts"), { recursive: true });
       symlinkSync(join(process.cwd(), "node_modules"), join(root, "node_modules"));
       if (git) execFileSync("git", ["init", "-q"], { cwd: root });

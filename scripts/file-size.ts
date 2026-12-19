@@ -4,9 +4,7 @@
 //
 //   bun run file-size
 //
-// No file may be over: one that grows past the limit is split, not excused. (The files that were
-// over when the limit came in were split one pull request each, then the allowance that excused
-// them went.)
+// No file may be over: one that grows past the limit is split, not excused.
 // CI's `check` job and check:changed both run this. Tested in test/file-size.test.ts.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -50,16 +48,22 @@ export function checkSizes(lines: Readonly<Record<string, number>>): string[] {
     );
 }
 
+/**
+ * Every measured file in the repository at root: tracked ones and untracked ones git does not
+ * ignore, so a new file is measured before it is ever added. A file deleted from the working tree
+ * but not yet from the index is gone, not empty. `git` throws on a failed call, which would
+ * otherwise list nothing and pass.
+ */
+export function measuredFiles(root: string): string[] {
+  return git(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]).filter(
+    (path) => isMeasured(path) && existsSync(join(root, path)),
+  );
+}
+
 function main(root: string): number {
   const lines: Record<string, number> = {};
-  // Tracked files and untracked ones git does not ignore, so a new file is measured before it is
-  // ever added. `git` throws on a failed call, which would otherwise list nothing and pass.
-  const listed = git(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]);
-  for (const path of listed.filter(isMeasured)) {
-    // A file deleted from the working tree but not yet from the index is gone, not empty.
-    if (existsSync(join(root, path)))
-      lines[path] = lineCount(readFileSync(join(root, path), "utf8"));
-  }
+  for (const path of measuredFiles(root))
+    lines[path] = lineCount(readFileSync(join(root, path), "utf8"));
   const problems = checkSizes(lines);
   if (problems.length === 0) {
     console.log(`file-size: no source file is over ${FILE_SIZE_LIMIT} lines.`);

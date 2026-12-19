@@ -139,8 +139,8 @@ bun run file-size         # fails on any non-test source file over 800 lines; th
                           # split it. Instant, free. Why 800: scripts/file-size.ts. CI's check job runs it
 bun run complexity        # Biome's cognitive complexity: each non-test function over 15 is listed by file
                           # and name in complexity-allowance.json at its score, and a new one, a rise or an
-                          # unrecorded fall fails; about a second, free. Why 15: scripts/complexity.ts.
-                          # CI's check job runs it
+                          # unrecorded fall fails, as does a biome-ignore of the rule; about a second,
+                          # free. Why 15: scripts/complexity.ts. CI's check job runs it
 bun run build             # turbo build
 bun run dev               # turbo dev — api on :3001, web on :3000; copy apps/api/.env.example to .env first
 bun run dev:worker        # the second process: claims queued turns and serves nothing. Same database,

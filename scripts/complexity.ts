@@ -1,15 +1,20 @@
 // Fails when a function grows more tangled than it is today. A function that nests branches and
 // loops deep is one an agent edits against the path it traced and breaks the paths it did not.
 // Biome's noExcessiveCognitiveComplexity scores each function (SonarSource's cognitive complexity:
-// one point per branch or loop, more the deeper it sits); this holds every source function over
-// COMPLEXITY_LIMIT to complexity-allowance.json, by file and name, and that list may only shrink.
+// one point per branch or loop, more the deeper it sits); this holds every source function Biome
+// lints that is over COMPLEXITY_LIMIT to complexity-allowance.json, by file and name, and that list
+// may only shrink.
 //
 //   bun run complexity
 //
 // A function over the limit that is not listed fails: simplify it. A listed function whose score
 // rose fails too. One that fell, fell under the limit, or went fails until the allowance is lowered
 // to match in the same change, so each simplification locks in. Entries are per function, not one
-// total, so a new tangle fails even in the change that simplifies another.
+// total, so a new tangle fails even in the change that simplifies another. An entry is a name, not
+// an identity: two functions of one file that share a name (two `useEffect(…)` callbacks) are told
+// apart by order, so trading a score between them at exactly the same number goes unseen.
+// A `biome-ignore` comment that would hide a function from the rule fails too: the allowance is the
+// one list of exceptions, and it can be read in one place.
 // CI's `check` job and check:changed both run this. Tested in test/complexity.test.ts.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -17,10 +22,10 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parse } from "@babel/parser";
 import { z } from "zod";
-import { isMeasured } from "./file-size.ts";
+import { isMeasured, measuredFiles } from "./file-size.ts";
 
 /**
- * Biome's default, and SonarSource's. When the allowance was first written, 215 source functions
+ * Biome's default, and SonarSource's. When the allowance was first written, 219 source functions
  * were over it, scoring 16 to 121 with a median of 24: a ceiling well above that would wave most
  * of them through as fine, and one at the default leaves each a number to bring down.
  */
@@ -35,7 +40,7 @@ export type Offender = {
   readonly line: number;
   readonly score: number;
 };
-export type Allowance = Readonly<Record<string, Readonly<Record<string, number>>>>;
+type Allowance = Readonly<Record<string, Readonly<Record<string, number>>>>;
 
 // Biome's JSON reporter, the parts this reads. Biome calls the reporter experimental, so this is
 // strict: a report in a shape it does not know would otherwise read as no offenders and pass.
@@ -64,7 +69,7 @@ export function readBiomeReport(json: string): { file: string; at: Position; sco
     // A Biome release that changed its default would otherwise move the limit unnoticed.
     if (Number(match[2]) !== COMPLEXITY_LIMIT)
       throw new Error(`Biome measured against ${match[2]}, not ${COMPLEXITY_LIMIT}.`);
-    // Biome's columns count from 1, Babel's from 0.
+    // Biome's columns count code points from 1; `utf16Column` turns them into Babel's.
     const at = { line: location.start.line, column: location.start.column - 1 };
     return { file: location.path, at, score: Number(match[1]) };
   });
@@ -146,8 +151,9 @@ type Named = { readonly name: string; readonly loc: Loc };
 
 /** Every function in a file, named by the functions and classes it sits in: `Outer > inner`. */
 export function namedFunctions(source: string, path: string): Named[] {
-  const plugins: ("jsx" | "typescript")[] = path.endsWith(".ts") ? ["typescript"] : ["jsx"];
-  if (/\.tsx$/.test(path)) plugins.push("typescript");
+  // JSX in .ts would read `<T>x` as an element; .tsx and every JavaScript kind may hold it.
+  const plugins: ("jsx" | "typescript")[] = /\.[cm]?ts$/.test(path) ? [] : ["jsx"];
+  if (/\.[cm]?tsx?$/.test(path)) plugins.push("typescript");
   const ast = parse(source, { sourceType: "module", plugins });
   const out: Named[] = [];
   const visit = (node: Node, ancestors: readonly Node[], chain: readonly string[]) => {
@@ -198,10 +204,14 @@ const entries = (allowance: Allowance): Entry[] =>
     Object.entries(names).map(([name, score]) => ({ file, name, score })),
   );
 
-/** A listed function that went, at the same score, from the file or under the name it now has. */
-function renamedFrom(offender: Offender, gone: readonly Entry[]): Entry | undefined {
+/**
+ * A listed function that went, at the same score, from the file or under the name it now has, and
+ * that no other new function has been matched to.
+ */
+function renamedFrom(offender: Offender, gone: readonly Entry[], claimed: ReadonlySet<Entry>) {
   return gone.find(
     (entry) =>
+      !claimed.has(entry) &&
       entry.score === offender.score &&
       (entry.file === offender.file || entry.name === offender.name),
   );
@@ -233,14 +243,14 @@ export function checkComplexity(offenders: readonly Offender[], allowance: Allow
     const allowed = listed(offender.file, offender.name);
     if (allowed !== undefined) return compareListed(offender, allowed);
     const at = where(offender.file, offender.name, offender.line);
-    const from = renamedFrom(offender, gone);
+    const from = renamedFrom(offender, gone, renamed);
     if (from === undefined)
       return [
         `${at}: complexity ${offender.score}, over the ${COMPLEXITY_LIMIT} limit. Simplify it; never add it to complexity-allowance.json.`,
       ];
     renamed.add(from);
     return [
-      `${at}: complexity ${offender.score}, listed as ${where(from.file, from.name)}. If it was renamed or moved, rename its entry in complexity-allowance.json.`,
+      `${at}: complexity ${offender.score}, the score of ${where(from.file, from.name)}, which went. If it is that function renamed or moved, rename its entry in complexity-allowance.json; if it is new, simplify it.`,
     ];
   });
   const removed = gone
@@ -250,6 +260,30 @@ export function checkComplexity(offenders: readonly Offender[], allowance: Allow
         `${where(file, name)}: no longer over ${COMPLEXITY_LIMIT}, or gone. Remove it from complexity-allowance.json.`,
     );
   return [...problems, ...removed].sort();
+}
+
+/** A code-point column, as Biome counts, as the UTF-16 column Babel counts, on that line. */
+export function utf16Column(source: string, at: Position): Position {
+  const line = source.split("\n")[at.line - 1] ?? "";
+  return { line: at.line, column: [...line].slice(0, at.column).join("").length };
+}
+
+// `biome-ignore`, `-all` or `-start`, then the rules it names, up to the `:` that starts its reason.
+const SUPPRESSION = /biome-ignore(?:-all|-start)?\s+([^:\n]*)/g;
+// The rule, its group, or all of lint, each optionally with a `(value)` after it.
+const COVERS_RULE = /^lint(?:\/complexity(?:\/noExcessiveCognitiveComplexity)?)?(?:\(.*\))?$/;
+
+/** The lines of a file that carry a Biome suppression covering the complexity rule. */
+export function suppressions(source: string): number[] {
+  return source
+    .split("\n")
+    .flatMap((text, index) =>
+      [...text.matchAll(SUPPRESSION)].some(([, rules]) =>
+        (rules ?? "").split(/\s+/).some((rule) => COVERS_RULE.test(rule)),
+      )
+        ? [index + 1]
+        : [],
+    );
 }
 
 const AllowanceSchema = z.record(z.string(), z.record(z.string(), z.int().positive()));
@@ -265,9 +299,12 @@ function measure(root: string): Offender[] {
   if (biome.status !== 0) throw new Error(`biome exited ${biome.status}\n${biome.stderr}`);
   const found = readBiomeReport(biome.stdout).filter(({ file }) => isMeasured(file));
   const functions = new Map<string, Named[]>();
-  const named = found.map(({ file, at, score }) => {
-    if (!functions.has(file))
-      functions.set(file, namedFunctions(readFileSync(join(root, file), "utf8"), file));
+  const sources = new Map<string, string>();
+  const named = found.map(({ file, at: biomeAt, score }) => {
+    if (!sources.has(file)) sources.set(file, readFileSync(join(root, file), "utf8"));
+    const source = sources.get(file) ?? "";
+    if (!functions.has(file)) functions.set(file, namedFunctions(source, file));
+    const at = utf16Column(source, biomeAt);
     const name = nameAt(functions.get(file) ?? [], at);
     if (name === undefined) throw new Error(`no function at ${file}:${at.line}:${at.column + 1}`);
     return { file, name, line: at.line, score };
@@ -275,12 +312,22 @@ function measure(root: string): Offender[] {
   return numberRepeats(named.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line));
 }
 
+/** One line per suppression in a measured file that would hide a function from the rule. */
+function suppressed(root: string): string[] {
+  return measuredFiles(root).flatMap((path) =>
+    suppressions(readFileSync(join(root, path), "utf8")).map(
+      (line) =>
+        `${path}:${line}: a biome-ignore that covers ${RULE}. Remove it and simplify the function instead: complexity-allowance.json is the one list of exceptions, and it only shrinks.`,
+    ),
+  );
+}
+
 function main(root: string): number {
   const offenders = measure(root);
   const allowance = AllowanceSchema.parse(
     JSON.parse(readFileSync(join(root, "complexity-allowance.json"), "utf8")),
   );
-  const problems = checkComplexity(offenders, allowance);
+  const problems = [...suppressed(root), ...checkComplexity(offenders, allowance)];
   if (problems.length === 0) {
     console.log(
       `complexity: every function over ${COMPLEXITY_LIMIT} is in complexity-allowance.json, at its score.`,

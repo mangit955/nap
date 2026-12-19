@@ -130,10 +130,11 @@ const WHOLE_REPO_CHECKS = [
   },
   // jscpd: blocks of code copied rather than shared.
   { name: "duplicate-code", inputs: /^duplicate-code-allowance\.json$/ },
-  // Source files over 800 lines. It reads nothing but code: `(?!)` matches no path.
-  { name: "file-size", inputs: /(?!)/ },
-  // Biome's cognitive complexity per function.
-  { name: "complexity", inputs: /^complexity-allowance\.json$/ },
+  // Source files over 800 lines, of the files git lists, which .gitignore decides.
+  { name: "file-size", inputs: /^\.gitignore$/ },
+  // Biome's cognitive complexity per function, over the files Biome's config and .gitignore let
+  // it read, and the source files git lists, which it scans for suppressions.
+  { name: "complexity", inputs: /^complexity-allowance\.json$|^biome\.json$|^\.gitignore$/ },
 ];
 // Names too common to mean anything when a test mentions them: dozens of tests write their own
 // package.json into a temporary directory. A change to a real one reaches its tests by typecheck

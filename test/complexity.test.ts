@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,6 +13,8 @@ import {
   type Offender,
   RULE,
   readBiomeReport,
+  suppressions,
+  utf16Column,
 } from "../scripts/complexity.ts";
 import { isMeasured } from "../scripts/file-size.ts";
 
@@ -97,6 +99,48 @@ describe("namedFunctions and nameAt", () => {
   });
 });
 
+describe("namedFunctions over every kind of file", () => {
+  // `<T>x` is a cast in .ts and .mts, and an element in .tsx; a wrong pick throws.
+  it("reads TypeScript casts in .ts, .mts and .cts, and JSX in .tsx, .js and .mjs", () => {
+    const cast = "export const f = (x: unknown) => <string>x;";
+    for (const path of ["a.ts", "a.mts", "a.cts"])
+      expect(
+        namedFunctions(cast, path).map(({ name }) => name),
+        path,
+      ).toEqual(["f"]);
+    const element = "export const f = () => <a />;";
+    for (const path of ["a.tsx", "a.js", "a.mjs"])
+      expect(
+        namedFunctions(element, path).map(({ name }) => name),
+        path,
+      ).toEqual(["f"]);
+  });
+});
+
+describe("utf16Column", () => {
+  // Biome counts a line's characters by code point, Babel by UTF-16 unit: an emoji is one and two.
+  it("turns a code-point column into a UTF-16 one", () => {
+    const source = 'const a = 1;\nconst s = "😀😀", f = () => 0;';
+    expect(utf16Column(source, { line: 2, column: 22 })).toEqual({ line: 2, column: 24 });
+    expect(utf16Column(source, { line: 1, column: 6 })).toEqual({ line: 1, column: 6 });
+  });
+});
+
+describe("suppressions", () => {
+  it("finds a biome-ignore of any form that covers the rule, its group or all of lint", () => {
+    const source = [
+      `// biome-ignore lint/${RULE}: tangled`,
+      "// biome-ignore-all lint/complexity: whole file",
+      "/** biome-ignore-start lint: everything */",
+      `// biome-ignore lint/style/noNonNullAssertion lint/${RULE}: two rules`,
+      "// biome-ignore lint/suspicious/noExplicitAny: another rule",
+      "// biome-ignore lint/complexity/useLiteralKeys: another complexity rule",
+      "// biome-ignore format: not lint",
+    ].join("\n");
+    expect(suppressions(source)).toEqual([1, 2, 3, 4]);
+  });
+});
+
 describe("numberRepeats", () => {
   it("tells two functions of one file with one name apart by order", () => {
     const offender = (file: string, line: number): Offender => ({
@@ -162,9 +206,18 @@ describe("checkComplexity", () => {
         "b.ts": { move: 18 },
       }),
     ).toEqual([
-      "a.ts:7 start: complexity 30, listed as a.ts run. If it was renamed or moved, rename its entry in complexity-allowance.json.",
-      "c.ts:7 move: complexity 18, listed as b.ts move. If it was renamed or moved, rename its entry in complexity-allowance.json.",
+      "a.ts:7 start: complexity 30, the score of a.ts run, which went. If it is that function renamed or moved, rename its entry in complexity-allowance.json; if it is new, simplify it.",
+      "c.ts:7 move: complexity 18, the score of b.ts move, which went. If it is that function renamed or moved, rename its entry in complexity-allowance.json; if it is new, simplify it.",
     ]);
+  });
+
+  it("matches one gone entry to one new function at most", () => {
+    const problems = checkComplexity(
+      [offender("a.ts", "start", 30), offender("a.ts", "begin", 30)],
+      { "a.ts": { run: 30 } },
+    );
+    expect(problems.filter((line) => line.includes("the score of a.ts run"))).toHaveLength(1);
+    expect(problems.filter((line) => line.includes("over the 15 limit"))).toHaveLength(1);
   });
 });
 
@@ -202,6 +255,8 @@ describe("the complexity gate", () => {
       roots.push(root);
       cpSync("scripts", join(root, "scripts"), { recursive: true });
       symlinkSync(join(process.cwd(), "node_modules"), join(root, "node_modules"));
+      // Suppressions are looked for in the files git lists.
+      execFileSync("git", ["init", "-q"], { cwd: root });
       // The copied scripts have tangles of their own, which are not what this is about.
       writeFileSync(join(root, "biome.json"), '{"files":{"includes":["**","!scripts"]}}');
       writeFileSync(join(root, "a.ts"), nested(6));
@@ -228,6 +283,12 @@ describe("the complexity gate", () => {
 
       writeFileSync(join(root, "a.ts"), nested(3));
       expect(run(root).stderr).toContain("a.ts tangled: no longer over 15, or gone.");
+
+      // Hidden from Biome, the tangle reads as gone; the suppression itself is what fails.
+      writeFileSync(join(root, "a.ts"), `// biome-ignore lint/${RULE}: x\n${nested(6)}`);
+      const hidden = run(root);
+      expect(hidden.status).toBe(1);
+      expect(hidden.stderr).toContain(`a.ts:1: a biome-ignore that covers ${RULE}.`);
     });
   });
 });
