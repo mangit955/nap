@@ -27,12 +27,15 @@ describe("isMeasured", () => {
       "a/b.cjs",
       "a/testing/fake.ts",
       "apps/web/public/lib/t.ts",
+      "a/b.TS",
+      "a/b.Jsx",
     ])
       expect(isMeasured(path), path).toBe(true);
     for (const path of [
       "a/b.test.ts",
       "a/b.test.tsx",
       "a/b.test-d.ts",
+      "a/b.TEST.TS",
       "a/b.integration.test.ts",
       "a/b.computer.test.ts",
       "apps/web/public/replays/app/assets/index-abc.js",

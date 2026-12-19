@@ -7,11 +7,12 @@ import { git } from "./check-changed.ts";
 
 // What agents write and read as code. Python is harbor/'s alone and is not measured here, nor are
 // stylesheets, which are read by selector rather than top to bottom.
-const SOURCE = /\.[cm]?[jt]sx?$/;
+// Any case: Bun runs `x.TS` as TypeScript, so it is source like `x.ts`.
+const SOURCE = /\.[cm]?[jt]sx?$/i;
 // Test files are left out: 26 of them are over 800 lines and 31 of their functions over the
 // complexity limit, and a test file is read one `describe` at a time, by the name of the test that
 // failed. Bringing them in is separate work.
-const TEST = /\.test(?:-d)?\.[cm]?[jt]sx?$/;
+const TEST = /\.test(?:-d)?\.[cm]?[jt]sx?$/i;
 // The recorded replays Next serves from apps/web/public as they are: minified bundles built
 // elsewhere, 118 functions over the complexity limit each, which nobody edits. biome.json leaves
 // out the same folder.

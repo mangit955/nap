@@ -395,6 +395,7 @@ describe("planChecks", () => {
     const runsIt = (path: string | ChangedFile) => step(plan([path]), "complexity") !== undefined;
     for (const path of [
       "packages/shared/src/a.ts",
+      "packages/shared/src/b.TS",
       "apps/web/src/b.tsx",
       "scripts/complexity.ts",
       "complexity-allowance.json",

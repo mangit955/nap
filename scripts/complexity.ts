@@ -158,8 +158,8 @@ type Named = { readonly name: string; readonly loc: Loc };
 /** Every function in a file, named by the functions and classes it sits in: `Outer > inner`. */
 export function namedFunctions(source: string, path: string): Named[] {
   // JSX in .ts would read `<T>x` as an element; .tsx and every JavaScript kind may hold it.
-  const plugins: ("jsx" | "typescript")[] = /\.[cm]?ts$/.test(path) ? [] : ["jsx"];
-  if (/\.[cm]?tsx?$/.test(path)) plugins.push("typescript");
+  const plugins: ("jsx" | "typescript")[] = /\.[cm]?ts$/i.test(path) ? [] : ["jsx"];
+  if (/\.[cm]?tsx?$/i.test(path)) plugins.push("typescript");
   const ast = parse(source, { sourceType: "module", plugins });
   const out: Named[] = [];
   const visit = (

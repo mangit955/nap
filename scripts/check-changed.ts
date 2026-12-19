@@ -158,7 +158,7 @@ const stem = (path: string) => path.replace(/\.[^/]*$/, "");
 const basename = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 // Code in another workspace is reached by import or listed in TREE_READERS. Anything else,
 // JSON included, may also be read as text by a test that names it, so it is looked up by name.
-const CODE = /\.[cm]?[jt]sx?$/;
+const CODE = /\.[cm]?[jt]sx?$/i;
 const COMPUTER = /\.computer\.test\.ts$/;
 const lookedUpByName = (path: string) => !CODE.test(path) && !GENERIC_NAMES.has(basename(path));
 

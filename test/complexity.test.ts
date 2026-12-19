@@ -103,13 +103,13 @@ describe("namedFunctions over every kind of file", () => {
   // `<T>x` is a cast in .ts and .mts, and an element in .tsx; a wrong pick throws.
   it("reads TypeScript casts in .ts, .mts and .cts, and JSX in .tsx, .js and .mjs", () => {
     const cast = "export const f = (x: unknown) => <string>x;";
-    for (const path of ["a.ts", "a.mts", "a.cts"])
+    for (const path of ["a.ts", "a.mts", "a.cts", "a.TS"])
       expect(
         namedFunctions(cast, path).map(({ name }) => name),
         path,
       ).toEqual(["f"]);
     const element = "export const f = () => <a />;";
-    for (const path of ["a.tsx", "a.js", "a.mjs"])
+    for (const path of ["a.tsx", "a.js", "a.mjs", "a.TSX"])
       expect(
         namedFunctions(element, path).map(({ name }) => name),
         path,
