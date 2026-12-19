@@ -1,8 +1,4 @@
 {
-  "apps/web/src/chat/chat-transcript.tsx": 845,
-  "apps/web/src/chat/transcript.ts": 933,
-  "apps/web/src/dashboard/session-list.tsx": 957,
-  "apps/web/src/workspace/thread-details.tsx": 1282,
   "packages/db/src/postgres-turn-queue.ts": 808,
   "packages/db/src/schema.ts": 849,
   "packages/runtime/src/harbor-report.ts": 882
