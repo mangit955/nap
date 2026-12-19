@@ -1,0 +1,533 @@
+{
+  "apps/api/scripts/acceptance.ts": {
+    "main": 56
+  },
+  "apps/api/scripts/computer-local-codex.ts": {
+    "openComputerLocalCodex > decide": 35,
+    "openComputerLocalCodex > decide > line": 25,
+    "openComputerLocalCodex > run > Promise(…) > child.once(\"close\")": 23,
+    "openComputerLocalCodex > run > Promise(…) > consume": 24,
+    "parseDecision": 18
+  },
+  "apps/api/scripts/computer-local-model.ts": {
+    "computerLocalProvider > startTurn > complete": 57,
+    "resultFor": 21
+  },
+  "apps/api/scripts/computer-local-open.ts": {
+    "openLocalDocker": 80
+  },
+  "apps/api/scripts/computer-local-process.ts": {
+    "runProcess > Promise(…)": 17,
+    "runProcess > Promise(…) > consume": 32
+  },
+  "apps/api/scripts/computer-local-runtime/file-helper.mjs": {
+    "main": 18
+  },
+  "apps/api/scripts/computer-local-sandbox.ts": {
+    "LocalDockerSandboxManager > #create": 17
+  },
+  "apps/api/scripts/computer-preview-model.ts": {
+    "computerPreviewProvider > startTurn > complete": 19
+  },
+  "apps/api/scripts/computer-reliability-args.ts": {
+    "parseReliabilityArgs": 33
+  },
+  "apps/api/scripts/computer-reliability-classify.ts": {
+    "classifyRun": 50
+  },
+  "apps/api/scripts/computer-reliability-timing.ts": {
+    "turnTiming": 17
+  },
+  "apps/api/scripts/computer-reliability.ts": {
+    "runOnce": 25,
+    "runOnce > body": 41
+  },
+  "apps/api/scripts/verify-nap-github.ts": {
+    "fakeGitHub > GitHubApp(…)": 23
+  },
+  "apps/api/scripts/verify-nap-model.ts": {
+    "verifyNapProvider > startTurn > complete": 16
+  },
+  "apps/api/src/app.ts": {
+    "createApp": 18
+  },
+  "apps/api/src/auth/require-user.ts": {
+    "requireUser > returned": 18
+  },
+  "apps/api/src/boot.ts": {
+    "bootNap": 24
+  },
+  "apps/api/src/compose.ts": {
+    "composeNap": 52,
+    "composeNap > sweep > ….then(…)": 26
+  },
+  "apps/api/src/computer/access.ts": {
+    "registerComputerAccessRoutes > app.get(\"/sessions/:sessionId/computer/stream\")": 16,
+    "registerComputerAccessRoutes > app.post(\"/sessions/:sessionId/computer/abandon\")": 16,
+    "registerComputerAccessRoutes > control > returned": 27
+  },
+  "apps/api/src/computer/recordings.ts": {
+    "registerTestRecordingRoutes > app.on(…)": 32
+  },
+  "apps/api/src/computer/screenshots.ts": {
+    "registerComputerScreenshotRoutes > app.get(\"/sessions/:sessionId/computer/screenshots/:seq\")": 16
+  },
+  "apps/api/src/env.ts": {
+    "BaseSchema.superRefine(…)": 34
+  },
+  "apps/api/src/github/app.ts": {
+    "GitHubApp > authorizeInstallation": 16,
+    "GitHubApp > repositories": 18
+  },
+  "apps/api/src/github/git-broker.ts": {
+    "ServerGitBroker > #withGit": 17
+  },
+  "apps/api/src/github/integration.ts": {
+    "GitHubIntegration > prepareJob": 40,
+    "GitHubIntegration > publish": 57
+  },
+  "apps/api/src/github/routes.ts": {
+    "registerGitHubRoutes > router.get(\"/projects/:projectId/github\")": 17,
+    "registerGitHubRoutes > router.post(\"/projects/:projectId/github/feedback/:feedbackId\")": 37
+  },
+  "apps/api/src/github/webhook.ts": {
+    "GitHubEventProcessor > #readPullRequest": 65,
+    "GitHubEventProcessor > tick": 59
+  },
+  "apps/api/src/models/model-catalog.ts": {
+    "ModelCatalog > refresh": 30
+  },
+  "apps/api/src/projects/navigation-routes.ts": {
+    "registerNavigationRoutes > router.patch(\"/projects/:projectId/navigation\")": 18
+  },
+  "apps/api/src/projects/routes.ts": {
+    "registerProjectRoutes > app.post(\"/projects/:projectId/open\")": 17
+  },
+  "apps/api/src/projects/start-routes.ts": {
+    "registerSessionStartRoutes > router.post(\"/sessions/start\")": 68
+  },
+  "apps/api/src/redact-query-params.ts": {
+    "copyError": 18
+  },
+  "apps/api/src/turns/routes.ts": {
+    "registerTurnRoutes > app.post(\"/sessions/:sessionId/steers\")": 22,
+    "registerTurnRoutes > app.post(\"/sessions/:sessionId/tests\")": 16,
+    "registerTurnRoutes > app.post(\"/sessions/:sessionId/turns\")": 48
+  },
+  "apps/verify-nap/scripts/image-diff.ts": {
+    "diffImages": 22
+  },
+  "apps/verify-nap/scripts/verify-nap-cli.ts": {
+    "flags": 17,
+    "parseCommand": 45
+  },
+  "apps/verify-nap/scripts/verify-nap.ts": {
+    "main": 19,
+    "stopRun": 38
+  },
+  "apps/web/scripts/check-landing.js": {
+    "iife": 34
+  },
+  "apps/web/src/auth/sign-in-form.tsx": {
+    "SignInForm": 18
+  },
+  "apps/web/src/chat/ansi.ts": {
+    "ansiSpans": 42
+  },
+  "apps/web/src/chat/chat-input.tsx": {
+    "ChatInput": 55,
+    "ChatInput > onKeyDown": 27,
+    "ChatInput > send": 16
+  },
+  "apps/web/src/chat/chat-transcript.tsx": {
+    "ChatTranscript": 21,
+    "Item": 25
+  },
+  "apps/web/src/chat/context-control.tsx": {
+    "ContextControl": 26
+  },
+  "apps/web/src/chat/timeline.ts": {
+    "changedFiles": 16,
+    "deriveTurnFolds": 45,
+    "timelineOf": 64,
+    "turnsOf > prompts.map(…)": 22
+  },
+  "apps/web/src/chat/tool-body.tsx": {
+    "WorkEntryBody": 24
+  },
+  "apps/web/src/chat/transcript-scroll.ts": {
+    "planScroll": 32
+  },
+  "apps/web/src/chat/transcript.ts": {
+    "buildTranscript": 121
+  },
+  "apps/web/src/chat/turn-minimap-model.ts": {
+    "turnEntries": 29
+  },
+  "apps/web/src/chat/turn-minimap.tsx": {
+    "TurnMinimap": 21,
+    "TurnMinimap > useCallback(…)": 23
+  },
+  "apps/web/src/chat/use-composer-scroll.ts": {
+    "useComposerScroll > useEffect(…) > key": 21,
+    "useComposerScroll > useEffect(…) > wheel": 28
+  },
+  "apps/web/src/chat/use-media-attachments.ts": {
+    "useMediaAttachments > add": 28
+  },
+  "apps/web/src/chat/use-turn-submission.ts": {
+    "useTurnSubmission": 17,
+    "useTurnSubmission > admit": 43,
+    "useTurnSubmission > useEffect(…) > reconcile": 26
+  },
+  "apps/web/src/chat/work-log.ts": {
+    "actionLabel": 19,
+    "commandProgramName": 42,
+    "workEntryDisplayLabel": 33
+  },
+  "apps/web/src/chat/working-state.ts": {
+    "inFlightTurn": 18
+  },
+  "apps/web/src/components/app-shell.tsx": {
+    "AppShell": 45
+  },
+  "apps/web/src/components/chat-pane.tsx": {
+    "ChatPane": 36
+  },
+  "apps/web/src/components/preview-pane.tsx": {
+    "PreviewPane": 16
+  },
+  "apps/web/src/computer/app-test-state.ts": {
+    "foldAppTests": 24
+  },
+  "apps/web/src/computer/computer-input-surface.tsx": {
+    "ComputerInputSurface > onClick": 20,
+    "ComputerInputSurface > onKeyDown": 26,
+    "ComputerInputSurface > text": 20,
+    "ComputerInputSurface > useEffectEvent(…)": 16
+  },
+  "apps/web/src/computer/computer-pane.tsx": {
+    "ComputerPane": 85
+  },
+  "apps/web/src/computer/computer-recovery-notice.tsx": {
+    "ComputerRecoveryNotice > useCallback(…)": 18,
+    "ComputerRecoveryNotice > useEffect(…) > check": 36
+  },
+  "apps/web/src/computer/live-desktop-frame.tsx": {
+    "LiveDesktopFrame > useEffect(…) > connect": 17
+  },
+  "apps/web/src/computer/recording-viewer.tsx": {
+    "RecordingPlayer > useEffect(…) > onTime": 22,
+    "RecordingPlayer > useEffectEvent(…)": 19
+  },
+  "apps/web/src/computer/use-computer-control.ts": {
+    "useComputerControl > useEffect(…) > drain": 44,
+    "useComputerControl > useEffect(…) > poll": 43,
+    "useComputerControl > useEffect(…) > takeControl": 28
+  },
+  "apps/web/src/computer/use-desktop-stream.ts": {
+    "useDesktopStream > useEffect(…) > iife": 17
+  },
+  "apps/web/src/dashboard/dashboard.tsx": {
+    "Dashboard > useEffect(…) > onKeyDown": 26
+  },
+  "apps/web/src/dashboard/new-session-composer.tsx": {
+    "NewSessionComposer": 21,
+    "NewSessionComposer > start": 43,
+    "NewSessionComposer > useEffect(…) > restore": 36
+  },
+  "apps/web/src/dashboard/session-context-menu.tsx": {
+    "SessionContextMenu > onKeyDown": 16
+  },
+  "apps/web/src/dashboard/session-list.tsx": {
+    "SessionList": 16,
+    "SessionList > ([\"snoozed\", \"settled\"] as const).map(…)": 17,
+    "SessionList > onDragEnd": 27,
+    "SessionList > onKeyDown": 22,
+    "SessionList > useLayoutEffect(…) > down": 19
+  },
+  "apps/web/src/dashboard/session-menu.ts": {
+    "sessionMenuItems": 32
+  },
+  "apps/web/src/dashboard/session-row.tsx": {
+    "SessionRow": 76
+  },
+  "apps/web/src/github/project-github.tsx": {
+    "ProjectGitHubControl": 28,
+    "ProjectGitHubControl > state?.jobs.map(…)": 23
+  },
+  "apps/web/src/github/pull-requests-panel.tsx": {
+    "PullRequestsPanel": 24
+  },
+  "apps/web/src/github/repository-picker.tsx": {
+    "RepositoryPicker > onKeyDown": 29
+  },
+  "apps/web/src/glow/mask.ts": {
+    "buildMask": 19
+  },
+  "apps/web/src/hooks/use-event-stream.ts": {
+    "useEventStream > useEffect(…) > open > current.addEventListener(\"message\")": 38
+  },
+  "apps/web/src/landing/use-smooth-scroll.ts": {
+    "useSmoothScroll > useEffect(…) > wheel": 25
+  },
+  "apps/web/src/preview/preview-state.ts": {
+    "previewState": 23
+  },
+  "apps/web/src/projects/session-list-notices.ts": {
+    "createSessionListNotices > open > current.addEventListener(\"message\")": 16
+  },
+  "apps/web/src/projects/use-draft-navigation.ts": {
+    "useDraftNavigation > useEffect(…) > capture": 20
+  },
+  "apps/web/src/projects/use-projects.ts": {
+    "useProject > useEffect(…) > iife": 16
+  },
+  "apps/web/src/projects/use-session-navigation.ts": {
+    "useSessionNavigation > useCallback(…)": 27,
+    "useSessionNavigation > useCallback(…) > entries.reduce(…) > previous.then(…)": 40
+  },
+  "apps/web/src/settings/connections-overview.tsx": {
+    "ConnectionsOverview": 30
+  },
+  "apps/web/src/settings/settings-shell.tsx": {
+    "SettingsShell": 17
+  },
+  "apps/web/src/testing/app-test-review.tsx": {
+    "AppTestReview": 30
+  },
+  "apps/web/src/testing/navigation-server.ts": {
+    "navigationServer > handle": 63
+  },
+  "apps/web/src/workspace/changes-panel.tsx": {
+    "ChangesPanel": 31
+  },
+  "apps/web/src/workspace/send-glide.ts": {
+    "useSendGlide > useLayoutEffect(…)": 21
+  },
+  "apps/web/src/workspace/thread-details.tsx": {
+    "ThreadDetailsPanel": 37
+  },
+  "apps/web/src/workspace/use-publication-admission.ts": {
+    "usePublicationAdmission > publish": 17,
+    "usePublicationAdmission > useCallback(…)": 27
+  },
+  "apps/web/src/workspace/workbench.tsx": {
+    "Workbench > keyboard": 18,
+    "Workbench > onKeyDown": 26
+  },
+  "apps/web/src/workspace/workspace-entry.ts": {
+    "useWorkspaceEntry": 16
+  },
+  "packages/agent/src/claude-provider.ts": {
+    "ClaudeTurn > complete": 20
+  },
+  "packages/agent/src/native-compaction.ts": {
+    "claudeCompaction > returned > transport.subscribe(…)": 30,
+    "codexCompaction > returned > transport.subscribe(…)": 44
+  },
+  "packages/agent/src/reviewer.ts": {
+    "NapReviewer > review": 41
+  },
+  "packages/agent/src/safety/commands.ts": {
+    "inspectCommand": 17
+  },
+  "packages/agent/src/safety/shell-syntax.ts": {
+    "shellScript": 20,
+    "splitSegments": 39,
+    "strip": 16,
+    "tokenize": 23
+  },
+  "packages/agent/src/subagents.ts": {
+    "SubagentPool > #converse": 42
+  },
+  "packages/agent/src/tools/computer.ts": {
+    "runComputer": 32,
+    "runComputer > flush": 59
+  },
+  "packages/agent/src/tools/execute.ts": {
+    "executeTool": 16
+  },
+  "packages/agent/src/tools/patch.ts": {
+    "applyHunks": 26,
+    "applyPatch": 58,
+    "parsePatch": 77
+  },
+  "packages/agent/src/tools/search.ts": {
+    "translate": 23
+  },
+  "packages/agent/src/tools/toolset.ts": {
+    "toolNamesFor": 21
+  },
+  "packages/agent/src/turn-context.ts": {
+    "compact > complete": 17
+  },
+  "packages/agent/src/turn-tools.ts": {
+    "runTools": 21
+  },
+  "packages/agent/src/turn.ts": {
+    "Turn > #run": 110
+  },
+  "packages/context/src/compaction-history.ts": {
+    "renderHistoryEntries": 19
+  },
+  "packages/context/src/compaction.ts": {
+    "prepareCompaction": 23
+  },
+  "packages/context/src/context-engine.ts": {
+    "NapContextEngine > build": 44,
+    "toMessages": 36
+  },
+  "packages/db/src/postgres-project-computer-access.ts": {
+    "PostgresProjectComputerAccess > reserve > this.db.transaction(…)": 33
+  },
+  "packages/db/src/postgres-sandbox-capacity.ts": {
+    "PostgresSandboxCapacity > reserve > this.#db.transaction(…)": 17
+  },
+  "packages/db/src/postgres-turn-queue.ts": {
+    "PostgresTurnQueue > #claimOnce > this.#db.transaction(…)": 20
+  },
+  "packages/db/src/session-navigation-store.ts": {
+    "PostgresSessionNavigationStore > #change > this.db.transaction(…)": 20,
+    "PostgresSessionNavigationStore > #reorder > this.db.transaction(…)": 20
+  },
+  "packages/db/src/session-start-store.ts": {
+    "PostgresSessionStartStore > #admit > this.db.transaction(…)": 16
+  },
+  "packages/db/src/testing/in-memory-project-computer-access.ts": {
+    "InMemoryProjectComputerAccess > reserve": 16
+  },
+  "packages/db/src/testing/in-memory-turn-queue.ts": {
+    "InMemoryTurnQueue > close": 19
+  },
+  "packages/runtime/src/app-test-recording.ts": {
+    "withAppTestRecording": 22
+  },
+  "packages/runtime/src/app-test-run.ts": {
+    "AppTestRun > annotate": 28
+  },
+  "packages/runtime/src/app-test-turn.ts": {
+    "runAppTest": 29
+  },
+  "packages/runtime/src/compaction.ts": {
+    "contextCompactor > returned": 53
+  },
+  "packages/runtime/src/delete-project.ts": {
+    "deleteProject": 23
+  },
+  "packages/runtime/src/harbor-combine.ts": {
+    "combineRuns": 36
+  },
+  "packages/runtime/src/harbor-merge.ts": {
+    "mergeShards": 23
+  },
+  "packages/runtime/src/harbor-report-markdown.ts": {
+    "renderReport": 17
+  },
+  "packages/runtime/src/harbor-report.ts": {
+    "readJob": 23
+  },
+  "packages/runtime/src/harbor-task-args.ts": {
+    "parseHarborTaskArgs": 28
+  },
+  "packages/runtime/src/harness.ts": {
+    "parseHarnessArgs": 26
+  },
+  "packages/runtime/src/janitor.ts": {
+    "announce": 66
+  },
+  "packages/runtime/src/job-loop.ts": {
+    "driveRounds": 26
+  },
+  "packages/runtime/src/message-turn.ts": {
+    "runTurnInScope": 63
+  },
+  "packages/runtime/src/project-computer.ts": {
+    "ProjectComputer > #attempt > admit": 22,
+    "ProjectComputer > #attempt > run": 32,
+    "ProjectComputer > ownerInput": 17
+  },
+  "packages/runtime/src/reaper.ts": {
+    "sweepIdleProjects": 27
+  },
+  "packages/runtime/src/repository-environment.ts": {
+    "prepareRepositoryEnvironment": 26
+  },
+  "packages/runtime/src/restore.ts": {
+    "openProject": 20,
+    "restoreProject": 29
+  },
+  "packages/runtime/src/resume-session.ts": {
+    "continueJob": 21
+  },
+  "packages/runtime/src/task-turn.ts": {
+    "runTaskTurn": 30,
+    "runTaskTurn > reviewOnce": 16
+  },
+  "packages/runtime/src/turn-attempt.ts": {
+    "runAttempt": 32
+  },
+  "packages/runtime/src/turn-worker.ts": {
+    "startTurnWorker > execute": 46
+  },
+  "packages/sandbox/src/channel-sandbox-manager.ts": {
+    "ChannelSandboxManager > writeFileBytes": 16
+  },
+  "packages/sandbox/src/desktop-cdp-bridge.ts": {
+    "CdpRouter > fromBrowser": 24
+  },
+  "packages/sandbox/src/desktop-cdp.ts": {
+    "observeDesktopPage > onMessage": 32
+  },
+  "packages/sandbox/src/desktop-input.ts": {
+    "performDesktopAction": 21
+  },
+  "packages/sandbox/src/desktop-recorder.ts": {
+    "DesktopRecorder > begin": 22,
+    "start": 16
+  },
+  "packages/sandbox/src/e2b-sandbox-desktop.ts": {
+    "E2BSandboxDesktop > #request": 22,
+    "E2BSandboxDesktop > run": 24
+  },
+  "packages/shared/src/compaction.ts": {
+    "estimateContextTokens": 29
+  },
+  "packages/shared/src/job-state.ts": {
+    "foldJobs": 27
+  },
+  "packages/shared/src/list-tree.ts": {
+    "walkBreadthFirst": 26
+  },
+  "packages/shared/src/model-lines.ts": {
+    "shapeProblems": 19
+  },
+  "packages/shared/src/plan-mode.ts": {
+    "planStates": 69
+  },
+  "packages/shared/src/session-title.ts": {
+    "cleanTitle": 16
+  },
+  "packages/shared/src/skills.ts": {
+    "discover": 17
+  },
+  "packages/verify/src/run-checks.ts": {
+    "runChecks": 16
+  },
+  "scripts/check-changed.ts": {
+    "planChecks": 24
+  },
+  "scripts/production-release.ts": {
+    "releaseProduction": 44
+  },
+  "test/agent-files.ts": {
+    "findAgentFileProblems": 17
+  },
+  "test/architecture.ts": {
+    "checkDependencyDirection": 21,
+    "checkSourceImports": 27
+  },
+  "test/gotcha-paths.ts": {
+    "findDeadGotchaPaths > file.contents.split(\"\\n\").forEach(…)": 25
+  }
+}

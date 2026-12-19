@@ -1,0 +1,296 @@
+// Fails when a function grows more tangled than it is today. A function that nests branches and
+// loops deep is one an agent edits against the path it traced and breaks the paths it did not.
+// Biome's noExcessiveCognitiveComplexity scores each function (SonarSource's cognitive complexity:
+// one point per branch or loop, more the deeper it sits); this holds every source function over
+// COMPLEXITY_LIMIT to complexity-allowance.json, by file and name, and that list may only shrink.
+//
+//   bun run complexity
+//
+// A function over the limit that is not listed fails: simplify it. A listed function whose score
+// rose fails too. One that fell, fell under the limit, or went fails until the allowance is lowered
+// to match in the same change, so each simplification locks in. Entries are per function, not one
+// total, so a new tangle fails even in the change that simplifies another.
+// CI's `check` job and check:changed both run this. Tested in test/complexity.test.ts.
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { parse } from "@babel/parser";
+import { z } from "zod";
+import { isMeasured } from "./file-size.ts";
+
+/**
+ * Biome's default, and SonarSource's. When the allowance was first written, 215 source functions
+ * were over it, scoring 16 to 121 with a median of 24: a ceiling well above that would wave most
+ * of them through as fine, and one at the default leaves each a number to bring down.
+ */
+export const COMPLEXITY_LIMIT = 15;
+
+export const RULE = "complexity/noExcessiveCognitiveComplexity";
+
+/** One function over the limit: where Biome put it, what this calls it, and its score. */
+export type Offender = {
+  readonly file: string;
+  readonly name: string;
+  readonly line: number;
+  readonly score: number;
+};
+export type Allowance = Readonly<Record<string, Readonly<Record<string, number>>>>;
+
+// Biome's JSON reporter, the parts this reads. Biome calls the reporter experimental, so this is
+// strict: a report in a shape it does not know would otherwise read as no offenders and pass.
+const Point = z.object({ line: z.int().positive(), column: z.int().positive() });
+const BiomeReportSchema = z.object({
+  summary: z.object({ infos: z.int().nonnegative(), diagnosticsNotPrinted: z.literal(0) }),
+  diagnostics: z.array(
+    z.object({
+      category: z.string(),
+      message: z.string(),
+      location: z.object({ path: z.string(), start: Point }),
+    }),
+  ),
+});
+const MESSAGE = /^Excessive complexity of (\d+) detected \(max: (\d+)\)\.$/;
+
+/** Each diagnostic as a file, a position and a score; throws on anything it cannot read as one. */
+export function readBiomeReport(json: string): { file: string; at: Position; score: number }[] {
+  const report = BiomeReportSchema.parse(JSON.parse(json));
+  if (report.diagnostics.length !== report.summary.infos)
+    throw new Error("Biome's diagnostic count does not match the diagnostics it listed.");
+  return report.diagnostics.map(({ category, message, location }) => {
+    const match = MESSAGE.exec(message);
+    if (category !== `lint/${RULE}` || !match)
+      throw new Error(`unexpected diagnostic: ${category}: ${message}`);
+    // A Biome release that changed its default would otherwise move the limit unnoticed.
+    if (Number(match[2]) !== COMPLEXITY_LIMIT)
+      throw new Error(`Biome measured against ${match[2]}, not ${COMPLEXITY_LIMIT}.`);
+    // Biome's columns count from 1, Babel's from 0.
+    const at = { line: location.start.line, column: location.start.column - 1 };
+    return { file: location.path, at, score: Number(match[1]) };
+  });
+}
+
+type Position = { readonly line: number; readonly column: number };
+type Loc = { readonly start: Position; readonly end: Position };
+/** A Babel node as this file reads it: its kind, its place, and its fields. */
+type Node = { readonly type: string; readonly loc: Loc } & Readonly<Record<string, unknown>>;
+
+const FUNCTION = new Set([
+  "FunctionDeclaration",
+  "FunctionExpression",
+  "ArrowFunctionExpression",
+  "ObjectMethod",
+  "ClassMethod",
+  "ClassPrivateMethod",
+]);
+
+const CALL = new Set(["CallExpression", "OptionalCallExpression", "NewExpression"]);
+
+const isNode = (value: unknown): value is Node =>
+  typeof value === "object" && value !== null && "type" in value && "loc" in value;
+
+const before = (a: Position, b: Position) =>
+  a.line < b.line || (a.line === b.line && a.column <= b.column);
+
+/** A key or binding's name: `run`, `#create`, `"/x"` as `/x`; otherwise none. */
+function keyName(key: unknown): string | undefined {
+  if (!isNode(key)) return undefined;
+  if (key.type === "Identifier" || key.type === "JSXIdentifier") return String(key.name);
+  if (key.type === "PrivateName") return `#${keyName(key.id)}`;
+  if (key.type === "StringLiteral" || key.type === "NumericLiteral") return String(key.value);
+  return undefined;
+}
+
+/** The source text of a node, on one line, shortened to its last member when long. */
+function textOf(node: unknown, source: string): string {
+  if (!isNode(node)) return "?";
+  const text = source.slice(Number(node.start), Number(node.end)).replace(/\s+/g, " ");
+  const member = text.lastIndexOf(".");
+  if (text.length <= 40) return text;
+  return member < 0 ? `${text.slice(0, 40)}…` : `…${text.slice(member)}`;
+}
+
+/**
+ * What a function is called, from itself or the place it sits: its own name, the variable,
+ * property or JSX attribute it is assigned to, the call it is passed to (`useEffect(…)`, with a
+ * first string argument kept, as in `app.get("/x")`), or `returned` and `iife` for a function
+ * that is returned or called where it is written.
+ */
+function ownName(fn: Node, parent: Node | undefined, grand: Node | undefined, source: string) {
+  const own = keyName(fn.id) ?? keyName(fn.key);
+  if (own !== undefined || parent === undefined) return own ?? "anonymous";
+  if (parent.type === "ReturnStatement" || parent.body === fn) return "returned";
+  if (parent.callee === fn) return "iife";
+  if (CALL.has(parent.type)) return callName(parent, source);
+  return placeName(parent, grand, source) ?? "anonymous";
+}
+
+/** `callee(…)`, or `callee("first")` when the first argument is a string, as a route's path is. */
+function callName(call: Node, source: string): string {
+  const [first] = Array.isArray(call.arguments) ? call.arguments : [];
+  const label = isNode(first) && first.type === "StringLiteral" ? JSON.stringify(first.value) : "…";
+  return `${textOf(call.callee, source)}(${label})`;
+}
+
+/** The variable, property, assignment, export or JSX attribute a function is the value of. */
+function placeName(parent: Node, grand: Node | undefined, source: string): string | undefined {
+  if (parent.type === "VariableDeclarator") return keyName(parent.id);
+  if (parent.type.endsWith("Property")) return keyName(parent.key);
+  if (parent.type === "AssignmentExpression") return textOf(parent.left, source);
+  if (parent.type === "ExportDefaultDeclaration") return "default";
+  if (parent.type === "JSXExpressionContainer") return keyName(grand?.name);
+  return undefined;
+}
+
+type Named = { readonly name: string; readonly loc: Loc };
+
+/** Every function in a file, named by the functions and classes it sits in: `Outer > inner`. */
+export function namedFunctions(source: string, path: string): Named[] {
+  const plugins: ("jsx" | "typescript")[] = path.endsWith(".ts") ? ["typescript"] : ["jsx"];
+  if (/\.tsx$/.test(path)) plugins.push("typescript");
+  const ast = parse(source, { sourceType: "module", plugins });
+  const out: Named[] = [];
+  const visit = (node: Node, ancestors: readonly Node[], chain: readonly string[]) => {
+    const [parent, grand] = [ancestors.at(-1), ancestors.at(-2)];
+    let inner = chain;
+    if (FUNCTION.has(node.type)) {
+      inner = [...chain, ownName(node, parent, grand, source)];
+      out.push({ name: inner.join(" > "), loc: node.loc });
+    } else if (node.type.startsWith("Class") && keyName(node.id) !== undefined) {
+      inner = [...chain, String(keyName(node.id))];
+    }
+    for (const child of Object.values(node).flat()) {
+      if (isNode(child)) visit(child, [...ancestors, node], inner);
+    }
+  };
+  if (isNode(ast.program)) visit(ast.program, [], []);
+  return out;
+}
+
+/** The innermost function whose span holds the position Biome reported. */
+export function nameAt(functions: readonly Named[], at: Position): string | undefined {
+  let found: Named | undefined;
+  for (const fn of functions) {
+    if (!before(fn.loc.start, at) || !before(at, fn.loc.end)) continue;
+    if (found === undefined || before(found.loc.start, fn.loc.start)) found = fn;
+  }
+  return found?.name;
+}
+
+/** Two functions of one file with one name are told apart by order: `run`, `run #2`. */
+export function numberRepeats(offenders: readonly Offender[]): Offender[] {
+  const seen = new Map<string, number>();
+  return offenders.map((offender) => {
+    const key = `${offender.file}\0${offender.name}`;
+    const count = (seen.get(key) ?? 0) + 1;
+    seen.set(key, count);
+    return count === 1 ? offender : { ...offender, name: `${offender.name} #${count}` };
+  });
+}
+
+const where = (file: string, name: string, line?: number) =>
+  `${file}${line === undefined ? "" : `:${line}`} ${name}`;
+
+type Entry = { readonly file: string; readonly name: string; readonly score: number };
+
+const entries = (allowance: Allowance): Entry[] =>
+  Object.entries(allowance).flatMap(([file, names]) =>
+    Object.entries(names).map(([name, score]) => ({ file, name, score })),
+  );
+
+/** A listed function that went, at the same score, from the file or under the name it now has. */
+function renamedFrom(offender: Offender, gone: readonly Entry[]): Entry | undefined {
+  return gone.find(
+    (entry) =>
+      entry.score === offender.score &&
+      (entry.file === offender.file || entry.name === offender.name),
+  );
+}
+
+function compareListed(offender: Offender, allowed: number): string[] {
+  const at = where(offender.file, offender.name, offender.line);
+  if (offender.score > allowed)
+    return [
+      `${at}: complexity ${offender.score}, ${allowed} allowed. It may only fall: move the new branching into a function of its own.`,
+    ];
+  if (offender.score < allowed)
+    return [
+      `${at}: complexity ${offender.score}, ${allowed} allowed. Lower it to ${offender.score} in complexity-allowance.json.`,
+    ];
+  return [];
+}
+
+/**
+ * What is wrong, one line per function, given every source function over the limit and the
+ * allowance; empty when each is listed at its score and nothing listed has gone.
+ */
+export function checkComplexity(offenders: readonly Offender[], allowance: Allowance): string[] {
+  const listed = (file: string, name: string) => allowance[file]?.[name];
+  const present = new Set(offenders.map(({ file, name }) => `${file}\0${name}`));
+  const gone = entries(allowance).filter(({ file, name }) => !present.has(`${file}\0${name}`));
+  const renamed = new Set<Entry>();
+  const problems = offenders.flatMap((offender) => {
+    const allowed = listed(offender.file, offender.name);
+    if (allowed !== undefined) return compareListed(offender, allowed);
+    const at = where(offender.file, offender.name, offender.line);
+    const from = renamedFrom(offender, gone);
+    if (from === undefined)
+      return [
+        `${at}: complexity ${offender.score}, over the ${COMPLEXITY_LIMIT} limit. Simplify it; never add it to complexity-allowance.json.`,
+      ];
+    renamed.add(from);
+    return [
+      `${at}: complexity ${offender.score}, listed as ${where(from.file, from.name)}. If it was renamed or moved, rename its entry in complexity-allowance.json.`,
+    ];
+  });
+  const removed = gone
+    .filter((entry) => !renamed.has(entry))
+    .map(
+      ({ file, name }) =>
+        `${where(file, name)}: no longer over ${COMPLEXITY_LIMIT}, or gone. Remove it from complexity-allowance.json.`,
+    );
+  return [...problems, ...removed].sort();
+}
+
+const AllowanceSchema = z.record(z.string(), z.record(z.string(), z.int().positive()));
+
+/** Every measured function over the limit in the repository at root, named. */
+function measure(root: string): Offender[] {
+  const biome = spawnSync(
+    join(root, "node_modules/.bin/biome"),
+    ["lint", `--only=${RULE}`, "--reporter=json", "--max-diagnostics=none", "."],
+    { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+  );
+  // Biome reports these as infos, so it exits 0 with offenders; anything else is a failed run.
+  if (biome.status !== 0) throw new Error(`biome exited ${biome.status}\n${biome.stderr}`);
+  const found = readBiomeReport(biome.stdout).filter(({ file }) => isMeasured(file));
+  const functions = new Map<string, Named[]>();
+  const named = found.map(({ file, at, score }) => {
+    if (!functions.has(file))
+      functions.set(file, namedFunctions(readFileSync(join(root, file), "utf8"), file));
+    const name = nameAt(functions.get(file) ?? [], at);
+    if (name === undefined) throw new Error(`no function at ${file}:${at.line}:${at.column + 1}`);
+    return { file, name, line: at.line, score };
+  });
+  return numberRepeats(named.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line));
+}
+
+function main(root: string): number {
+  const offenders = measure(root);
+  const allowance = AllowanceSchema.parse(
+    JSON.parse(readFileSync(join(root, "complexity-allowance.json"), "utf8")),
+  );
+  const problems = checkComplexity(offenders, allowance);
+  if (problems.length === 0) {
+    console.log(
+      `complexity: every function over ${COMPLEXITY_LIMIT} is in complexity-allowance.json, at its score.`,
+    );
+    return 0;
+  }
+  for (const line of problems) console.error(`complexity: ${line}`);
+  return 1;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.exitCode = main(join(import.meta.dirname, ".."));
+}

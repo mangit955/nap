@@ -1,19 +1,16 @@
 // Fails when a source file grows past FILE_SIZE_LIMIT lines. An agent reads a file that size in
 // windows, or whole at the cost of the files it needs beside it; either way it edits against the
-// part it saw and misses the part it did not. The files already over the limit are listed in
-// file-size-allowance.json with their line counts, and that list may only shrink.
+// part it saw and misses the part it did not.
 //
 //   bun run file-size
 //
-// A file over the limit that is not listed fails: split it. A listed file that grew fails too. A
-// listed file that shrank, fell under the limit or was deleted fails until the allowance is
-// lowered to match in the same change, so each split locks in. When every file is under the
-// limit the allowance is `{}` and the limit is simply a rule.
+// No file may be over: one that grows past the limit is split, not excused. (The files that were
+// over when the limit came in were split one pull request each, then the allowance that excused
+// them went.)
 // CI's `check` job and check:changed both run this. Tested in test/file-size.test.ts.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { z } from "zod";
 import { git } from "./check-changed.ts";
 
 /**
@@ -26,8 +23,8 @@ export const FILE_SIZE_LIMIT = 800;
 // What agents write and read as code. Python is harbor/'s alone and is not measured here, nor are
 // stylesheets, which are read by selector rather than top to bottom.
 const SOURCE = /\.[cm]?[jt]sx?$/;
-// Test files are left out for now: 26 of them are over the limit, and a test file is read one
-// `describe` at a time, by the name of the test that failed. They come in once source is done.
+// Test files are left out: 26 of them are over the limit, and a test file is read one `describe`
+// at a time, by the name of the test that failed. Bringing them in is separate work.
 const TEST = /\.test(?:-d)?\.[cm]?[jt]sx?$/;
 
 /** Whether a repo-relative path is a file this gate measures. */
@@ -42,40 +39,16 @@ export function lineCount(text: string): number {
   return text.endsWith("\n") ? newlines : newlines + 1;
 }
 
-/**
- * What is wrong, one line per file, given every measured file's line count and the allowance;
- * empty when every file over the limit is listed at its count.
- */
-export function checkSizes(
-  lines: Readonly<Record<string, number>>,
-  allowance: Readonly<Record<string, number>>,
-): string[] {
-  const over = Object.keys(lines).filter((path) => (lines[path] ?? 0) > FILE_SIZE_LIMIT);
-  const paths = [...new Set([...over, ...Object.keys(allowance)])].sort();
-  return paths.flatMap((path) => {
-    const found = lines[path];
-    const allowed = allowance[path];
-    if (found === allowed) return [];
-    if (found === undefined) return [`${path}: gone. Remove it from file-size-allowance.json.`];
-    if (allowed === undefined)
-      return [
-        `${path}: ${found} lines, over the ${FILE_SIZE_LIMIT}-line limit. Split it; never add it to file-size-allowance.json.`,
-      ];
-    if (found > allowed)
-      return [
-        `${path}: ${found} lines, ${allowed} allowed. It may only shrink: move the new code to another file.`,
-      ];
-    if (found <= FILE_SIZE_LIMIT)
-      return [
-        `${path}: ${found} lines, under the limit now. Remove it from file-size-allowance.json.`,
-      ];
-    return [
-      `${path}: ${found} lines, ${allowed} allowed. Lower it to ${found} in file-size-allowance.json.`,
-    ];
-  });
+/** What is wrong, one line per file over the limit, given every measured file's line count. */
+export function checkSizes(lines: Readonly<Record<string, number>>): string[] {
+  return Object.entries(lines)
+    .filter(([, count]) => count > FILE_SIZE_LIMIT)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(
+      ([path, count]) =>
+        `${path}: ${count} lines, over the ${FILE_SIZE_LIMIT}-line limit. Split it: move a part that stands on its own to a file of its own.`,
+    );
 }
-
-const AllowanceSchema = z.record(z.string(), z.int().positive());
 
 function main(root: string): number {
   const lines: Record<string, number> = {};
@@ -87,14 +60,9 @@ function main(root: string): number {
     if (existsSync(join(root, path)))
       lines[path] = lineCount(readFileSync(join(root, path), "utf8"));
   }
-  const allowance = AllowanceSchema.parse(
-    JSON.parse(readFileSync(join(root, "file-size-allowance.json"), "utf8")),
-  );
-  const problems = checkSizes(lines, allowance);
+  const problems = checkSizes(lines);
   if (problems.length === 0) {
-    console.log(
-      `file-size: every file over ${FILE_SIZE_LIMIT} lines is in file-size-allowance.json, at its count.`,
-    );
+    console.log(`file-size: no source file is over ${FILE_SIZE_LIMIT} lines.`);
     return 0;
   }
   for (const line of problems) console.error(`file-size: ${line}`);

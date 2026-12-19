@@ -2,8 +2,9 @@
 // suites take: Biome over the changed files, typecheck of the packages they live in and every
 // package that depends on those, every test in the changed packages and every test elsewhere
 // that imports or reads a changed file, knip's unused-code check when code or a dependency
-// changed, jscpd's duplicate-code check and the file-size check when code changed, and the Python
-// gates when Python changed. CI still runs everything; this is the inner loop and the pre-commit hook.
+// changed, jscpd's duplicate-code check, the file-size check and the complexity check when code
+// changed, and the Python gates when Python changed. CI still runs everything; this is the inner
+// loop and the pre-commit hook.
 //
 //   bun run check:changed            changes since the merge base with origin/main, committed or not
 //   bun run check:changed <ref>      changes since the merge base with <ref>
@@ -116,10 +117,24 @@ export const TREE_READERS = [
       /^packages\/sandbox\/(?:desktop\/|scripts\/desktop-|src\/desktop-)|^packages\/shared\/src\/ports\/(?:desktop-|sandbox-desktop)/,
   },
 ];
-// What knip reads besides code: each workspace's dependencies, its own configuration, and the
-// allowance scripts/unused-code.ts holds its counts to.
-const UNUSED_CODE_INPUTS =
-  /^(?:apps|packages)\/[^/]+\/package\.json$|^knip\.jsonc$|^unused-code-allowance\.json$/;
+// Checks that read the whole repo in a second or so, so any code change runs them over all of it;
+// a deleted file included, since it can leave code unused or must leave an allowance with it.
+// Each also runs when one of its own inputs changes. The root package.json is left out of knip's:
+// a dependency change there also changes bun.lock, which is global.
+const WHOLE_REPO_CHECKS = [
+  // knip: unused files, exports and dependencies. Besides code it reads each workspace's
+  // dependencies, its own configuration, and its allowance.
+  {
+    name: "unused-code",
+    inputs: /^(?:apps|packages)\/[^/]+\/package\.json$|^knip\.jsonc$|^unused-code-allowance\.json$/,
+  },
+  // jscpd: blocks of code copied rather than shared.
+  { name: "duplicate-code", inputs: /^duplicate-code-allowance\.json$/ },
+  // Source files over 800 lines. It reads nothing but code: `(?!)` matches no path.
+  { name: "file-size", inputs: /(?!)/ },
+  // Biome's cognitive complexity per function.
+  { name: "complexity", inputs: /^complexity-allowance\.json$/ },
+];
 // Names too common to mean anything when a test mentions them: dozens of tests write their own
 // package.json into a temporary directory. A change to a real one reaches its tests by typecheck
 // and import instead.
@@ -285,25 +300,9 @@ export function planChecks(input: PlanInput): Plan {
     });
   }
 
-  // knip walks the whole import graph in about a second, so a change that can add or orphan code,
-  // a file or a dependency runs it over the whole repo. A deleted file counts: it can leave what
-  // only it imported unused. The root package.json is left out as above: a dependency change there
-  // also changes bun.lock, which is global.
-  if (global || paths.some((path) => CODE.test(path) || UNUSED_CODE_INPUTS.test(path))) {
-    steps.push({ name: "unused-code", commands: [["bun", "run", "unused-code"]] });
-  }
-
-  // jscpd compares every file with every other in under a second, so a code change, a deleted file
-  // included (it can only lower the count, which the allowance must then match), runs it over the
-  // whole repo.
-  if (global || paths.some((path) => CODE.test(path) || path === "duplicate-code-allowance.json")) {
-    steps.push({ name: "duplicate-code", commands: [["bun", "run", "duplicate-code"]] });
-  }
-
-  // Measuring every source file takes a few milliseconds. A deleted file counts: one the allowance
-  // lists has to leave it in the same change.
-  if (global || paths.some((path) => CODE.test(path) || path === "file-size-allowance.json")) {
-    steps.push({ name: "file-size", commands: [["bun", "run", "file-size"]] });
+  for (const check of WHOLE_REPO_CHECKS) {
+    if (global || paths.some((path) => CODE.test(path) || check.inputs.test(path)))
+      steps.push({ name: check.name, commands: [["bun", "run", check.name]] });
   }
 
   if (

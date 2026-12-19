@@ -47,3 +47,7 @@ __pycache__/
 
 # `scripts/setup-worktree.ts` leaves its setup-running / setup-done / setup-failed markers here.
 .t3/
+
+# Claude Code puts its agent worktrees here in the main checkout. Each is a whole second copy of
+# the repo, with its own biome.json, which every gate would otherwise read as part of this one.
+.claude/worktrees/
