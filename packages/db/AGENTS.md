@@ -3,8 +3,9 @@
 Rules for every edit here. The queue and lease rules live with the API: `bun run gotchas api lease`
 and `bun run gotchas api announce`; the event contract with `bun run gotchas contracts`.
 
-- **A migration is generated from `src/schema.ts`** with `bun run --cwd packages/db db:generate`;
-  commit the SQL with its `drizzle/meta/` snapshot (`drizzle.config.ts`).
+- **A migration is generated from `src/schema.ts` and `src/schema-github.ts`** with
+  `bun run --cwd packages/db db:generate`; commit the SQL with its `drizzle/meta/` snapshot
+  (`drizzle.config.ts`).
 - **An append is one statement:** `sessions.head_seq` is incremented and the event inserted in one
   CTE (ADR-0026).
 - **A field added to an event payload `.default()`s to a fact about old rows**, and an event read
