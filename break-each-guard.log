@@ -36,6 +36,12 @@ complexity: every function over 15 is in complexity-allowance.json, at its score
 complexity: packages/shared/src/tangled-proof.ts:1: a biome-ignore that covers complexity/noExcessiveCognitiveComplexity. Remove it and simplify the function instead: complexity-allowance.json is the one list of exceptions, and it only shrinks.
 [exit 1]
 
+== 2e. complexity: the new function exempted by a biome.json override that raises its limit
+
+[1m$ bun scripts/complexity.ts[0m
+complexity: biome.json names the rule, which can hide functions from complexity/noExcessiveCognitiveComplexity. Undo it: complexity-allowance.json is the one list of exceptions.
+[exit 1]
+
 == 3. a Claude Code agent worktree, with its own biome.json, under .claude/worktrees/
 
 [1m$ git worktree list | grep .claude/worktrees[0m
@@ -48,7 +54,7 @@ complexity: packages/shared/src/tangled-proof.ts:1: a biome-ignore that covers c
 [exit 0]
 
 [1m$ bun run lint 2>&1 | tail -3[0m
-Checked 1383 files in 533ms. No fixes applied.
+Checked 1384 files in 499ms. No fixes applied.
 Found 2 warnings.
 Found 2 infos.
 [exit 0]
@@ -79,8 +85,8 @@ complexity: every function over 15 is in complexity-allowance.json, at its score
 [exit 0]
 
 [1m$ bun scripts/duplicate-code.ts 2>&1 | head -2[0m
-duplicate-code: clones: 664 duplicated, 10 allowed. Share the copy instead.
-duplicate-code: lines: 101232 duplicated, 115 allowed. Share the copy instead.
+duplicate-code: clones: 663 duplicated, 10 allowed. Share the copy instead.
+duplicate-code: lines: 101205 duplicated, 115 allowed. Share the copy instead.
 [exit 1]
 
 [1m$ bun scripts/unused-code.ts 2>&1 | head -1[0m
