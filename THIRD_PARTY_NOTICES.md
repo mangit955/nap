@@ -21,8 +21,8 @@ These components come from T3 Code revision
 Nap uses its configured input budget, existing event lifecycle and theme tokens.
 
 The session sidebar in `apps/web/src/dashboard/sidebar.tsx`, `session-list.tsx`,
-`session-row.tsx`, `session-rows.ts` and `snooze-menu.tsx` adapts T3 Code's inbox,
-row layout, status rules and snooze presets at revision
+`session-list-parts.tsx`, `session-list-actions.ts`, `session-row.tsx`, `session-rows.ts` and
+`snooze-menu.tsx` adapts T3 Code's inbox, row layout, status rules and snooze presets at revision
 [51273020db3245f4ec29514a419d29b5dcb012dc](https://github.com/pingdotgg/t3code/tree/51273020db3245f4ec29514a419d29b5dcb012dc).
 
 The model and effort picker in `apps/web/src/chat/model-picker.tsx`, with

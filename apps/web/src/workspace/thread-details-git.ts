@@ -1,3 +1,8 @@
+/**
+ * What the thread details card (`thread-details.tsx`) reads from the server: the project's
+ * repository and jobs, and how far the sandbox's branch is from its base.
+ */
+
 import { GitComparisonSchema } from "@nap/shared/git-protocol";
 import { type ProjectGitHub, ProjectGitHubSchema } from "@nap/shared/github-protocol";
 import { useCallback, useEffect, useRef, useState } from "react";

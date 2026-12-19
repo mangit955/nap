@@ -3,7 +3,7 @@ import type { ApplyOptions, NavigationStep } from "../projects/use-session-navig
 import { showToast } from "../ui/toasts.ts";
 import { seenChange } from "./session-rows.ts";
 
-/** A row that is working or queued: settling, snoozing, archiving or deleting it waits. */
+/** A row that is working or queued, which settle, snooze, archive and bulk delete leave alone. */
 export const working = (row: SessionSummary) =>
   row.activity === "working" || row.activity === "queued";
 

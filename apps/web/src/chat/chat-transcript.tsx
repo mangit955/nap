@@ -46,6 +46,7 @@ import {
   WorkToggleRow,
 } from "./work-log-rows.tsx";
 
+// Defined beside the cards that take it; re-exported so importers of this file keep their path.
 export type { RetryHandler } from "./chat-transcript-items.tsx";
 
 export function ChatTranscript({

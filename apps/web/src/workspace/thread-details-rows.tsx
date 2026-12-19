@@ -4,6 +4,9 @@
  * The thread details card's rows: T3 Code's section, select, split and plain rows, the menu a
  * row opens and the project scripts dialog. `thread-details.tsx` decides which rows a card
  * has; these draw them.
+ *
+ * Adapted from T3 Code's `ThreadDetailsSection.tsx`, `ThreadDetailsControl.tsx` and
+ * `threadDetailsPanelStyles.ts` (MIT — see apps/web/THIRD_PARTY_NOTICES.md).
  */
 
 import type { RepositoryEnvironment } from "@nap/shared/github-protocol";

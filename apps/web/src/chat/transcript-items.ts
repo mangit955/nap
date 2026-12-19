@@ -43,7 +43,7 @@ export type LoadedSkill = Omit<NapEventOf<"skill.loaded">["payload"], "toolCallI
  *
  * `verifier` is not a third speaker in the conversation — it is the same `user.message` event
  * every prompt is, written by the runtime instead of by a person (docs/adr/0006). It is told
- * apart here rather than in the component because the distinction is a fact about the log, and
+ * apart in the fold (`transcript.ts`) rather than in the component because the distinction is a fact about the log, and
  * it is the whole of what makes a repair read as the system correcting itself rather than as
  * the app talking to itself in the user's voice.
  */

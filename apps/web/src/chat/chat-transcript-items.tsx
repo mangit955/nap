@@ -15,7 +15,7 @@ import { turnFailureCopy } from "../errors/failure-copy.ts";
 import { AlertIcon, CopyIcon } from "../ui/icons.tsx";
 import { ShowcaseContext } from "../ui/showcase.ts";
 import { OutputBlock } from "./output-block.tsx";
-import type { SteerStatus, TranscriptItem } from "./transcript.ts";
+import type { SteerStatus, TranscriptItem } from "./transcript-items.ts";
 import { WorkLogRow } from "./work-log-rows.tsx";
 
 type TurnEnd = Extract<TranscriptItem, { kind: "turn-end" }>;

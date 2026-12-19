@@ -29,12 +29,13 @@ import { foldAppTests } from "../computer/app-test-state.ts";
 import type { CompactionItem, FileChange, TranscriptItem } from "./transcript-items.ts";
 import { inFlightTurn, shorten } from "./working-state.ts";
 
+// The item types live in `transcript-items.ts`; re-exported so every importer of this file keeps
+// its path.
 export type {
   CompactionItem,
   FileChange,
   HelperRun,
   LoadedSkill,
-  SteerStatus,
   TranscriptItem,
 } from "./transcript-items.ts";
 export { UNLANDED_STEERS } from "./transcript-items.ts";

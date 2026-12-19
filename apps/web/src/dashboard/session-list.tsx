@@ -13,9 +13,9 @@ import {
   useState,
 } from "react";
 import type { ApplyOptions, NavigationStep } from "../projects/use-session-navigation.ts";
-import { sessionActions, working } from "./session-actions.ts";
 import { SessionContextMenu } from "./session-context-menu.tsx";
 import { SessionDialog, type SessionDialogRequest } from "./session-dialog.tsx";
+import { sessionActions, working } from "./session-list-actions.ts";
 import { BulkBar, PlainShell, type ShellProps } from "./session-list-parts.tsx";
 import { type MenuItemId, sessionMenuItems } from "./session-menu.ts";
 import { type RowAction, SessionRow } from "./session-row.tsx";
@@ -74,9 +74,10 @@ const HINT_DELAY_MS = 200;
  * The session sidebar's list: one inbox, with Snoozed and Settled as shelves at the bottom.
  *
  * Every way of acting on a row — its hover buttons, the context menu, a drag, a shortcut, the
- * bulk bar — ends in the same few functions here, and those hand the server one list of
- * `NavigationStep`s through `onApply`. The navigation hook draws those steps at once and puts
- * them back if the server refuses, so nothing in this file waits on a request.
+ * bulk bar — ends in the same few functions (`sessionActions`, in `session-list-actions.ts`), and
+ * those hand the server one list of `NavigationStep`s through `onApply`. The navigation hook draws
+ * those steps at once and puts them back if the server refuses, so nothing in either file waits on
+ * a request.
  *
  * Rows are memoised and take one stable `dispatch`, so a key press, a hover or a pointer move
  * re-renders the row it concerns rather than all of them. Arrow keys move focus between the
