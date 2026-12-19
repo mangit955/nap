@@ -20,7 +20,7 @@ import type { SessionListOwner } from "@nap/shared/ports/session-list-channel";
 import { eq, inArray } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { PostgresGitHubStore } from "./github-store.ts";
 import { PostgresProjectSandboxStore } from "./postgres-project-sandbox-store.ts";
 import { PostgresProjectStore } from "./postgres-project-store.ts";
@@ -33,6 +33,7 @@ import { createProjectSession } from "./session-bootstrap.ts";
 import { PostgresSessionNavigationStore } from "./session-navigation-store.ts";
 import { PostgresSessionStartStore } from "./session-start-store.ts";
 import { countingTransactions } from "./testing/counting-transactions.ts";
+import { testDatabaseUrl } from "./testing/test-database.ts";
 
 let writer: postgres.Sql;
 let observer: postgres.Sql;
@@ -41,8 +42,8 @@ let owner: string;
 let nextInstallationId = 930_000;
 
 beforeAll(async () => {
-  writer = postgres(inject("postgresUrl"), { max: 4 });
-  observer = postgres(inject("postgresUrl"), { max: 1 });
+  writer = postgres(testDatabaseUrl(), { max: 4 });
+  observer = postgres(testDatabaseUrl(), { max: 1 });
   await observer`select 1`;
   const counted = countingTransactions(drizzle(writer));
   db = counted.db;
@@ -145,9 +146,9 @@ describe("PostgresTurnQueue", () => {
     const queue = new PostgresTurnQueue(db, { claims: null, sessionList });
 
     let claimed = await queue.claim("worker-1");
-    // Rows another file left queued in the shared container may come first, and are left leased
-    // to `worker-1`. Harmless only because db files run one at a time and the queue's own test
-    // files empty `turn_requests` before they start.
+    // Rows another file left queued in this worker's database may come first, and are left leased
+    // to `worker-1`. Harmless only because files sharing a database run one at a time and the
+    // queue's own test files empty `turn_requests` before they start.
     while (claimed !== null && claimed.id !== request.id) claimed = await queue.claim("worker-1");
 
     expect(claimed?.id).toBe(request.id);
@@ -469,13 +470,15 @@ describe("PostgresGitHubStore", () => {
       const refresh = store.updateJob(job.jobId, { pullRequestState: "merged" });
       // Until the refresh is waiting on the webhook's row lock, which every version of it does
       // before it writes, so its read of the job has happened by the time the webhook commits.
+      // Only this database's backends: `pg_locks` covers the server, other workers' files too.
       await expect
         .poll(
           async () =>
             (
               await observer<{ n: number }[]>`
-                select count(*)::int as n from pg_locks
-                where not granted and locktype in ('transactionid', 'tuple')
+                select count(*)::int as n from pg_locks l join pg_stat_activity a using (pid)
+                where not l.granted and l.locktype in ('transactionid', 'tuple')
+                  and a.datname = current_database()
               `
             )[0]?.n ?? 0,
           { timeout: 5_000, interval: 10 },

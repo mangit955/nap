@@ -20,12 +20,13 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PostgresCapacityReconciler } from "./postgres-capacity-reconciler.ts";
 import { PostgresProjectSandboxStore } from "./postgres-project-sandbox-store.ts";
 import { PostgresProjectStore } from "./postgres-project-store.ts";
 import { projects, users } from "./schema.ts";
 import { createProjectSession } from "./session-bootstrap.ts";
+import { testDatabaseUrl } from "./testing/test-database.ts";
 
 type Sent = { query: string; parameters: unknown[] };
 
@@ -36,7 +37,7 @@ let sent: Sent[] = [];
 let userId: string;
 
 beforeAll(async () => {
-  client = postgres(inject("postgresUrl"), {
+  client = postgres(testDatabaseUrl(), {
     max: 1,
     debug: (_connection, query, parameters) => sent.push({ query, parameters }),
   });

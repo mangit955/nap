@@ -315,7 +315,10 @@ exec "${real}" "$@"
       token: "secret",
       signal: cancel.signal,
     });
-    await vi.waitFor(() => expect(existsSync(started)).toBe(true));
+    // Only waits for the fetch to begin, behind the real Git steps that come first: those passed
+    // Vitest's 1 s default under a loaded full run. Still short of the stand-in's own 5 s exit,
+    // so the cancel, not that exit, is what stops it.
+    await vi.waitFor(() => expect(existsSync(started)).toBe(true), { timeout: 4_000 });
     cancel.abort();
 
     expect(await transfer).toMatchObject({ ok: false, error: { code: "cancelled" } });
@@ -323,4 +326,4 @@ exec "${real}" "$@"
   } finally {
     process.env.PATH = path;
   }
-});
+}, 10_000);

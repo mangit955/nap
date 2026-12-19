@@ -3,11 +3,12 @@ import { type NapEvent, NapEventSchema } from "@nap/shared/events";
 import type { PendingEvent, StoredEvent } from "@nap/shared/ports/event-store";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { InProcessEventBus } from "./in-process-event-bus.ts";
 import { PostgresEventStore } from "./postgres-event-store.ts";
 import { events, projects, sessions, users } from "./schema.ts";
 import { expectEventSequence } from "./testing/event-assertions.ts";
+import { testDatabaseUrl } from "./testing/test-database.ts";
 
 /**
  * The store runs against a real Postgres because the two things worth proving about it are
@@ -26,7 +27,7 @@ let store: PostgresEventStore;
 beforeAll(() => {
   // Larger than the default so the 100-parallel test actually overlaps in the database
   // rather than being serialized by the client's connection queue.
-  sql = postgres(inject("postgresUrl"), { max: 10 });
+  sql = postgres(testDatabaseUrl(), { max: 10 });
   db = drizzle(sql);
   store = new PostgresEventStore(db);
 });
@@ -176,7 +177,7 @@ describe("one session, several connections", () => {
     // racing for the same session — which is what several workers and an API pod are.
     const sessionId = await seedSession();
     const turnId = randomUUID();
-    const clients = Array.from({ length: 4 }, () => postgres(inject("postgresUrl"), { max: 5 }));
+    const clients = Array.from({ length: 4 }, () => postgres(testDatabaseUrl(), { max: 5 }));
 
     try {
       const writers = clients.map((client) => new PostgresEventStore(drizzle(client)));
@@ -217,7 +218,7 @@ describe("the cost of an append", () => {
     // delay on every streamed token and tool call.
     const sessionId = await seedSession();
     const sent: string[] = [];
-    const client = postgres(inject("postgresUrl"), {
+    const client = postgres(testDatabaseUrl(), {
       max: 1,
       debug: (_connection, query) => sent.push(query),
     });
@@ -380,9 +381,9 @@ describe("a retried append", () => {
 
     // The interrupted attempt: the append's own statement, in a transaction held open on a
     // connection of its own until this test lets it commit.
-    const holder = postgres(inject("postgresUrl"), { max: 1 });
+    const holder = postgres(testDatabaseUrl(), { max: 1 });
     const applicationName = `retry-${randomUUID()}`;
-    const retrying = postgres(inject("postgresUrl"), {
+    const retrying = postgres(testDatabaseUrl(), {
       max: 1,
       connection: { application_name: applicationName },
     });

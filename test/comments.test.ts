@@ -1,31 +1,16 @@
-import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkNoTaskIds, isCheckedSourcePath, type SourceFile } from "./comments.ts";
+import { repoSources } from "./repo-files.ts";
 
 const repoRoot = join(import.meta.dirname, "..");
 
+// `.tsx` as well as `.ts`: React components are shipped source too, and the rule was blind to
+// every one of them until the web app existed to notice.
+const WORKSPACE_SOURCE = /^(packages|apps)\/[^/]+\/src\/.+\.tsx?$/;
+
 function readWorkspaceSources(): SourceFile[] {
-  return ["packages", "apps"].flatMap((group) =>
-    readdirSync(join(repoRoot, group), { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .flatMap((entry) => {
-        const srcDir = join(repoRoot, group, entry.name, "src");
-        return (
-          readdirSync(srcDir, { recursive: true, withFileTypes: true })
-            // `.tsx` as well as `.ts`: React components are shipped source too, and the
-            // rule was blind to every one of them until the web app existed to notice.
-            .filter((f) => f.isFile() && (f.name.endsWith(".ts") || f.name.endsWith(".tsx")))
-            .map((f) => {
-              const absolute = join(f.parentPath, f.name);
-              return {
-                path: `${group}/${entry.name}/src/${absolute.slice(srcDir.length + 1)}`,
-                contents: readFileSync(absolute, "utf8"),
-              };
-            })
-        );
-      }),
-  );
+  return repoSources(repoRoot, (path) => WORKSPACE_SOURCE.test(path));
 }
 
 describe("no task IDs in shipped source", () => {

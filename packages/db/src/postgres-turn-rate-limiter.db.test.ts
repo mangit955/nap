@@ -2,9 +2,10 @@ import { randomUUID } from "node:crypto";
 import { and, eq, sql as sqlOf } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PostgresTurnRateLimiter } from "./postgres-turn-rate-limiter.ts";
 import { turnRateEvents, users } from "./schema.ts";
+import { testDatabaseUrl } from "./testing/test-database.ts";
 
 /**
  * The turn allowance against a real Postgres, because two of the things being tested cannot be
@@ -29,7 +30,7 @@ let db: PostgresJsDatabase;
 beforeAll(() => {
   // More than one connection, or a burst of concurrent transactions would be serialized by the
   // pool before the advisory lock ever saw them — and the test would pass without testing.
-  sql = postgres(inject("postgresUrl"), { max: 16 });
+  sql = postgres(testDatabaseUrl(), { max: 16 });
   db = drizzle(sql);
 });
 
@@ -260,7 +261,7 @@ describe("what a check costs", () => {
     // into the lock's statement could miss a turn committed while it waited. Count and insert can
     // share one, because by then the lock is held.
     const sent: string[] = [];
-    const counting = postgres(inject("postgresUrl"), {
+    const counting = postgres(testDatabaseUrl(), {
       max: 1,
       debug: (_connection, query) => sent.push(query.trim().split(/\s+/)[0] ?? ""),
     });

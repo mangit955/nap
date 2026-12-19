@@ -1,6 +1,6 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { repoSources } from "./repo-files.ts";
 
 /**
  * Every file that writes a turn request into the queue also announces a claim wake-up.
@@ -37,21 +37,11 @@ function silentWriters(sources: Source[]): string[] {
 
 /** Shipped source only: a test or a fake may write rows however it likes. */
 function shippedSources(): Source[] {
-  return ["packages", "apps"].flatMap((group) =>
-    readdirSync(join(repoRoot, group), { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .flatMap((entry) => {
-        const srcDir = join(repoRoot, group, entry.name, "src");
-        if (!existsSync(srcDir)) return [];
-        return readdirSync(srcDir, { recursive: true, withFileTypes: true })
-          .filter((f) => f.isFile() && f.name.endsWith(".ts"))
-          .map((f) => join(f.parentPath, f.name))
-          .filter((path) => !/\.test(-d)?\.ts$|\/testing\//.test(path))
-          .map((path) => ({
-            path: path.slice(repoRoot.length + 1),
-            contents: readFileSync(path, "utf8"),
-          }));
-      }),
+  return repoSources(
+    repoRoot,
+    (path) =>
+      /^(packages|apps)\/[^/]+\/src\/.+\.ts$/.test(path) &&
+      !/\.test(-d)?\.ts$|\/testing\//.test(path),
   );
 }
 

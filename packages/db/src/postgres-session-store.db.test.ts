@@ -2,9 +2,10 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PostgresSessionStore } from "./postgres-session-store.ts";
 import { projects, sessions, users } from "./schema.ts";
+import { testDatabaseUrl } from "./testing/test-database.ts";
 
 /**
  * Against a real Postgres, because the one thing worth proving here is a shape the schema
@@ -20,7 +21,7 @@ let db: PostgresJsDatabase;
 let store: PostgresSessionStore;
 
 beforeAll(() => {
-  sql = postgres(inject("postgresUrl"), { max: 4 });
+  sql = postgres(testDatabaseUrl(), { max: 4 });
   db = drizzle(sql);
   store = new PostgresSessionStore(db);
 });

@@ -9,6 +9,7 @@ import { projects, users } from "@nap/db/schema";
 import { createProjectSession } from "@nap/db/session-bootstrap";
 import { InMemoryEventBus } from "@nap/db/testing/in-memory-event-bus";
 import { InMemoryEventStore } from "@nap/db/testing/in-memory-event-store";
+import { testDatabaseUrl } from "@nap/db/testing/test-database";
 import type { StoredEvent } from "@nap/shared/ports/event-store";
 import type {
   LLMProvider,
@@ -19,7 +20,7 @@ import type {
 import { eq, sql } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { SessionTitler, type TitleAccess } from "./session-titler.ts";
 
 let connection: postgres.Sql;
@@ -32,7 +33,7 @@ const THEIR_KEY = { platform: "openrouter" as const, apiKey: "sk-or-theirs" };
 const theirKey: TitleAccess = async () => ({ model: LUNA, credentials: THEIR_KEY });
 
 beforeAll(async () => {
-  connection = postgres(inject("postgresUrl"), { max: 3 });
+  connection = postgres(testDatabaseUrl(), { max: 3 });
   db = drizzle(connection);
   const [user] = await db
     .insert(users)

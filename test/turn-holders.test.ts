@@ -1,7 +1,7 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { git } from "../scripts/check-changed.ts";
+import { repoFiles } from "../scripts/source-files.ts";
 import { SPECIFIER } from "./architecture.ts";
 
 /**
@@ -26,13 +26,9 @@ const HOLDERS: Record<string, string> = {
 
 /** Every source file in the workspaces and test/, tracked or not, as absolute paths. */
 function sources(): string[] {
-  return (
-    git(repoRoot, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"])
-      .filter((path) => /^(apps|packages|test)\//.test(path) && /\.(ts|tsx|mts|mjs|js)$/.test(path))
-      .map((path) => join(repoRoot, path))
-      // Deleted from disk but still in the index until the change is committed.
-      .filter((path) => existsSync(path))
-  );
+  return repoFiles(repoRoot)
+    .filter((path) => /^(apps|packages|test)\//.test(path) && /\.(ts|tsx|mts|mjs|js)$/.test(path))
+    .map((path) => join(repoRoot, path));
 }
 
 /** Whether `specifier`, imported from `file`, names turn.ts. */

@@ -3,11 +3,12 @@ import { MAX_WAITING_STEERS } from "@nap/shared/ports/steer-queue";
 import { eq, inArray, sql as sqlOf } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PostgresTurnQueue } from "./postgres-turn-queue.ts";
 import { projects, sessions, turnRequests, users } from "./schema.ts";
 import { enqueueRequest } from "./testing/enqueue-request.ts";
 import { steerQueueContract } from "./testing/steer-queue-contract.ts";
+import { testDatabaseUrl } from "./testing/test-database.ts";
 
 /**
  * The queue against a real Postgres, because the thing being tested cannot be observed anywhere
@@ -36,7 +37,7 @@ let queue: PostgresTurnQueue;
 
 beforeAll(() => {
   // A broken SKIP LOCKED must fail and unwind the barriers rather than hang the suite.
-  sql = postgres(inject("postgresUrl"), { max: 24, connection: { lock_timeout: 2_000 } });
+  sql = postgres(testDatabaseUrl(), { max: 24, connection: { lock_timeout: 2_000 } });
   db = drizzle(sql);
   queue = new PostgresTurnQueue(db, { claims: null });
 });
@@ -878,7 +879,7 @@ describe("orphanExpired", () => {
     // row it updates. That plan is legal, and a table's statistics can make it the cheapest, so
     // the limit has to hold under it rather than under whichever plan an empty table happens to
     // get. Startup parameters rather than `set`, so no pooled connection can miss them.
-    const forced = postgres(inject("postgresUrl"), {
+    const forced = postgres(testDatabaseUrl(), {
       max: 1,
       connection: {
         enable_hashjoin: "off",
@@ -1004,11 +1005,16 @@ it("persists and claims an app test's job identity through a fresh adapter", asy
 steerQueueContract("PostgresTurnQueue", () => ({ queue, session: seedSession }));
 
 describe("steering against the end of a request", () => {
-  /** Polls until this many statements are waiting on a lock, so an interleaving is staged, not hoped for. */
+  /**
+   * Polls until this many statements are waiting on a lock, so an interleaving is staged, not hoped
+   * for. `pg_locks` covers the whole server, where other workers' files stage lock waits of their
+   * own, so only this database's backends count.
+   */
   async function waiters(atLeast: number): Promise<void> {
     for (let attempt = 0; attempt < 200; attempt += 1) {
       const [row] = await sql<{ n: number }[]>`
-        select count(*)::int as n from pg_locks where not granted`;
+        select count(*)::int as n from pg_locks l join pg_stat_activity a using (pid)
+        where not l.granted and a.datname = current_database()`;
       if ((row?.n ?? 0) >= atLeast) return;
       await new Promise((resolve) => setTimeout(resolve, 10));
     }

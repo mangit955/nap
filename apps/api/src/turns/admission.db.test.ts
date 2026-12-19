@@ -33,16 +33,15 @@ import { PostgresTurnRateLimiter } from "@nap/db/postgres-turn-rate-limiter";
 import { PostgresUserKeyStore } from "@nap/db/postgres-user-key-store";
 import { projects, turnRateEvents, turnRequests, users } from "@nap/db/schema";
 import { createProjectSession } from "@nap/db/session-bootstrap";
-// Type-only: brings in the augmentation that types `inject("postgresUrl")`.
-import type {} from "@nap/db/testing/global-setup";
 import { InMemoryEventBus } from "@nap/db/testing/in-memory-event-bus";
+import { testDatabaseUrl } from "@nap/db/testing/test-database";
 import { InMemorySandboxManager } from "@nap/sandbox/testing/in-memory-sandbox-manager";
 import { InMemoryObjectStore } from "@nap/storage/testing/in-memory-object-store";
 import { and, eq } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { WSEvents } from "hono/ws";
 import postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { encryptionKeyFrom } from "../account/secret-box.ts";
 import { createAuth } from "../auth/auth.ts";
 import { type ComposedNap, composeNap, type NapDeps } from "../compose.ts";
@@ -80,7 +79,7 @@ let db: PostgresJsDatabase;
 let sent: string[] = [];
 
 beforeAll(() => {
-  client = postgres(inject("postgresUrl"), {
+  client = postgres(testDatabaseUrl(), {
     max: 8,
     debug: (_connection, query) => sent.push(query),
   });

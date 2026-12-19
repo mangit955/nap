@@ -14,11 +14,11 @@
 
 import { inspect } from "node:util";
 import { createDatabase } from "@nap/db/client";
-import type {} from "@nap/db/testing/global-setup";
 import { InMemoryEventBus } from "@nap/db/testing/in-memory-event-bus";
 import { InMemoryEventStore } from "@nap/db/testing/in-memory-event-store";
+import { testDatabaseUrl } from "@nap/db/testing/test-database";
 import { sql } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 import { createLogger } from "../logger.ts";
 import { redactConsole } from "../redact-query-params.ts";
@@ -48,7 +48,7 @@ let admin: ReturnType<typeof createDatabase>;
 let restricted: ReturnType<typeof createDatabase>;
 
 beforeAll(async () => {
-  const url = inject("postgresUrl");
+  const url = testDatabaseUrl();
   admin = createDatabase(url, { max: 2 });
   // Role names are cluster-wide and the container is shared, hence the random one.
   await admin.db.execute(sql.raw(`create role ${ROLE} login password '${ROLE_PASSWORD}'`));

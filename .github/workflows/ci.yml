@@ -48,11 +48,36 @@ jobs:
       # Functions more tangled than complexity-allowance.json allows. About a second.
       - run: bun run complexity
 
-      - run: bun run test
-
-      # Deliberately NOT run here: `bun run test:integration` hits real E2B and
+      # Deliberately NOT run here or below: `bun run test:integration` hits real E2B and
       # real model calls. It costs money and needs secrets, so it stays
       # manual: docs/commands.md says when a PR warrants a run.
+
+  # `bun run test`, the command an agent runs, split by file across four runners. On one, it took
+  # 200-290 s of a 220-330 s job: the runner has four cores, and the suite is CPU-bound. Vitest
+  # deals the files out by path, so every shard gets a share of each project, Docker-backed ones
+  # included. A shard that fails names itself; production waits on all of them.
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      # One shard's failure must not cancel the others: an agent fixing it wants every failure.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.13
+
+      # See the `check` job: Vitest executes under Node.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - run: bun install --frozen-lockfile
+
+      - run: bun run test --shard=${{ matrix.shard }}/4
 
   # The Harbor agent is Python, which none of the gates above can see: Biome does
   # not read it, `tsc` cannot, and vitest collects nothing from it. Its own job,
@@ -96,7 +121,7 @@ jobs:
 
   production:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    needs: [check, python]
+    needs: [check, test, python]
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:

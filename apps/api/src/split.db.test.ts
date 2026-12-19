@@ -16,6 +16,7 @@ import { PostgresUserKeyStore } from "@nap/db/postgres-user-key-store";
 import { users } from "@nap/db/schema";
 import { createProjectSession } from "@nap/db/session-bootstrap";
 import { InMemoryEventBus } from "@nap/db/testing/in-memory-event-bus";
+import { testDatabaseUrl } from "@nap/db/testing/test-database";
 import { ControllableRuntime } from "@nap/runtime/testing/controllable-runtime";
 import { startTurnWorker, type TurnWorker } from "@nap/runtime/turn-worker";
 import { TEMPLATE_DEV_PORT } from "@nap/sandbox/template";
@@ -31,7 +32,7 @@ import { sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { WSEvents } from "hono/ws";
 import postgres from "postgres";
-import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { encryptionKeyFrom } from "./account/secret-box.ts";
 import { type ComposedNap, composeNap, type NapDeps } from "./compose.ts";
 import { createLogger } from "./logger.ts";
@@ -67,7 +68,7 @@ let db: PostgresJsDatabase;
 let close: () => Promise<void>;
 
 beforeAll(() => {
-  const opened = createDatabase(inject("postgresUrl"), { max: 8 });
+  const opened = createDatabase(testDatabaseUrl(), { max: 8 });
   db = opened.db;
   close = opened.close;
 });
@@ -253,7 +254,8 @@ describe("an API pod and a worker pod over one database", () => {
     //
     // Counted through the rate-limit sweep, which is the first thing a tick does once it is past
     // the lock. This test deliberately reaps *no* project — the idle window is set beyond anything
-    // in the shared container — because every db suite's rows are visible to `idleSince`.
+    // in the shared database — because every row other db files in this worker left is visible to
+    // `idleSince`.
     const userId = await seedUser();
     const ticks = [0, 0];
     const ticking = (which: number): TurnRateLimiter => ({
@@ -266,7 +268,7 @@ describe("an API pod and a worker pod over one database", () => {
 
     const config = { ...CONFIG, NAP_REAP_INTERVAL_SECONDS: 0.05, NAP_REAP_IDLE_MINUTES: 100_000 };
     for (const which of [0, 1]) {
-      const connection = postgres(inject("postgresUrl"), { max: 1 });
+      const connection = postgres(testDatabaseUrl(), { max: 1 });
       lockConnections.push(connection);
       pod("reaper", userId, {
         config,
@@ -348,8 +350,8 @@ class StreamingUntilAborted implements LLMProvider {
  * is what a lost wake-up looks like from both sides.
  */
 function channelOf(options: { dropping?: boolean } = {}) {
-  const notifier = postgres(inject("postgresUrl"), { max: 2 });
-  const listener = postgres(inject("postgresUrl"), { max: 1 });
+  const notifier = postgres(testDatabaseUrl(), { max: 2 });
+  const listener = postgres(testDatabaseUrl(), { max: 1 });
   lockConnections.push(notifier, listener);
   const transport = new PostgresNotifyTransport({ notifier, listener });
   return new PostgresCancelChannel(
@@ -361,8 +363,8 @@ function channelOf(options: { dropping?: boolean } = {}) {
 
 /** One pod's end of the claim channel, as `bootNap` builds it: its own pool and listener. */
 function claimChannelOf(): PostgresClaimChannel {
-  const notifier = postgres(inject("postgresUrl"), { max: 2 });
-  const listener = postgres(inject("postgresUrl"), { max: 1 });
+  const notifier = postgres(testDatabaseUrl(), { max: 2 });
+  const listener = postgres(testDatabaseUrl(), { max: 1 });
   lockConnections.push(notifier, listener);
   return new PostgresClaimChannel(new PostgresNotifyTransport({ notifier, listener }));
 }

@@ -6,6 +6,7 @@ import { projectComputerOperations, projects, sessions, turnRequests, users } fr
 import { enqueueRequest } from "@nap/db/testing/enqueue-request";
 import { InMemoryEventBus } from "@nap/db/testing/in-memory-event-bus";
 import { InMemoryEventStore } from "@nap/db/testing/in-memory-event-store";
+import { testDatabaseUrl } from "@nap/db/testing/test-database";
 import { ProjectComputer } from "@nap/runtime/project-computer";
 import { DesktopRequestSchema } from "@nap/sandbox/desktop-protocol";
 import { E2BSandboxDesktop } from "@nap/sandbox/e2b-sandbox-desktop";
@@ -20,7 +21,7 @@ import { TURN_REQUEST_KINDS } from "@nap/shared/ports/turn-queue";
 import { eq, sql } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, expect, inject, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { createApp } from "../app.ts";
 import { createLogger } from "../logger.ts";
 
@@ -31,8 +32,8 @@ let db: PostgresJsDatabase;
 let queue: PostgresTurnQueue;
 const inputApplication = `owner-input-${randomUUID()}`;
 beforeAll(() => {
-  client = postgres(inject("postgresUrl"), { max: 4, connection: { lock_timeout: 2000 } });
-  inputClient = postgres(inject("postgresUrl"), {
+  client = postgres(testDatabaseUrl(), { max: 4, connection: { lock_timeout: 2000 } });
+  inputClient = postgres(testDatabaseUrl(), {
     max: 2,
     connection: { application_name: inputApplication, lock_timeout: 2000 },
   });

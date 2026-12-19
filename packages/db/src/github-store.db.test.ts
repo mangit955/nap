@@ -10,7 +10,7 @@ import type { EnqueueTurnRequest } from "@nap/shared/ports/turn-queue";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PostgresGitHubStore } from "./github-store.ts";
 import { projects, sessions, turnRequests, users } from "./schema.ts";
 import {
@@ -19,6 +19,7 @@ import {
   projectRepositories,
   repositoryFeedback,
 } from "./schema-github.ts";
+import { testDatabaseUrl } from "./testing/test-database.ts";
 
 let connection: postgres.Sql;
 let db: PostgresJsDatabase;
@@ -28,7 +29,7 @@ let stranger: string;
 let nextInstallationId = 700_000;
 
 beforeAll(async () => {
-  connection = postgres(inject("postgresUrl"), { max: 8 });
+  connection = postgres(testDatabaseUrl(), { max: 8 });
   db = drizzle(connection);
   store = new PostgresGitHubStore(db, { claims: null });
   const seeded = await db

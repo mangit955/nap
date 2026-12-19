@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PostgresSnapshotStore } from "./postgres-snapshot-store.ts";
 import { projects, users } from "./schema.ts";
+import { testDatabaseUrl } from "./testing/test-database.ts";
 
 /**
  * Against a real Postgres: the ordering of "the newest snapshot" is a question only a
@@ -16,7 +17,7 @@ let db: PostgresJsDatabase;
 let store: PostgresSnapshotStore;
 
 beforeAll(() => {
-  sql = postgres(inject("postgresUrl"), { max: 4 });
+  sql = postgres(testDatabaseUrl(), { max: 4 });
   db = drizzle(sql);
   store = new PostgresSnapshotStore(db);
 });

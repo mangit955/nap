@@ -15,12 +15,13 @@ import { LEASE_RENEWAL_INTERVAL_MS } from "@nap/shared/lease-windows";
 import { type Logger, setRootLogger } from "@nap/shared/logging";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { afterEach, describe, expect, inject, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CANCEL_CHANNEL, PostgresCancelChannel } from "./postgres-cancel-channel.ts";
 import { PostgresNotifyTransport } from "./postgres-notify-transport.ts";
 import { PostgresTurnQueue } from "./postgres-turn-queue.ts";
 import { users } from "./schema.ts";
 import { createProjectSession } from "./session-bootstrap.ts";
+import { testDatabaseUrl } from "./testing/test-database.ts";
 
 const connections: postgres.Sql[] = [];
 
@@ -30,8 +31,8 @@ afterEach(async () => {
 
 /** One process's pool and listener. `name` is how a test finds its backend in `pg_stat_activity`. */
 function replica(name = randomUUID()) {
-  const notifier = postgres(inject("postgresUrl"), { max: 2 });
-  const listener = postgres(inject("postgresUrl"), {
+  const notifier = postgres(testDatabaseUrl(), { max: 2 });
+  const listener = postgres(testDatabaseUrl(), {
     max: 1,
     connection: { application_name: name },
   });

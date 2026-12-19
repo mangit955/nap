@@ -19,11 +19,12 @@ import { PostgresEventStore } from "@nap/db/postgres-event-store";
 import { PostgresNotifyEventBus } from "@nap/db/postgres-notify-event-bus";
 import { PostgresNotifyTransport } from "@nap/db/postgres-notify-transport";
 import { projects, sessions, users } from "@nap/db/schema";
+import { testDatabaseUrl } from "@nap/db/testing/test-database";
 import type { PendingEvent, StoredEvent } from "@nap/shared/ports/event-store";
 import { type ServerFrame, ServerFrameSchema } from "@nap/shared/ws-protocol";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { openEventStream } from "./event-stream.ts";
 
 const TURN = "7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f";
@@ -51,7 +52,7 @@ const connections: postgres.Sql[] = [];
 const buses: PostgresNotifyEventBus[] = [];
 
 beforeAll(() => {
-  sql = postgres(inject("postgresUrl"), { max: 5 });
+  sql = postgres(testDatabaseUrl(), { max: 5 });
 });
 
 afterEach(async () => {
@@ -65,8 +66,8 @@ afterAll(async () => {
 
 /** One process: its own pool, its own session-mode listener, its own bus. */
 async function replica(): Promise<{ bus: PostgresNotifyEventBus; store: PostgresEventStore }> {
-  const notifier = postgres(inject("postgresUrl"), { max: 2 });
-  const listener = postgres(inject("postgresUrl"), { max: 1 });
+  const notifier = postgres(testDatabaseUrl(), { max: 2 });
+  const listener = postgres(testDatabaseUrl(), { max: 1 });
   connections.push(notifier, listener);
 
   const own = new PostgresEventStore(drizzle(notifier));

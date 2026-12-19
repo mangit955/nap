@@ -3,12 +3,13 @@ import type { ComputerReservationRequest } from "@nap/shared/ports/project-compu
 import { eq, sql } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, expect, inject, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { PostgresProjectComputerAccess } from "./postgres-project-computer-access.ts";
 import { PostgresTurnQueue } from "./postgres-turn-queue.ts";
 import { projectComputerOperations, projects, sessions, turnRequests, users } from "./schema.ts";
 import { countingTransactions } from "./testing/counting-transactions.ts";
 import { enqueueRequest } from "./testing/enqueue-request.ts";
+import { testDatabaseUrl } from "./testing/test-database.ts";
 
 let client: postgres.Sql;
 let inputClient: postgres.Sql;
@@ -23,8 +24,8 @@ const listed = vi.fn((..._owners: unknown[]) => {
   if (open() > 0) throw new Error("announced inside a transaction");
 });
 beforeAll(() => {
-  client = postgres(inject("postgresUrl"), { max: 8, connection: { lock_timeout: 2000 } });
-  inputClient = postgres(inject("postgresUrl"), { max: 2, connection: { lock_timeout: 2000 } });
+  client = postgres(testDatabaseUrl(), { max: 8, connection: { lock_timeout: 2000 } });
+  inputClient = postgres(testDatabaseUrl(), { max: 2, connection: { lock_timeout: 2000 } });
   db = drizzle(client);
   const counted = countingTransactions(drizzle(inputClient));
   open = counted.open;

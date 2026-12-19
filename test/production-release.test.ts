@@ -284,7 +284,7 @@ describe("production release", () => {
     await releaseProduction(config, io);
   });
 
-  it("gates production on both CI jobs and prevents main releases from cancelling each other", () => {
+  it("gates production on every CI job and prevents main releases from cancelling each other", () => {
     const workflow = parse(
       readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"),
     );
@@ -294,7 +294,7 @@ describe("production release", () => {
       // biome-ignore lint/suspicious/noTemplateCurlyInString: GitHub Actions expressions are literal configuration here.
       "cancel-in-progress": "${{ github.ref != 'refs/heads/main' }}",
     });
-    expect(workflow.jobs.production.needs).toEqual(["check", "python"]);
+    expect(workflow.jobs.production.needs).toEqual(["check", "test", "python"]);
     expect(workflow.jobs.production.if).toBe(
       "github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')",
     );

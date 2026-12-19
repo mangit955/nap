@@ -2,9 +2,10 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PostgresProjectSandboxStore } from "./postgres-project-sandbox-store.ts";
 import { events, projects, sessions, users } from "./schema.ts";
+import { testDatabaseUrl } from "./testing/test-database.ts";
 
 /**
  * Against a real Postgres, because what is being tested is a query rather than a class: which
@@ -25,7 +26,7 @@ let db: PostgresJsDatabase;
 let store: PostgresProjectSandboxStore;
 
 beforeAll(() => {
-  sql = postgres(inject("postgresUrl"), { max: 4 });
+  sql = postgres(testDatabaseUrl(), { max: 4 });
   db = drizzle(sql);
   store = new PostgresProjectSandboxStore(db);
 });
@@ -268,8 +269,8 @@ describe("recordViewer", () => {
   it("counts a signal any pod received", async () => {
     // Two processes, two pools: the socket is on one API pod and the sweep on the reaper. Pod
     // memory would have made this a per-replica fact that the one process deciding never sees.
-    const podA = postgres(inject("postgresUrl"), { max: 1 });
-    const reaper = postgres(inject("postgresUrl"), { max: 1 });
+    const podA = postgres(testDatabaseUrl(), { max: 1 });
+    const reaper = postgres(testDatabaseUrl(), { max: 1 });
     try {
       const projectId = await seedProject();
       const sessionId = await seedSession(projectId);
