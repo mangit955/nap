@@ -1,9 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { eq, type SQL, sql } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { projects, turnRequests, users } from "./schema.ts";
+import {
+  projects,
+  SEARCHED_MESSAGE_TYPES,
+  TERMINAL_EVENT_TYPES,
+  turnRequests,
+  users,
+} from "./schema.ts";
 import {
   githubInstallations,
   projectRepositories,
@@ -340,16 +346,48 @@ describe("search", () => {
     expect((await store.search(owner, tag)).results).toHaveLength(20);
   });
 
-  it("can answer a message search from the trigram index", async () => {
-    // Seq scans off, so a plan that still reads the table means no index could answer it.
-    const plan = await db.transaction(async (tx) => {
+  it("searches a steer as well as a message, and never the agent's words", async () => {
+    // The type list is `SEARCHED_MESSAGE_TYPES`; this pins what it is for. Narrowed to
+    // `user.message`, a steer goes unfound; widened to `agent.message`, the agent's words match.
+    const tag = randomUUID().slice(0, 8);
+    const steered = await createProjectSession(db, { userId: owner, name: "Steered" });
+    await event(
+      steered.sessionId,
+      "steer.received",
+      { steerId: randomUUID(), text: `use ${tag}` },
+      at(2),
+    );
+    const answered = await createProjectSession(db, { userId: owner, name: "Answered" });
+    await event(answered.sessionId, "agent.message", { text: `I used ${tag}` }, at(1));
+
+    const { results } = await store.search(owner, tag);
+    expect(results.map((result) => result.projectId)).toEqual([steered.projectId]);
+  });
+
+  /** The plan for `query` with sequential scans off: one still reading the table had no index. */
+  async function plan(query: SQL): Promise<string> {
+    const rows = await db.transaction(async (tx) => {
       await tx.execute(sql`set local enable_seqscan = off`);
-      return tx.execute(sql`
-        explain select 1 from events
-        where type in ('user.message', 'steer.received') and (payload->>'text') ilike '%needle%'
-      `);
+      return tx.execute(sql`explain ${query}`);
     });
-    expect(JSON.stringify(plan)).toContain("events_message_text_trgm");
+    return JSON.stringify(rows);
+  }
+
+  it("can answer a message search from the trigram index", async () => {
+    // The predicate is the store's own `SEARCHED_MESSAGE_TYPES`, not a copy that could agree with
+    // the index while the store's query had drifted from both.
+    const searched = sql`select 1 from events
+      where type in (${SEARCHED_MESSAGE_TYPES}) and (payload->>'text') ilike '%needle%'`;
+    expect(await plan(searched)).toContain("events_message_text_trgm");
+  });
+
+  it("can read a project's last turn or job ending from the terminal-events index", async () => {
+    // The index Postgres builds comes from the migration's SQL, not from the constant, so a list
+    // changed without a new migration would send the session list back to reading every event.
+    const ended = sql`select type from events
+      where session_id = ${randomUUID()} and type in (${TERMINAL_EVENT_TYPES})
+      order by created_at desc, seq desc limit 1`;
+    expect(await plan(ended)).toContain("events_session_terminal");
   });
 });
 

@@ -146,6 +146,32 @@ button:disabled {
   cursor: not-allowed;
 }
 
+/*
+ * Whatever has keyboard focus is outlined in forced colours (Windows High Contrast).
+ *
+ * The app draws focus as a ring (a box-shadow), a wash or a border colour, and hides the browser's
+ * outline to do it. Forced colours drops every box-shadow, flattens the wash and repaints borders
+ * in one system colour, so with the outline gone a focused control looked like every other one.
+ * Fixing that per element took three rounds and still left controls without a cue (4 of the
+ * dashboard's first 14 tab stops, measured in Chrome's forced-colours emulation): `outline-none`
+ * removes the outline in that mode too, and unprefixed `outline-hidden` outlines every item of a
+ * list, focused or not. One rule here gives the outline back to the focused
+ * element alone, however the element hid it.
+ *
+ * `!important` because the elements hide the outline from Tailwind's utilities and from component
+ * stylesheets of any specificity, and this must win over all of them, in this one mode only. Drawn
+ * inside the edge, since many controls sit in scrolling lists that clip anything outside.
+ * `test/focus-outline.test.ts` keeps this rule and keeps anything from overriding it.
+ */
+@media (forced-colors: active) {
+  :focus-visible {
+    /* biome-ignore lint/complexity/noImportantStyles: must outrank every way an element hides its outline; see above. */
+    outline: 2px solid CanvasText !important;
+    /* biome-ignore lint/complexity/noImportantStyles: drawn inside the edge, past any offset an element sets. */
+    outline-offset: -2px !important;
+  }
+}
+
 body {
   background-color: var(--color-surface);
   color: var(--color-ink);

@@ -29,7 +29,7 @@ import type { NameSource } from "@nap/shared/session-title";
 import type { NapEvent, NapEventType } from "@nap/shared/events";
 import { STEER_STATES } from "@nap/shared/ports/steer-queue";
 import { TURN_REQUEST_KINDS, TURN_REQUEST_STATES } from "@nap/shared/ports/turn-queue";
-import { sql } from "drizzle-orm";
+import { type SQL, sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
   boolean,
@@ -346,6 +346,25 @@ export const sessions = pgTable(
   (t) => [index("sessions_project_id").on(t.projectId)],
 );
 
+/**
+ * The event types a partial index on `events` covers, as SQL to splice into the index and into
+ * each query that must use it. Postgres uses a partial index only when the query's own predicate
+ * implies the index's, so a query that lists one type more or fewer silently reads the whole log
+ * instead. Written once here, typed against the event union, the two cannot drift apart.
+ */
+function eventTypes(types: readonly NapEventType[]): SQL {
+  return quotedList(types);
+}
+
+/** The events that end a turn or a job: what the session sidebar reads per project. */
+export const TERMINAL_EVENT_TYPES = eventTypes(["turn.completed", "turn.failed", "job.completed"]);
+
+/**
+ * What sidebar search reads: the person's own words. Not `agent.message`, which is stored in
+ * pieces of about 120 characters, so a phrase spanning two of them would never match.
+ */
+export const SEARCHED_MESSAGE_TYPES = eventTypes(["user.message", "steer.received"]);
+
 export const events = pgTable(
   "events",
   {
@@ -367,13 +386,13 @@ export const events = pgTable(
     // streamed token, and the read is an index probe rather than a walk through the whole log.
     index("events_session_terminal")
       .on(t.sessionId, t.createdAt, t.seq)
-      .where(sql`${t.type} in ('turn.completed', 'turn.failed', 'job.completed')`),
+      .where(sql`${t.type} in (${TERMINAL_EVENT_TYPES})`),
     // Sidebar search over the person's own words. A trigram index, because the search is a
     // substring match (`ilike '%…%'`), which no b-tree can answer; partial for the reason above.
     // Needs `pg_trgm`, which the migration that adds this index creates.
     index("events_message_text_trgm")
       .using("gin", sql`(${t.payload} ->> 'text') gin_trgm_ops`)
-      .where(sql`${t.type} in ('user.message', 'steer.received')`),
+      .where(sql`${t.type} in (${SEARCHED_MESSAGE_TYPES})`),
   ],
 );
 
@@ -480,9 +499,14 @@ export const turnRequestState = pgEnum("turn_request_state", TURN_REQUEST_STATES
 /** What the request asks for: a turn on a prompt, or bringing a put-away project back up. */
 export const turnRequestKind = pgEnum("turn_request_kind", TURN_REQUEST_KINDS);
 
+/** A list of this file's own constant strings as SQL literals, for an `in (…)`. */
+function quotedList(values: readonly string[]): SQL {
+  return sql.raw(values.map((value) => `'${value}'`).join(", "));
+}
+
 /** An effort column holds a level the provider takes, or nothing. */
 function effortIn(column: AnyPgColumn) {
-  return sql`${column} is null or ${column} in (${sql.raw(EFFORTS.map((level) => `'${level}'`).join(", "))})`;
+  return sql`${column} is null or ${column} in (${quotedList(EFFORTS)})`;
 }
 
 /**

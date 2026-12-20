@@ -104,7 +104,7 @@ export function FileTreePane({
               type="button"
               aria-label="Clear the filter"
               onClick={() => setQuery("")}
-              className="grid size-5 shrink-0 place-items-center rounded text-muted transition-colors hover:bg-hover hover:text-ink focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent"
+              className="grid size-5 shrink-0 place-items-center rounded text-muted transition-colors hover:bg-hover hover:text-ink focus-visible:outline-solid focus-visible:outline-1 focus-visible:outline-accent"
             >
               <CloseIcon className="size-3" />
             </button>
@@ -177,7 +177,7 @@ function Node({
    * is being read as code.
    */
   const row =
-    "group flex h-7 w-full items-center gap-1.5 rounded-md pr-2 text-left text-[12.5px] transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent";
+    "group flex h-7 w-full items-center gap-1.5 rounded-md pr-2 text-left text-[12.5px] transition-colors focus-visible:outline-solid focus-visible:outline-1 focus-visible:outline-accent";
 
   if (node.type === "file") {
     const isChanged = changed.has(node.path);

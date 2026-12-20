@@ -688,7 +688,7 @@ function QueuedMessage({ text, attachments }: QueuedPrompt) {
     >
       <summary
         aria-label="Queued messages, 1"
-        className="flex min-h-8 cursor-pointer list-none items-center gap-2 rounded-t-xl px-2 focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent [&::-webkit-details-marker]:hidden"
+        className="flex min-h-8 cursor-pointer list-none items-center gap-2 rounded-t-xl px-2 focus-visible:outline-solid focus-visible:outline-1 focus-visible:outline-accent [&::-webkit-details-marker]:hidden"
       >
         <svg
           aria-hidden="true"

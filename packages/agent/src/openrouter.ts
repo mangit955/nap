@@ -1,5 +1,7 @@
 /**
- * Reaching models through OpenRouter. This is the only route this project uses.
+ * Reaching models through OpenRouter, the default route. A key someone saves to their account
+ * goes to that key's own vendor, so a saved Anthropic key calls Anthropic's host instead
+ * (`createClientForKey` in `model-endpoint.ts`).
  *
  * OpenRouter publishes a *native Anthropic Messages endpoint*, so the Anthropic SDK speaks its
  * own protocol to it: the same `tool_use`/`tool_result` blocks, the same streaming events, the

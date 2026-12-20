@@ -47,10 +47,10 @@
   .docs-search-input::placeholder {
     color: var(--lp-ink-3);
   }
-  /* The caret is the focus indicator in a dialog with one field. A transparent outline rather than
-     none, so forced-colours modes still draw one. */
+  /* The caret is the focus indicator in a dialog with one field. In forced colours, where the
+     caret alone is easy to lose, `globals.css` outlines the field. */
   .docs-search-input:focus-visible {
-    outline: 2px solid transparent;
+    outline: none;
   }
   .docs-search-close {
     cursor: pointer;

@@ -453,7 +453,7 @@ function PutAway({
       <button
         type="button"
         onClick={() => onResume?.()}
-        className="mt-1 rounded-chip bg-ink px-3.5 py-1.5 font-medium text-[12.5px] text-surface transition-transform duration-150 hover:bg-white active:scale-[0.98] focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent"
+        className="mt-1 rounded-chip bg-ink px-3.5 py-1.5 font-medium text-[12.5px] text-surface transition-transform duration-150 hover:bg-white active:scale-[0.98] focus-visible:outline-solid focus-visible:outline-1 focus-visible:outline-accent"
       >
         Resume
       </button>

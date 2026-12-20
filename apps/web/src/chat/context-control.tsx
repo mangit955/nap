@@ -120,7 +120,7 @@ export function ContextControl({
     >
       <summary
         ref={trigger}
-        className="grid size-8 cursor-pointer list-none place-items-center rounded-[6px] transition-colors duration-150 hover:bg-hover hover:text-ink focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent [&::-webkit-details-marker]:hidden"
+        className="grid size-8 cursor-pointer list-none place-items-center rounded-[6px] transition-colors duration-150 hover:bg-hover hover:text-ink focus-visible:outline-solid focus-visible:outline-1 focus-visible:outline-accent [&::-webkit-details-marker]:hidden"
         aria-label={
           percentageLabel === null
             ? "Context, usage not reported"
@@ -220,7 +220,7 @@ export function ContextControl({
             trigger.current?.focus();
             onCompact();
           }}
-          className="mt-1 flex min-h-8 w-full shrink-0 items-center justify-center gap-1.5 rounded-chip border border-edge bg-field px-2 py-1 font-medium text-ink-2 transition-colors hover:bg-[color-mix(in_srgb,var(--color-field)_92%,white)] hover:text-ink focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent disabled:opacity-40 motion-reduce:transition-none"
+          className="mt-1 flex min-h-8 w-full shrink-0 items-center justify-center gap-1.5 rounded-chip border border-edge bg-field px-2 py-1 font-medium text-ink-2 transition-colors hover:bg-[color-mix(in_srgb,var(--color-field)_92%,white)] hover:text-ink focus-visible:outline-solid focus-visible:outline-1 focus-visible:outline-accent disabled:opacity-40 motion-reduce:transition-none"
         >
           <svg
             aria-hidden="true"

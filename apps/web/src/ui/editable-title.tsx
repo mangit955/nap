@@ -77,7 +77,7 @@ export function EditableTitle({
         type="button"
         aria-label={`Rename this project. Currently called ${name}`}
         onClick={open}
-        className={`group flex min-w-0 items-center gap-1.5 rounded-chip px-1.5 py-0.5 text-left transition-colors hover:bg-hover focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent ${className}`}
+        className={`group flex min-w-0 items-center gap-1.5 rounded-chip px-1.5 py-0.5 text-left transition-colors hover:bg-hover focus-visible:outline-solid focus-visible:outline-1 focus-visible:outline-accent ${className}`}
       >
         <span className="min-w-0 truncate">{name}</span>
         <PencilIcon className="size-3 shrink-0 text-muted opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />

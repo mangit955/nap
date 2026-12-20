@@ -447,7 +447,7 @@ function AccountMenu({
 
 /** Links and buttons share one row, so their icons and labels sit on the same columns. */
 const MENU_ROW =
-  "flex items-center gap-2.5 rounded-chip px-2.5 py-2 text-left text-ink-2 text-sm transition-colors hover:bg-hover hover:text-ink focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent disabled:hover:bg-transparent disabled:hover:text-ink-2";
+  "flex items-center gap-2.5 rounded-chip px-2.5 py-2 text-left text-ink-2 text-sm transition-colors hover:bg-hover hover:text-ink focus-visible:outline-solid focus-visible:outline-1 focus-visible:outline-accent disabled:hover:bg-transparent disabled:hover:text-ink-2";
 
 /** One line of the account menu. A `menuitem` rather than a button, since it is inside a `menu`. */
 function MenuItem({

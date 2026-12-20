@@ -88,14 +88,3 @@ it("draws Delete in the danger colour and every other item in grey, one colour p
   for (const label of others)
     expect({ label, ...textColours(label) }).toMatchObject({ label, rest: ["ink-2"] });
 });
-
-it("outlines only the focused item under forced colours, where the focus wash is painted over", () => {
-  for (const item of open()) {
-    const classes = item.className.split(/\s+/);
-    expect(classes).toContain("focus-visible:outline-hidden");
-    // Unprefixed, either one acts on every item: `outline-none` leaves no focus indicator in that
-    // mode, and `outline-hidden` outlines every item, focused or not.
-    expect(classes).not.toContain("outline-hidden");
-    expect(classes).not.toContain("outline-none");
-  }
-});
