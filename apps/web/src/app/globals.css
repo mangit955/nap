@@ -152,9 +152,10 @@ button:disabled {
  * The app draws focus as a ring (a box-shadow), a wash or a border colour, and hides the browser's
  * outline to do it. Forced colours drops every box-shadow, flattens the wash and repaints borders
  * in one system colour, so with the outline gone a focused control looked like every other one.
- * Fixing that per element took three rounds and still left forty-odd controls without a cue:
- * `outline-none` removes the outline in that mode too, and unprefixed `outline-hidden` outlines
- * every item of a list, focused or not. One rule here gives the outline back to the focused
+ * Fixing that per element took three rounds and still left controls without a cue (4 of the
+ * dashboard's first 14 tab stops, measured in Chrome's forced-colours emulation): `outline-none`
+ * removes the outline in that mode too, and unprefixed `outline-hidden` outlines every item of a
+ * list, focused or not. One rule here gives the outline back to the focused
  * element alone, however the element hid it.
  *
  * `!important` because the elements hide the outline from Tailwind's utilities and from component

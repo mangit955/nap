@@ -35,12 +35,34 @@ function withoutComments(text: string): string {
   return text.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1");
 }
 
-/** Every whitespace-separated token inside a string literal: where class lists live. */
+/**
+ * Every class-like token inside a string literal: where class lists live. Quotes, braces and
+ * the like split tokens too, so a class in `${on ? "…" : ""}` inside a template is its own token.
+ */
 function classTokens(contents: string): string[] {
   const literal = /"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|`((?:[^`\\]|\\.)*)`/g;
   return [...withoutComments(contents).matchAll(literal)].flatMap((match) =>
-    (match[1] ?? match[2] ?? match[3] ?? "").split(/\s+/),
+    (match[1] ?? match[2] ?? match[3] ?? "").split(/[\s"'`{}()?,]+/),
   );
+}
+
+/** What is wrong with one class token, and what to use instead; none when it is fine. */
+function tokenViolation(path: string, token: string): string[] {
+  const variants = token.split(":");
+  const utility = variants.pop() ?? "";
+  if (token.includes("outline") && token.includes("!"))
+    return [
+      `${path}: \`${token}\` is an important utility, which outranks the forced-colours focus outline in ${GLOBALS}; drop the \`!\``,
+    ];
+  if (utility === "outline-hidden" && !variants.some((v) => v === "focus" || v === "focus-visible"))
+    return [
+      `${path}: \`${token}\` outlines the element in forced colours even when it is not focused; use \`outline-none\`, and ${GLOBALS} outlines it when focused`,
+    ];
+  if (utility === "outline")
+    return [
+      `${path}: bare \`${token}\` draws nothing beside \`outline-none\`, which empties the --tw-outline-style it reads; use \`${token}-solid\``,
+    ];
+  return [];
 }
 
 /** The class tokens and CSS that defeat the forced-colours outline, each with what to use. */
@@ -49,25 +71,15 @@ function focusOutlineViolations(sources: Source[]): string[] {
     if (path.endsWith(".css")) {
       // The rule itself is the one allowed: its `!important` is what lets it win.
       const css = withoutComments(contents).replace(path === GLOBALS ? FOCUS_RULE : /$^/, "");
-      return [...css.matchAll(/outline[\w-]*\s*:[^;{}]*!important/g)].map(
+      const important = [...css.matchAll(/outline[\w-]*\s*:[^;{}]*!important/g)].map(
         ([text]) => `${path}: \`${text}\` outranks the forced-colours focus outline in ${GLOBALS}`,
       );
+      const applied = [...css.matchAll(/@apply\s+([^;{}]+);/g)].flatMap(([, list = ""]) =>
+        list.split(/\s+/).flatMap((token) => tokenViolation(path, token)),
+      );
+      return [...important, ...applied];
     }
-    return classTokens(contents).flatMap((token) => {
-      if (token === "outline-hidden")
-        return [
-          `${path}: unprefixed \`outline-hidden\` outlines the element in forced colours even when it is not focused; use \`outline-none\`, and ${GLOBALS} outlines it when focused`,
-        ];
-      if (/^(?:[^\s:]+:)*outline$/.test(token))
-        return [
-          `${path}: bare \`${token}\` draws nothing beside \`outline-none\`, which empties the --tw-outline-style it reads; use \`${token}-solid\``,
-        ];
-      if (/^(?:[^\s:]+:)*(?:!outline[\w-]*|outline[\w-]*!)$/.test(token))
-        return [
-          `${path}: \`${token}\` is an important utility, which outranks the forced-colours focus outline in ${GLOBALS}; drop the \`!\``,
-        ];
-      return [];
-    });
+    return classTokens(contents).flatMap((token) => tokenViolation(path, token));
   });
 }
 
@@ -98,16 +110,25 @@ describe("forced-colours focus outline", () => {
       { path: "c.tsx", contents: '<Menu.Item className={cn("flex outline-hidden", x)} />' },
       { path: "d.tsx", contents: 'cn("!outline-none", "focus:outline-0!")' },
       { path: "e.css", contents: ".row:focus-visible { outline: none !important; }" },
+      // Found in review: a class inside a template's `${…}`, an arbitrary property marked
+      // important, a non-focus variant, and `@apply`.
+      { path: "f.tsx", contents: `cn(\`px-2 \${on ? "focus-visible:outline" : ""}\`)` },
+      { path: "g.tsx", contents: 'const A = "[outline:none]! md:outline-hidden";' },
+      { path: "h.css", contents: ".x { @apply outline-hidden; }" },
     ]);
     expect(found).toEqual([
-      expect.stringMatching(/^a\.tsx: unprefixed `outline-hidden`.*use `outline-none`/),
+      expect.stringMatching(/^a\.tsx: `outline-hidden` outlines the element .*use `outline-none`/),
       expect.stringMatching(
         /^b\.tsx: bare `focus-visible:outline` .*use `focus-visible:outline-solid`/,
       ),
-      expect.stringMatching(/^c\.tsx: unprefixed `outline-hidden`/),
+      expect.stringMatching(/^c\.tsx: `outline-hidden` outlines/),
       expect.stringMatching(/^d\.tsx: `!outline-none` is an important utility/),
       expect.stringMatching(/^d\.tsx: `focus:outline-0!` is an important utility/),
       expect.stringMatching(/^e\.css: `outline: none !important`/),
+      expect.stringMatching(/^f\.tsx: bare `focus-visible:outline`/),
+      expect.stringMatching(/^g\.tsx: `\[outline:none\]!` is an important utility/),
+      expect.stringMatching(/^g\.tsx: `md:outline-hidden` outlines/),
+      expect.stringMatching(/^h\.css: `outline-hidden` outlines/),
     ]);
   });
 
