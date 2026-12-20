@@ -3,7 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { projects, turnRequests, users } from "./schema.ts";
+import { projects, SEARCHED_MESSAGE_TYPES, turnRequests, users } from "./schema.ts";
 import {
   githubInstallations,
   projectRepositories,
@@ -340,13 +340,33 @@ describe("search", () => {
     expect((await store.search(owner, tag)).results).toHaveLength(20);
   });
 
+  it("searches a steer as well as a message, and never the agent's words", async () => {
+    // The type list is `SEARCHED_MESSAGE_TYPES`; this pins what it is for. Narrowed to
+    // `user.message`, a steer goes unfound; widened to `agent.message`, the agent's words match.
+    const tag = randomUUID().slice(0, 8);
+    const steered = await createProjectSession(db, { userId: owner, name: "Steered" });
+    await event(
+      steered.sessionId,
+      "steer.received",
+      { steerId: randomUUID(), text: `use ${tag}` },
+      at(2),
+    );
+    const answered = await createProjectSession(db, { userId: owner, name: "Answered" });
+    await event(answered.sessionId, "agent.message", { text: `I used ${tag}` }, at(1));
+
+    const { results } = await store.search(owner, tag);
+    expect(results.map((result) => result.projectId)).toEqual([steered.projectId]);
+  });
+
   it("can answer a message search from the trigram index", async () => {
-    // Seq scans off, so a plan that still reads the table means no index could answer it.
+    // Seq scans off, so a plan that still reads the table means no index could answer it. The
+    // predicate is the store's own `SEARCHED_MESSAGE_TYPES`, not a copy that could agree with the
+    // index while the store's query had drifted from both.
     const plan = await db.transaction(async (tx) => {
       await tx.execute(sql`set local enable_seqscan = off`);
       return tx.execute(sql`
         explain select 1 from events
-        where type in ('user.message', 'steer.received') and (payload->>'text') ilike '%needle%'
+        where type in (${SEARCHED_MESSAGE_TYPES}) and (payload->>'text') ilike '%needle%'
       `);
     });
     expect(JSON.stringify(plan)).toContain("events_message_text_trgm");

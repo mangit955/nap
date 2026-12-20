@@ -21,7 +21,14 @@ import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import { z } from "zod";
 import { TITLE_CLAIM_EXPIRY } from "./postgres-project-title-store.ts";
-import { navigationSettings, projects, sessions, turnRequests } from "./schema.ts";
+import {
+  navigationSettings,
+  projects,
+  SEARCHED_MESSAGE_TYPES,
+  sessions,
+  TERMINAL_EVENT_TYPES,
+  turnRequests,
+} from "./schema.ts";
 
 const timestamp = z.coerce.date().transform((value) => value.toISOString());
 const SummaryRow = SessionSummarySchema.extend({
@@ -125,13 +132,13 @@ export class PostgresSessionNavigationStore implements SessionNavigationStore, S
       ) w on true
       left join lateral (
         select ev.type, ev.payload, ev.created_at from events ev join sessions ss on ss.id = ev.session_id
-        where ss.project_id = p.id and ev.type in ('turn.completed','turn.failed','job.completed')
+        where ss.project_id = p.id and ev.type in (${TERMINAL_EVENT_TYPES})
           and (w.since is null or ev.created_at >= w.since)
         order by ev.created_at desc, ev.seq desc limit 1
       ) e on true
       left join lateral (
         select ev.created_at from events ev join sessions ss on ss.id = ev.session_id
-        where ss.project_id = p.id and ev.type in ('turn.completed','turn.failed','job.completed')
+        where ss.project_id = p.id and ev.type in (${TERMINAL_EVENT_TYPES})
         order by ev.created_at desc, ev.seq desc limit 1
       ) t on true
       left join lateral (
@@ -343,9 +350,9 @@ export class PostgresSessionNavigationStore implements SessionNavigationStore, S
   async search(userId: string, query: string): Promise<SessionSearch> {
     const pattern = containsPattern(query);
     // Scoped to the caller in the statement itself, like every other read here. Message matches
-    // come from the trigram index (`events_message_text_trgm`), whose predicate the `type in`
-    // below repeats exactly so the planner can use it. A repair prompt is the verifier's words,
-    // not the person's, so it is not searched.
+    // come from the trigram index (`events_message_text_trgm`), built over the same
+    // `SEARCHED_MESSAGE_TYPES`. A repair prompt is the verifier's words, not the person's, so it
+    // is not searched.
     const rows = await this.db.execute(sql`
       with hits as (
         select p.id as project_id, p.name, 'name' as kind, null::text as text, p.created_at as at
@@ -356,7 +363,7 @@ export class PostgresSessionNavigationStore implements SessionNavigationStore, S
         join sessions ss on ss.id = ev.session_id
         join projects p on p.id = ss.project_id
         where p.user_id = ${userId}
-          and ev.type in ('user.message', 'steer.received')
+          and ev.type in (${SEARCHED_MESSAGE_TYPES})
           and not (ev.payload ? 'repair')
           and (ev.payload->>'text') ilike ${pattern}
         order by p.id, ev.created_at desc, ev.seq desc)
