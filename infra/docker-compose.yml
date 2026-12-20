@@ -4,8 +4,9 @@
 # test run cannot corrupt whatever you have been poking at by hand, and a clean checkout
 # needs no setup step before `bun run test` works.
 #
-# The image tag is pinned to match packages/db/src/testing/global-setup.ts. If they drift,
-# development and CI stop agreeing about what Postgres does.
+# The image is the one the `db` suite runs on, `POSTGRES_IMAGE` in
+# packages/db/src/testing/postgres-container.ts, so development and CI agree about what Postgres
+# does. test/compose-postgres.test.ts fails when the two differ.
 
 services:
   postgres:
