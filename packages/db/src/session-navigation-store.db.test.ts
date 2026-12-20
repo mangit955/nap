@@ -3,7 +3,13 @@ import { eq, sql } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { projects, SEARCHED_MESSAGE_TYPES, turnRequests, users } from "./schema.ts";
+import {
+  projects,
+  SEARCHED_MESSAGE_TYPES,
+  TERMINAL_EVENT_TYPES,
+  turnRequests,
+  users,
+} from "./schema.ts";
 import {
   githubInstallations,
   projectRepositories,
@@ -370,6 +376,21 @@ describe("search", () => {
       `);
     });
     expect(JSON.stringify(plan)).toContain("events_message_text_trgm");
+  });
+
+  it("can read a project's last turn or job ending from the terminal-events index", async () => {
+    // The same check for `TERMINAL_EVENT_TYPES`. The index Postgres builds comes from the
+    // migration's SQL, not from the constant, so a list changed without a new migration would
+    // send the session list back to reading every event; this is where that fails.
+    const plan = await db.transaction(async (tx) => {
+      await tx.execute(sql`set local enable_seqscan = off`);
+      return tx.execute(sql`
+        explain select type from events
+        where session_id = ${randomUUID()} and type in (${TERMINAL_EVENT_TYPES})
+        order by created_at desc, seq desc limit 1
+      `);
+    });
+    expect(JSON.stringify(plan)).toContain("events_session_terminal");
   });
 });
 

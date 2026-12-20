@@ -20,6 +20,10 @@ import { repoFiles } from "../scripts/source-files.ts";
 const repoRoot = join(import.meta.dirname, "..");
 const GLOBALS = "apps/web/src/app/globals.css";
 
+/** The rule in `globals.css`, once its comments are stripped. */
+const FOCUS_RULE =
+  /@media \(forced-colors: active\) \{\s*:focus-visible \{\s*outline: 2px solid CanvasText !important;\s*outline-offset: -2px !important;\s*\}\s*\}/;
+
 type Source = { path: string; contents: string };
 
 const webSources: Source[] = repoFiles(repoRoot)
@@ -43,21 +47,16 @@ function classTokens(contents: string): string[] {
 function focusOutlineViolations(sources: Source[]): string[] {
   return sources.flatMap(({ path, contents }) => {
     if (path.endsWith(".css")) {
-      const important = [
-        ...withoutComments(contents).matchAll(/outline[\w-]*\s*:[^;{}]*!important/g),
-      ];
       // The rule itself is the one allowed: its `!important` is what lets it win.
-      return path === GLOBALS && important.length === 2
-        ? []
-        : important.map(
-            ([text]) =>
-              `${path}: \`${text}\` outranks the forced-colours focus outline in ${GLOBALS}`,
-          );
+      const css = withoutComments(contents).replace(path === GLOBALS ? FOCUS_RULE : /$^/, "");
+      return [...css.matchAll(/outline[\w-]*\s*:[^;{}]*!important/g)].map(
+        ([text]) => `${path}: \`${text}\` outranks the forced-colours focus outline in ${GLOBALS}`,
+      );
     }
     return classTokens(contents).flatMap((token) => {
       if (token === "outline-hidden")
         return [
-          `${path}: unprefixed \`outline-hidden\` outlines the element in forced colours even when it is not focused; use \`focus-visible:outline-hidden\` or \`outline-none\``,
+          `${path}: unprefixed \`outline-hidden\` outlines the element in forced colours even when it is not focused; use \`outline-none\`, and ${GLOBALS} outlines it when focused`,
         ];
       if (/^(?:[^\s:]+:)*outline$/.test(token))
         return [
@@ -75,9 +74,7 @@ function focusOutlineViolations(sources: Source[]): string[] {
 describe("forced-colours focus outline", () => {
   it("is declared once, at the top level of globals.css, for whatever has keyboard focus", () => {
     const css = withoutComments(readFileSync(join(repoRoot, GLOBALS), "utf8"));
-    const rule =
-      /@media \(forced-colors: active\) \{\s*:focus-visible \{\s*outline: 2px solid CanvasText !important;\s*outline-offset: -2px !important;\s*\}\s*\}/;
-    const at = css.search(rule);
+    const at = css.search(FOCUS_RULE);
     expect(at).toBeGreaterThan(-1);
     // Inside an `@layer` the rule's `!important` would lose to an unlayered one, and inside
     // another block it would apply only somewhere. Count the braces open where it starts.
@@ -103,7 +100,7 @@ describe("forced-colours focus outline", () => {
       { path: "e.css", contents: ".row:focus-visible { outline: none !important; }" },
     ]);
     expect(found).toEqual([
-      expect.stringMatching(/^a\.tsx: unprefixed `outline-hidden`.*`focus-visible:outline-hidden`/),
+      expect.stringMatching(/^a\.tsx: unprefixed `outline-hidden`.*use `outline-none`/),
       expect.stringMatching(
         /^b\.tsx: bare `focus-visible:outline` .*use `focus-visible:outline-solid`/,
       ),

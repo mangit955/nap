@@ -116,12 +116,12 @@ missed; when it is missed twice, give it a check and move it up the table.
 
 | Rule | Enforced by |
 |---|---|
-| No non-test source file over 800 lines | `scripts/file-size.ts` |
-| No function over cognitive complexity 15, beyond those listed (the list only shrinks) | `scripts/complexity.ts`, `complexity-allowance.json` |
+| No non-test source file over the size limit | `scripts/file-size.ts` |
+| No function over the complexity limit, beyond those listed (the list only shrinks) | `scripts/complexity.ts`, `complexity-allowance.json` |
 | No unused file, export or dependency; no new copied code | `bun run unused-code`, `bun run duplicate-code` |
 | Every `docs/` path a file cites exists | `test/doc-links.ts` |
 | A focused control is outlined in forced colours: no unprefixed `outline-hidden`, no bare `outline` | `globals.css`, `test/focus-outline.test.ts` |
-| A partial index's event types are written once, for the index and its queries | the constants in `packages/db/src/schema.ts` |
+| A partial index's event types are written once, for the index and its queries, and the migration matches | the constants in `packages/db/src/schema.ts`; the plan tests in `session-navigation-store.db.test.ts` |
 | Dev Postgres runs the `db` suite's image | `test/compose-postgres.test.ts` |
 | A comment restating another file's fact names the test that keeps them equal | review only |
 | A number in a PR body or write-up comes from output you ran | review only |
