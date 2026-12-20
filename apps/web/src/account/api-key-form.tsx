@@ -52,7 +52,7 @@ const FIELD =
   "focus-visible:outline-[var(--s-text-primary)] focus-visible:outline-offset-1";
 
 const PILL =
-  "rounded-full px-5 py-2.5 font-medium text-sm transition-opacity focus-visible:outline " +
+  "rounded-full px-5 py-2.5 font-medium text-sm transition-opacity focus-visible:outline-solid " +
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--s-text-primary)] " +
   "disabled:opacity-50";
 

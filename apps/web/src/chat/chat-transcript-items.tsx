@@ -77,7 +77,7 @@ export function CopyButton({ text }: { text: string }) {
           () => {},
         );
       }}
-      className={`float-right ms-3 rounded-chip p-1 text-muted transition-[opacity,color,background-color] duration-150 hover:bg-hover hover:text-ink focus-visible:opacity-100 focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent [@media(hover:none)]:opacity-100 [@media(any-pointer:coarse)]:opacity-100 ${copied ? "opacity-100" : "opacity-0 group-hover/reply:opacity-100"}`}
+      className={`float-right ms-3 rounded-chip p-1 text-muted transition-[opacity,color,background-color] duration-150 hover:bg-hover hover:text-ink focus-visible:opacity-100 focus-visible:outline-solid focus-visible:outline-1 focus-visible:outline-accent [@media(hover:none)]:opacity-100 [@media(any-pointer:coarse)]:opacity-100 ${copied ? "opacity-100" : "opacity-0 group-hover/reply:opacity-100"}`}
     >
       {copied ? (
         <Check aria-hidden="true" className="size-3.5 text-ink" />
@@ -203,7 +203,7 @@ export function TurnFailure({
                   ? onRetry(message)
                   : onRetry(message, item.retryAttachments)
           }
-          className={`mt-1.5 self-start rounded-chip border border-edge px-2 py-1 text-[11px] text-ink-2 transition-colors hover:bg-hover hover:text-ink focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent ${insideCompaction ? "min-h-8" : ""}`}
+          className={`mt-1.5 self-start rounded-chip border border-edge px-2 py-1 text-[11px] text-ink-2 transition-colors hover:bg-hover hover:text-ink focus-visible:outline-solid focus-visible:outline-1 focus-visible:outline-accent ${insideCompaction ? "min-h-8" : ""}`}
         >
           Try again
         </button>
@@ -269,7 +269,7 @@ export function SteerMessage({
               ? onRetry(item.text)
               : onRetry(item.text, undefined, item.retryPlan)
           }
-          className="rounded-chip border border-edge px-2 py-1 text-[11px] text-ink-2 transition-colors hover:bg-hover hover:text-ink focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent"
+          className="rounded-chip border border-edge px-2 py-1 text-[11px] text-ink-2 transition-colors hover:bg-hover hover:text-ink focus-visible:outline-solid focus-visible:outline-1 focus-visible:outline-accent"
         >
           Send again
         </button>

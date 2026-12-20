@@ -181,7 +181,7 @@ export function ModelPicker({
         // The name stays "Model", the control's job; what it is set to is read as its description.
         aria-describedby={describedBy}
         disabled={disabled}
-        className="group/model-trigger flex h-7 max-w-[220px] items-center gap-1.5 rounded-lg px-2 font-normal text-[13px] text-ink-2 transition-colors duration-150 hover:bg-hover hover:text-ink focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent disabled:text-muted data-[popup-open]:bg-hover data-[popup-open]:text-ink"
+        className="group/model-trigger flex h-7 max-w-[220px] items-center gap-1.5 rounded-lg px-2 font-normal text-[13px] text-ink-2 transition-colors duration-150 hover:bg-hover hover:text-ink focus-visible:outline-solid focus-visible:outline-1 focus-visible:outline-accent disabled:text-muted data-[popup-open]:bg-hover data-[popup-open]:text-ink"
       >
         {vendorLogos && <VendorLogo vendor={selected.vendor} className="size-3.5" />}
         <span className="truncate">{selectedLabel}</span>

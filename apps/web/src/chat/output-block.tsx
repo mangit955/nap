@@ -47,7 +47,7 @@ export function OutputBlock({
     <button
       type="button"
       onClick={() => setExpanded(!expanded)}
-      className={`rounded text-[11px] text-muted underline decoration-edge underline-offset-2 hover:text-ink focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent ${
+      className={`rounded text-[11px] text-muted underline decoration-edge underline-offset-2 hover:text-ink focus-visible:outline-solid focus-visible:outline-1 focus-visible:outline-accent ${
         keep === "head" ? "mt-1" : "mb-1"
       }`}
     >
