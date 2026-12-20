@@ -88,8 +88,10 @@ describe("forced-colours focus outline", () => {
     const css = withoutComments(readFileSync(join(repoRoot, GLOBALS), "utf8"));
     const at = css.search(FOCUS_RULE);
     expect(at).toBeGreaterThan(-1);
-    // Inside an `@layer` the rule's `!important` would lose to an unlayered one, and inside
-    // another block it would apply only somewhere. Count the braces open where it starts.
+    // At the top level, so no `@supports`, `@container` or other block narrows where it applies.
+    // (Its `!important` beats every normal declaration; an important one in a layer, such as a
+    // Tailwind `!` utility, would still beat it, which is why the scan below bans those.) Count
+    // the braces open where it starts.
     const before = css.slice(0, at);
     expect(before.split("{").length - before.split("}").length).toBe(0);
   });

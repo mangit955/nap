@@ -120,9 +120,9 @@ missed; when it is missed twice, give it a check and move it up the table.
 | No function over the complexity limit, beyond those listed (the list only shrinks) | `scripts/complexity.ts`, `complexity-allowance.json` |
 | No unused file, export or dependency; no new copied code | `bun run unused-code`, `bun run duplicate-code` |
 | Every `docs/` path a file cites exists | `test/doc-links.ts` |
-| A focused control is outlined in forced colours: no unprefixed `outline-hidden`, no bare `outline` | `globals.css`, `test/focus-outline.test.ts` |
-| The two partial indexes on `events` and their queries share one type list, and the migration matches it | the plan tests in `session-navigation-store.db.test.ts` |
-| A new partial index, or a query against one, takes its type list from a constant in `schema.ts` | review only |
+| A focused control is outlined in forced colours: no `outline-hidden` outside a focus variant, no bare or important outline utility | `globals.css`, `test/focus-outline.test.ts` |
+| The migration's partial indexes on `events` cover the type lists in `schema.ts` | the plan tests in `session-navigation-store.db.test.ts` |
+| Every query against a partial index takes its type list from the `schema.ts` constant | review only |
 | Dev Postgres runs the `db` suite's image | `test/compose-postgres.test.ts` |
 | A comment restating another file's fact names the test that keeps them equal | review only |
 | A number in a PR body or write-up comes from output you ran | review only |
