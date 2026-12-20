@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { eq, type SQL, sql } from "drizzle-orm";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -364,33 +364,30 @@ describe("search", () => {
     expect(results.map((result) => result.projectId)).toEqual([steered.projectId]);
   });
 
-  it("can answer a message search from the trigram index", async () => {
-    // Seq scans off, so a plan that still reads the table means no index could answer it. The
-    // predicate is the store's own `SEARCHED_MESSAGE_TYPES`, not a copy that could agree with the
-    // index while the store's query had drifted from both.
-    const plan = await db.transaction(async (tx) => {
+  /** The plan for `query` with sequential scans off: one still reading the table had no index. */
+  async function plan(query: SQL): Promise<string> {
+    const rows = await db.transaction(async (tx) => {
       await tx.execute(sql`set local enable_seqscan = off`);
-      return tx.execute(sql`
-        explain select 1 from events
-        where type in (${SEARCHED_MESSAGE_TYPES}) and (payload->>'text') ilike '%needle%'
-      `);
+      return tx.execute(sql`explain ${query}`);
     });
-    expect(JSON.stringify(plan)).toContain("events_message_text_trgm");
+    return JSON.stringify(rows);
+  }
+
+  it("can answer a message search from the trigram index", async () => {
+    // The predicate is the store's own `SEARCHED_MESSAGE_TYPES`, not a copy that could agree with
+    // the index while the store's query had drifted from both.
+    const searched = sql`select 1 from events
+      where type in (${SEARCHED_MESSAGE_TYPES}) and (payload->>'text') ilike '%needle%'`;
+    expect(await plan(searched)).toContain("events_message_text_trgm");
   });
 
   it("can read a project's last turn or job ending from the terminal-events index", async () => {
-    // The same check for `TERMINAL_EVENT_TYPES`. The index Postgres builds comes from the
-    // migration's SQL, not from the constant, so a list changed without a new migration would
-    // send the session list back to reading every event; this is where that fails.
-    const plan = await db.transaction(async (tx) => {
-      await tx.execute(sql`set local enable_seqscan = off`);
-      return tx.execute(sql`
-        explain select type from events
-        where session_id = ${randomUUID()} and type in (${TERMINAL_EVENT_TYPES})
-        order by created_at desc, seq desc limit 1
-      `);
-    });
-    expect(JSON.stringify(plan)).toContain("events_session_terminal");
+    // The index Postgres builds comes from the migration's SQL, not from the constant, so a list
+    // changed without a new migration would send the session list back to reading every event.
+    const ended = sql`select type from events
+      where session_id = ${randomUUID()} and type in (${TERMINAL_EVENT_TYPES})
+      order by created_at desc, seq desc limit 1`;
+    expect(await plan(ended)).toContain("events_session_terminal");
   });
 });
 

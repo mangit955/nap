@@ -1,21 +1,12 @@
 /**
- * A focused control stays visible in forced colours (Windows High Contrast).
- *
- * The app draws focus as a ring, a wash or a border colour and hides the browser's outline;
- * forced colours removes all three. Per-element fixes went wrong three ways (issue #321): sign-in
- * fields with `outline-none`, which hides the outline in that mode too; an API key field whose
- * `outline-none` emptied the `--tw-outline-style` that its bare `focus-visible:outline` reads back,
- * so it drew no outline in any mode; and session-menu items with unprefixed `outline-hidden`, which
- * outlines every item there, focused or not. One rule in `globals.css` now outlines whatever has
- * keyboard focus in that mode. These checks keep that rule, keep anything from overriding it,
- * and catch the two shapes it cannot undo. jsdom renders no forced colours and computes no
- * outline, so they read the source.
+ * Keeps the forced-colours focus rule in `globals.css` (its comment says why one rule replaced
+ * per-element fixes, #321), keeps anything from overriding it, and catches the class shapes it
+ * cannot undo. jsdom renders no forced colours and computes no outline, so these read the source.
  */
 
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { repoFiles } from "../scripts/source-files.ts";
+import { repoSources } from "./repo-files.ts";
 
 const repoRoot = join(import.meta.dirname, "..");
 const GLOBALS = "apps/web/src/app/globals.css";
@@ -26,9 +17,13 @@ const FOCUS_RULE =
 
 type Source = { path: string; contents: string };
 
-const webSources: Source[] = repoFiles(repoRoot)
-  .filter((path) => /^apps\/web\/src\/.*\.(tsx?|css)$/.test(path) && !/\.test\.tsx?$/.test(path))
-  .map((path) => ({ path, contents: readFileSync(join(repoRoot, path), "utf8") }));
+/** The app's own sources, read only by the test that scans them. */
+function webSources(): Source[] {
+  return repoSources(
+    repoRoot,
+    (path) => /^apps\/web\/src\/.*\.(tsx?|css)$/.test(path) && !/\.test\.tsx?$/.test(path),
+  );
+}
 
 /** Comments name the classes this file bans, to explain them; only code counts. */
 function withoutComments(text: string): string {
@@ -70,7 +65,8 @@ function focusOutlineViolations(sources: Source[]): string[] {
   return sources.flatMap(({ path, contents }) => {
     if (path.endsWith(".css")) {
       // The rule itself is the one allowed: its `!important` is what lets it win.
-      const css = withoutComments(contents).replace(path === GLOBALS ? FOCUS_RULE : /$^/, "");
+      const stripped = withoutComments(contents);
+      const css = path === GLOBALS ? stripped.replace(FOCUS_RULE, "") : stripped;
       const important = [...css.matchAll(/outline[\w-]*\s*:[^;{}]*!important/g)].map(
         ([text]) => `${path}: \`${text}\` outranks the forced-colours focus outline in ${GLOBALS}`,
       );
@@ -85,7 +81,9 @@ function focusOutlineViolations(sources: Source[]): string[] {
 
 describe("forced-colours focus outline", () => {
   it("is declared once, at the top level of globals.css, for whatever has keyboard focus", () => {
-    const css = withoutComments(readFileSync(join(repoRoot, GLOBALS), "utf8"));
+    const css = withoutComments(
+      repoSources(repoRoot, (path) => path === GLOBALS)[0]?.contents ?? "",
+    );
     const at = css.search(FOCUS_RULE);
     expect(at).toBeGreaterThan(-1);
     // At the top level, so no `@supports`, `@container` or other block narrows where it applies.
@@ -97,8 +95,9 @@ describe("forced-colours focus outline", () => {
   });
 
   it("holds across the app's sources", () => {
-    expect(webSources.length).toBeGreaterThan(100);
-    expect(focusOutlineViolations(webSources)).toEqual([]);
+    const sources = webSources();
+    expect(sources.length).toBeGreaterThan(100);
+    expect(focusOutlineViolations(sources)).toEqual([]);
   });
 
   it("names each shape that defeats it, and what to use instead", () => {

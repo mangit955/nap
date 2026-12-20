@@ -353,7 +353,7 @@ export const sessions = pgTable(
  * instead. Written once here, typed against the event union, the two cannot drift apart.
  */
 function eventTypes(types: readonly NapEventType[]): SQL {
-  return sql.raw(types.map((type) => `'${type}'`).join(", "));
+  return quotedList(types);
 }
 
 /** The events that end a turn or a job: what the session sidebar reads per project. */
@@ -499,9 +499,14 @@ export const turnRequestState = pgEnum("turn_request_state", TURN_REQUEST_STATES
 /** What the request asks for: a turn on a prompt, or bringing a put-away project back up. */
 export const turnRequestKind = pgEnum("turn_request_kind", TURN_REQUEST_KINDS);
 
+/** A list of this file's own constant strings as SQL literals, for an `in (…)`. */
+function quotedList(values: readonly string[]): SQL {
+  return sql.raw(values.map((value) => `'${value}'`).join(", "));
+}
+
 /** An effort column holds a level the provider takes, or nothing. */
 function effortIn(column: AnyPgColumn) {
-  return sql`${column} is null or ${column} in (${sql.raw(EFFORTS.map((level) => `'${level}'`).join(", "))})`;
+  return sql`${column} is null or ${column} in (${quotedList(EFFORTS)})`;
 }
 
 /**
